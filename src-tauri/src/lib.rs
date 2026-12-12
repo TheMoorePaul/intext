@@ -186,6 +186,9 @@ fn share_file(app: &tauri::AppHandle, parent: usize, path: &str, title: &str) ->
     // it is carried to the window's thread and into the handler in this small wrapper.
     struct Agile(IStorageItem);
     unsafe impl Send for Agile {}
+    // A method call, not `item.0`: closures capture only the fields they touch (Rust 2021), so `item.0` would capture the
+    // bare IStorageItem and lose the Send wrapper. Calling a method makes the closure take the whole Agile.
+    impl Agile { fn get(&self) -> IStorageItem { self.0.clone() } }
     let item = Agile(
         StorageFile::GetFileFromPathAsync(&HSTRING::from(path))
             .and_then(|op| op.get())
@@ -212,7 +215,7 @@ fn share_file(app: &tauri::AppHandle, parent: usize, path: &str, title: &str) ->
                         let data = args.Request()?.Data()?;
                         data.Properties()?.SetTitle(&HSTRING::from(title.as_str()))?;
                         data.Properties()?.SetDescription(&HSTRING::from(name.as_str()))?;
-                        let items = IIterable::<IStorageItem>::try_from(vec![Some(item.0.clone())])?;
+                        let items = IIterable::<IStorageItem>::try_from(vec![Some(item.get())])?;
                         data.SetStorageItemsReadOnly(&items)?;
                     }
                     Ok(())

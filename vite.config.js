@@ -1,4 +1,10 @@
+import {readFileSync} from 'node:fs';
+// The app's version, from package.json (kept equal to tauri.conf.json and Cargo.toml by npm run release), built into the code as
+// __APP_VERSION__ so the splash screen can show it without asking anything at run time.
+const version=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
+
 export default {
+  define: { __APP_VERSION__: JSON.stringify(version) },
   base: './',
   // The Tauri window loads exactly this address in development, so the port must never change
   server: {

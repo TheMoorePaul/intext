@@ -8,6 +8,20 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.23.1] - 2026-12-12
+### Fixed
+- Error messages and questions now always appear on top, including over the PDF dialog they come from (an Email PDF error
+  was hidden behind it).
+- Email PDF did nothing visible on Windows when the default email app doesn't support attachments from other apps (see below).
+### Added
+- The version number on the splash screen, under the binder explanation.
+### Changed
+- Email PDF on Windows: Simple MAPI is used only when a desktop mail app that supports it is the default, and its compose window
+  is placed in front of InText. With the Mail app or the new Outlook (which don't accept attachments from other apps), a new
+  email opens with the subject and note, and the PDF is shown selected in File Explorer to drag in.
+- Check for Updates explains "No published release found on GitHub yet" instead of the updater's raw error when there is no
+  published release to read.
+
 ## [0.23.0] - 2026-12-12
 ### Added
 - Export › Email PDF…: the Export to PDF dialog with the same options and preview, then a new message in the default email app

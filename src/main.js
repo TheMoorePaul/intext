@@ -1489,8 +1489,11 @@ async function emailPdf(){
   var dir=join(await cachePath(),'email');await ensureDir(dir);
   var p=join(dir,name);await writeBytes(p,bytes);
   try{
-    await (await import('@tauri-apps/api/core')).invoke('email_file',{path:p,subject:m.subject,body:m.body});
-    toast('Opening a new email with '+name+' attached…');return true;
+    var how=await (await import('@tauri-apps/api/core')).invoke('email_file',{path:p,subject:m.subject,body:m.body});
+    // "manual": the email app can't take attachments from other apps (Windows Mail, the new Outlook), so a new email opened and
+    // the PDF is shown selected in a folder window, to drag in
+    toast(how==='manual'?'A new email opened. Drag '+name+' from the folder window into it to attach it.':'Opening a new email with '+name+' attached…',how==='manual'?9000:3500);
+    return true;
   }catch(e){
     var go=await ask({title:'Couldn’t start an email with the PDF',message:String((e&&e.message)||e)+'\n\nSave the PDF instead, so you can attach it yourself?',ok:'Save PDF…'});
     if(!go)return false;
@@ -1586,7 +1589,10 @@ async function checkForUpdate(manual){
     await (await import('@tauri-apps/plugin-process')).relaunch();
   }catch(e){
     // a quiet check stays quiet (offline, or a development build without the updater set up); a manual one says what happened
-    if(manual)toast('Couldn’t check for updates: '+((e&&e.message)||e),6000);
+    // The updater's own wording ("Could not fetch a valid release JSON from the remote") means there is no published release to
+    // read: GitHub hides drafts. Say that plainly; other errors (offline, say) are passed on.
+    var msg=String((e&&e.message)||e);
+    if(manual)toast(/release JSON|404/i.test(msg)?'No published release found on GitHub yet, so there’s nothing to update to.':'Couldn’t check for updates: '+msg,6000);
   }finally{updBusy=false}
 }
 

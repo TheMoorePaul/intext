@@ -6,6 +6,9 @@ import {shelf,shelfHtml,scanShelf,setFound} from './shelf.js';
 const root=document.documentElement,native='__TAURI_INTERNALS__' in window;
 let pending=null;
 
+// The version under the splash text (set at build time by vite.config.js)
+try{document.getElementById('spVer').textContent='Version '+__APP_VERSION__}catch(e){}
+
 if(native){
   const box=document.getElementById('spRecent');
   box.innerHTML=shelfHtml(shelf());

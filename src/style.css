@@ -466,5 +466,11 @@ html.native #splash .sp-in{padding-top:56px}
 .sp-upd:hover{color:var(--fg);border-color:var(--line)}
 html:not(.native) .sp-upd{display:none}
 /* Messages and dialogs must show above the splash screen too (an update found from the splash asks there) */
-#toast{z-index:60}
+/* Stacking, bottom to top: page < title panel < dialogs (PDF, fonts, packs) < menus < messages and questions (#ask) < toasts <
+   window buttons. A message or question always appears over whatever opened it, even another dialog or the splash screen. */
 .modal{z-index:55}
+#ask{z-index:66}
+#toast{z-index:68}
+
+/* Splash: the version number, under the binder explanation, as quiet as text gets */
+.sp-ver{margin:6px 0 0;font-size:11px;color:var(--mute);opacity:.8;text-align:center;font-variant-numeric:tabular-nums}

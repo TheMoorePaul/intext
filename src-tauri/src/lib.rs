@@ -37,17 +37,17 @@ fn set_dock_icon(_png: Vec<u8>) -> Result<(), String> {
 
 // ---- Email a file (Export > Email PDF) ----
 // Opens a new message in the computer's default email app with the file attached. A mailto: link can't carry attachments, so
-// each system's own way is used: the macOS sharing service, Simple MAPI on Windows (Outlook, Thunderbird and other desktop mail
-// apps register it), xdg-email on Linux. An error comes back when there is no email app that can do it; the app then offers to
+// each system's own way is used: the macOS sharing service, Simple MAPI on Windows when a desktop mail app that supports it is the
+// default (otherwise a new email plus the PDF selected in Explorer, to drag in), xdg-email on Linux. Answers "attached" or "manual". An error comes back when there is no email app that can do it; the app then offers to
 // save the PDF instead.
 #[tauri::command]
-async fn email_file(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<(), String> {
+async fn email_file(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
     compose(app, path, subject, body)
 }
 
 #[cfg(target_os = "macos")]
-fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<(), String> {
-    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
+    let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
     // AppKit only from the main thread; this command itself runs on a worker thread, so waiting here is safe
     app.run_on_main_thread(move || unsafe {
         use objc::runtime::{Object, BOOL, NO};
@@ -72,68 +72,106 @@ fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -
             return;
         }
         let _: () = msg_send![svc, performWithItems: items];
-        let _ = tx.send(Ok(()));
+        let _ = tx.send(Ok("attached".into()));
     })
     .map_err(|e| e.to_string())?;
     rx.recv().map_err(|e| e.to_string())?
 }
 
 #[cfg(target_os = "windows")]
-fn compose(_app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<(), String> {
+fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
     use std::ffi::c_void;
-    #[repr(C)]
-    struct MapiFileDescW { reserved: u32, flags: u32, position: u32, path_name: *const u16, file_name: *const u16, file_type: *mut c_void }
-    #[repr(C)]
-    struct MapiMessageW {
-        reserved: u32, subject: *const u16, note_text: *const u16, message_type: *const u16, date_received: *const u16,
-        conversation_id: *const u16, flags: u32, originator: *mut c_void, recip_count: u32, recips: *mut c_void,
-        file_count: u32, files: *mut MapiFileDescW,
+    use std::os::windows::process::CommandExt;
+    use tauri::Manager;
+    const NO_WINDOW: u32 = 0x0800_0000; // CREATE_NO_WINDOW: no console flashes for the helper commands
+
+    // 1. A desktop mail app that speaks Simple MAPI (classic Outlook, Thunderbird, eM Client ...) registers itself as the default
+    //    under Software\Clients\Mail. Only then is MAPI tried: without one, Windows answers MAPI with a hidden "no email program"
+    //    message and nothing visible happens. (The Mail app and the new Outlook don't take MAPI attachments.)
+    let reg = |hive: &str| -> String {
+        std::process::Command::new("reg").args(["query", &format!("{hive}\\Software\\Clients\\Mail"), "/ve"]).creation_flags(NO_WINDOW)
+            .output().ok().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+    };
+    let client = [reg("HKCU"), reg("HKLM")].into_iter()
+        .filter_map(|out| out.lines().find(|l| l.contains("REG_SZ")).map(|l| l.split("REG_SZ").nth(1).unwrap_or("").trim().to_string()))
+        .find(|v| !v.is_empty())
+        .unwrap_or_default();
+    if !client.is_empty() && !client.eq_ignore_ascii_case("Hotmail") {
+        #[repr(C)]
+        struct MapiFileDescW { reserved: u32, flags: u32, position: u32, path_name: *const u16, file_name: *const u16, file_type: *mut c_void }
+        #[repr(C)]
+        struct MapiMessageW {
+            reserved: u32, subject: *const u16, note_text: *const u16, message_type: *const u16, date_received: *const u16,
+            conversation_id: *const u16, flags: u32, originator: *mut c_void, recip_count: u32, recips: *mut c_void,
+            file_count: u32, files: *mut MapiFileDescW,
+        }
+        type SendMailW = unsafe extern "system" fn(usize, usize, *mut MapiMessageW, u32, u32) -> u32;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn LoadLibraryW(name: *const u16) -> *mut c_void;
+            fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
+        }
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+        // The compose window belongs in front of InText, so it is given InText's window as its parent
+        let parent = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as usize).unwrap_or(0);
+        let (tx, rx) = std::sync::mpsc::channel::<u32>();
+        let (p2, s2, b2) = (path.clone(), subject.clone(), body.clone());
+        // MAPISendMail waits until the compose window is closed, so it runs on its own thread: a quick failure is reported,
+        // a slow answer means the window is up.
+        std::thread::spawn(move || unsafe {
+            let dll = LoadLibraryW(wide("mapi32.dll").as_ptr());
+            if dll.is_null() { let _ = tx.send(u32::MAX); return; }
+            let f = GetProcAddress(dll, b"MAPISendMailW\0".as_ptr());
+            if f.is_null() { let _ = tx.send(u32::MAX); return; }
+            let send: SendMailW = std::mem::transmute(f);
+            let name = std::path::Path::new(&p2).file_name().and_then(|x| x.to_str()).unwrap_or("script.pdf").to_string();
+            let (p, n, s, b) = (wide(&p2), wide(&name), wide(&s2), wide(&b2));
+            let mut file = MapiFileDescW { reserved: 0, flags: 0, position: u32::MAX, path_name: p.as_ptr(), file_name: n.as_ptr(), file_type: std::ptr::null_mut() };
+            let mut msg = MapiMessageW {
+                reserved: 0, subject: s.as_ptr(), note_text: b.as_ptr(), message_type: std::ptr::null(), date_received: std::ptr::null(),
+                conversation_id: std::ptr::null(), flags: 0, originator: std::ptr::null_mut(), recip_count: 0, recips: std::ptr::null_mut(),
+                file_count: 1, files: &mut file,
+            };
+            // MAPI_LOGON_UI | MAPI_DIALOG: let the mail app sign in if it needs to, and show the message for editing
+            let _ = tx.send(send(parent, 0, &mut msg, 0x1 | 0x8, 0));
+        });
+        match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+            Ok(0) | Ok(1) => return Ok("attached".into()),       // sent / closed by the writer (MAPI_USER_ABORT)
+            Err(_) => return Ok("attached".into()),              // still open: the compose window is up
+            Ok(_) => {}                                           // MAPI refused: fall through to the manual way
+        }
     }
-    type SendMailW = unsafe extern "system" fn(usize, usize, *mut MapiMessageW, u32, u32) -> u32;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn LoadLibraryW(name: *const u16) -> *mut c_void;
-        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
-    }
-    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
-    let (tx, rx) = std::sync::mpsc::channel::<u32>();
-    // The compose window can stay open as long as the writer likes, and MAPISendMail waits for it; so it runs on its own thread,
-    // and a quick failure (no email app) is reported while a slow answer means the window opened.
-    std::thread::spawn(move || unsafe {
-        let dll = LoadLibraryW(wide("mapi32.dll").as_ptr());
-        if dll.is_null() { let _ = tx.send(u32::MAX); return; }
-        let f = GetProcAddress(dll, b"MAPISendMailW\0".as_ptr());
-        if f.is_null() { let _ = tx.send(u32::MAX); return; }
-        let send: SendMailW = std::mem::transmute(f);
-        let (p, n, s, b) = (wide(&path), wide(std::path::Path::new(&path).file_name().and_then(|x| x.to_str()).unwrap_or("script.pdf")), wide(&subject), wide(&body));
-        let mut file = MapiFileDescW { reserved: 0, flags: 0, position: u32::MAX, path_name: p.as_ptr(), file_name: n.as_ptr(), file_type: std::ptr::null_mut() };
-        let mut msg = MapiMessageW {
-            reserved: 0, subject: s.as_ptr(), note_text: b.as_ptr(), message_type: std::ptr::null(), date_received: std::ptr::null(),
-            conversation_id: std::ptr::null(), flags: 0, originator: std::ptr::null_mut(), recip_count: 0, recips: std::ptr::null_mut(),
-            file_count: 1, files: &mut file,
-        };
-        // MAPI_LOGON_UI | MAPI_DIALOG: let the mail app sign in if it needs to, and show the message for editing
-        let _ = tx.send(send(0, 0, &mut msg, 0x1 | 0x8, 0));
-    });
-    match rx.recv_timeout(std::time::Duration::from_secs(4)) {
-        Ok(0) | Ok(1) => Ok(()),                       // sent / closed by the writer (MAPI_USER_ABORT)
-        Ok(u32::MAX) => Err("Windows has no email app that accepts attachments from other apps.".into()),
-        Ok(code) => Err(format!("The email app couldn't open a new message (MAPI error {code}).")),
-        Err(_) => Ok(()),                              // still open: the compose window is up
+
+    // 2. Otherwise: a new email in the default mail app (mailto: carries the subject and the note, not the file), and an Explorer
+    //    window with the PDF selected, ready to drag into it.
+    let enc = |s: &str| -> String {
+        s.bytes().map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{:02X}", b),
+        }).collect()
+    };
+    let note = format!("{body}\n\n(Attach the PDF from the folder that just opened.)");
+    let url = format!("mailto:?subject={}&body={}", enc(&subject), enc(&note));
+    // url.dll's FileProtocolHandler opens a link with its default app, with no command line parsing in between
+    let mail = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).creation_flags(NO_WINDOW).spawn();
+    let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{path}\"")).spawn();
+    match mail {
+        Ok(_) => Ok("manual".into()),
+        Err(e) => Err(format!("Couldn't open the email app: {e}")),
     }
 }
 
 #[cfg(target_os = "linux")]
-fn compose(_app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<(), String> {
+fn compose(_app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
     match std::process::Command::new("xdg-email").args(["--subject", &subject, "--body", &body, "--attach", &path]).status() {
-        Ok(s) if s.success() => Ok(()),
+        Ok(s) if s.success() => Ok("attached".into()),
         Ok(_) => Err("The default email app couldn't open a new message.".into()),
         Err(_) => Err("xdg-email isn't installed, so InText can't reach the email app.".into()),
     }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-fn compose(_app: tauri::AppHandle, _path: String, _subject: String, _body: String) -> Result<(), String> {
+fn compose(_app: tauri::AppHandle, _path: String, _subject: String, _body: String) -> Result<String, String> {
     Err("Emailing files isn't supported here.".into())
 }
 

@@ -648,6 +648,40 @@ const roy=an.list.find(c=>c.name==='ROY DRAGE');console.log('       characters: 
 ok(roy&&roy.sc.length>3,'ROY DRAGE appears in '+(roy&&roy.sc.length)+' scenes');
 ok(an.list.every(c=>c.sc.every(s=>an.idx[s]!==undefined)),'every scene number on a chip points at a real scene heading');
 
+section('Scenes tab: lengths in eighths, section times, moving a scene, name and place suggestions');
+{
+  const [sc,cmp]=await Promise.all(['scenes','complete'].map(M));
+  const t0=Date.now(),r=pdf.sceneLengths(items,{split:true}),ms=Date.now()-t0;
+  ok(r.scenes.length===57&&r.scenes.every(x=>items[x.i].type==='scene'&&x.eighths>=1),'every scene heading gets a length of at least 1/8 ('+r.scenes.length+' scenes, '+ms+' ms)');
+  const sum=r.scenes.reduce((a,x)=>a+x.eighths,0)/8;
+  ok(Math.abs(sum-r.pages)<r.scenes.length/16+1,'the scene lengths add up to the page count ('+sum+' vs '+r.pages.toFixed(2)+' pages)');
+  ok(pdf.eighthsText(3)==='3/8'&&pdf.eighthsText(8)==='1'&&pdf.eighthsText(19)==='2 3/8','eighths read like a breakdown sheet: 3/8, 1, 2 3/8');
+  ok(sc.runTime(42.4)==='42 min'&&sc.runTime(114.9)==='1:55','running time reads 42 min, or 1:55 from an hour up');
+  // a small script with two acts, for the section times and the scene moves
+  const src='# Act One\n\nINT. A - DAY\n\nAlpha.\n\nEXT. B - NIGHT\n\n= B synopsis\n\nBravo.\n\n# Act Two\n\n## Part\n\nINT. C - DAY\n\nCharlie.',L=src.split('\n'),it=parser.parse(L);
+  const ix=h=>L.indexOf(h);
+  const secs=sc.sectionEighths(it,{[ix('INT. A - DAY')]:3,[ix('EXT. B - NIGHT')]:5,[ix('INT. C - DAY')]:8},i=>L[i]);
+  ok(secs[ix('# Act One')]===8&&secs[ix('# Act Two')]===8&&secs[ix('## Part')]===8,'a section counts the scenes under it, and a ## part counts toward its act too');
+  const Doc=t=>{const st=[];let o=0;t.split('\n').forEach(l=>{st.push(o);o+=l.length+1});return {lines:st.length,length:t.length,line:n=>({from:st[n-1]}),sliceString:(a,b)=>t.slice(a,b)}};
+  const apply=(t,ch)=>{ch.slice().sort((x,y)=>y.from-x.from).forEach(c=>{t=t.slice(0,c.from)+(c.insert||'')+t.slice(c.to??c.from)});return t};
+  const mv=(f,to,af)=>{const ch=sc.moveScene(it,Doc(src),ix(f),ix(to),af);return ch&&apply(src,ch)};
+  const heads=t=>t.split('\n').filter(l=>/^(INT|EXT|#)/.test(l)).join(' | ');
+  const m1=mv('INT. C - DAY','INT. A - DAY',false);
+  ok(m1&&heads(m1)==='# Act One | INT. C - DAY | INT. A - DAY | EXT. B - NIGHT | # Act Two | ## Part','the last scene moves to the top of Act One; the section headings stay where they are');
+  ok(m1&&!/\n\n\n/.test(m1)&&/Charlie\.\n\nINT\. A/.test(m1),'no blank lines pile up or go missing when a scene moves');
+  const m2=mv('EXT. B - NIGHT','INT. C - DAY',true);
+  ok(m2&&heads(m2)==='# Act One | INT. A - DAY | # Act Two | ## Part | INT. C - DAY | EXT. B - NIGHT'&&/EXT\. B - NIGHT\n\n= B synopsis\n\nBravo\.\n$/.test(m2),'a scene dropped after the last scene goes to the end, with its synopsis');
+  ok(mv('INT. A - DAY','EXT. B - NIGHT',false)===null&&mv('INT. A - DAY','INT. A - DAY',true)===null,'dropping a scene right where it already is changes nothing');
+  ok(m1&&m1.length===src.length+1&&m2&&m2.length===src.length+1&&!/\n\n$/.test(m1+m2),'a move keeps every character of the script (the script just gains a final line break)');
+  // suggestions: the script's own names and places
+  const w=cmp.scriptWords(items);
+  ok(w.names.has('ROY DRAGE')&&![...w.names].some(n=>/\(|\^/.test(n))&&w.places.size>10,'the script’s character names ('+w.names.size+') and places ('+w.places.size+') are collected without extensions');
+  const s1=cmp.suggest('RO',true,w),s2=cmp.suggest('INT. B',false,w),s3=cmp.suggest('INT. BANK - N',false,w);
+  ok(s1&&s1.from===0&&s1.list.includes('ROY DRAGE'),'typing RO on a fresh line suggests ROY DRAGE');
+  ok(s2&&s2.from===5&&s2.list.every(x=>x.startsWith('B'))&&s3&&s3.from===12&&s3.list.includes('NIGHT'),'a scene heading suggests places after INT., and times of day after " - "');
+  ok(cmp.suggest('RO',false,w)===null&&cmp.suggest('Ro',true,w)===null&&cmp.suggest('R',true,w)===null,'no suggestions mid-paragraph, in lower case, or after a single letter');
+}
+
 section('Daylight theme in different time zones (noon is day, 22:00 and 00:30 are night, 1h before sunset is day, 1h after is night)');
 import {execFileSync} from 'node:child_process';
 const probe=`import {isNight,guessLocation,sunTimes} from ${JSON.stringify(pathToFileURL(path.join(work,'src','sun.js')).href)};

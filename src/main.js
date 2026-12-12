@@ -2,7 +2,8 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages} from './editor.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind} from './editor.js';
+import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {isNight,guessLocation} from './sun.js';
 import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain} from './meta.js';
@@ -84,10 +85,25 @@ function renderDrawer(){
       return '<button class="sb ol" data-i="'+i+'" style="padding-left:'+(10+(it.lvl-1)*14)+'px"><span>'+esc(it.raw||'(empty heading)')+'</span></button>';
     }).join('')||'<div class="empty">No headings yet. Start a line with # to make one.</div>';
   }else if(tab==='s'){
+    // Lengths come from the same page layout as the PDF (sceneInfo, worked out after a pause in typing). Until it is ready,
+    // or right after an edit moved things, a scene without a known length simply shows none.
+    var L8=sceneInfo?sceneInfo.lens:{},S8=sceneInfo?sceneInfo.secs:{},e8=pdfMod&&pdfMod.eighthsText,bars=[],top=0;
     h=items.map(function(it,i){
+      if(it.type==='sec'){
+        // a # section: its name and roughly how long it runs on screen (a page a minute)
+        var lv=secLevelAt(i);
+        return '<button class="sb sec" data-i="'+i+'" style="padding-left:'+(10+(lv-1)*12)+'px"><span>'+esc(it.text||'(untitled section)')+'</span>'+(S8[i]?'<em class="len">≈ '+runTime(S8[i]/8)+'</em>':'')+'</button>';
+      }
       if(it.type!=='scene')return '';
-      n++;return '<button class="sb" data-i="'+i+'"><i>'+n+'</i><span>'+esc(it.text.toUpperCase())+'</span></button>';
-    }).join('')||'<div class="empty">No scenes yet. Start a line with INT. or EXT.</div>';
+      n++;var e=L8[i];
+      if(e){bars.push([i,n,e]);if(e>top)top=e}
+      return '<button class="sb" draggable="true" data-sc="1" data-i="'+i+'"><i>'+n+'</i><span>'+esc(it.text.toUpperCase())+'</span>'+(e&&e8?'<em class="len">'+e8(e)+'</em>':'')+'</button>';
+    }).join('');
+    if(!n)h='<div class="empty">No scenes yet. Start a line with INT. or EXT.</div>';
+    // The pacing strip: one bar per scene, as tall as the scene is long. Long stretches and quick runs show at a glance.
+    else if(bars.length>1&&e8)h='<div class="pace" aria-label="Scene lengths">'+bars.map(function(b){
+      return '<button data-i="'+b[0]+'" title="Scene '+b[1]+' · '+e8(b[2])+(b[2]>8?' pages':' page')+'" style="height:'+Math.max(8,Math.round(b[2]/top*100))+'%"></button>';
+    }).join('')+'</div>'+h;
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
     h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>Loose screenplay</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Script</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No scripts yet.</div>')
@@ -113,7 +129,7 @@ function renderDrawer(){
   $('mgo').disabled=sel.length<2;
 }
 window.addEventListener('intext:shelf',function(){if(tab==='f'&&treeView==='all'&&body.classList.contains('open'))renderDrawer()});   // the binder search finished
-$('bScenes').onclick=function(){updateStats();merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
+$('bScenes').onclick=function(){updateStats(true);merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
 $('sh').onclick=function(){body.classList.remove('open')};
 $('list').addEventListener('click',function(e){
   var b=e.target.closest('button');
@@ -131,7 +147,7 @@ $('list').addEventListener('click',function(e){
   if(!b||b.dataset.i==null)return;
   var i=+b.dataset.i;body.classList.remove('open');goto(i);
 });
-document.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;tab=b.dataset.t;merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer()});
+document.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;tab=b.dataset.t;merging=false;sel=[];if(tab==='s')updateStats(true);if(tab==='f'&&binder)refreshScripts();else renderDrawer()});
 $('mx').onclick=function(){merging=false;sel=[];renderDrawer()};
 $('mgo').onclick=function(){
   if(sel.length<2)return;
@@ -174,6 +190,7 @@ $('menu').addEventListener('click',function(e){
   if(a==='focus'){var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';if(on)centerCaret(true)}
   else if(a==='full')toggleFull().catch(failed);
   else if(a==='open')openDoc().catch(failed);
+  else if(a==='find')openFind(view);                       // also Ctrl/Cmd+F, from the editor's own keymap
   else if(a==='binder')flush().then(showSplash).catch(failed);
   else if(a==='carbon')carbonCopy().catch(failed);
   else if(a==='pdf')openPdfDialog().catch(failed);
@@ -1678,11 +1695,60 @@ function sync(state){
   clearTimeout(statT);if(!mdMode)statT=setTimeout(updateStats,300);
 }
 var statT;
-function updateStats(){
+function updateStats(force){
   if(mdMode)return;                                         // notes have no pages or scenes to count
   var sn=0;for(var i=0;i<items.length;i++)if(items[i].type==='scene')sn++;
   $('stPages').textContent=pageCount(items);$('stScenes').textContent=sn;
+  // Scene lengths and running time lay the script out like the PDF, so they only run while the Scenes tab can show them
+  if(force||(body.classList.contains('open')&&tab==='s'))measureScenes();
 }
+
+/* --- Scene lengths, section times and running time (the Scenes tab) --- */
+// Measured with the PDF's own page layout, so "2 3/8" here is 2 3/8 pages in the exported PDF. The layout code is loaded on first use.
+var sceneInfo=null,measureN=0;
+function secLevelAt(i){return secLevel(view.state.doc.line(i+1).text)}
+function measureScenes(){
+  var at=++measureN,its=items;                               // a newer request wins if typing continues meanwhile
+  loadPdf().then(function(m){
+    if(at!==measureN||mdMode)return;
+    var r=m.sceneLengths(its,Object.assign({},pdfOpts,{images:pdfImgInfo||{}})),lens={};
+    r.scenes.forEach(function(x){lens[x.i]=x.eighths});
+    sceneInfo={lens:lens,secs:sectionEighths(its,lens,function(i){return view.state.doc.line(i+1).text}),pages:r.pages};
+    $('stPages').textContent=Math.max(1,Math.ceil(r.pages-.01));   // the exact page count once it's known
+    $('stRun').textContent=runTime(r.pages);
+    if(body.classList.contains('open')&&tab==='s'&&!sceneDrag)renderDrawer();
+  }).catch(function(){});                                    // the counts are extras: a failure leaves the plain counts in place
+}
+
+/* --- Reordering scenes by dragging them in the Scenes tab --- */
+// Drop on the top half of a scene to put the dragged scene before it, on the bottom half to put it after.
+// The scene's lines move as one block (heading to the next heading or # section), in one edit, so Undo puts it back.
+var sceneDrag=null;
+function sceneDropAt(e){
+  var r=e.target.closest('.sb[data-sc]');if(!r||sceneDrag==null)return null;
+  var bx=r.getBoundingClientRect();
+  return {el:r,i:+r.dataset.i,after:e.clientY>bx.top+bx.height/2};
+}
+function clearSceneDrop(){document.querySelectorAll('#list .drop-before,#list .drop-after').forEach(function(x){x.classList.remove('drop-before','drop-after')})}
+$('list').addEventListener('dragstart',function(e){
+  var r=e.target.closest('.sb[data-sc]');if(!r||tab!=='s')return;
+  sceneDrag=+r.dataset.i;e.dataTransfer.setData('text/plain',r.textContent);e.dataTransfer.effectAllowed='move';
+  r.classList.add('lift');
+});
+$('list').addEventListener('dragover',function(e){
+  var t=sceneDropAt(e);clearSceneDrop();
+  if(t&&t.i!==sceneDrag){e.preventDefault();e.dataTransfer.dropEffect='move';t.el.classList.add(t.after?'drop-after':'drop-before')}
+});
+$('list').addEventListener('dragend',function(){clearSceneDrop();sceneDrag=null;var l=$('list').querySelector('.lift');if(l)l.classList.remove('lift')});
+$('list').addEventListener('drop',function(e){
+  var t=sceneDropAt(e),from=sceneDrag;clearSceneDrop();sceneDrag=null;
+  if(!t||t.i===from)return;
+  e.preventDefault();
+  var ch=moveScene(items,view.state.doc,from,t.i,t.after);if(!ch)return;
+  view.dispatch({changes:ch,userEvent:'move.scene'});      // sync() re-parses; the list redraws once the new lengths are in
+  sceneInfo=null;renderDrawer();updateStats(true);
+  toast('Scene moved. Undo puts it back.');
+});
 
 // Start-up order matters: theme first, then the editor, then reveal the page once the font is ready.
 /* Boot */

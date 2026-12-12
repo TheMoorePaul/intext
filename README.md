@@ -147,6 +147,14 @@ against `tests/fixtures/SunsetNights.fountain` in a temporary folder. Only the b
 - Full screen: Appearance > Full screen, F11, or Ctrl+Cmd+F on macOS.
 - Focus mode with a mouse or trackpad keeps the writing line just below the middle of the window.
 
+## Planned
+
+Chosen for a later round, in the same spirit (quiet, in the left sidebar, no pop-ups):
+- **Character facts:** lines, words, share of the dialogue, first appearance and the scenes two characters share.
+- **Today:** a quiet count of pages and words written today, with an optional target. No streaks.
+- **Compare with a backup:** see what changed between the script and one of its backups.
+- **Phones and tablets:** InText on iOS, iPadOS and Android, with the same binders and files as the desktop app.
+
 ## How InText is made, and what it is for
 
 **The process.** InText is built in conversation: a screenwriter decides what the software should do and how it should feel, and an

@@ -1,11 +1,14 @@
-import {EditorState,RangeSetBuilder,StateField,StateEffect} from '@codemirror/state';
+import {EditorState,RangeSetBuilder,StateField,StateEffect,Prec} from '@codemirror/state';
 import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder} from '@codemirror/view';
 import {history,historyKeymap,defaultKeymap,indentWithTab} from '@codemirror/commands';
+import {search,searchKeymap,openSearchPanel} from '@codemirror/search';
+import {autocompletion,completionKeymap,acceptCompletion,completionStatus} from '@codemirror/autocomplete';
 import {parse,marks} from './parser.js';
 import {cycleElement} from './tools.js';
 import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
 import {mdBlocks,mdInline,mdSkip} from './markdown.js';
 import {scan,rich} from './emphasis.js';
+import {scriptWords,suggest} from './complete.js';
 
 // Which CSS class each speech element gets inside a dual-dialogue column. The names differ from the page classes on purpose so the
 // normal indents (.char, .dia ...) don't apply inside the grid.
@@ -288,6 +291,28 @@ export function setFontMarks(v,saved){
   v.dispatch({effects:setFonts.of({all:ok})});
 }
 
+// ---------- Find and replace ----------
+// CodeMirror's own search panel (Ctrl/Cmd+F, and Ctrl/Cmd+Alt+F or the menu for replace), shown at the top of the page.
+export const openFind=v=>openSearchPanel(v);
+
+// ---------- Completing names and places ----------
+// While typing a character cue or a scene heading, InText offers the names and locations the script already uses. It stays quiet
+// until two letters are typed, shows at most eight suggestions, and Tab or Enter accepts one (Escape, or simply typing on,
+// dismisses it). Suggestions come only from this script.
+function fountainCompletions(ctx){
+  const line=ctx.state.doc.lineAt(ctx.pos),before=line.text.slice(0,ctx.pos-line.from);
+  if(line.to!==ctx.pos&&line.text.slice(ctx.pos-line.from).trim())return null;      // only at the end of what's typed
+  const prevBlank=line.number===1||!ctx.state.doc.line(line.number-1).text.trim();
+  const r=suggest(before,prevBlank,scriptWords(getItems(ctx.state)));
+  // no validFor: asking again on every key lets a fully typed name close the list, so Enter makes a new line as usual
+  return r&&{from:line.from+r.from,options:r.list.map(label=>({label}))};
+}
+const completion=[
+  autocompletion({override:[fountainCompletions],icons:false,maxRenderedOptions:8,closeOnBlur:true}),
+  // Tab accepts a suggestion when one is showing; otherwise Tab keeps cycling the line's element
+  Prec.highest(keymap.of([{key:'Tab',run:v=>completionStatus(v.state)==='active'&&acceptCompletion(v)},...completionKeymap]))
+];
+
 // Enter writes TWO line breaks (a blank line, which is what separates screenplay elements) and Shift+Enter writes one.
 // Only on devices with a precise pointer (mouse / trackpad + keyboard): on a touch screen Enter keeps its usual single break
 // until a mobile-friendly version exists.
@@ -303,8 +328,10 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret},mode='fountain'){
     md?mdModel:model,history(),
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element. Listed before the default keymap so they win.
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
-    keymap.of(md?[indentWithTab,...defaultKeymap,...historyKeymap]
-      :[...enterKeys,{key:'Tab',run:v=>{cycleElement(v,getItems(v.state),1);return true},shift:v=>{cycleElement(v,getItems(v.state),-1);return true}},...defaultKeymap,...historyKeymap]),
+    search({top:true}),
+    ...(md?[]:completion),
+    keymap.of(md?[indentWithTab,...searchKeymap,...defaultKeymap,...historyKeymap]
+      :[...enterKeys,...searchKeymap,{key:'Tab',run:v=>{cycleElement(v,getItems(v.state),1);return true},shift:v=>{cycleElement(v,getItems(v.state),-1);return true}},...defaultKeymap,...historyKeymap]),
     EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,spellPlugin]),
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.

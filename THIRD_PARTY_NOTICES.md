@@ -9,7 +9,7 @@ package that ends up in the app into `public/third-party-licenses.txt`, which is
 
 | Component | Used for | License | Copyright |
 | --- | --- | --- | --- |
-| @codemirror/state, view, commands (and their small helpers style-mod, w3c-keyname, crelt, @marijn/find-cluster-break) | the editor | MIT | Marijn Haverbeke and others |
+| @codemirror/state, view, commands, search, autocomplete (and their small helpers style-mod, w3c-keyname, crelt, @marijn/find-cluster-break) | the editor | MIT | Marijn Haverbeke and others |
 | fflate | InText Packs, importing zipped formats | MIT | Arjun Barrett |
 | nspell | spell checking | MIT | Titus Wormer |
 | dictionary-en | English word list for the spell checker | MIT (package) + SCOWL word-list terms (data) | package: Titus Wormer; word lists: Kevin Atkinson, Geoff Kuenning, Princeton University (WordNet), J Ross Beresford (UKACD) and others |

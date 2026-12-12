@@ -165,6 +165,7 @@ export function layout(items,opts={}){
       let num=String(++sceneNo);const m=t.match(/\s+#([^#\s]+)#\s*$/);
       if(m)num=m[1];
       const rs=put(wrapR(upR(m?cut(r,0,t.length-m[0].length):r),WID.action),0,true);
+      rs[0].src=i;                                  // remembered so scene lengths can be measured on the printed pages
       // Scene numbers hang in both margins: right-aligned to end 2 columns before the text, and starting 1 column after it
       if(opts.sceneNums)rs[0].segs.push({col:-(num.length+2),t:num},{col:COLS+1,t:num});
       speaker=null;                                 // a new scene resets (CONT'D)
@@ -281,6 +282,27 @@ export function renderPages(items,opts={}){
 
 // Where an instruction lands on the page, in points from the top-left (for the HTML preview).
 export const PAGE={W,H};
+
+// Where every scene falls on the printed pages, and how long the script runs: for the sidebar's scene lengths (in eighths of a
+// page, as shooting schedules count them) and running time (about a minute a page). Measured on the real pagination, with the
+// same options as the PDF, so what the sidebar says is what prints.
+// Returns {scenes:[{i: item index of the heading, at: printed line where it starts, eighths}], lines: printed lines in total,
+// pages: total length in pages (fractional)}. Positions count every page as LINES lines.
+export function sceneLengths(items,opts={}){
+  const pages=paginate(layout(items,opts),opts),scenes=[];let end=0;
+  pages.forEach((p,pi)=>p.forEach(({r,ln})=>{
+    if(r.src!==undefined)scenes.push({i:r.src,at:pi*LINES+ln});
+    end=Math.max(end,pi*LINES+ln+(r.h||1));
+  }));
+  const eighth=LINES/8;
+  scenes.forEach((s,k)=>{
+    const to=k+1<scenes.length?scenes[k+1].at:end;
+    s.eighths=Math.max(1,Math.round((to-s.at)/eighth));         // the smallest scene still counts as 1/8
+  });
+  return {scenes,lines:end,pages:end/LINES};
+}
+// 11 eighths -> "1 3/8", 8 -> "1", 3 -> "3/8"
+export function eighthsText(e){const p=Math.floor(e/8),r=e%8;return p&&r?p+' '+r+'/8':p?String(p):r+'/8'}
 
 // Width, height and colour components of a JPEG, read from its start-of-frame marker. Returns null when the bytes aren't a JPEG.
 export function jpegInfo(b){

@@ -8,6 +8,23 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.24.0] - 2026-12-12
+### Added
+- Scene lengths in eighths of a page in the Scenes tab ("2 3/8"), measured with the same page layout as the PDF, so they match
+  the exported script. A pacing strip above the list shows every scene as a bar as tall as the scene is long; hovering a bar
+  names the scene and its length, clicking it goes there.
+- Estimated running time (a page a minute) in the stats box, and per `#` section in the Scenes tab: sections now appear in the
+  list between their scenes, with roughly how long each one runs. A `##` part counts toward its act as well.
+- Find and replace: Ctrl/Cmd+F, or Find and replace… in the menu. Match case, regular expressions and whole words; Replace and
+  Replace all are one Undo step each.
+- Name and place suggestions: typing a character cue suggests the names already in the script, and a scene heading suggests its
+  locations, then the times of day after " - ". Tab or Enter takes a suggestion; Escape or just typing on ignores it.
+  Not in notes.
+- Reorder scenes by dragging them in the Scenes tab. Drop on the top half of a scene to place it before, the bottom half for
+  after. The scene moves with its synopses and notes; `#` sections stay where they are. One Undo puts it back.
+### Changed
+- The page count in the stats box is the exact PDF page count once the Scenes tab has measured the script.
+
 ## [0.23.3] - 2026-12-12
 ### Security
 - A font file name taken from a shared InText Pack could carry a path ("ttf/../../…") and be written outside the binder's fonts

@@ -8,6 +8,19 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.23.2] - 2026-12-12
+### Added
+- The window opens where it was last closed: same position on screen, same size, maximized or full screen (Tauri's
+  window-state plugin). The place is also saved just before an update.
+### Fixed
+- InText reopens after an update on every platform, straight into the binder or screenplay that was open, and says which version
+  it updated to. Windows now ships one installer (`-setup.exe`), which is also what updates use: the update installed the `.msi`
+  before, which could leave a second copy instead of replacing and reopening the app you had.
+### Changed
+- Dragging to the top level of a binder is easier: while dragging in This binder, a "Drop here to move to the top level" strip
+  appears under the list, and the empty space below the list counts as the top level too. Dropping on a script (in either view)
+  puts the dragged item in that script's folder, which is what lights up.
+
 ## [0.23.1] - 2026-12-12
 ### Fixed
 - Error messages and questions now always appear on top, including over the PDF dialog they come from (an Email PDF error

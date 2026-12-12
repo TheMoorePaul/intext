@@ -522,11 +522,21 @@ section('Dragging scripts and folders in the Binder tab');
   fs.writeFileSync(W(A,'.binder','styles','Drafts__One.fountain.json'),JSON.stringify({fonts:[{from:0,to:3,font:'Nope',text:'INT'}]}));
   await call('refreshScripts()');
   // simulated drag events (fake elements with the attributes the real rows carry)
-  const elOf=(ds,cls)=>({dataset:ds,classList:{contains:c=>cls.includes(c),add(){},remove(){}},closest(sel){return sel.split(',').some(q=>q==='.fr'?cls.includes('fr'):q==='.dir'?cls.includes('dir'):q==='.hint'?cls.includes('hint'):q==='[data-bh]'?'bh' in ds:q==='[data-ob]'?'ob' in ds:false)?this:null}});
+  const elOf=(ds,cls)=>({dataset:ds,classList:{contains:c=>cls.includes(c),add(){},remove(){}},closest(sel){return sel.split(',').some(q=>q[0]==='.'?cls.includes(q.slice(1)):q==='[data-bh]'?'bh' in ds:q==='[data-ob]'?'ob' in ds:false)?this:null}});
   const dt={setData(){},effectAllowed:'',dropEffect:''},drag=(from,to)=>{const L=el('list');L.fire('dragstart',{target:from,dataTransfer:dt});L.fire('dragover',{target:to,dataTransfer:dt,preventDefault(){}});L.fire('drop',{target:to,dataTransfer:dt,preventDefault(){}})};
   // 1. inside This binder: Drafts/Old onto the binder name (top level)
   drag(elOf({rel:'Drafts/Old',dir:'1'},['fr','dir']),elOf({rel:''},['hint']));await sleep(80);
   ok(has('Old/Two.fountain')&&!has('Drafts/Old'),'This binder: dragging a folder onto the binder name moves it to the top level');
+  // 1b. a script dropped on another script lands beside it, in that script's folder; the top-level strip and empty space mean the top level
+  fs.mkdirSync(W(A,'Side'));fs.writeFileSync(W(A,'Side','Neighbour.fountain'),'x\n');fs.writeFileSync(W(A,'Loose one.fountain'),'y\n');await call('refreshScripts()');
+  drag(elOf({rel:'Loose one.fountain'},['fr']),elOf({rel:'Side/Neighbour.fountain'},['fr']));await sleep(80);
+  ok(has('Side/Loose one.fountain'),'dropping on a script puts the dragged item in the same folder as that script');
+  drag(elOf({rel:'Side/Loose one.fountain'},['fr']),elOf({rel:''},['rootdrop']));await sleep(80);
+  ok(has('Loose one.fountain')&&!has('Side/Loose one.fountain'),'the "top level" strip moves it to the root of the binder');
+  drag(elOf({rel:'Side'},['fr','dir']),{dataset:{},classList:{contains:()=>false},closest:q=>q==='#list'?{}:null});await sleep(80);
+  ok(has('Side/Neighbour.fountain')&&!has('Old/Side'),'(a folder dropped where it already is stays put)');
+  drag(elOf({rel:'Side/Neighbour.fountain'},['fr']),{dataset:{},classList:{contains:()=>false},closest:q=>q==='#list'?{}:null});await sleep(80);
+  ok(has('Neighbour.fountain')&&!has('Side/Neighbour.fountain'),'dropping in the empty space under the list moves it to the root too');
   // 2. a folder into itself is refused
   let err='';try{await call('moveAcross(binder,"Drafts",true,binder,"Drafts/x")')}catch(e){err=e.message}
   ok(/into itself/.test(err),'a folder can’t be dropped into itself');

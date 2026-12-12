@@ -1,6 +1,6 @@
 [package]
 name = "intext"
-version = "0.23.1"
+version = "0.23.2"
 edition = "2021"
 license = "MIT"
 
@@ -28,6 +28,8 @@ tauri-plugin-persisted-scope = "2"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# remembers where the window was (position, size, maximized, full screen) and puts it back at the next launch
+tauri-plugin-window-state = "2"
 
 # macOS only: talking to AppKit to set the Dock icon (set_dock_icon in src/lib.rs)
 [target.'cfg(target_os = "macos")'.dependencies]

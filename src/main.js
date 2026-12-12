@@ -90,7 +90,9 @@ function renderDrawer(){
     }).join('')||'<div class="empty">No scenes yet. Start a line with INT. or EXT.</div>';
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
-    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>Loose screenplay</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Script</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No scripts yet.</div>'));
+    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>Loose screenplay</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Script</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No scripts yet.</div>')
+      // shown only while something is being dragged: a plain target for "move to the top level of the binder"
+      +'<div class="rootdrop" data-rel="">Drop here to move to the top level of '+esc(binder?baseName(binder):'the binder')+'</div>');
   }else{
     var a=analyze();
     if(!a.list.length)h='<div class="empty">No characters yet. A name in caps above a line of dialogue shows up here.</div>';
@@ -980,28 +982,44 @@ $('list').addEventListener('contextmenu',function(e){
 // including another binder's. What is dragged travels as {b: binder, rel, dir}.
 var dragging=null;
 function dropTarget(e){
-  var t=e.target.closest('.dir,.hint,[data-bh]');if(!t||!dragging)return null;
-  var b,dir;
-  if(t.dataset.bh!==undefined){b=t.dataset.bh;dir=''}                          // a binder's name in All binders: its top level
-  else if(t.dataset.ob!==undefined){b=t.dataset.ob;dir=t.dataset.orel}          // a folder in All binders
-  else{b=binder;dir=t.dataset.rel||''}                                          // This binder: a folder, or the binder's name
+  if(!dragging)return null;
+  var b,dir,el,cssq=function(v){return '"'+String(v).replace(/["\\]/g,'\\$&')+'"'};
+  var t=e.target.closest('.dir,.hint,[data-bh],.fr,.rootdrop');
+  if(!t){
+    // empty space in the list (below the last row): the top level of the open binder, in This binder view
+    if(treeView!=='this'||!e.target.closest('#list'))return null;
+    b=binder;dir='';el=$('list').querySelector('.rootdrop')||$('list').querySelector('.hint')||$('list');
+  }else if(t.classList.contains('rootdrop')){b=binder;dir='';el=t}                     // the "top level" strip
+  else if(t.dataset.bh!==undefined){b=t.dataset.bh;dir='';el=t}                       // a binder's name in All binders: its top level
+  else if(t.classList.contains('dir')){                                               // a folder
+    if(t.dataset.ob!==undefined){b=t.dataset.ob;dir=t.dataset.orel}else{b=binder;dir=t.dataset.rel||''}
+    el=t;
+  }else if(t.classList.contains('hint')){b=binder;dir='';el=t}                        // This binder: the binder's name
+  else{
+    // a script row: it lands beside that script, in the same folder (the folder row, or the top level, is what lights up)
+    if(t.dataset.ob!==undefined){b=t.dataset.ob;dir=dirOf(t.dataset.orel)}else{b=binder;dir=dirOf(t.dataset.rel||'')}
+    if(dir)el=$('list').querySelector(t.dataset.ob!==undefined?'.fr.dir[data-ob='+cssq(b)+'][data-orel='+cssq(dir)+']':'.fr.dir[data-rel='+cssq(dir)+']');
+    else el=t.dataset.ob!==undefined?$('list').querySelector('[data-bh='+cssq(b)+']'):($('list').querySelector('.rootdrop')||$('list').querySelector('.hint'));
+    el=el||t;
+  }
   if(dragging.dir&&b===dragging.b&&(dir===dragging.rel||dir.indexOf(dragging.rel+'/')===0))return null;   // not into itself
-  return {el:t,b:b,dir:dir};
+  return {el:el,b:b,dir:dir};
 }
 function clearDrop(){document.querySelectorAll('#list .drop-on').forEach(function(x){x.classList.remove('drop-on')})}
 $('list').addEventListener('dragstart',function(e){
   var r=e.target.closest('.fr');if(!r||(r.classList.contains('ro')&&r.dataset.orel===undefined))return;
   dragging=r.dataset.ob!==undefined?{b:r.dataset.ob,rel:r.dataset.orel,dir:!!r.dataset.dir}:{b:binder,rel:r.dataset.rel,dir:!!r.dataset.dir};
   e.dataTransfer.setData('text/plain',dragging.rel);e.dataTransfer.effectAllowed='move';
+  $('list').classList.add('dragging');                         // shows the "top level" strip
 });
 $('list').addEventListener('dragover',function(e){
   var t=dropTarget(e);clearDrop();
   if(t){e.preventDefault();e.dataTransfer.dropEffect='move';t.el.classList.add('drop-on')}
 });
 $('list').addEventListener('dragleave',function(e){if(!$('list').contains(e.relatedTarget))clearDrop()});
-$('list').addEventListener('dragend',function(){clearDrop();dragging=null});
+$('list').addEventListener('dragend',function(){clearDrop();dragging=null;$('list').classList.remove('dragging')});
 $('list').addEventListener('drop',function(e){
-  var t=dropTarget(e),d=dragging;clearDrop();dragging=null;
+  var t=dropTarget(e),d=dragging;clearDrop();dragging=null;$('list').classList.remove('dragging');
   if(!t||!d)return;
   e.preventDefault();
   if(d.b===t.b){moveAcross(d.b,d.rel,d.dir,t.b,t.dir).catch(failed);return}
@@ -1580,12 +1598,18 @@ async function checkForUpdate(manual){
     var go=await ask({title:'InText '+up.version+' is available',message:'You have '+up.currentVersion+'.'+(up.body?'\n\n'+notesText(up.body):''),ok:'Install and restart'});
     if(!go){updLater=true;return}
     await flush();                                           // nothing typed is lost to the restart
+    // Where the writer is, so the new version opens straight back into it (see "back from an update" at start-up)
+    store('fountain:resume',JSON.stringify({b:loose?null:binder,p:loose?filePath:null,v:up.version}));
+    // The window's place is normally saved when InText closes; an update ends the app abruptly on Windows, so save it now
+    try{var ws=await import('@tauri-apps/plugin-window-state');await ws.saveWindowState(ws.StateFlags.ALL)}catch(e){}
     var total=0,got=0;
     await up.downloadAndInstall(function(e){
       if(e.event==='Started'){total=e.data.contentLength||0;toast('Downloading update…',120000)}
       else if(e.event==='Progress'){got+=e.data.chunkLength||0;if(total)toast('Downloading update… '+Math.min(100,Math.round(got/total*100))+'%',120000)}
       else if(e.event==='Finished')toast('Installing update…',120000);
     });
+    // macOS and Linux: the new app is in place, so start it. (On Windows the installer has already closed InText by now, and
+    // reopens it itself when it finishes.)
     await (await import('@tauri-apps/plugin-process')).relaunch();
   }catch(e){
     // a quiet check stays quiet (offline, or a development build without the updater set up); a manual one says what happened
@@ -1663,6 +1687,14 @@ if(!native){loadDicts();warmSpell()}                                       // in
 if(native){
   $('tabF').hidden=false;$('mNb').hidden=false;$('mNote').hidden=false;$('mMove').hidden=false;$('mUpd').hidden=false;showSplash();
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
+  // Back from an update: reopen the binder (or loose screenplay) that was open, instead of stopping at the splash screen
+  var resume=null;try{resume=JSON.parse(store('fountain:resume')||'null')}catch(e){}
+  if(resume){
+    store('fountain:resume','');
+    (resume.b?openBinder(resume.b):resume.p?openPath(resume.p):Promise.resolve()).then(function(){
+      if(resume.v===__APP_VERSION__)toast('Updated to InText '+__APP_VERSION__);
+    }).catch(function(){});
+  }
   setInterval(function(){checkForUpdate(false)},6*60*60*1000);               // and every 6 hours for long sessions
   window.addEventListener('focus',function(){checkExternal().catch(function(){})});                  // changes made outside InText (sync, another editor)
   setInterval(function(){if(!document.hidden)checkExternal().catch(function(){})},15000);

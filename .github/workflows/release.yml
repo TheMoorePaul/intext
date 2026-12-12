@@ -48,7 +48,7 @@ jobs:
         include:
           - { platform: macos-latest, args: '--target aarch64-apple-darwin' }
           - { platform: macos-latest, args: '--target x86_64-apple-darwin' }
-          - { platform: windows-latest, args: '' }
+          - { platform: windows-latest, args: '--bundles nsis' }     # one Windows installer, the one the updater uses (see updaterJsonPreferNsis)
           - { platform: ubuntu-22.04, args: '--bundles appimage' }   # Linux ships as an AppImage (runs on most distributions)
     runs-on: ${{ matrix.platform }}
     env:
@@ -103,6 +103,9 @@ jobs:
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: ${{ env.SIGN_UPDATES == 'true' }}
+          # Windows updates use the same installer people download (the -setup.exe), so an update replaces the installed app
+          # instead of adding a second copy, and the installer reopens InText when it finishes
+          updaterJsonPreferNsis: true
           # tauri.updater.conf.json turns on the signed update bundles (only when the key is there, see SIGN_UPDATES), so
           # local `tauri build` and key-less runs work without the private key
           args: ${{ matrix.args }} ${{ env.SIGN_UPDATES == 'true' && '--config src-tauri/tauri.updater.conf.json' || '' }}

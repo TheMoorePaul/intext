@@ -261,6 +261,8 @@ pub fn run() {
             {
                 _app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
                 _app.handle().plugin(tauri_plugin_process::init())?;
+                // The window opens where it was last closed: same screen position, size, maximized or full screen
+                _app.handle().plugin(tauri_plugin_window_state::Builder::default().build())?;
             }
             Ok(())
         })

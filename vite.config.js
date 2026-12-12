@@ -15,7 +15,7 @@ export default {
   // Dependencies that are only imported on demand (the spelling engine, zip reading, Tauri's dialog and file plugins) are listed here.
   // Without this Vite finds them later, re-bundles, and reloads the whole page in the middle of start-up (a long splash screen).
   optimizeDeps: {
-    include: ['nspell', 'fflate', '@tauri-apps/plugin-dialog', '@tauri-apps/plugin-fs', '@tauri-apps/api/path', '@tauri-apps/api/window', '@tauri-apps/api/core', '@tauri-apps/plugin-updater', '@tauri-apps/plugin-process',
+    include: ['nspell', 'fflate', '@tauri-apps/plugin-dialog', '@tauri-apps/plugin-fs', '@tauri-apps/api/path', '@tauri-apps/api/window', '@tauri-apps/api/core', '@tauri-apps/plugin-updater', '@tauri-apps/plugin-process', '@tauri-apps/plugin-window-state',
               '@codemirror/state', '@codemirror/view', '@codemirror/commands']
   },
   build: {

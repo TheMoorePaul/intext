@@ -474,3 +474,9 @@ html:not(.native) .sp-upd{display:none}
 
 /* Splash: the version number, under the binder explanation, as quiet as text gets */
 .sp-ver{margin:6px 0 0;font-size:11px;color:var(--mute);opacity:.8;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Dragging in the Binder tab: a strip at the bottom of This binder for "top level", visible only during a drag. The whole empty
+   space under the list counts too, and dropping on a script puts the dragged item beside it. */
+#list .rootdrop{display:none;margin:8px 4px 4px;padding:14px 8px;border:1px dashed var(--line);border-radius:var(--r);text-align:center;font-size:12px;color:var(--mute)}
+#list.dragging .rootdrop{display:block}
+#list.dragging{min-height:100%}

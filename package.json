@@ -1,7 +1,7 @@
 {
   "name": "intext",
   "private": true,
-  "version": "0.23.1",
+  "version": "0.23.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -25,7 +25,8 @@
     "nspell": "^2.1.5",
     "dictionary-en": "^4.0.0",
     "@tauri-apps/plugin-updater": "^2.0.0",
-    "@tauri-apps/plugin-process": "^2.0.0"
+    "@tauri-apps/plugin-process": "^2.0.0",
+    "@tauri-apps/plugin-window-state": "^2.0.0"
   },
   "devDependencies": {
     "vite": "^6.0.0",

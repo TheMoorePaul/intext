@@ -42,6 +42,12 @@
         },
         {
           "path": "$DOCUMENT/InText/**"
+        },
+        {
+          "path": "$APPCACHE"
+        },
+        {
+          "path": "$APPCACHE/**"
         }
       ]
     },

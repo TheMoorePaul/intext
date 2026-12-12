@@ -4,7 +4,7 @@ import {pageCount} from './parser.js';
 import {flag} from './tools.js';
 import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages} from './editor.js';
 import {isNight,guessLocation} from './sun.js';
-import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
+import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml} from './shelf.js';
@@ -175,6 +175,7 @@ $('menu').addEventListener('click',function(e){
   else if(a==='binder')flush().then(showSplash).catch(failed);
   else if(a==='carbon')carbonCopy().catch(failed);
   else if(a==='pdf')openPdfDialog().catch(failed);
+  else if(a==='mailpdf')openPdfDialog('email').catch(failed);
   else if(a==='fonts')openFonts();
   else if(a==='pack')openPackDialog().catch(failed);
   else if(a==='copy')copyText();
@@ -1436,8 +1437,12 @@ function renderPrev(){
 }
 // The page options plus the picture data prepared for this export
 function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo})}
-async function openPdfDialog(){
+// mode: 'save' (Export to PDF) or 'email' (Email PDF: the same dialog and options, then a new email with the PDF attached)
+var pdfMode='save';
+async function openPdfDialog(mode){
   if(mdMode){toast('PDF export is for screenplays. Use Carbon Copy to save a note.',3500);return}
+  pdfMode=mode==='email'?'email':'save';
+  $('pdfH').textContent=pdfMode==='email'?'Email PDF':'Export to PDF';$('pdfGo').textContent=pdfMode==='email'?'Email…':'Export…';
   await loadPdf();pdfImgInfo=await pdfImages();
   $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
   $('pdfd').hidden=false;renderPrev();
@@ -1459,7 +1464,41 @@ async function exportPdf(){
   if(p)toast('Exported '+baseName(p));
   return !!p;
 }
-$('pdfGo').onclick=function(){exportPdf().then(function(ok){if(ok)closePdfDialog()}).catch(failed)};
+$('pdfGo').onclick=function(){(pdfMode==='email'?emailPdf():exportPdf()).then(function(ok){if(ok)closePdfDialog()}).catch(failed)};
+
+// Email PDF: build the PDF exactly as Export would, then open a new message in the default email app with it attached.
+// Email links (mailto:) can't carry attachments, so the desktop app asks the system to do it (email_file in src-tauri/src/lib.rs);
+// a browser uses the system share sheet where it can. If neither works, the PDF can be saved to attach by hand.
+function emailText(){
+  var t=oneLine(mget('Title'))||scriptBase(),by=[oneLine(mget('Credit')),oneLine(mget(tpKey('Author')))].filter(Boolean).join(' ');
+  return {subject:t,body:t+(by?', '+by.charAt(0).toLowerCase()+by.slice(1):'')+'. The screenplay is attached as a PDF.'};
+}
+async function emailPdf(){
+  pdfImgInfo=await pdfImages();
+  var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=(cleanName(scriptBase())||'Screenplay')+'.pdf',m=emailText();
+  if(!native){
+    var file=new File([bytes],name,{type:'application/pdf'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:m.subject,text:m.body});return true}catch(e){if(e&&e.name==='AbortError')return false}
+    }
+    // no share sheet: download the PDF and start the email; the writer attaches the download
+    save(name,bytes,'application/pdf');
+    location.href='mailto:?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.body+'\n\n(Attach '+name+', just downloaded.)');
+    toast('The PDF was downloaded. Attach it to the new email.',6000);return true;
+  }
+  var dir=join(await cachePath(),'email');await ensureDir(dir);
+  var p=join(dir,name);await writeBytes(p,bytes);
+  try{
+    await (await import('@tauri-apps/api/core')).invoke('email_file',{path:p,subject:m.subject,body:m.body});
+    toast('Opening a new email with '+name+' attached…');return true;
+  }catch(e){
+    var go=await ask({title:'Couldn’t start an email with the PDF',message:String((e&&e.message)||e)+'\n\nSave the PDF instead, so you can attach it yourself?',ok:'Save PDF…'});
+    if(!go)return false;
+    var sp=await saveAs({name:name,label:'PDF',ext:'pdf'},bytes);
+    if(sp)toast('Saved '+baseName(sp));
+    return !!sp;
+  }
+}
 
 /* --- themes --- */
 // System follows the OS and is the default. Light and Dark are fixed. Daylight is light until sunset and dark until sunrise, using the

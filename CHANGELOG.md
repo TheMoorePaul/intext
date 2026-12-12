@@ -8,6 +8,14 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.23.0] - 2026-12-12
+### Added
+- Export › Email PDF…: the Export to PDF dialog with the same options and preview, then a new message in the default email app
+  with the PDF attached, the title as the subject and a one-line note. macOS uses the system's compose-email service, Windows
+  Simple MAPI (Outlook, Thunderbird and other desktop mail apps), Linux `xdg-email`. If no email app can take the attachment, InText
+  offers to save the PDF instead. In a browser it uses the share sheet where available, otherwise downloads the PDF and opens an
+  email to attach it to.
+
 ## [0.22.0] - 2026-12-12
 ### Added
 - A small Check for Updates button on the splash screen, under the shelf.

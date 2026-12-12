@@ -43,6 +43,7 @@
   <div class="subm" id="sm-export" hidden><div class="si">
     <button data-m="carbon">Carbon Copy…</button>
     <button data-m="pdf">Export to PDF…</button>
+    <button data-m="mailpdf">Email PDF…</button>
     <button data-m="pack">Share as InText Pack…</button>
     <button data-m="copy">Copy Fountain text</button>
   </div></div>
@@ -116,7 +117,7 @@
 <!-- Export dialog: options on top, a live page preview below -->
 <div id="pdfd" class="modal" hidden>
   <div class="dlg" role="dialog" aria-label="Export to PDF">
-    <h2>Export to PDF</h2>
+    <h2 id="pdfH">Export to PDF</h2>
     <div class="opts">
       <label><input type="checkbox" id="oContd"><span>(CONT’D)<small>Marks a character who speaks again after action, and a speech that continues on the next page.</small></span></label>
       <label><input type="checkbox" id="oNums"><span>Include scene numbers<small>Printed in both margins. A number typed as #12A# at the end of a scene heading is used as written.</small></span></label>

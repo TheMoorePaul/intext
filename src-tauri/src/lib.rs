@@ -182,10 +182,16 @@ fn share_file(app: &tauri::AppHandle, parent: usize, path: &str, title: &str) ->
     if parent == 0 {
         return Err("no window".into());
     }
-    let item: IStorageItem = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))
-        .and_then(|op| op.get())
-        .and_then(|f| f.cast::<IStorageItem>())
-        .map_err(|e| e.to_string())?;
+    // A Windows file object can be used from any thread (StorageFile is "agile"), but the Rust bindings don't mark it as such, so
+    // it is carried to the window's thread and into the handler in this small wrapper.
+    struct Agile(IStorageItem);
+    unsafe impl Send for Agile {}
+    let item = Agile(
+        StorageFile::GetFileFromPathAsync(&HSTRING::from(path))
+            .and_then(|op| op.get())
+            .and_then(|f| f.cast::<IStorageItem>())
+            .map_err(|e| e.to_string())?,
+    );
     let (title, path) = (title.to_string(), path.to_string());
     let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
     app.run_on_main_thread(move || {
@@ -206,7 +212,7 @@ fn share_file(app: &tauri::AppHandle, parent: usize, path: &str, title: &str) ->
                         let data = args.Request()?.Data()?;
                         data.Properties()?.SetTitle(&HSTRING::from(title.as_str()))?;
                         data.Properties()?.SetDescription(&HSTRING::from(name.as_str()))?;
-                        let items = IIterable::<IStorageItem>::try_from(vec![Some(item.clone())])?;
+                        let items = IIterable::<IStorageItem>::try_from(vec![Some(item.0.clone())])?;
                         data.SetStorageItemsReadOnly(&items)?;
                     }
                     Ok(())

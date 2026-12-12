@@ -10,10 +10,11 @@ export const baseName=p=>String(p).split(/[\\/]/).pop();
 
 // Ask for a file and return {file, path}. Wrapping the bytes in a File lets the existing importer (which expects a
 // browser File) handle native and browser files through the same code. No type filter: any file stays selectable.
-export async function pickFile(){
+// filters (optional): [{name,extensions}] so the dialog shows only those kinds of file, e.g. fonts.
+export async function pickFile(filters){
   const {open}=await import('@tauri-apps/plugin-dialog');
   const {readFile}=await import('@tauri-apps/plugin-fs');
-  const path=await open({multiple:false,directory:false});
+  const path=await open(Object.assign({multiple:false,directory:false},filters?{filters}:{}));
   if(!path)return null;                              // dialog cancelled
   return {file:new File([await readFile(path)],baseName(path)),path};
 }

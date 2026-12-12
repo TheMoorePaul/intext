@@ -8,6 +8,21 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.25.0] - 2026-12-12
+### Added
+- Keyboard shortcuts… in the menu: every shortcut in one list (save, open, undo, redo, find, find next/previous, full screen,
+  Focus mode, next/previous element, Enter and Shift+Enter), each one changeable. Click a shortcut and press the new keys;
+  Backspace leaves it without one; a key already in use moves to the new action and the old one shows "None". Per-shortcut and
+  Reset all buttons bring the defaults back. Focus mode has no shortcut by default but can be given one. Shortcuts are saved on
+  this device.
+- Change font… in the right-click menu ends with Fonts…, which opens the Fonts dialog.
+### Changed
+- Redo is Ctrl+Shift+Z (⇧⌘Z on a Mac) everywhere; Ctrl+Y no longer redoes. The right-click menu shows the current shortcuts.
+### Fixed
+- Updated apps show the new icon right away: the Windows installer tells Explorer that icons changed (Start menu, desktop and
+  taskbar shortcuts), and on macOS the first launch of a new version refreshes Finder's and the Dock's cached icon.
+- Fonts > Install from file… opens a file browser that shows only font files (TTF, OTF, WOFF, WOFF2).
+
 ## [0.24.3] - 2026-12-12
 ### Changed
 - A comment on a line of its own no longer leaves an empty line behind when it's hidden: the line folds away with one of the

@@ -355,6 +355,37 @@ async fn find_binders(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     })
 }
 
+// After an update on macOS, make Finder and the Dock show the new icon. The updater swaps the whole InText.app, icon included,
+// but macOS caches app icons: touching the bundle tells Finder it changed, and re-registering it with Launch Services refreshes
+// the cached icon (Dock, Launchpad, Spotlight). Runs once per new version, in the background, and any failure is harmless:
+// the worst case is the old icon until macOS refreshes it on its own.
+#[cfg(target_os = "macos")]
+fn refresh_icon_after_update(app: &tauri::App) {
+    use tauri::Manager;
+    let version = app.package_info().version.to_string();
+    let Ok(dir) = app.path().app_config_dir() else { return };
+    let mark = dir.join(".icon-version");
+    if std::fs::read_to_string(&mark).map(|v| v.trim() == version).unwrap_or(false) {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(&mark, &version);
+    // .../InText.app/Contents/MacOS/InText -> .../InText.app
+    let Some(bundle) = std::env::current_exe().ok().and_then(|e| e.ancestors().nth(3).map(|p| p.to_path_buf())) else { return };
+    if bundle.extension().map(|x| x != "app").unwrap_or(true) {
+        return; // not running from an app bundle (a development build)
+    }
+    std::thread::spawn(move || {
+        let _ = std::process::Command::new("/usr/bin/touch").arg(&bundle).status();
+        let _ = std::process::Command::new(
+            "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
+        )
+        .arg("-f")
+        .arg(&bundle)
+        .status();
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -371,6 +402,8 @@ pub fn run() {
                 // The window opens where it was last closed: same screen position, size, maximized or full screen
                 _app.handle().plugin(tauri_plugin_window_state::Builder::default().build())?;
             }
+            #[cfg(target_os = "macos")]
+            refresh_icon_after_update(_app);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash])

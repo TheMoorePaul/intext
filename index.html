@@ -39,6 +39,7 @@
   <button data-m="find">Find and replace…</button>
   <button data-m="binder" id="mNb" hidden>Change Binder…</button>
   <button data-m="tobinder" id="mMove" hidden>Move to Binder…</button>
+  <button data-m="keys">Keyboard shortcuts…</button>
   <button data-m="update" id="mUpd" hidden>Check for updates…</button>
   <button data-m="sub" data-s="export" class="sub">Export <em>›</em></button>
   <div class="subm" id="sm-export" hidden><div class="si">
@@ -89,6 +90,14 @@
   <p id="packInfo" class="askm"></p>
   <div class="opts"><label id="packFilesRow"><input type="checkbox" id="pFiles"><span>Include font files installed from files<small>Only tick this if the fonts' licences allow sharing. Fonts from Fontsource and Google Fonts are never copied: the other person's InText downloads them.</small></span></label></div>
   <div class="dbtns"><button id="packX">Cancel</button><button id="packGo" class="pri">Save…</button></div>
+</div></div>
+<!-- Keyboard shortcuts: every shortcut, each one changeable (keys.js) -->
+<div id="keysd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Keyboard shortcuts">
+  <h2>Keyboard shortcuts</h2>
+  <p class="askm">Click a shortcut and press the keys you want. Shortcuts are saved on this device.</p>
+  <div id="klist" class="klist"></div>
+  <p id="knote" class="askm knote" aria-live="polite"></p>
+  <div class="dbtns"><button id="kreset">Reset all</button><button id="kclose" class="pri">Done</button></div>
 </div></div>
 <!-- Fonts: install from free open sources or from a file; installed fonts are stored in the Binder's .binder folder -->
 <div id="fontd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Fonts">

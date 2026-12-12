@@ -1,7 +1,8 @@
-import {EditorState,RangeSetBuilder,StateField,StateEffect,Prec} from '@codemirror/state';
+import {EditorState,RangeSetBuilder,StateField,StateEffect,Prec,Compartment} from '@codemirror/state';
 import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder} from '@codemirror/view';
-import {history,historyKeymap,defaultKeymap,indentWithTab} from '@codemirror/commands';
-import {search,searchKeymap,openSearchPanel} from '@codemirror/search';
+import {history,undo,redo,defaultKeymap,indentWithTab} from '@codemirror/commands';
+import {search,searchKeymap,openSearchPanel,findNext,findPrevious} from '@codemirror/search';
+import {getKey} from './keys.js';
 import {autocompletion,completionKeymap,acceptCompletion,completionStatus} from '@codemirror/autocomplete';
 import {parse,marks} from './parser.js';
 import {cycleElement} from './tools.js';
@@ -320,7 +321,23 @@ const completion=[
 // until a mobile-friendly version exists.
 const fine=()=>typeof matchMedia!=='function'||matchMedia('(pointer: fine)').matches;
 const newlines=n=>v=>{v.dispatch(v.state.replaceSelection('\n'.repeat(n)),{scrollIntoView:true,userEvent:'input'});return true};
-const enterKeys=[{key:'Enter',run:v=>fine()?newlines(2)(v):false},{key:'Shift-Enter',run:v=>fine()?newlines(1)(v):false}];
+
+// The writer's shortcuts (keys.js, changed in Menu > Keyboard shortcuts…). In a compartment so a change applies at once.
+// Undo/redo replace CodeMirror's history keys (which also put Redo on Ctrl+Y), and find/next/previous replace those in its search
+// keys; the rest of the search keys (Escape closes the panel, Mod-d selects the next match ...) stay as they are.
+const keysComp=new Compartment();
+const cycle=dir=>v=>{cycleElement(v,getItems(v.state),dir);return true};
+function writerKeys(md){
+  const bind=(id,run,extra)=>getKey(id)?[Object.assign({key:getKey(id),run,preventDefault:true},extra)]:[];
+  const inPanel={scope:'editor search-panel'};
+  const fountain=md?[]:[...bind('para',v=>fine()?newlines(2)(v):false),...bind('lineBreak',v=>fine()?newlines(1)(v):false),
+    ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1))];
+  const rest=searchKeymap.filter(b=>b.run!==openSearchPanel&&b.run!==findNext);
+  return keymap.of([...fountain,...bind('undo',undo),...bind('redo',redo),...bind('find',openSearchPanel,inPanel),
+    ...bind('findNext',findNext,inPanel),...bind('findPrev',findPrevious,inPanel),...rest,...(md?[indentWithTab]:[]),...defaultKeymap]);
+}
+// After the shortcuts change: rebuild the editor's keymap in place
+export function reloadKeys(v){v.dispatch({effects:keysComp.reconfigure(writerKeys(v.md))})}
 
 // Everything that makes up an editor state. A fresh state per script means opening another script starts with a clean
 // undo history, so Undo can never reach back into a different script. mode: 'fountain' (screenplays) or 'md' (Markdown notes).
@@ -328,12 +345,11 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret},mode='fountain'){
   const md=mode==='md';
   return EditorState.create({doc,extensions:[
     md?mdModel:model,history(),
-    // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element. Listed before the default keymap so they win.
-    // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     search({top:true}),
     ...(md?[]:completion),
-    keymap.of(md?[indentWithTab,...searchKeymap,...defaultKeymap,...historyKeymap]
-      :[...enterKeys,...searchKeymap,{key:'Tab',run:v=>{cycleElement(v,getItems(v.state),1);return true},shift:v=>{cycleElement(v,getItems(v.state),-1);return true}},...defaultKeymap,...historyKeymap]),
+    // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
+    // Markdown: ordinary Enter, and Tab indents (indentWithTab).
+    keysComp.of(writerKeys(md)),
     EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,spellPlugin]),
     marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
@@ -350,9 +366,10 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret},mode='fountain'){
 // redo, IME composition and mobile selection work without custom code.
 export function createEditor(parent,o){
   const v=new EditorView({parent,state:buildState(o.doc,o,o.mode)});
+  v.md=o.mode==='md';
   v.opts=o;                          // kept so resetDoc can rebuild the state with the same callbacks
   return v;
 }
 
 // Swap in another script or note (and the editor variant it needs). setState doesn't fire the update listener, so callers refresh anything derived from the text.
-export function resetDoc(v,doc,mode='fountain'){v.setState(buildState(doc,v.opts,mode))}
+export function resetDoc(v,doc,mode='fountain'){v.md=mode==='md';v.setState(buildState(doc,v.opts,mode))}

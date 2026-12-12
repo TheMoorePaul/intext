@@ -73,6 +73,10 @@ which is the entire point of Fountain. But I know a lot of you grew up on Final 
 am I to fight muscle memory at 11pm. So it's in there: **Tab / Shift+Tab** cycles a line between Scene Heading, Action, Character,
 Parenthetical and Dialogue. Use it, ignore it, it won't judge you either way.
 
+And if Tab, or any other shortcut, isn't where your fingers want it: **Menu > Keyboard shortcuts…** lists every one of them (save,
+open, undo, redo, find, full screen, Focus mode, element cycling, Enter and Shift+Enter) and lets you change or clear any of them.
+Click one, press the keys, done. Redo is Ctrl+Shift+Z (⇧⌘Z on a Mac), not Ctrl+Y.
+
 ## Saving
 
 Save (Ctrl/Cmd+S) writes back to the Fountain file you opened or saved last. Other formats (FDX etc.) always ask for a new file, so

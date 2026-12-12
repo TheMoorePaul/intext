@@ -2,7 +2,8 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment} from './editor.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys} from './editor.js';
+import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {isNight,guessLocation} from './sun.js';
 import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
@@ -187,7 +188,8 @@ $('menu').addEventListener('click',function(e){
     return;
   }
   closeMenu();
-  if(a==='focus'){var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';if(on)centerCaret(true)}
+  if(a==='focus')toggleFocus();
+  else if(a==='keys')openKeys();
   else if(a==='full')toggleFull().catch(failed);
   else if(a==='open')openDoc().catch(failed);
   else if(a==='find')openFind(view);                       // also Ctrl/Cmd+F, from the editor's own keymap
@@ -1241,8 +1243,10 @@ function dropFromDict(which,w){dictGone[which].add(w.toLowerCase());removeWord(w
 function applyFontTo(from,to,font){applyFont(view,from,to,font);queueSave()}   // queueSave: the font marks are saved with the script
 function fontItems(r){
   var out=[{label:'Default font',run:function(){applyFontTo(r.from,r.to,null)}}];
-  if(!fonts.length)out.push({label:'No fonts installed yet (Appearance > Fonts…)',disabled:true});
+  if(!fonts.length)out.push({label:'No fonts installed yet',disabled:true});
   fonts.forEach(function(f){out.push({label:f.family,style:"font-family:'"+f.family+"'",run:function(){applyFontTo(r.from,r.to,f.family)}})});
+  // the Fonts dialog, to install or remove fonts without going through Appearance
+  out.push({sep:1},{label:'Fonts…',run:openFonts});
   return out;
 }
 // Fountain's force flags, for the line that was right-clicked. Each one is a toggle: a ✓ marks the flags the line already has, and
@@ -1261,7 +1265,7 @@ function forceItems(line){
     view.dispatch({changes:{from:l.from,to:l.to,insert:r.t},selection:{anchor:l.from+r.col},scrollIntoView:true,userEvent:'input'});view.focus();
   }}});
 }
-var isMac=/Mac/.test(navigator.platform||navigator.userAgent),mod=isMac?'⌘':'Ctrl+';
+var isMac=/Mac/.test(navigator.platform||navigator.userAgent);
 function editorMenu(pos){
   var st=view.state,sel=st.selection.main,line=st.doc.lineAt(pos),off=pos-line.from,items=[];
   var tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
@@ -1291,7 +1295,7 @@ function editorMenu(pos){
   }
   if(!mdMode)items.push({label:'Force element',sub:forceItems(line)});
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
-  items.push({sep:1},{label:'Undo',hint:mod+'Z',run:function(){undo(view);view.focus()}},{label:'Redo',hint:mod+(isMac?'⇧Z':'Y'),run:function(){redo(view);view.focus()}},{sep:1});
+  items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}},{sep:1});
   items.push({label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
     {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
   return items;
@@ -1349,7 +1353,9 @@ $('finst').addEventListener('click',function(e){
 // Manual install: any .ttf / .otf / .woff / .woff2 file
 $('ffile').onclick=async function(){
   try{
-    var r=await pickFile();if(!r)return;
+    // Only font files are offered. Upper-case extensions are listed too: on Linux the file dialog's filter is case-sensitive.
+    var FONT_EXT=['ttf','otf','woff','woff2'];
+    var r=await pickFile([{name:'Fonts (TTF, OTF, WOFF, WOFF2)',extensions:FONT_EXT.concat(FONT_EXT.map(function(x){return x.toUpperCase()}))}]);if(!r)return;
     var base=r.file.name.replace(/\.[^.]+$/,''),ext=(r.file.name.match(/\.([^.]+)$/)||[])[1]||'ttf';
     var fam=cleanName(await ask({title:'Name this font',message:'This is the name shown in the font list.',input:true,value:base,ok:'Install'})||'');
     if(!fam)return;
@@ -1762,22 +1768,63 @@ $('list').addEventListener('drop',function(e){
   toast('Scene moved. Undo puts it back.');
 });
 
+function toggleFocus(){var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';if(on)centerCaret(true)}
+
+/* --- Keyboard shortcuts dialog --- */
+// Every shortcut in one list (keys.js). Click one, press the new keys; Backspace or Delete leaves it without a shortcut, Escape
+// cancels. Keys already used by another action move to the new one, and that action shows "None" so nothing is silently doubled.
+var recording=null;
+function renderKeys(note){
+  $('klist').innerHTML=ACTIONS.map(function(a){
+    var k=getKey(a.id),rec=recording===a.id;
+    return '<div class="krow"><span>'+esc(a.label)+(a.where?'<small>'+esc(a.where==='screenplays'?'Screenplays only':a.where)+'</small>':'')+'</span>'
+      +'<button class="kkey'+(rec?' rec':'')+'" data-k="'+a.id+'">'+(rec?'Press keys…':k?esc(keyText(k)):'<em>None</em>')+'</button>'
+      +'<button class="kreset" data-r="'+a.id+'" title="Back to the default ('+esc(keyText(a.def)||'none')+')"'+(isCustom(a.id)?'':' hidden')+'>↺</button></div>';
+  }).join('');
+  $('knote').textContent=note||'';
+}
+function openKeys(){recording=null;renderKeys();$('keysd').hidden=false}
+function closeKeys(){recording=null;$('keysd').hidden=true;view.focus()}
+$('klist').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.r){resetKey(b.dataset.r);renderKeys();return}
+  recording=recording===b.dataset.k?null:b.dataset.k;renderKeys(recording?'Press the new shortcut. Backspace removes it, Escape cancels.':'');
+});
+// capture phase, so the editor and the app's own shortcuts never see the keys being recorded
+document.addEventListener('keydown',function(e){
+  if(!recording)return;
+  e.preventDefault();e.stopPropagation();
+  var id=recording;
+  if(e.key==='Escape'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){recording=null;renderKeys();return}
+  if((e.key==='Backspace'||e.key==='Delete')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){recording=null;setKey(id,'');renderKeys();return}
+  var k=fromEvent(e);if(!k)return;                          // a modifier on its own: keep listening
+  recording=null;var taken=setKey(id,k);
+  renderKeys(taken?keyText(k)+' was '+ACTIONS.find(function(a){return a.id===taken}).label+'; that now has no shortcut.':'');
+},true);
+$('kreset').onclick=function(){resetAll();recording=null;renderKeys('All shortcuts are back to their defaults.')};
+$('kclose').onclick=closeKeys;
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&&!$('keysd').hidden)closeKeys()});
+onKeysChange(function(){reloadKeys(view)});
+
 // Start-up order matters: theme first, then the editor, then reveal the page once the font is ready.
 /* Boot */
 applyTheme();
 $('hex').value=tint;applyTint();
 // Keep the writing-time box live while the drawer is open (no work when it's closed)
 setInterval(function(){if(body.classList.contains('open')&&tab==='s')$('stTime').textContent=fmtTime(Date.now()-t0)},1000);
-// Ctrl/Cmd+S saves and Ctrl/Cmd+O opens. preventDefault stops the browser's own "save page" / "open file" dialogs.
+// The app's own shortcuts (the editor's are in editor.js), all changeable in Menu > Keyboard shortcuts…
+// preventDefault stops the browser's own "save page" / "open file" dialogs.
 document.addEventListener('keydown',function(e){
-  // Full screen: F11 (Windows, Linux, browsers) or Ctrl+Cmd+F (macOS). Escape leaves it when nothing else is open to close.
-  if(e.key==='F11'||(e.metaKey&&e.ctrlKey&&e.key.toLowerCase()==='f')){e.preventDefault();toggleFull().catch(failed);return}
+  if(recording)return;                                      // the Keyboard shortcuts dialog is listening for new keys
+  // Full screen: F11 (Windows, Linux) or Ctrl+Cmd+F (macOS) by default. Escape leaves it when nothing else is open to close.
+  if(matches(e,'fullscreen')){e.preventDefault();toggleFull().catch(failed);return}
   if(e.key==='Escape'&&native&&root.classList.contains('full')&&$('menu').hidden&&$('tp').hidden&&$('ctx').hidden&&!document.querySelector('.modal:not([hidden])')){toggleFull(false).catch(failed);return}
-  if(!(e.metaKey||e.ctrlKey)||e.altKey)return;
-  var k=e.key.toLowerCase();
-  // Autosave makes a Save command unnecessary, so Ctrl/Cmd+S just writes right now (native) or downloads a copy (browser)
-  if(k==='s'){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
-  else if(k==='o'){e.preventDefault();openDoc()}
+  // Autosave makes a Save command unnecessary, so Save just writes right now (native) or downloads a copy (browser)
+  if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
+  else if(matches(e,'open')){e.preventDefault();openDoc()}
+  else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
+  // outside the editor (a card, the title page ...) find still opens the search panel
+  else if(matches(e,'find')&&!view.hasFocus&&!(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))){e.preventDefault();openFind(view)}
 });
 // The Force menu is part of the always-visible toolbar now, so close it when you click anywhere else
 // Native: start empty behind the splash screen and let the binder decide what opens. Browser: the script lives in localStorage.

@@ -554,3 +554,16 @@ html:not(.native) .sp-upd{display:none}
 /* With comments in the script, the page leaves about 150px free on each side for their cards: the text gets a little smaller on
    windows too narrow for both (never under the 14px floor; below that there is no room, and the cards stay hidden). */
 body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((100vw - 340px)/51)))}
+
+/* --- Keyboard shortcuts dialog --- */
+.klist{max-height:min(60vh,520px);overflow-y:auto;margin:4px 18px}
+.krow{display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid var(--line)}
+.krow>span{flex:1;min-width:0;font-size:14px}
+.krow small{display:block;font-size:11px;color:var(--mute)}
+.kkey{min-width:110px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r);font:13px var(--mono);text-align:center;color:var(--fg)}
+.kkey em{font:12px system-ui,sans-serif;color:var(--mute);font-style:normal}
+.kkey:hover{border-color:var(--mute)}
+.kkey.rec{border-color:var(--accent);color:var(--accent)}
+.kreset{width:24px;color:var(--mute)}
+.kreset[hidden]{visibility:hidden;display:inline-block}
+.knote{min-height:1.4em;margin:4px 0 0}

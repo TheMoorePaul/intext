@@ -40,7 +40,7 @@ export function unzipSync(b){const buf=Buffer.from(b),out={};let p=buf.length-22
     const lnl=buf.readUInt16LE(lo+26),lel=buf.readUInt16LE(lo+28);out[name]=new Uint8Array(buf.subarray(lo+30+lnl+lel,lo+30+lnl+lel+sz));q+=46+nl+el+cl}return out}
 `);
 const M=n=>import(pathToFileURL(path.join(work,'src',n+'.js')).href);
-const [meta,parser,pdf,pack,tools,spell,sun,imp,mdm,em,shelfM]=await Promise.all(['meta','parser','pdf','pack','tools','spell','sun','import','markdown','emphasis','shelf'].map(M));
+const [meta,parser,pdf,pack,tools,spell,sun,imp,mdm,em,shelfM,keysM]=await Promise.all(['meta','parser','pdf','pack','tools','spell','sun','import','markdown','emphasis','shelf','keys'].map(M));
 
 // ---- tiny test runner ----
 let fails=0,passes=0;
@@ -176,6 +176,7 @@ const ctx=vm.createContext(Object.assign({
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
   isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
+  getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
   Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
@@ -644,6 +645,18 @@ section('Add comment in the editor menu');
 {
   let labels=null;try{labels=await call('editorMenu(0).map(function(i){return i.label||""})')}catch(e){labels=String(e)}
   ok(Array.isArray(labels)&&labels.includes('Add comment')&&labels.indexOf('Add comment')<labels.indexOf('Undo'),'the editor’s right-click menu offers Add comment, ahead of Undo ('+(Array.isArray(labels)?labels.filter(Boolean).slice(0,6).join(', '):labels)+')');
+}
+
+section('Keyboard shortcuts');
+{
+  const k=keysM,ev=(key,o={})=>Object.assign({key,code:/^[a-z]$/i.test(key)?'Key'+key.toUpperCase():'',ctrlKey:false,metaKey:false,altKey:false,shiftKey:false},o);
+  const mod=k.isMac?{metaKey:true}:{ctrlKey:true};
+  ok(k.getKey('redo')==='Mod-Shift-z'&&k.matches(ev('Z',{...mod,shiftKey:true}),'redo')&&!k.matches(ev('y',mod),'redo'),'Redo is Ctrl/Cmd+Shift+Z, and Ctrl+Y no longer redoes');
+  ok(k.display('Mod-Shift-z')===(k.isMac?'⇧⌘Z':'Ctrl+Shift+Z'),'shortcuts read the usual way for the system ('+k.display('Mod-Shift-z')+')');
+  const taken=k.setKey('focus','Mod-s');
+  ok(taken==='save'&&k.getKey('save')===''&&k.matches(ev('s',mod),'focus'),'giving a shortcut to another action takes it away from the first, so nothing is doubled');
+  k.resetAll();ok(k.getKey('save')==='Mod-s'&&k.getKey('focus')==='','Reset all brings every default back');
+  ok(k.fromEvent(ev('Shift'))===null&&k.fromEvent(ev('K',{...mod,shiftKey:true}))==='Mod-Shift-k','a modifier on its own records nothing; Shift+a letter records as Shift-k');
 }
 
 section('Characters tab logic on the real script');

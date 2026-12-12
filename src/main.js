@@ -6,7 +6,7 @@ import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refre
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {isNight,guessLocation} from './sun.js';
 import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
-import {splitMeta,joinMeta,draftDate,draftDateLike,plain} from './meta.js';
+import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml} from './shelf.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
@@ -316,14 +316,15 @@ function oneLine(v){return String(v||'').split('\n').map(function(l){return plai
 
 /* --- the title page panel --- */
 // The header shows the title (and credit + author) as a box; clicking it opens this panel with every title page field.
-// [field, textarea (several lines allowed) or not, placeholder]. Subtitle sits right under Title.
-var TPF=[['Title',true,'Untitled'],['Subtitle',false,''],['Credit',false,'Written by'],['Author',false,'Your name'],['Source',false,'Based on the novel by …'],
+// [field, textarea (several lines allowed) or not, placeholder]. Subtitle sits right under Title. The title is one line;
+// anything more goes in the subtitle (see liftSubtitle), which may run to several lines.
+var TPF=[['Title',false,'Untitled'],['Subtitle',true,''],['Credit',false,'Written by'],['Author',false,'Your name'],['Source',false,'Based on the novel by …'],
   ['Contact',true,'Email, phone, agent'],['Copyright',false,'© '+new Date().getFullYear()+' …'],['Notes',true,'']];
 function setMetaInputs(){
   var t=oneLine(mget('Title')),sub=oneLine(mget('Subtitle')),by=[oneLine(mget('Credit')),oneLine(mget(tpKey('Author')))].filter(Boolean).join(' ');
-  $('tTitle').textContent=t||'Untitled';$('tTitle').classList.toggle('ph',!t);
+  $('tTitle').textContent=(t||'Untitled')+(sub?' - '+sub:'');$('tTitle').classList.toggle('ph',!t);   // "Title - Subtitle"
   $('tBy').textContent=by||'Add title page…';
-  $('ttlBox').title=(t||'Untitled')+(sub?': '+sub:'')+'\nClick to edit the title page';
+  $('ttlBox').title=(t||'Untitled')+(sub?' - '+sub:'')+'\nClick to edit the title page';
 }
 function fillTitlePanel(){
   wraps={};
@@ -604,7 +605,7 @@ function setScript(rel,text,auto){
   fileRel=rel;filePath=absPath(rel);autoNamed=auto;dirty=false;lastBackup=null;diskText=text;fileEol=/\r\n/.test(text)?'\r\n':'\n';
   var note=isNoteName(rel);closeTitlePanel();
   // A note is just text: no title page to split off and nothing hidden from the editor.
-  var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);meta=s.meta;metaBlocks=s.blocks;
+  var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;
   resetDoc(view,s.body,note?'md':'fountain');applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
   loadImages().then(refreshImagesUi).catch(function(){});
   loadStyles().catch(function(){});backup().catch(function(){});
@@ -1080,7 +1081,7 @@ async function loadFile(f){
       tree=await scanTree();setScript(rel,r.text,false);store(LAST+binder,rel);renderDrawer();
       toast('Imported '+f.name+(asNote?' as a new note':' as a new script')+(rpt&&rpt.missing.length?'. Not available, shown in the default font: '+rpt.missing.join(', '):''),rpt&&rpt.missing.length?7000:3500);
     }else{
-      var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=s.meta;metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
+      var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
       if(asNote!==mdMode){                                           // the other editor variant: a fresh state (no Undo across the switch)
         resetDoc(view,s.body,asNote?'md':'fountain');applyMode(asNote);sync(view.state);queueSave();
         toast('Opened '+f.name+(r.pack?'. (Fonts and styling from the pack need the desktop app.)':''),3500);
@@ -1773,7 +1774,7 @@ document.addEventListener('keydown',function(e){
 // In a browser the last document is remembered along with which editor variant it needs.
 var bootMode=!native&&store(KEY+':mode')==='md';
 var first=bootMode?{meta:{},blocks:[],body:store(KEY)||''}:splitMeta(native?'':(store(KEY)!==null?store(KEY):SAMPLE));
-meta=first.meta;metaBlocks=first.blocks;
+meta=liftSubtitle(first.meta);metaBlocks=first.blocks;
 setImageHost({url:imageUrl,width:imageWidth});
 view=createEditor(ed,{
   mode:bootMode?'md':'fountain',

@@ -21,6 +21,24 @@ export function splitMeta(text){
   return {meta,blocks,body:lines.slice(i).join('\n')};
 }
 
+// A title written over several lines (more lines under "Title:" before "Credit:") keeps only its first line as the title; the
+// rest becomes the subtitle, ahead of any Subtitle the file already has. The header and the title page panel then show them
+// apart, and the next save writes them as "Title:" and "Subtitle:". Returns a new object with the keys in the same order.
+export function liftSubtitle(meta){
+  const tk=Object.keys(meta).find(k=>k.toLowerCase()==='title');
+  if(!tk)return meta;
+  const lines=String(meta[tk]||'').split('\n').map(l=>l.trim()).filter(Boolean);
+  if(lines.length<2)return meta;
+  const sk=Object.keys(meta).find(k=>k.toLowerCase()==='subtitle')||'Subtitle';
+  const sub=lines.slice(1).concat(meta[sk]?String(meta[sk]).split('\n'):[]).join('\n'),out={};
+  for(const k of Object.keys(meta)){
+    if(k===sk)continue;                                  // re-placed right after the title
+    out[k]=k===tk?lines[0]:meta[k];
+    if(k===tk)out[sk]=sub;
+  }
+  return out;
+}
+
 // {meta, body} -> text. Empty fields are left out; multi-line values use Fountain's indented form.
 export function joinMeta(meta,body,blocks=[]){
   const out=[];

@@ -176,7 +176,7 @@ const ctx=vm.createContext(Object.assign({
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
   isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
-  importFile:imp.importFile,splitMeta:meta.splitMeta,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
+  importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
   Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
   tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
@@ -457,9 +457,9 @@ section('Multi-line title in a real file');
 {
   fs.writeFileSync(path.join(tmp,'Multi.fountain'),'Title:\n    **FIRST LINE**\n    **SECOND LINE**\nAuthor: Me\n\nINT. ROOM - DAY\n\nHi.\n');
   await call("openScript('Multi.fountain')");await sleep(20);
-  ok(el('tTitle').textContent==='FIRST LINE SECOND LINE'&&docText==='INT. ROOM - DAY\n\nHi.\n','the header box shows both title lines; the editor shows only the script');
+  ok(el('tTitle').textContent==='FIRST LINE - SECOND LINE'&&docText==='INT. ROOM - DAY\n\nHi.\n','the header box shows "title - subtitle"; the editor shows only the script');
   docText+='More.\n';await call('sync();queueSave()');await call('flush()');
-  ok(readB('Multi.fountain').startsWith('Title:\n    **FIRST LINE**\n    **SECOND LINE**\nAuthor: Me\n'),'saving keeps the two-line title as written');
+  ok(readB('Multi.fountain').startsWith('Title:\n    **FIRST LINE**\nSubtitle: **SECOND LINE**\nAuthor: Me\n'),'saving writes the second title line as the Subtitle, right under the Title');
   const pg=pdf.renderPages(Object.assign([],{meta:{title:'**FIRST LINE**\n**SECOND LINE**',subtitle:'The sub',copyright:'© 2026',notes:'Draft notes','draft date':'1/1/2026'}}),{})[0];
   const L=t=>pg.find(o=>o.t===t);
   ok(L('FIRST LINE')&&L('SECOND LINE')&&L('SECOND LINE').ln===L('FIRST LINE').ln+1&&L('The sub').ln===L('SECOND LINE').ln+2&&L('FIRST LINE').f==='F3','PDF title page: each title line on its own line (bold), subtitle below after a blank line');
@@ -647,6 +647,18 @@ ok(names.includes('ROY DRAGE')&&!names.some(n=>/\(|\^|\s$/.test(n)),'extensions 
 const roy=an.list.find(c=>c.name==='ROY DRAGE');console.log('       characters: '+an.list.slice(0,12).map(c=>c.name+' ('+c.sc.length+')').join(', ')+' ...');
 ok(roy&&roy.sc.length>3,'ROY DRAGE appears in '+(roy&&roy.sc.length)+' scenes');
 ok(an.list.every(c=>c.sc.every(s=>an.idx[s]!==undefined)),'every scene number on a chip points at a real scene heading');
+
+section('Title page: extra title lines become the subtitle');
+{
+  const a=meta.liftSubtitle({Title:'**BIG TITLE**\nA Comedy\nIn Three Acts',Credit:'Written by',Author:'A. Writer'});
+  ok(a.Title==='**BIG TITLE**'&&a.Subtitle==='A Comedy\nIn Three Acts'&&Object.keys(a).join()==='Title,Subtitle,Credit,Author','lines under the title, above Credit, move to Subtitle, right after Title');
+  const b=meta.liftSubtitle({Title:'X\nY',Subtitle:'Z',Credit:'by'});
+  ok(b.Title==='X'&&b.Subtitle==='Y\nZ'&&Object.keys(b).join()==='Title,Subtitle,Credit','an existing subtitle keeps its place after the moved lines');
+  const c={Title:'\n**SUNSET NIGHTS**',Credit:'by'};
+  ok(meta.liftSubtitle(c)===c&&meta.liftSubtitle({Credit:'x'}).Credit==='x','a one-line title (also in the indented form) is left alone');
+  const out=meta.joinMeta(a,'BODY',[]);
+  ok(/^Title: \*\*BIG TITLE\*\*\nSubtitle:\n    A Comedy\n    In Three Acts\nCredit: Written by/.test(out),'saved as Title: and an indented Subtitle:');
+}
 
 section('Scenes tab: lengths in eighths, section times, moving a scene, name and place suggestions');
 {

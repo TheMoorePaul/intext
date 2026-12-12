@@ -8,6 +8,14 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.24.1] - 2026-12-12
+### Changed
+- A title written over several lines (more lines under "Title:" before "Credit:") now keeps only its first line as the title;
+  the other lines move to the Subtitle field, ahead of any subtitle already there. The next save writes them as "Title:" and
+  "Subtitle:". On the PDF title page the subtitle prints under the title after one blank line.
+- The header's title box shows the subtitle after the title, with a hyphen between: "SUNSET NIGHTS - A Comedy".
+- In the title page panel, Title is now one line and Subtitle can hold several.
+
 ## [0.24.0] - 2026-12-12
 ### Added
 - Scene lengths in eighths of a page in the Scenes tab ("2 3/8"), measured with the same page layout as the PDF, so they match

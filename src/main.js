@@ -90,7 +90,7 @@ function renderDrawer(){
     }).join('')||'<div class="empty">No scenes yet. Start a line with INT. or EXT.</div>';
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
-    h=loose?'<div class="hint"><b>Loose screenplay</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Script</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No scripts yet.</div>');
+    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>Loose screenplay</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Script</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No scripts yet.</div>'));
   }else{
     var a=analyze();
     if(!a.list.length)h='<div class="empty">No characters yet. A name in caps above a line of dialogue shows up here.</div>';
@@ -110,6 +110,7 @@ function renderDrawer(){
   $('mtxt').textContent=sel.length>1?'Keep '+sel[0]+', merge '+(sel.length-1)+' more':'Pick two or more';
   $('mgo').disabled=sel.length<2;
 }
+window.addEventListener('intext:shelf',function(){if(tab==='f'&&treeView==='all'&&body.classList.contains('open'))renderDrawer()});   // the binder search finished
 $('bScenes').onclick=function(){updateStats();merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
 $('sh').onclick=function(){body.classList.remove('open')};
 $('list').addEventListener('click',function(e){
@@ -474,9 +475,13 @@ async function loadStyles(){
 
 /* --- the binder --- */
 function recents(){try{return JSON.parse(store(RECENT)||'[]')}catch(e){return []}}
+// The whole shelf: recently opened first, then the binders the launch-time search found (shelf.js keeps the same order)
+var FOUND='fountain:found';
+function shelfAll(){var r=recents(),f=[];try{f=JSON.parse(store(FOUND)||'[]')}catch(e){}return r.concat(f.filter(function(p){return r.indexOf(p)<0}))}
+function shelfBinders(){return shelfAll().filter(function(p){return !SCRIPTX.test(p)})}
 function addRecent(p){store(RECENT,JSON.stringify([p].concat(recents().filter(function(x){return x!==p})).slice(0,6)))}
 function showSplash(){
-  var r=recents();
+  var r=shelfAll();
   // The Shelf: binders and loose screenplays opened recently, newest first
   $('spRecent').innerHTML=shelfHtml(r);                   // the same drawing boot.js used before the app loaded
   $('splash').classList.remove('closed');
@@ -658,7 +663,7 @@ async function useCentral(){
 // binder keeps for it.
 async function openPath(path,auto){
   try{
-    var home=recents().filter(function(b){return !SCRIPTX.test(b)&&(path.indexOf(b+'/')===0||path.indexOf(b+'\\')===0)})[0];
+    var home=shelfBinders().filter(function(b){return (path.indexOf(b+'/')===0||path.indexOf(b+'\\')===0)})[0];
     if(home){store(LAST+home,path.slice(home.length+1).replace(/\\/g,'/'));await openBinder(home);return}
     await flush();
     var text=await readText(path);
@@ -690,54 +695,118 @@ async function openScreenplayDialog(){
 /* --- moving scripts into and between binders --- */
 // The script is copied with everything InText keeps for it (styling, the pictures it uses and their sizes, the fonts its styling
 // needs), then removed from where it was. Copy-then-delete rather than rename, because the two folders can be on different drives.
-async function moveToBinder(rel,dest){
-  await flush();
-  if(!loose&&dest===binder)throw new Error('It is already in this binder');
-  var src=absPath(rel),name=baseName(rel),ext=extOf(name),stem=name.slice(0,name.length-ext.length);
-  await initBinderDir(dest);
-  var db=join(dest,'.binder'),nm=name,k=1;
-  while(await exists(join(dest,nm)))nm=stem+' '+(++k)+ext;                      // never overwrite a script that is already there
-  var text=await readText(src);
+// ---- Moving between binders ----
+// What InText keeps about a script lives in its binder's .binder folder. For the open binder that's the usual helpers (which also
+// cover a loose screenplay and the central .binder); for any other binder it is read straight from <binder>/.binder.
+function srcCtx(b){
+  if(b===binder)return {styleOf:styleFile,imgDir:imgDir(),imgs:function(){return Promise.resolve(images)},
+    font:function(f){return Promise.resolve({entry:fontEntryOf(f),dir:bpath('fonts')})}};
+  var bd=join(b,'.binder');
+  return {styleOf:function(rel){return join(join(bd,'styles'),rel.replace(/\//g,'__')+'.json')},imgDir:join(bd,'images'),
+    imgs:function(){return readJson(join(bd,'images.json'),{})},
+    font:function(f){return readJson(join(bd,'fonts.json'),[]).then(function(l){return {entry:l.filter(function(x){return x.family===f})[0],dir:join(bd,'fonts')}})}};
+}
+// Copy one script into another binder (into folder destDir there), with its pictures, picture sizes, styling and the fonts that
+// styling uses, then remove the original. Returns the script's path in the destination. Never overwrites: a name that is taken
+// gets a number. Copy first, delete last, because the two binders can be on different drives.
+async function moveFileAcross(srcB,rel,dest,destDir){
+  var c=srcCtx(srcB),src=join(srcB,rel),name=baseName(rel),ext=extOf(name),stem=name.slice(0,name.length-ext.length);
+  var db=join(dest,'.binder'),ddir=destDir?destDir.split('/').reduce(join,dest):dest,nm=name,k=1;
+  if(destDir)await ensureDir(ddir);
+  while(await exists(join(ddir,nm)))nm=stem+' '+(++k)+ext;
+  var nrel=(destDir?destDir+'/':'')+nm,text=await readText(src);
   if(!isNoteName(name)){
     // pictures: same name and same picture -> reuse; same name, different picture -> numbered copy, and the lines are rewritten
-    var di=await readJson(join(db,'images.json'),{}),ren={},used=[];
+    var di=await readJson(join(db,'images.json'),{}),si=await c.imgs(),ren={},used=[];
     text.split('\n').forEach(function(l){var m=l.trim().match(/^\[\[image:\s*(.+?)\s*\]\]$/i);if(m&&safeImg(m[1])&&used.indexOf(m[1])<0)used.push(m[1])});
     for(var n of used){
-      var from=join(imgDir(),n);if(!(await exists(from)))continue;
+      var from=join(c.imgDir,n);if(!(await exists(from)))continue;
       var bytes=await readBytes(from),e2=extOf(n),st2=n.slice(0,n.length-e2.length),to=n,j=1;
       await ensureDir(join(db,'images'));
       while(await exists(join(join(db,'images'),to))){if(sameBytes(await readBytes(join(join(db,'images'),to)),bytes))break;to=st2+' '+(++j)+e2}
       if(!(await exists(join(join(db,'images'),to))))await writeBytes(join(join(db,'images'),to),bytes);
-      di[to]=images[n]||di[to]||{width:4};if(to!==n)ren[n]=to;
+      di[to]=si[n]||di[to]||{width:4};if(to!==n)ren[n]=to;
     }
     if(used.length)await writeJson(join(db,'images.json'),di);
     text=renameImageLines(text,ren);
     // styling, and the fonts it uses (unless the destination binder already has a font of that name)
-    var sty=await readJson(styleFile(rel),null);
+    var sty=await readJson(c.styleOf(rel),null);
     if(sty&&sty.fonts&&sty.fonts.length){
-      await ensureDir(join(db,'styles'));await writeJson(join(join(db,'styles'),nm+'.json'),sty);
+      await ensureDir(join(db,'styles'));await writeJson(join(join(db,'styles'),nrel.replace(/\//g,'__')+'.json'),sty);
       var df=await readJson(join(db,'fonts.json'),[]),need={};sty.fonts.forEach(function(m){need[m.font]=1});
       for(var fam of Object.keys(need)){
-        var fe=fontEntryOf(fam);if(!fe||df.some(function(x){return x.family===fam}))continue;
-        try{await ensureDir(join(db,'fonts'));await writeBytes(join(join(db,'fonts'),fe.file),await readBytes(join(bpath('fonts'),fe.file)));df.push(fe)}catch(err){}
+        if(df.some(function(x){return x.family===fam}))continue;
+        var fs=await c.font(fam);if(!fs.entry)continue;
+        try{await ensureDir(join(db,'fonts'));await writeBytes(join(join(db,'fonts'),fs.entry.file),await readBytes(join(fs.dir,fs.entry.file)));df.push(fs.entry)}catch(err){}
       }
       await writeJson(join(db,'fonts.json'),df);
     }
   }
-  await writeText(join(dest,nm),text);
-  // Only now that the copy is safely written is the original removed
-  var wasOpen=rel===fileRel;
-  if(wasOpen){clearTimeout(saveT);clearTimeout(renameT);dirty=false}
-  try{if(await exists(styleFile(rel)))await removePath(styleFile(rel),false)}catch(err){}
+  await writeText(join(ddir,nm),text);
+  if(srcB===binder&&rel===fileRel){clearTimeout(saveT);clearTimeout(renameT);dirty=false}   // autosave mustn't recreate the original
+  try{if(await exists(c.styleOf(rel)))await removePath(c.styleOf(rel),false)}catch(err){}
   await removePath(src,false);
-  addRecent(dest);
-  if(wasOpen){store(LAST+dest,nm);fileRel=filePath=null;await openBinder(dest)}
-  else{tree=await scanTree();renderDrawer()}
-  toast('Moved “'+name+'” to '+baseName(dest)+(nm!==name?' as “'+nm+'”':''),4000);
+  return nrel;
+}
+// Inside a binder that isn't open: a plain rename, carrying the styling files along
+async function moveWithinOther(b,rel,destDir,isDir){
+  var nrel=(destDir?destDir+'/':'')+baseName(rel),abs=function(r){return r.split('/').reduce(join,b)};
+  if(await exists(abs(nrel)))throw new Error('“'+baseName(rel)+'” already exists in that folder');
+  var c=srcCtx(b),moved=isDir?(await listFiles(b,rel)).filter(function(r){return SCRIPTX.test(r)}):[rel];
+  await renameFile(abs(rel),abs(nrel));
+  for(var r of moved){var nw=nrel+r.slice(rel.length);try{if(await exists(c.styleOf(r)))await renameFile(c.styleOf(r),c.styleOf(nw))}catch(e){}}
+}
+// Every file under a folder of a binder (relative paths), scripts or not
+async function listFiles(b,dir){
+  var out=[],walk=async function(d){
+    for(var e of await listDir(d.split('/').reduce(join,b))){
+      if(e.name[0]==='.')continue;
+      var r=d+'/'+e.name;
+      if(e.dir)await walk(r);else out.push(r);
+    }
+  };
+  await walk(dir);return out;
+}
+// The one entry point for every move, by menu or by dragging: a file or folder (rel, in binder srcB) into folder destDir of
+// binder dest. Inside the open binder it is the ordinary move; anything else goes through the copy-then-delete path above.
+async function moveAcross(srcB,rel,isDir,dest,destDir){
+  destDir=destDir||'';
+  if(isDir&&srcB===dest&&(destDir===rel||destDir.indexOf(rel+'/')===0))throw new Error('A folder can’t be moved into itself');
+  if(srcB===dest&&dirOf(rel)===destDir)return;                    // dropped where it already is
+  await flush();
+  var openHere=srcB===binder&&!loose;
+  if(srcB===dest){
+    if(openHere)return moveItem(rel,destDir,isDir);
+    await moveWithinOther(srcB,rel,destDir,isDir);delete otherTrees[srcB];renderDrawer();return;
+  }
+  await initBinderDir(dest);
+  var follow=null,name=baseName(rel),count=1;
+  if(!isDir){var n=await moveFileAcross(srcB,rel,dest,destDir);if(srcB===binder&&rel===fileRel)follow=n}
+  else{
+    // a folder: a new folder of the same name (numbered if taken) in the destination, then every file in it, keeping the layout
+    var fname=name,k=1,droot=destDir?destDir.split('/').reduce(join,dest):dest;
+    while(await exists(join(droot,fname)))fname=name+' '+(++k);
+    var top=(destDir?destDir+'/':'')+fname,files=await listFiles(srcB,rel);count=files.filter(function(r){return SCRIPTX.test(r)}).length;
+    await ensureDir(join(droot,fname));
+    for(var f of files){
+      var sub=top+dirOf(f).slice(rel.length);
+      if(SCRIPTX.test(f)){var nr=await moveFileAcross(srcB,f,dest,sub);if(srcB===binder&&f===fileRel)follow=nr}
+      else{var to=sub.split('/').reduce(join,dest);await ensureDir(to);await writeBytes(join(to,baseName(f)),await readBytes(join(srcB,f)));await removePath(join(srcB,f),false)}
+    }
+    await removePath(rel.split('/').reduce(join,srcB),true);       // empty by now
+  }
+  addRecent(dest);delete otherTrees[srcB];delete otherTrees[dest];
+  if(follow!==null){store(LAST+dest,follow);fileRel=filePath=null;await openBinder(dest)}   // the open script moved: go with it
+  else{if(srcB===binder||dest===binder)tree=await scanTree();renderDrawer()}
+  toast('Moved “'+name+'”'+(isDir?' ('+count+' script'+(count===1?'':'s')+')':'')+' to '+baseName(dest),4000);
+}
+async function moveToBinder(rel,dest){
+  if(!loose&&dest===binder)throw new Error('It is already in this binder');
+  return moveAcross(binder,rel,false,dest,'');
 }
 // Pick the destination: binders on the Shelf, or any folder (which becomes a binder).
 async function moveToBinderAsk(rel){
-  var others=recents().filter(function(p){return !SCRIPTX.test(p)&&(loose||p!==binder)});
+  var others=shelfBinders().filter(function(p){return loose||p!==binder});
   var dest=await ask({title:'Move “'+baseName(rel)+'” to binder…',message:'It moves with its styling, pictures and fonts.',
     choices:others.map(function(p){return {label:baseName(p)+' — '+p,value:p}}).concat([{label:'Choose a folder…',value:'?'}])});
   if(dest===null||dest===undefined)return;
@@ -759,6 +828,43 @@ function treeHtml(nodes,depth){
   }).join('');
 }
 function saveExpanded(){store(EXP+binder,JSON.stringify(expanded))}
+
+/* --- Binder tab: this binder, or every binder on the shelf --- */
+// A two-way switch at the top of the tab. "All binders" lists every binder on the shelf; each opens like a folder to show its
+// scripts (read when first opened), and clicking a script switches to that binder with that script open.
+var treeView='this',allOpen={},otherTrees={};     // otherTrees: binder path -> its tree, 'loading' or 'error'
+function viewSwitch(){
+  return '<div class="tv" role="tablist"><button data-tv="this" class="'+(treeView==='this'?'on':'')+'">This binder</button><button data-tv="all" class="'+(treeView==='all'?'on':'')+'">All binders</button></div>';
+}
+function otherHtml(b,nodes,depth){
+  return nodes.map(function(n){
+    var pad='padding-left:'+(18+depth*14)+'px';
+    var a=' data-ob="'+esc(b)+'" data-orel="'+esc(n.rel)+'" draggable="true" style="'+pad+'"';
+    if(n.dir)return '<div class="fr dir open ro"'+a+' data-dir="1"><span class="tg">▸</span><span class="fn">'+esc(n.name)+'</span></div>'+otherHtml(b,n.children,depth+1);
+    return '<div class="fr ro'+(b===binder&&n.rel===fileRel?' cur':'')+'"'+a+'><span class="tg"></span><span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span></div>';
+  }).join('');
+}
+function allBindersHtml(){
+  var list=shelfBinders();
+  if(!list.length)return '<div class="empty">No binders on your shelf yet.</div>';
+  return list.map(function(b){
+    var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
+    var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No scripts yet.</div>'):'';
+    return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg">▸</span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+'</div>'+kids;
+  }).join('');
+}
+async function toggleOtherBinder(b){
+  allOpen[b]=!allOpen[b];
+  if(allOpen[b]&&!(b===binder&&!loose)&&!Array.isArray(otherTrees[b])){
+    otherTrees[b]='loading';renderDrawer();
+    try{otherTrees[b]=await readTree(b)}catch(e){otherTrees[b]='error'}
+  }
+  renderDrawer();
+}
+async function openInBinder(b,rel){
+  if(b===binder&&!loose){if(rel!==fileRel)await openScript(rel);return}
+  store(LAST+b,rel);await openBinder(b);                    // opens that binder with this script
+}
 function rowMenu(rel,isDir){
   var go=function(act){return function(){fileAction(act,rel,isDir).catch(failed)}};
   return isDir
@@ -768,9 +874,15 @@ function rowMenu(rel,isDir){
 }
 // Clicks inside the Binder tab. Returns true when the click was one of ours.
 function treeClick(e){
+  var tv=e.target.closest('[data-tv]');
+  if(tv){treeView=tv.dataset.tv;if(treeView==='all'){otherTrees={}}renderDrawer();return true}   // re-read other binders each time the view opens
+  var bh=e.target.closest('[data-bh]');if(bh){toggleOtherBinder(bh.dataset.bh).catch(failed);return true}
+  var ob=e.target.closest('[data-ob]');if(ob&&ob.dataset.dir)return true;
+  if(ob){body.classList.remove('open');openInBinder(ob.dataset.ob,ob.dataset.orel).catch(failed);return true}
   var mi=e.target.closest('.mi');
   if(mi){fileAction(mi.dataset.act,mi.dataset.rel,true).catch(failed);return true}
   var row=e.target.closest('.fr');if(!row)return false;
+  if(row.classList.contains('ro'))return true;              // a folder row in the All binders view: display only
   var rel=row.dataset.rel,isDir=!!row.dataset.dir;
   if(e.target.closest('.mo')){var r=e.target.getBoundingClientRect();showCtx(r.left,r.bottom,rowMenu(rel,isDir));return true}
   if(isDir){
@@ -862,12 +974,38 @@ $('list').addEventListener('contextmenu',function(e){
   e.preventDefault();showCtx(e.clientX,e.clientY,rowMenu(row.dataset.rel,!!row.dataset.dir));
 });
 // Drag a script or folder onto a folder (or onto the binder name at the top) to move it
-$('list').addEventListener('dragstart',function(e){var r=e.target.closest('.fr');if(r){e.dataTransfer.setData('text/plain',r.dataset.rel);e.dataTransfer.effectAllowed='move'}});
-$('list').addEventListener('dragover',function(e){if(e.target.closest('.dir,.hint'))e.preventDefault()});
+// Dragging rows: in This binder onto a folder or the binder's name (top level); in All binders onto any binder or any folder,
+// including another binder's. What is dragged travels as {b: binder, rel, dir}.
+var dragging=null;
+function dropTarget(e){
+  var t=e.target.closest('.dir,.hint,[data-bh]');if(!t||!dragging)return null;
+  var b,dir;
+  if(t.dataset.bh!==undefined){b=t.dataset.bh;dir=''}                          // a binder's name in All binders: its top level
+  else if(t.dataset.ob!==undefined){b=t.dataset.ob;dir=t.dataset.orel}          // a folder in All binders
+  else{b=binder;dir=t.dataset.rel||''}                                          // This binder: a folder, or the binder's name
+  if(dragging.dir&&b===dragging.b&&(dir===dragging.rel||dir.indexOf(dragging.rel+'/')===0))return null;   // not into itself
+  return {el:t,b:b,dir:dir};
+}
+function clearDrop(){document.querySelectorAll('#list .drop-on').forEach(function(x){x.classList.remove('drop-on')})}
+$('list').addEventListener('dragstart',function(e){
+  var r=e.target.closest('.fr');if(!r||(r.classList.contains('ro')&&r.dataset.orel===undefined))return;
+  dragging=r.dataset.ob!==undefined?{b:r.dataset.ob,rel:r.dataset.orel,dir:!!r.dataset.dir}:{b:binder,rel:r.dataset.rel,dir:!!r.dataset.dir};
+  e.dataTransfer.setData('text/plain',dragging.rel);e.dataTransfer.effectAllowed='move';
+});
+$('list').addEventListener('dragover',function(e){
+  var t=dropTarget(e);clearDrop();
+  if(t){e.preventDefault();e.dataTransfer.dropEffect='move';t.el.classList.add('drop-on')}
+});
+$('list').addEventListener('dragleave',function(e){if(!$('list').contains(e.relatedTarget))clearDrop()});
+$('list').addEventListener('dragend',function(){clearDrop();dragging=null});
 $('list').addEventListener('drop',function(e){
-  var t=e.target.closest('.dir,.hint'),src=e.dataTransfer.getData('text/plain');
-  if(!t||!src)return;
-  e.preventDefault();moveItem(src,t.dataset.rel||'').catch(failed);
+  var t=dropTarget(e),d=dragging;clearDrop();dragging=null;
+  if(!t||!d)return;
+  e.preventDefault();
+  if(d.b===t.b){moveAcross(d.b,d.rel,d.dir,t.b,t.dir).catch(failed);return}
+  // between binders: a folder asks first (it can hold a lot); a single script just goes
+  (d.dir?ask({title:'Move the folder “'+baseName(d.rel)+'” to '+baseName(t.b)+'?',message:'Its scripts move with their styling, pictures and fonts.',ok:'Move'}):Promise.resolve(true))
+    .then(function(ok){if(ok)return moveAcross(d.b,d.rel,d.dir,t.b,t.dir)}).catch(failed);
 });
 
 /* --- opening and copying --- */

@@ -35,6 +35,79 @@ fn set_dock_icon(_png: Vec<u8>) -> Result<(), String> {
     Ok(())
 }
 
+// ---- Finding binders on this computer ----
+// Called at every launch (in the background, after the splash is showing). Walks the user's home folder, plus iCloud Drive on
+// macOS, and returns every folder that holds a .binder folder (or the .intext folder of an earlier version). Each one found is
+// also opened to the app's file access, which the persisted-scope plugin remembers, so the binder can be listed and opened
+// without picking it again.
+//
+// The walk is kept cheap and polite: it skips hidden folders, symbolic links (no loops, no leaving the home folder), system and
+// application data (Library, AppData), and big generated folders (node_modules, .git, build output); it doesn't look inside a
+// binder it has found; and it stops after 12 folder levels, 250,000 folders or 20 seconds, whichever comes first.
+#[tauri::command]
+async fn find_binders(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    use tauri::Manager;
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::time::{Duration, Instant};
+        const SKIP: &[&str] = &[
+            "node_modules", "Library", "AppData", "Application Data", "$Recycle.Bin", "System Volume Information",
+            "target", "dist", "build", "__pycache__", "venv", "Pictures", "Music", "Movies", "Videos", "snap",
+        ];
+        let mut roots = vec![home.clone()];
+        let icloud = home.join("Library/Mobile Documents/com~apple~CloudDocs");
+        if icloud.is_dir() {
+            roots.push(icloud);
+        }
+        let start = Instant::now();
+        let (mut found, mut visited) = (Vec::new(), 0usize);
+        let mut stack: Vec<(std::path::PathBuf, usize)> = roots.into_iter().map(|r| (r, 0)).collect();
+        while let Some((dir, depth)) = stack.pop() {
+            visited += 1;
+            if visited > 250_000 || start.elapsed() > Duration::from_secs(20) {
+                break;
+            }
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(e) => e,
+                Err(_) => continue, // no permission, gone, not a folder: skip quietly
+            };
+            let mut subdirs = Vec::new();
+            let mut is_binder = false;
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                let ft = match entry.file_type() {
+                    Ok(t) => t,
+                    Err(_) => continue,
+                };
+                if !ft.is_dir() || ft.is_symlink() {
+                    continue;
+                }
+                if name == ".binder" || name == ".intext" {
+                    is_binder = true;
+                } else if !name.starts_with('.') && !SKIP.contains(&name.as_str()) && depth < 12 {
+                    subdirs.push(entry.path());
+                }
+            }
+            if is_binder {
+                found.push(dir.to_string_lossy().to_string());
+                continue; // binders don't hold other binders
+            }
+            stack.extend(subdirs.into_iter().map(|d| (d, depth + 1)));
+        }
+        found
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .map(|found| {
+        use tauri_plugin_fs::FsExt;
+        let scope = app.fs_scope();
+        for b in &found {
+            let _ = scope.allow_directory(b, true);
+        }
+        found
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -51,7 +124,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_dock_icon])
+        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders])
         .run(tauri::generate_context!())
         .expect("error while running InText");
 }

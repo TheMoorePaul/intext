@@ -1,5 +1,9 @@
 # InText
 
+> **Desktop only for now.** InText is available for **macOS, Windows and Linux** (download the installer from
+> [Releases](../../releases)). Versions for phones and tablets are planned for the future; the editor is already built to work on
+> small touch screens, but there is no mobile app yet.
+
 Writing software designed by humans for humans, written by robots.
 
 A Fountain screenwriting editor for desktop (and, later, phones and tablets). Vite + CodeMirror 6, no framework, wrapped as a
@@ -88,6 +92,10 @@ original only after the copy is written, and never overwrites a script of the sa
 - `src/boot.js` is the only script the page loads at first. It draws the splash screen and its shelf immediately, then loads the
   rest of the app (`main.js`) in the background. A splash button pressed before that finishes shows "Starting…" and runs as soon as
   the app is ready.
+- At every launch InText also searches the home folder (and iCloud Drive on macOS) for binders, in the background, and adds them to
+  "On Your Shelf". It skips hidden folders, system and app data (Library, AppData), media folders and build output, doesn't follow
+  symbolic links, and stops after 12 levels, 250,000 folders or 20 seconds (`find_binders` in `src-tauri/src/lib.rs`). Binders
+  it finds are added to the app's file access, which is remembered.
 - At every launch the shelf is checked: a binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
   removed from "On Your Shelf". Entries that can't be checked (for example, access to that folder was revoked) are kept.
 - Every time a binder opens, its `.binder` folder is checked and repaired: unreadable JSON files are rebuilt (dictionary words are
@@ -204,4 +212,4 @@ InText uses semantic versioning; the current version is set in `package.json`, `
 InText is released under the **MIT License** (see `LICENSE`). Its libraries, the Courier Prime font (SIL Open Font License 1.1) and
 the English spelling dictionary keep their own licenses, all of which allow this; `THIRD_PARTY_NOTICES.md` lists them and what each
 asks for. `npm run build` writes the full license texts of the bundled packages to `public/third-party-licenses.txt` so they ship with
-the app. `tests/fixtures/SunsetNights.fountain` is someone else's screenplay and is not covered.
+the app. The screenplay the tests run against is not in the repository and not covered.

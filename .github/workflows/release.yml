@@ -1,0 +1,100 @@
+# Build and publish InText when a version tag is pushed (git push origin v0.19.0; scripts/release.mjs prints the commands).
+#
+#   1. test        runs the simulation suite once; nothing is built if it fails
+#   2. build       one job per platform: macOS (Apple silicon and Intel), Windows, Linux. tauri-action builds the installers,
+#                  signs the update bundles with TAURI_SIGNING_PRIVATE_KEY, and uploads everything, plus latest.json (the feed
+#                  the in-app updater reads), to a DRAFT GitHub release named after the tag
+#   3. you         check the draft and press Publish. Only then does .../releases/latest/download/latest.json point to it, so
+#                  installed apps never see a half-finished release.
+#
+# Secrets (Settings > Secrets and variables > Actions): TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+# Optional, for builds the operating systems trust without warnings: the Apple signing / notarisation secrets and a Windows
+# code-signing certificate (see the Tauri distribution guides). The update signature works with or without them.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write          # create the release and upload files to it
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          grep -q "\"version\": \"$v\"" package.json || { echo "package.json is not at $v (run npm run release -- $v)"; exit 1; }
+          grep -q "\"version\": \"$v\"" src-tauri/tauri.conf.json || { echo "tauri.conf.json is not at $v"; exit 1; }
+          grep -q "^version = \"$v\"" src-tauri/Cargo.toml || { echo "Cargo.toml is not at $v"; exit 1; }
+      - run: node tests/simulate.mjs
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-latest, args: '--target aarch64-apple-darwin' }
+          - { platform: macos-latest, args: '--target x86_64-apple-darwin' }
+          - { platform: windows-latest, args: '' }
+          - { platform: ubuntu-22.04, args: '--bundles appimage' }   # Linux ships as an AppImage (runs on most distributions)
+    runs-on: ${{ matrix.platform }}
+    env:
+      # Update bundles are signed only when the signing key has been added to the repository's secrets. Without it the
+      # installers are still built and released, but the in-app updater has nothing signed to install from this release.
+      SIGN_UPDATES: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build libraries
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }   # add "cache: npm" once package-lock.json is committed
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: './src-tauri -> target' }
+
+      - run: npm ci || npm install
+
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")   # works for tag pushes and manual runs alike
+          {
+            echo 'body<<NOTES_END'
+            node scripts/release-notes.mjs "$v" || echo "See CHANGELOG.md"
+            echo 'NOTES_END'
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__                 # tauri-action fills in the app version
+          releaseName: InText v__VERSION__
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: ${{ env.SIGN_UPDATES == 'true' }}
+          # tauri.updater.conf.json turns on the signed update bundles (only when the key is there, see SIGN_UPDATES), so
+          # local `tauri build` and key-less runs work without the private key
+          args: ${{ matrix.args }} ${{ env.SIGN_UPDATES == 'true' && '--config src-tauri/tauri.updater.conf.json' || '' }}

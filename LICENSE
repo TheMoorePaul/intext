@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 The InText contributors
+Copyright (c) 2026 Paul Moore
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -23,5 +23,5 @@ SOFTWARE.
 -------------------------------------------------------------------------------
 This license covers InText's own source code, icons and wordmark. Third-party
 libraries, the Courier Prime font and the spelling dictionary keep their own
-licenses; see THIRD_PARTY_NOTICES.md. tests/fixtures/SunsetNights.fountain is
-a screenplay by its author and is NOT covered by this license.
+licenses; see THIRD_PARTY_NOTICES.md. Screenplays used for testing are not part
+of this repository and are not covered by this license.

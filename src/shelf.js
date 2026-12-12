@@ -2,13 +2,20 @@
 // This module is tiny and imports nothing at start-up, because boot.js uses it to draw the splash screen before the rest of the
 // app has loaded.
 export const RECENT='fountain:recent';
+export const FOUND='fountain:found';      // binders found by the launch-time search (find_binders in src-tauri/src/lib.rs)
 const SCRIPTX=/\.(fountain|md|markdown|txt)$/i;
 export const isScriptPath=p=>SCRIPTX.test(p);
 const base=p=>String(p).split(/[\\/]/).pop();
 const join=(d,n)=>{const sep=d.includes('\\')&&!d.includes('/')?'\\':'/';return d.replace(/[\\/]+$/,'')+sep+n};
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-export function shelf(){try{return JSON.parse(localStorage.getItem(RECENT)||'[]')}catch(e){return []}}
+const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}};
+// Everything on the shelf: what was opened recently (newest first), then the other binders found on this computer (by name)
+export function shelf(){const r=read(RECENT);return r.concat(read(FOUND).filter(p=>!r.includes(p)))}
+export function setFound(list){
+  const sorted=[...new Set(list)].sort((a,b)=>base(a).localeCompare(base(b),undefined,{sensitivity:'base'}));
+  try{localStorage.setItem(FOUND,JSON.stringify(sorted))}catch(e){}
+}
 
 // The list as HTML: name, a small kind label, then the full path
 export function shelfHtml(list){
@@ -32,6 +39,6 @@ export async function scanShelf(exists){
     }catch(e){}
   }
   // Re-read before writing: the app may have added an entry while we were checking
-  if(gone.length)try{localStorage.setItem(RECENT,JSON.stringify(shelf().filter(p=>!gone.includes(p))))}catch(e){}
+  if(gone.length)for(const k of [RECENT,FOUND])try{localStorage.setItem(k,JSON.stringify(read(k).filter(p=>!gone.includes(p))))}catch(e){}
   return gone;
 }

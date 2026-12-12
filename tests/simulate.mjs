@@ -6,7 +6,14 @@
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import vm from 'node:vm';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const here=path.dirname(fileURLToPath(import.meta.url)),root=path.join(here,'..');
-const fixture=fs.readFileSync(path.join(here,'fixtures/SunsetNights.fountain'),'utf8');
+// The screenplay these checks run against is kept out of the public repository (it is the author's own script), so it is only
+// present on machines that have it. Without it the suite says so and stops, rather than failing.
+const fixturePath=path.join(here,'fixtures/SunsetNights.fountain');
+if(!fs.existsSync(fixturePath)){
+  console.log('Skipped: tests/fixtures/SunsetNights.fountain is not here. Put a copy of the screenplay there to run the simulation.');
+  process.exit(0);
+}
+const fixture=fs.readFileSync(fixturePath,'utf8');
 
 // ---- a working copy of src/, with fflate available (the real one if installed, otherwise a tiny stand-in for stored zips) ----
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'intext-sim-'));
@@ -474,6 +481,74 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(/On Your Shelf/.test(shelfM.shelfHtml(left))&&shelfM.shelfHtml([])==='','the shelf is drawn by the small module the splash loads first');
   const bootSrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),idx=fs.readFileSync(path.join(root,'index.html'),'utf8');
   ok(/src="\/src\/boot\.js"/.test(idx)&&!/src="\/src\/main\.js"/.test(idx)&&/import\('\.\/main\.js'\)/.test(bootSrc)&&!/^import .*main/m.test(bootSrc),'the page starts boot.js, which loads main.js in the background (not before the splash)');
+}
+
+section('Binders found on this computer, and the All binders view');
+{
+  const mem=new Map();globalThis.localStorage={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v))};
+  localStorage.setItem('fountain:recent',JSON.stringify(['/w/Recent One','/w/Loose.fountain']));
+  shelfM.setFound(['/x/zeta','/w/Recent One','/x/Alpha','/x/alpha2','/x/Alpha']);
+  ok(JSON.stringify(shelfM.shelf())==='["/w/Recent One","/w/Loose.fountain","/x/Alpha","/x/alpha2","/x/zeta"]','the shelf lists recent items first, then found binders by name, without duplicates');
+  const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
+  ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
+  const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  // the app's view of the shelf and the All binders view
+  const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
+  fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');
+  await call('store(FOUND,'+JSON.stringify(JSON.stringify([other]))+')');
+  ok(C('shelfBinders()').includes(other)&&C('shelfBinders()').includes(tmp)&&!C('shelfBinders()').some(p=>/\.fountain$/.test(p)),'the app sees found binders on the shelf (screenplays are not binders)');
+  await call("treeView='all';allOpen={};otherTrees={}");
+  let html=C('allBindersHtml()');
+  ok(html.includes('data-bh="'+tmp+'"')&&/class="bh here"/.test(html)&&html.includes(path.basename(other)),'All binders lists every binder on the shelf, the open one marked');
+  await call('toggleOtherBinder('+JSON.stringify(other)+')');html=C('allBindersHtml()');
+  ok(html.includes('data-orel="Act 1/Pilot.fountain"')&&html.includes('data-orel="Ideas.md"'),'opening a binder in the list shows its scripts');
+  await call('openInBinder('+JSON.stringify(other)+',"Act 1/Pilot.fountain")');await sleep(40);
+  ok(C('binder')===other&&C('fileRel')==='Act 1/Pilot.fountain','clicking a script in another binder switches to that binder with the script open');
+  await call("treeView='this'");await call('openBinder('+JSON.stringify(tmp)+')');await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
+}
+
+
+section('Dragging scripts and folders in the Binder tab');
+{
+  const A=tmp,B=fs.mkdtempSync(path.join(os.tmpdir(),'intext-drag-')),W=(...p)=>path.join(...p);
+  fs.mkdirSync(W(B,'.binder','styles'),{recursive:true});fs.writeFileSync(W(B,'Elsewhere.fountain'),'EXT. FIELD - DAY\n');
+  // in the open binder: a folder with a styled script, a picture and a non-script file
+  fs.mkdirSync(W(A,'Drafts','Old'),{recursive:true});
+  fs.writeFileSync(W(A,'Drafts','One.fountain'),'INT. A - DAY\n\n[[image: pixel.jpg]]\n');fs.writeFileSync(W(A,'Drafts','Old','Two.fountain'),'INT. B - DAY\n');
+  fs.writeFileSync(W(A,'Drafts','reference.pdf'),'%PDF-fake');
+  fs.mkdirSync(W(A,'.binder','images'),{recursive:true});fs.copyFileSync(W(here,'fixtures','pixel.jpg'),W(A,'.binder','images','pixel.jpg'));
+  fs.writeFileSync(W(A,'.binder','styles','Drafts__One.fountain.json'),JSON.stringify({fonts:[{from:0,to:3,font:'Nope',text:'INT'}]}));
+  await call('refreshScripts()');
+  // simulated drag events (fake elements with the attributes the real rows carry)
+  const elOf=(ds,cls)=>({dataset:ds,classList:{contains:c=>cls.includes(c),add(){},remove(){}},closest(sel){return sel.split(',').some(q=>q==='.fr'?cls.includes('fr'):q==='.dir'?cls.includes('dir'):q==='.hint'?cls.includes('hint'):q==='[data-bh]'?'bh' in ds:q==='[data-ob]'?'ob' in ds:false)?this:null}});
+  const dt={setData(){},effectAllowed:'',dropEffect:''},drag=(from,to)=>{const L=el('list');L.fire('dragstart',{target:from,dataTransfer:dt});L.fire('dragover',{target:to,dataTransfer:dt,preventDefault(){}});L.fire('drop',{target:to,dataTransfer:dt,preventDefault(){}})};
+  // 1. inside This binder: Drafts/Old onto the binder name (top level)
+  drag(elOf({rel:'Drafts/Old',dir:'1'},['fr','dir']),elOf({rel:''},['hint']));await sleep(80);
+  ok(has('Old/Two.fountain')&&!has('Drafts/Old'),'This binder: dragging a folder onto the binder name moves it to the top level');
+  // 2. a folder into itself is refused
+  let err='';try{await call('moveAcross(binder,"Drafts",true,binder,"Drafts/x")')}catch(e){err=e.message}
+  ok(/into itself/.test(err),'a folder can’t be dropped into itself');
+  // 3. All binders: the Drafts folder onto the other binder
+  answers.length=0;answers.push(true);
+  drag(elOf({ob:A,orel:'Drafts',dir:'1'},['fr','dir','ro']),elOf({bh:B},['bh']));await sleep(200);
+  ok(fs.existsSync(W(B,'Drafts','One.fountain'))&&fs.readFileSync(W(B,'Drafts','reference.pdf'),'utf8')==='%PDF-fake'&&!fs.existsSync(W(A,'Drafts')),'All binders: a folder dragged onto another binder moves with everything in it, and the original is gone');
+  ok(fs.existsSync(W(B,'.binder','images','pixel.jpg'))&&JSON.parse(fs.readFileSync(W(B,'.binder','styles','Drafts__One.fountain.json'),'utf8')).fonts.length===1,'its pictures and styling come along');
+  // 4. a script from the other binder dragged into a folder of the open binder
+  fs.mkdirSync(W(A,'Act 2'));
+  drag(elOf({ob:B,orel:'Elsewhere.fountain'},['fr','ro']),elOf({ob:A,orel:'Act 2',dir:'1'},['fr','dir','ro']));await sleep(120);
+  ok(has('Act 2/Elsewhere.fountain')&&!fs.existsSync(W(B,'Elsewhere.fountain')),'a script from another binder lands in the folder it was dropped on');
+  // 5. moving inside a binder that is not open
+  await call('moveAcross('+JSON.stringify(B)+',"Drafts/One.fountain",false,'+JSON.stringify(B)+',"")');
+  ok(fs.existsSync(W(B,'One.fountain'))&&fs.existsSync(W(B,'.binder','styles','One.fountain.json')),'inside a binder that isn’t open, a move carries its styling file along');
+  // 6. the open script travels with its folder, and InText follows it
+  fs.mkdirSync(W(A,'Live'));fs.writeFileSync(W(A,'Live','Open.fountain'),'INT. C - DAY\n');await call('refreshScripts()');
+  await call("openScript('Live/Open.fountain')");await sleep(20);
+  await call('moveAcross(binder,"Live",true,'+JSON.stringify(B)+',"")');await sleep(40);
+  ok(C('binder')===B&&C('fileRel')==='Live/Open.fountain','when the open script is moved to another binder, InText switches there with it open');
+  await call('openBinder('+JSON.stringify(A)+')');await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
+  const conf=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/tauri.conf.json'),'utf8'));
+  ok(conf.app.windows[0].dragDropEnabled===false,'the desktop window leaves drag and drop to the page (needed for dragging inside the app on Windows)');
 }
 
 section('.binder health check when a binder opens');

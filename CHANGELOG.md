@@ -8,6 +8,31 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.21.1] - 2026-12-12
+### Changed
+- The license names Paul Moore as the copyright holder.
+- The test screenplay is no longer part of the repository; `npm test` skips the simulation (and says so) where it isn't present.
+
+## [0.21.0] - 2026-12-12
+### Added
+- Drag and drop in both Binder tab views. In This binder, drag scripts and folders onto a folder or onto the binder's name (top
+  level). In All binders, drag them onto any binder or any folder of any binder: between binders, scripts travel with their
+  styling, pictures and fonts, folders keep their layout and the other files in them, and dropping a folder in another binder asks
+  first. The drop target is outlined in the accent colour.
+### Fixed
+- Dragging inside the app could do nothing in the Windows desktop app, because the window claimed drag and drop for files dropped
+  from outside (`dragDropEnabled` is now off).
+
+## [0.20.0] - 2026-12-12
+### Added
+- At every launch InText looks for binders on this computer (every folder with a `.binder`, or an older `.intext`, in the home folder
+  and iCloud Drive) in the background, and puts them on the shelf after the recently opened ones. Binders it finds become accessible
+  to the app without picking them again.
+- The Binder tab has a switch between **This binder** and **All binders**. All binders lists every binder on the shelf; each opens
+  to show its scripts, and clicking one switches to that binder with the script open.
+### Changed
+- The splash screen's shelf scrolls when it is long.
+
 ## [0.19.1] - 2026-12-11
 ### Changed
 - The sidebar's Scripts tab is now called Binder.

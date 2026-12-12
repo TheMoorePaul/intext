@@ -43,5 +43,5 @@ option to include font files they installed by hand (the dialog asks them to che
 
 ## Not covered by any license here
 
-`tests/fixtures/SunsetNights.fountain` is a screenplay by Paul Moore, used only as test material. It is not part of the app and
-is not licensed under InText's MIT license. Remove it before publishing the repository unless you have the author's permission.
+The screenplay the test suite runs against (`tests/fixtures/SunsetNights.fountain`, by Paul Moore) is kept out of the repository
+and is not licensed under InText's MIT license. Without it, `npm test` reports that it skipped the simulation.

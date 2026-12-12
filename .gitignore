@@ -1,0 +1,9 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+public/third-party-licenses.txt
+# updater signing keys: never commit the private key
+*.key
+# the screenplay the test suite runs against stays on the author's machine
+tests/fixtures/SunsetNights.fountain

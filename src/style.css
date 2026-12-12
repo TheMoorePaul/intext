@@ -436,3 +436,25 @@ html.native #splash .sp-in{padding-top:56px}
 
 /* Dialog messages may hold several paragraphs (update notes) */
 #askM{white-space:pre-line;max-height:50vh;overflow-y:auto}
+
+/* ---------- Binder tab: This binder / All binders ---------- */
+/* A two-way switch, like the theme buttons: square, quiet, the chosen side filled */
+.tv{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:2px 4px 10px;padding:2px;border:1px solid var(--line);border-radius:var(--r)}
+.tv button{padding:5px 0;font:600 12px/1.2 system-ui,sans-serif;color:var(--mute);border-radius:calc(var(--r) - 1px)}
+.tv button.on{background:var(--line);color:var(--fg)}
+/* One row per binder on the shelf; it opens like a folder */
+.bh{display:flex;align-items:center;gap:6px;padding:6px 4px;cursor:pointer;border-radius:var(--r);user-select:none}
+.bh:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}
+.bh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bh em{margin-left:auto;font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.bh .tg{transition:transform .15s ease;color:var(--mute)}
+.bh.open .tg{transform:rotate(90deg)}
+.fr.ro{cursor:pointer}
+.fr.ro.dir{cursor:default}
+.empty.sm{padding:4px 22px;font-size:12px}
+/* The splash shelf can now be long: it scrolls instead of pushing the buttons off screen */
+#spRecent{max-height:38vh;overflow-y:auto}
+
+/* Drag and drop in the Binder tab: where a dragged script or folder would land is outlined in the accent colour */
+#list .drop-on{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#list [draggable="true"]{-webkit-user-drag:element}

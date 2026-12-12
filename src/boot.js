@@ -1,7 +1,7 @@
 // The first script the page runs. It is deliberately small: it draws the splash screen's shelf straight away and makes the splash
 // usable, then loads the rest of InText (main.js, the editor, the spell checker ...) in the background behind it.
 // A button pressed before the app is ready is remembered and pressed again as soon as it is.
-import {shelf,shelfHtml,scanShelf} from './shelf.js';
+import {shelf,shelfHtml,scanShelf,setFound} from './shelf.js';
 
 const root=document.documentElement,native='__TAURI_INTERNALS__' in window;
 let pending=null;
@@ -10,7 +10,15 @@ if(native){
   const box=document.getElementById('spRecent');
   box.innerHTML=shelfHtml(shelf());
   // Drop binders and screenplays that no longer exist on this device, then redraw
-  scanShelf().then(gone=>{if(gone.length&&!document.getElementById('splash').classList.contains('closed'))box.innerHTML=shelfHtml(shelf())}).catch(()=>{});
+  const redraw=()=>{
+    if(!document.getElementById('splash').classList.contains('closed'))box.innerHTML=shelfHtml(shelf());
+    window.dispatchEvent(new Event('intext:shelf'));               // the Binder tab's "All binders" view listens for this
+  };
+  // 1. drop shelf entries that no longer exist; 2. look for binders anywhere in the home folder (in the background: it can take a
+  // few seconds) and put the ones found on the shelf
+  scanShelf().then(gone=>{if(gone.length)redraw()}).catch(()=>{})
+    .then(()=>import('@tauri-apps/api/core')).then(core=>core.invoke('find_binders'))
+    .then(found=>{setFound(found||[]);redraw()}).catch(()=>{});
   document.getElementById('splash').addEventListener('click',e=>{
     if(root.classList.contains('booted'))return;                 // the app is running: its own handlers take over
     const b=e.target.closest('button');if(!b)return;

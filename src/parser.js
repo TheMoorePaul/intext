@@ -1,0 +1,95 @@
+// Fountain parser: one entry per source line (type, display text, force flag, dual flag).
+/* ---------- Fountain parser: one entry per line ---------- */
+export function parse(lines){
+  // State carried from line to line: dlg = we are inside a speech, bone = inside a /* boneyard */, curG/curC = the dual-dialogue
+  // group and column of the current speech, sizes = how many blocks each group already has.
+  var out=[],meta={},i=0,dlg=false,bone=false,last=null,curG=null,curC=0,gid=0,sizes={};
+  // Title page: 'Key: value' lines at the very top, ended by the first blank line. Indented lines continue the previous value.
+  // The first line must look like a key, otherwise an ordinary first line of action would be swallowed.
+  if(/^[A-Za-z ]+:/.test(lines[0]||'')){
+    for(;i<lines.length&&lines[i].trim()!=='';i++){
+      var m=lines[i].match(/^([A-Za-z ]+):\s*(.*)$/);
+      if(m){last=m[1].toLowerCase().trim();meta[last]=m[2]}
+      else if(/^\s+\S/.test(lines[i])&&last)meta[last]+=' '+lines[i].trim();
+      else break;
+      out.push({type:'meta',text:lines[i]});
+    }
+  }
+  for(;i<lines.length;i++){
+    // pb = the previous line was blank. Scene headings, characters and transitions only count after a blank line, which is what
+    // stops ordinary all-caps action text from being mistaken for them.
+    var t=lines[i].trim(),pb=i===0||lines[i-1].trim()==='',nx=(lines[i+1]||'').trim(),ty,txt=t,f=false,d=false;
+    // Boneyard comments can span lines, so they are checked first and swallow everything up to the closing */.
+    if(bone){ty='bone';if(t.indexOf('*/')>-1)bone=false}
+    else if(t.indexOf('/*')===0){ty='bone';bone=t.indexOf('*/')<0}
+    else if(t===''){ty='blank';dlg=false;curG=null}
+    // [[Notes]] are tested before the speech branch so a note in the middle of dialogue doesn't end the speech.
+    // [[image: name.png]] is a picture kept in .binder/images. It is a Fountain note, so other apps simply ignore it.
+    else if(/^\[\[image:\s*.+?\s*\]\]$/i.test(t)){ty='image';txt=t.match(/^\[\[image:\s*(.+?)\s*\]\]$/i)[1];dlg=false}
+    else if(/^\[\[.*\]\]$/.test(t))ty='note';
+    // A forced action (!) beats every other rule, so '!SMASH CUT' is never read as a transition or character.
+    else if(t[0]==='!'){ty='action';f=true;txt=t.slice(1)}
+    // Right after a character cue, each line is a parenthetical, lyric or dialogue until a blank line ends the speech.
+    else if(dlg){ty=/^\(.*\)$/.test(t)?'par':t[0]==='~'?'lyric':'dia';d=curG!==null;if(t[0]==='~'){f=true}}
+    else if(/^===+$/.test(t))ty='pb';
+    else if(t[0]==='#'){ty='sec';txt=t.replace(/^#+\s*/,'')}
+    else if(t[0]==='='){ty='syn'}
+    else if(/^\.[^.]/.test(t)){ty='scene';f=true;txt=t.slice(1)}
+    // Scene heading: starts with INT/EXT/EST/I/E and follows a blank line. (A leading . forces one, handled above.)
+    else if(pb&&/^(INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]/i.test(t))ty='scene';
+    // > centered text < : both markers are required, which is how it differs from a transition.
+    else if(/^>.*<$/.test(t)){ty='center';f=true;txt=t.slice(1,-1).trim()}
+    else if(t[0]==='>'){ty='tr';f=true;txt=t.slice(1).trim()}
+    // Transition: ALL CAPS ending in TO: (CUT TO:, DISSOLVE TO:). Anything else needs the > prefix.
+    else if(pb&&t===t.toUpperCase()&&/TO:$/.test(t))ty='tr';
+    // Character cue: ALL CAPS (or forced with @), after a blank line, and followed by a line. Requiring the next line stops a stray
+    // all-caps line at the end of a scene from turning into a character.
+    else if(pb&&nx!==''&&(t[0]==='@'||(t===t.toUpperCase()&&/[A-Z]/.test(t)))){
+      ty='char';dlg=true;f=t[0]==='@';txt=t.replace(/^@/,'');
+      curG=null;
+      if(/\^$/.test(t)){
+        // A trailing ^ joins this block to the previous one. Two blocks per group; a third ^ stays a normal block.
+        var j=out.length-1,k;while(j>=0&&out[j].type==='blank')j--;
+        k=j;while(k>=0&&/^(dia|par|lyric)$/.test(out[k].type))k--;
+        if(k>=0&&j>=0&&out[k].type==='char'){
+          var g=out[k].g;
+          if(g==null){g=++gid;sizes[g]=1;for(var m=k;m<=j;m++){out[m].g=g;out[m].col=0;out[m].dual=true}}
+          if(sizes[g]<2){d=true;curG=g;curC=sizes[g]++;txt=txt.replace(/\s*\^$/,'')}
+        }
+      }
+    }
+    // A ~ line outside dialogue is a lyric on its own.
+    else if(t[0]==='~'){ty='lyric';f=true;txt=t.slice(1)}
+    else ty='action';
+    // g/col say which dual-dialogue group and column a line belongs to; they stay undefined for every other line, so
+    // the editor and the PDF writer can tell grouped lines apart with a single check.
+    out.push({type:ty,text:txt,f:f,dual:d,g:/^(char|dia|par|lyric)$/.test(ty)&&curG!==null?curG:undefined,col:curC});
+  }
+  out.meta=meta;return out;
+}
+// Rough page estimate for the header: count printed lines (wrapped at each element's width, plus spacing) and divide by
+// about 55 lines a page. Close enough for a live counter; the PDF does the exact pagination.
+export function pageCount(items){
+  var n=0,w={dia:35,par:25,lyric:35};
+  items.forEach(function(it){
+    if(/^(blank|meta|note|syn|sec|pb|bone|image)$/.test(it.type))return;
+    n+=Math.max(1,Math.ceil(it.text.length/(w[it.type]||60)));
+    if(!/^(dia|par|lyric)$/.test(it.type))n++;
+  });
+  return Math.ceil(n/55);
+}
+
+
+// Lengths of the force-flag markers at the start and end of a line.
+export function marks(it,t){
+  var p=0,q=0,m;
+  if(it.f||it.dual){
+    if(it.type==='center'){m=t.match(/^>\s?/);p=m?m[0].length:0;m=t.match(/\s?<$/);q=m?m[0].length:0}
+    else{
+      if(it.f){m=t.match(it.type==='tr'?/^>\s?/:it.type==='scene'?/^\./:it.type==='action'?/^!/:it.type==='char'?/^@/:it.type==='lyric'?/^~/:/^$/);p=m?m[0].length:0}
+      if(it.dual&&it.type==='char'){const mm=t.match(/\s*\^\s*$/);q=mm?mm[0].length:0}   // a space before the ^ is part of the marker
+    }
+  }
+  if(p+q>t.length)q=t.length-p;
+  return [p,q];
+}

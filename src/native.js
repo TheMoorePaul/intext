@@ -1,0 +1,134 @@
+// Native file access. Inside the Tauri app these use the operating system's own open/save dialogs and write real files.
+// In a plain browser isNative() is false and main.js falls back to <input type=file> and downloads, so one UI works everywhere.
+//
+// The Tauri plugins are imported lazily (only when actually native) so the browser build never loads or calls them.
+
+// Tauri injects this global into its webview; it is absent in a normal browser tab.
+export const isNative=()=>typeof window!=='undefined'&&'__TAURI_INTERNALS__' in window;
+
+export const baseName=p=>String(p).split(/[\\/]/).pop();
+
+// Ask for a file and return {file, path}. Wrapping the bytes in a File lets the existing importer (which expects a
+// browser File) handle native and browser files through the same code. No type filter: any file stays selectable.
+export async function pickFile(){
+  const {open}=await import('@tauri-apps/plugin-dialog');
+  const {readFile}=await import('@tauri-apps/plugin-fs');
+  const path=await open({multiple:false,directory:false});
+  if(!path)return null;                              // dialog cancelled
+  return {file:new File([await readFile(path)],baseName(path)),path};
+}
+
+// Ask where to save and write data (text or bytes). Returns the chosen path, or null if cancelled.
+export async function saveAs({name,label,ext},data){
+  const {save}=await import('@tauri-apps/plugin-dialog');
+  const {writeFile,writeTextFile}=await import('@tauri-apps/plugin-fs');
+  const path=await save({defaultPath:name,filters:[{name:label,extensions:[ext]}]});
+  if(!path)return null;
+  if(typeof data==='string')await writeTextFile(path,data);else await writeFile(path,data);
+  return path;
+}
+
+// Overwrite a file we already know the path of (plain Save)
+export async function writeText(path,text){
+  const {writeTextFile}=await import('@tauri-apps/plugin-fs');
+  await writeTextFile(path,text);
+}
+
+// ---- Binder (folder) access ----------------------------------------------------------------------------------
+// A binder is just a folder: scripts are the .fountain files inside it (in any sub-folders), and InText's own files go in its .binder folder.
+
+// Join a folder and a file name using whichever separator the folder path already uses (Windows or not).
+export function join(dir,name){
+  const sep=dir.includes('\\')&&!dir.includes('/')?'\\':'/';
+  return dir.replace(/[\\/]+$/,'')+sep+name;
+}
+
+// Pick a folder. recursive:true grants access to everything inside it; the persisted-scope plugin (see lib.rs) remembers
+// that grant, so a recent binder can be reopened after a restart without asking again.
+export async function pickFolder(){
+  const {open}=await import('@tauri-apps/plugin-dialog');
+  const p=await open({directory:true,multiple:false,recursive:true});
+  return p||null;
+}
+
+export async function readText(path){
+  const {readTextFile}=await import('@tauri-apps/plugin-fs');
+  return readTextFile(path);
+}
+export async function exists(path){
+  const {exists}=await import('@tauri-apps/plugin-fs');
+  return exists(path);
+}
+export async function ensureDir(path){
+  const {mkdir,exists}=await import('@tauri-apps/plugin-fs');
+  if(!(await exists(path)))await mkdir(path,{recursive:true});
+}
+export async function renameFile(from,to){
+  const {rename}=await import('@tauri-apps/plugin-fs');
+  await rename(from,to);
+}
+
+// ---- Tree, files and config (Binder file manager, dictionaries, fonts) ----------------------------------------
+
+// Every folder, .fountain script and .md / .txt note under root, folders first. Names starting with "." (.binder and friends) never show.
+export async function readTree(root,rel=''){
+  const {readDir}=await import('@tauri-apps/plugin-fs');
+  const out=[];
+  for(const e of await readDir(rel?rel.split('/').reduce(join,root):root)){
+    if(e.name.startsWith('.'))continue;
+    const r=rel?rel+'/'+e.name:e.name;
+    if(e.isDirectory)out.push({name:e.name,rel:r,dir:true,children:r.split('/').length>8?[]:await readTree(root,r)});   // depth limit guards against symlink loops
+    else if(e.isFile&&/\.(fountain|md|markdown|txt)$/i.test(e.name))out.push({name:e.name,rel:r,dir:false});
+  }
+  return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
+}
+export async function removePath(path,recursive){
+  const {remove}=await import('@tauri-apps/plugin-fs');
+  await remove(path,{recursive:!!recursive});
+}
+export async function copyFile(from,to){
+  const {copyFile}=await import('@tauri-apps/plugin-fs');
+  await copyFile(from,to);
+}
+export async function readBytes(path){
+  const {readFile}=await import('@tauri-apps/plugin-fs');
+  return readFile(path);
+}
+export async function writeBytes(path,bytes){
+  const {writeFile}=await import('@tauri-apps/plugin-fs');
+  await writeFile(path,bytes);
+}
+// The app's own configuration folder (per user, per OS). The Central Dictionary lives here.
+export async function appConfigPath(){
+  const {appConfigDir}=await import('@tauri-apps/api/path');
+  return appConfigDir();
+}
+// ---- The window itself (custom title bar, full screen) ----
+// The app window, from Tauri's window API (loaded only in the desktop app)
+export async function appWindow(){
+  const {getCurrentWindow}=await import('@tauri-apps/api/window');
+  return getCurrentWindow();
+}
+
+// The user's Documents folder (new loose screenplays go in Documents/InText)
+export async function documentPath(){
+  const {documentDir}=await import('@tauri-apps/api/path');
+  return documentDir();
+}
+// 'dir', 'file' or null (nothing there). Used by the .binder check to spot a file where a folder should be, and the reverse.
+export async function pathKind(path){
+  const {exists,stat}=await import('@tauri-apps/plugin-fs');
+  if(!(await exists(path)))return null;
+  const s=await stat(path);
+  return s.isDirectory?'dir':s.isFile?'file':null;
+}
+// Names directly inside a folder (files and folders, hidden ones included)
+export async function listDir(path){
+  const {readDir}=await import('@tauri-apps/plugin-fs');
+  return (await readDir(path)).map(e=>({name:e.name,dir:!!e.isDirectory}));
+}
+export async function readJson(path,fallback){
+  if(!(await exists(path)))return fallback;
+  try{return JSON.parse(await readText(path))}catch(e){return fallback}
+}
+export const writeJson=(path,obj)=>writeText(path,JSON.stringify(obj,null,2));

@@ -1,0 +1,37 @@
+// "On Your Shelf": the binders and loose screenplays opened recently, newest first. Kept in localStorage.
+// This module is tiny and imports nothing at start-up, because boot.js uses it to draw the splash screen before the rest of the
+// app has loaded.
+export const RECENT='fountain:recent';
+const SCRIPTX=/\.(fountain|md|markdown|txt)$/i;
+export const isScriptPath=p=>SCRIPTX.test(p);
+const base=p=>String(p).split(/[\\/]/).pop();
+const join=(d,n)=>{const sep=d.includes('\\')&&!d.includes('/')?'\\':'/';return d.replace(/[\\/]+$/,'')+sep+n};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+export function shelf(){try{return JSON.parse(localStorage.getItem(RECENT)||'[]')}catch(e){return []}}
+
+// The list as HTML: name, a small kind label, then the full path
+export function shelfHtml(list){
+  return list.length?'<h3>On Your Shelf</h3>'+list.map(p=>{
+    const s=isScriptPath(p);
+    return '<button class="rc'+(s?' loose':'')+'" data-p="'+esc(p)+'"><b>'+esc(s?base(p).replace(SCRIPTX,''):base(p))+'</b><em>'+(s?'Screenplay':'Binder')+'</em><span>'+esc(p)+'</span></button>';
+  }).join(''):'';
+}
+
+// Check every shelf entry still exists on this device: a binder must still have its .binder folder (or the .intext folder of an
+// earlier version, which is renamed when it opens), a loose screenplay must still be there. Entries that are gone are removed.
+// An entry that can't be checked (for example, access to that folder was revoked) is kept: "can't tell" is not "gone".
+// Returns the removed paths.
+export async function scanShelf(exists){
+  if(!exists)({exists}=await import('@tauri-apps/plugin-fs'));
+  const gone=[];
+  for(const p of shelf()){
+    try{
+      const ok=isScriptPath(p)?await exists(p):(await exists(join(p,'.binder')))||(await exists(join(p,'.intext')));
+      if(!ok)gone.push(p);
+    }catch(e){}
+  }
+  // Re-read before writing: the app may have added an entry while we were checking
+  if(gone.length)try{localStorage.setItem(RECENT,JSON.stringify(shelf().filter(p=>!gone.includes(p))))}catch(e){}
+  return gone;
+}

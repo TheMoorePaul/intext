@@ -1,0 +1,1495 @@
+import {EditorView} from '@codemirror/view';
+import {undo,redo} from '@codemirror/commands';
+import {pageCount} from './parser.js';
+import {flag} from './tools.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages} from './editor.js';
+import {isNight,guessLocation} from './sun.js';
+import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
+import {splitMeta,joinMeta,draftDate,draftDateLike,plain} from './meta.js';
+import {ask,showCtx,initUi} from './ui.js';
+import {shelfHtml} from './shelf.js';
+import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
+import {ensureEngine,isMisspelled,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
+import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle} from './fonts.js';
+// Fonts ship with the app (not loaded from Google), so the native app looks right offline too
+import '@fontsource/courier-prime/400.css';
+import '@fontsource/courier-prime/400-italic.css';
+import '@fontsource/courier-prime/700.css';
+
+// The PDF writer, the importers (Final Draft, Fade In, zips ...) and InText Packs are only needed when you export, open or share,
+// so they are loaded on first use instead of at start-up. Vite turns each into its own small file.
+var pdfMod=null;
+function loadPdf(){return pdfMod?Promise.resolve(pdfMod):import('./pdf.js').then(function(m){return pdfMod=m})}
+function importFile(f){return import('./import.js').then(function(m){return m.importFile(f)})}
+function buildPack(o){return import('./pack.js').then(function(m){return m.buildPack(o)})}
+
+var $=function(i){return document.getElementById(i)};
+var body=document.body,root=document.documentElement,ed=$('ed');
+// localStorage keys: the script itself and the chosen theme.
+var KEY='fountain:doc',TKEY='fountain:theme',items=[],confirmNew=false,view;
+
+var SAMPLE=['Title: Night Shift','Credit: Written by','Author: Your Name','',
+'INT. DINER - NIGHT','',
+'Rain streaks the window. MAYA (30s) wipes the same spot on the counter for the third time.','',
+'MAYA','(to herself)','Come on, come on.','',
+'The door chimes. A SOAKED STRANGER steps in.','',
+'STRANGER','You’re still open?','',
+'MAYA','For another hour. Coffee?','',
+'CUT TO:','',
+'.THE PARKING LOT','',
+'!BANG. A car door slams. Nobody is inside.','',
+'> THE END <',''].join('\n');
+
+// localStorage can throw (private mode, quota), so every read/write goes through here and quietly degrades.
+function store(k,v){try{if(v==null)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+// Escape text before it goes into innerHTML. Quotes too, because names are also used inside attributes.
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+/* ---------- Scenes drawer ---------- */
+// Drawer state. Merged-character aliases are saved apart from the script so the script text is never altered by a merge.
+var tab='s',merging=false,sel=[],aliases={};
+// Merged characters belong to one script, so the storage key includes the script's path
+function AKEY(){return 'fountain:aliases'+(filePath||'')}
+function loadAl(){try{aliases=JSON.parse(store(AKEY())||'{}')||{}}catch(e){aliases={}}}
+loadAl();
+function saveAl(){store(AKEY(),JSON.stringify(aliases))}
+// Normalise a character cue for grouping: drop dual-dialogue ^ and extensions like (V.O.) so MARY and MARY (V.O.) are one person.
+function cname(t){return t.replace(/\^$/,'').replace(/\s*\(.*?\)/g,'').trim().toUpperCase()}
+// Follow alias links to the surviving name. The step limit guards against an accidental cycle.
+function canon(n){var k=0;while(aliases[n]&&k++<20)n=aliases[n];return n}
+/* Speaking characters grouped by merged name, with the scene numbers they appear in */
+// Scene numbers are counted exactly as in the Scenes tab, so a chip always matches the scene it names.
+function analyze(){
+  var sn=0,idx=[],g={},order=[];
+  items.forEach(function(it,i){
+    if(it.type==='scene'){sn++;idx[sn]=i}
+    else if(it.type==='char'){
+      var raw=cname(it.text);if(!raw)return;
+      var n=canon(raw),o=g[n];
+      if(!o){o=g[n]={name:n,sc:[],alts:[],lines:0};order.push(o)}
+      o.lines++;if(raw!==n&&o.alts.indexOf(raw)<0)o.alts.push(raw);
+      if(sn&&o.sc.indexOf(sn)<0)o.sc.push(sn);
+    }
+  });
+  order.sort(function(a,b){return b.sc.length-a.sc.length||b.lines-a.lines||(a.name<b.name?-1:1)});
+  return {list:order,idx:idx};
+}
+// One renderer for both tabs. It restores scrollTop afterwards, otherwise picking a character would jump the list to the top.
+function renderDrawer(){
+  var L=$('list'),st=L.scrollTop,h='',n=0;
+  if(tab==='s'&&mdMode){
+    // Notes have no scenes: the first tab lists the headings instead, indented by level.
+    h=items.map(function(it,i){
+      if(it.type!=='h')return '';
+      return '<button class="sb ol" data-i="'+i+'" style="padding-left:'+(10+(it.lvl-1)*14)+'px"><span>'+esc(it.raw||'(empty heading)')+'</span></button>';
+    }).join('')||'<div class="empty">No headings yet. Start a line with # to make one.</div>';
+  }else if(tab==='s'){
+    h=items.map(function(it,i){
+      if(it.type!=='scene')return '';
+      n++;return '<button class="sb" data-i="'+i+'"><i>'+n+'</i><span>'+esc(it.text.toUpperCase())+'</span></button>';
+    }).join('')||'<div class="empty">No scenes yet. Start a line with INT. or EXT.</div>';
+  }else if(tab==='f'){
+    // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
+    h=loose?'<div class="hint"><b>Loose screenplay</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Script</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No scripts yet.</div>');
+  }else{
+    var a=analyze();
+    if(!a.list.length)h='<div class="empty">No characters yet. A name in caps above a line of dialogue shows up here.</div>';
+    else h=merging?'<div class="hint">Tap two or more names. The first one you tap is the name that stays.</div>'
+      :(a.list.length>1?'<button class="mstart" data-ms="1">Merge characters</button>':'');
+    a.list.forEach(function(c){
+      var k=sel.indexOf(c.name),ns=c.sc.length;
+      h+='<div class="ch'+(merging?' pick':'')+(k>-1?' on':'')+'" data-n="'+esc(c.name)+'"><div class="chh"><b>'+esc(c.name)+'</b>'+(k>-1?'<i class="ord">'+(k+1)+'</i>':'')+'<span>'+ns+(ns===1?' scene':' scenes')+'</span></div>'
+        +(c.alts.length?'<div class="alts">Also: '+esc(c.alts.join(', '))+'<button data-split="'+esc(c.name)+'">Split</button></div>':'')
+        +'<div class="chips">'+(c.sc.map(function(s){return '<button data-i="'+a.idx[s]+'">'+s+'</button>'}).join('')||'<em>Not in a scene yet</em>')+'</div></div>';
+    });
+  }
+  L.innerHTML=h;L.scrollTop=st;
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){b.classList.toggle('on',b.dataset.t===tab)});
+  $('mbar').hidden=!(tab==='c'&&merging);
+  $('stats').hidden=tab!=='s'||mdMode;$('stTime').textContent=fmtTime(Date.now()-t0);
+  $('mtxt').textContent=sel.length>1?'Keep '+sel[0]+', merge '+(sel.length-1)+' more':'Pick two or more';
+  $('mgo').disabled=sel.length<2;
+}
+$('bScenes').onclick=function(){updateStats();merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
+$('sh').onclick=function(){body.classList.remove('open')};
+$('list').addEventListener('click',function(e){
+  var b=e.target.closest('button');
+  if(treeClick(e))return;                                  // Binder tab rows and buttons
+  if(b&&b.dataset.ms){merging=true;sel=[];renderDrawer();return}
+  if(b&&b.dataset.split){
+    Object.keys(aliases).forEach(function(k){if(aliases[k]===b.dataset.split)delete aliases[k]});
+    saveAl();renderDrawer();return;
+  }
+  if(merging){
+    var ch=e.target.closest('.ch');
+    if(ch){var n=ch.dataset.n,k=sel.indexOf(n);if(k<0)sel.push(n);else sel.splice(k,1);renderDrawer()}
+    return;
+  }
+  if(!b||b.dataset.i==null)return;
+  var i=+b.dataset.i;body.classList.remove('open');goto(i);
+});
+document.querySelector('.tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;tab=b.dataset.t;merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer()});
+$('mx').onclick=function(){merging=false;sel=[];renderDrawer()};
+$('mgo').onclick=function(){
+  if(sel.length<2)return;
+  var t=sel[0],rest=sel.slice(1);
+  rest.forEach(function(n){aliases[n]=t});
+  Object.keys(aliases).forEach(function(k){if(rest.indexOf(aliases[k])>-1)aliases[k]=t});
+  saveAl();merging=false;sel=[];renderDrawer();toast('Merged into '+t);
+};
+
+/* ---------- Menu ---------- */
+function toast(t,ms){var el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(function(){el.classList.remove('on')},ms||1600)}
+// Closing also resets the two-step 'New script' confirmation so a stale tap can't wipe the script.
+function closeMenu(){$('menu').hidden=true;$('cp').hidden=true;closeSubs();confirmNew=false;document.querySelector('[data-m="new"]').textContent='New script'}
+function closeSubs(){
+  Array.prototype.forEach.call(document.querySelectorAll('.subm'),function(x){x.hidden=true});
+  Array.prototype.forEach.call(document.querySelectorAll('#menu .sub'),function(x){x.classList.remove('open')});
+}
+$('bMenu').onclick=function(e){e.stopPropagation();$('menu').hidden=!$('menu').hidden};
+document.addEventListener('click',function(e){if(!$('menu').contains(e.target))closeMenu()});
+$('menu').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;e.stopPropagation();
+  if(b.dataset.c!==undefined){setTint(b.dataset.c);return}                 // an accent swatch
+  if(b.dataset.th){setTheme(b.dataset.th);return}                          // a theme button
+  var a=b.dataset.m;
+  if(a==='sub'){                                                          // expand/collapse a submenu; only one is open at a time
+    var el=$('sm-'+b.dataset.s),open=el.hidden;closeSubs();el.hidden=!open;b.classList.toggle('open',open);return;
+  }
+  // These stay open so the new state is visible right away
+  if(a==='color'){$('cp').hidden=!$('cp').hidden;return}
+  if(a==='update'){closeMenu();checkForUpdate(true);return}
+  if(a==='tobinder'){closeMenu();if(fileRel)moveToBinderAsk(fileRel).catch(failed);return}
+  if(a==='newnote'){closeMenu();if(loose){toast('Notes live in a binder. Open or create one first.',3500);return}newNoteIn(fileRel?dirOf(fileRel):'').catch(failed);return}
+  if(a==='new'){
+    if(native){closeMenu();(loose?newLooseScreenplay():newScriptIn(fileRel?dirOf(fileRel):'')).catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
+    else if(!confirmNew){confirmNew=true;b.textContent='Tap again to clear everything'}   // a browser has no binder: clearing is destructive
+    else{view.dispatch({changes:{from:0,to:view.state.doc.length,insert:''}});aliases={};saveAl();closeMenu();view.focus()}
+    return;
+  }
+  closeMenu();
+  if(a==='focus'){var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';if(on)centerCaret(true)}
+  else if(a==='full')toggleFull().catch(failed);
+  else if(a==='open')openDoc().catch(failed);
+  else if(a==='binder')flush().then(showSplash).catch(failed);
+  else if(a==='carbon')carbonCopy().catch(failed);
+  else if(a==='pdf')openPdfDialog().catch(failed);
+  else if(a==='fonts')openFonts();
+  else if(a==='pack')openPackDialog().catch(failed);
+  else if(a==='copy')copyText();
+});
+
+/* ---------- Subtle color theme: tints surfaces lightly and sets the accent ---------- */
+// The accent colour is just one CSS variable (--tint). The stylesheet derives backgrounds and a contrast-safe accent from it.
+var tint=store('fountain:tint')||'';
+// Toggle a class plus one variable; all the colour maths happens in CSS.
+function applyTint(){
+  updateIcon();
+  root.classList.toggle('tinted',!!tint);
+  if(tint)root.style.setProperty('--tint',tint);else root.style.removeProperty('--tint');
+  $('cS').textContent=tint?tint.toUpperCase():'Off';
+  Array.prototype.forEach.call(document.querySelectorAll('#cp .sw button'),function(b){b.classList.toggle('on',(b.dataset.c||'')===tint)});
+}
+function setTint(c){tint=c;store('fountain:tint',c);$('hex').value=c;applyTint()}
+
+/* --- the app icon follows the accent colour while InText runs --- */
+// The browser tab, the running window (Windows, Linux) and the macOS Dock show the icon with the slash in the accent, made darker
+// or lighter where needed to stay readable on the white tile. The installed icon (Finder, Start menu, shortcuts) is never changed:
+// it stays the recognisable default, and macOS puts the Dock icon back by itself when the app quits.
+var iconT,iconShown=BRAND,favHref=null;
+function updateIcon(){
+  clearTimeout(iconT);
+  iconT=setTimeout(function(){                                 // typing a hex code changes the accent on every key; wait for a pause
+    var acc=tint?readableOnWhite(tint):BRAND;
+    if(acc===iconShown)return;
+    iconShown=acc;
+    var link=document.querySelector('link[rel="icon"]');
+    if(link){if(favHref===null)favHref=link.getAttribute('href');link.setAttribute('href',acc===BRAND?favHref:'data:image/svg+xml,'+encodeURIComponent(iconSvg(acc)))}
+    if(!native)return;
+    iconPng(acc,256).then(async function(png){
+      if(root.classList.contains('mac')){
+        var core=await import('@tauri-apps/api/core');
+        await core.invoke('set_dock_icon',{png:acc===BRAND?[]:Array.from(png)});   // empty: the app's own icon again
+      }else await (await appWindow()).setIcon(png);
+    }).catch(function(){});
+  },300);
+}
+$('hex').addEventListener('input',function(){
+  var v=this.value.trim().replace(/^#/,'');
+  if(/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)){tint='#'+(v.length===3?v.replace(/./g,'$&$&'):v).toLowerCase();store('fountain:tint',tint);applyTint()}
+});
+
+
+/* Keep the layout above the on-screen keyboard */
+var vv=window.visualViewport;
+// On phones the keyboard shrinks the visual viewport, not the layout viewport. Sizing the page to it keeps the toolbar above the keys.
+function fit(){root.style.height=(vv?vv.height:innerHeight)+'px';window.scrollTo(0,0)}
+if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+window.addEventListener('resize',fit);fit();
+
+
+
+// Downloads work by clicking a temporary link to a Blob URL. The URL is revoked later to free memory.
+function save(name,data,type){
+  var a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:type}));
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u)},4000);
+}
+/* Opening replaces the script in one transaction, so Undo brings the old one back */
+// Opening a file replaces the whole script in one transaction, so a single Undo restores the old one.
+/* ---------- Binder, files and backups ---------- */
+// Time the app has been open. Measured from a timestamp (not by counting ticks) so it stays right even if the timer is throttled in the background.
+var t0=Date.now();
+function fmtTime(ms){var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60,p=function(n){return String(n).padStart(2,'0')};return (h?h+':'+p(m):m)+':'+p(r)}
+
+var native=isNative();
+var LAST='fountain:last:',RECENT='fountain:recent',EXP='fountain:expanded:';
+var binder=null;        // the folder chosen on the splash screen. Scripts are .fountain files anywhere inside it; InText's own files live in binder/.binder
+var fileRel=null;       // the open script, relative to the binder and always with "/" separators ("Act 1/Opening.fountain")
+var filePath=null;      // the same, as a full path
+var autoNamed=false;    // true for scripts the app created ("Untitled"): they are renamed from the title once one is written
+var dirty=false;        // something changed since the last write: text, title page or fonts
+var lastBackup=null;    // the last text a backup was made of
+var tree=[];            // folders and scripts, for the Binder tab
+var expanded={};        // which folders are open in that tree
+var meta={};            // the title page (Title, Credit, Author, Draft date ...). Kept out of the editor; written back at the top of the file
+var saveT,renameT;
+var diskText='';        // the text of the script file as we last read or wrote it: if the file differs later, someone else changed it
+var fileEol='\n';       // line endings of the file as opened, so saving doesn't silently convert a Windows file
+var ioBusy=false;       // true while we are writing, so the "changed outside InText" check never mistakes our own save for someone else's
+var metaBlocks=[];      // title page keys whose value sits on the lines below the key, kept that way when saving
+var wraps={};           // emphasis wrapper ("**") around each title page field, shown in the header without the asterisks
+var loose=false;        // the open screenplay isn't in a binder (opened or created from the splash screen); binder is then just its folder
+var centralBinder=null; // <app config>/.binder: InText's files for loose screenplays
+var mdMode=false;       // the open file is a Markdown / text note, edited in the Markdown variant of the editor
+var images={};          // pictures: name -> {width in inches, px:[w,h]}, kept in .binder/images.json
+var imgUrls={};         // name -> blob URL once the file has been read ('' when it is missing)
+var pdfImgInfo={};      // picture data prepared for the PDF export and its preview (see pdfImages)
+var dictBase={binder:new Set(),central:new Set()},dictGone={binder:new Set(),central:new Set()};   // for merging dictionary edits (see saveDict)
+
+function failed(e){toast((e&&e.message)||String(e),6000)}
+// Local date and time safe for file names (no colons, which Windows forbids): 2026-12-07 14-30-05
+function stamp(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'-'+p(d.getMinutes())+'-'+p(d.getSeconds())}
+function cleanName(s){return s.replace(/[<>:"\/\\|?*\x00-\x1f]+/g,'').trim()}   // characters no OS accepts in a file name
+
+/* --- title page (kept outside the editor) --- */
+// Keys are matched ignoring case, so a file that says "title:" or "Draft Date:" is edited in place instead of duplicated.
+function mkey(k){var l=k.toLowerCase();return Object.keys(meta).filter(function(x){return x.toLowerCase()===l})[0]||k}
+function mget(k){return meta[mkey(k)]||''}
+// The usual order of a title page. A field added later is slotted into this order, so the file reads naturally.
+var ORDER=['title','subtitle','credit','author','authors','source','draft date','contact','copyright','notes'];
+function mset(k,v){
+  var key=mkey(k);
+  if(key in meta||!v){if(key in meta)meta[key]=v;return}
+  var at=ORDER.indexOf(key.toLowerCase()),o={},done=at<0;
+  Object.keys(meta).forEach(function(x){if(!done&&ORDER.indexOf(x.toLowerCase())>at){o[key]=v;done=true}o[x]=meta[x]});
+  if(!(key in o))o[key]=v;
+  meta=o;
+}
+function lowerMeta(){var o={};Object.keys(meta).forEach(function(k){o[k.toLowerCase()]=meta[k]});return o}
+function composeText(){return mdMode?view.state.doc.toString():joinMeta(meta,view.state.doc.toString(),metaBlocks)}   // notes have no title page
+// Fountain allows "Authors:" too; use whichever the file already has
+function tpKey(k){return k==='Author'&&!Object.keys(meta).some(function(x){return x.toLowerCase()==='author'})&&Object.keys(meta).some(function(x){return x.toLowerCase()==='authors'})?mkey('Authors'):mkey(k)}
+// A value as one line of plain text: emphasis markers off each line, lines joined by a space (for the header and file names)
+function oneLine(v){return String(v||'').split('\n').map(function(l){return plain(l.trim()).text}).filter(Boolean).join(' ')}
+
+/* --- the title page panel --- */
+// The header shows the title (and credit + author) as a box; clicking it opens this panel with every title page field.
+// [field, textarea (several lines allowed) or not, placeholder]. Subtitle sits right under Title.
+var TPF=[['Title',true,'Untitled'],['Subtitle',false,''],['Credit',false,'Written by'],['Author',false,'Your name'],['Source',false,'Based on the novel by …'],
+  ['Contact',true,'Email, phone, agent'],['Copyright',false,'© '+new Date().getFullYear()+' …'],['Notes',true,'']];
+function setMetaInputs(){
+  var t=oneLine(mget('Title')),sub=oneLine(mget('Subtitle')),by=[oneLine(mget('Credit')),oneLine(mget(tpKey('Author')))].filter(Boolean).join(' ');
+  $('tTitle').textContent=t||'Untitled';$('tTitle').classList.toggle('ph',!t);
+  $('tBy').textContent=by||'Add title page…';
+  $('ttlBox').title=(t||'Untitled')+(sub?': '+sub:'')+'\nClick to edit the title page';
+}
+function fillTitlePanel(){
+  wraps={};
+  var known=TPF.map(function(f){return f[0].toLowerCase()}).concat(['authors','draft date']);
+  // any other fields the file already has stay editable too
+  var extra=Object.keys(meta).filter(function(x){return known.indexOf(x.toLowerCase())<0}).map(function(x){return [x,/\n/.test(meta[x]),'']});
+  $('tpF').innerHTML=TPF.concat(extra).map(function(f){
+    var k=f[0],v=mget(tpKey(k)),p=v.indexOf('\n')>-1?{text:v,wrap:''}:plain(v);wraps[k]=p.wrap;
+    var a=' data-k="'+esc(k)+'" placeholder="'+esc(f[2])+'" autocomplete="off"';
+    return '<label><span>'+esc(k)+'</span>'+(f[1]?'<textarea rows="'+Math.max(1,p.text.split('\n').length)+'"'+a+'>'+esc(p.text)+'</textarea>':'<input'+a+' value="'+esc(p.text)+'">')+'</label>';
+  }).join('');
+}
+function openTitlePanel(){
+  closeMenu();fillTitlePanel();
+  var r=$('ttlBox').getBoundingClientRect(),tp=$('tp');
+  // the panel opens centred under the title box (kept inside the window on narrow screens)
+  var pw=Math.min(340,innerWidth-20);
+  tp.style.top=Math.round(r.bottom+6)+'px';tp.style.right='auto';tp.style.left=Math.max(10,Math.min(Math.round((r.left+r.right)/2-pw/2),innerWidth-pw-10))+'px';
+  tp.hidden=false;$('ttlBox').setAttribute('aria-expanded','true');
+  var first=tp.querySelector('[data-k]');if(first)first.focus();
+}
+function closeTitlePanel(){$('tp').hidden=true;$('ttlBox').setAttribute('aria-expanded','false')}
+$('ttlBox').addEventListener('click',function(e){e.stopPropagation();if($('tp').hidden)openTitlePanel();else closeTitlePanel()});
+document.addEventListener('mousedown',function(e){if(!$('tp').hidden&&!$('tp').contains(e.target)&&!$('ttlBox').contains(e.target))closeTitlePanel()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('tp').hidden){closeTitlePanel();$('ttlBox').focus()}});
+$('tpF').addEventListener('input',function(e){
+  var f=e.target,k=f.dataset.k;if(!k)return;
+  if(f.tagName==='TEXTAREA'){f.style.height='auto';f.style.height=f.scrollHeight+'px'}      // grow with the text
+  var w=wraps[k]||'',v=f.value;
+  mset(tpKey(k),v&&w?w+v+w.split('').reverse().join(''):v);       // a remembered wrapper goes back around the text; "_**" closes as "**_"
+  // Fountain's convention: an author comes with a credit line, "Written by" unless the writer chose another
+  if(k==='Author'&&v&&!mget('Credit')){mset('Credit','Written by');var c=$('tpF').querySelector('[data-k="Credit"]');if(c)c.value='Written by'}
+  setMetaInputs();queueSave();
+  if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
+});
+function stampDraft(){mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}   // today, written the way the file already writes dates
+function showDraft(){$('draft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
+// The same text used for PDFs, with the draft date brought up to today
+function pdfItems(){stampDraft();var it=items.slice();it.meta=lowerMeta();return it}
+
+// File name for exports and (in a browser) downloads
+function docName(){return cleanName(oneLine(mget('Title'))).replace(/\s+/g,'-')||'script'}
+var NOTE=/\.(md|markdown|txt)$/i,SCRIPTX=/\.(fountain|md|markdown|txt)$/i;     // .md / .markdown / .txt open as notes
+function isNoteName(n){return NOTE.test(n||'')}
+function extOf(n){return (String(n).match(/\.[^.\/]+$/)||[''])[0]}
+function scriptBase(){return fileRel?baseName(fileRel).replace(SCRIPTX,''):docName()}
+// Switch the page between the screenplay editor and the Markdown note editor: classes for the CSS, and the drawer's first tab.
+function applyMode(note){
+  mdMode=!!note;ed.classList.toggle('md',mdMode);body.classList.toggle('md-mode',mdMode);
+  var c=document.querySelector('.tabs [data-t="c"]'),sc=document.querySelector('.tabs [data-t="s"]');
+  if(c)c.hidden=mdMode;if(sc)sc.textContent=mdMode?'Outline':'Scenes';
+  if(mdMode&&tab==='c')tab='s';
+}
+
+/* --- paths inside the binder --- */
+function absPath(rel){return rel?rel.split('/').reduce(join,binder):binder}
+function dirOf(rel){return rel.split('/').slice(0,-1).join('/')}
+function flatRels(nodes){var o=[];nodes.forEach(function(n){o=o.concat(n.dir?flatRels(n.children):[n.rel])});return o}
+function dirRels(nodes){var o=[];nodes.forEach(function(n){if(n.dir)o=o.concat([n.rel],dirRels(n.children))});return o}
+// Font marks are stored per script in .binder/styles, named after the script's path
+// Where InText's own files are: <binder>/.binder, or, for a loose screenplay (one that isn't in any binder), the central .binder in
+// the app's configuration folder.
+function bpath(sub){var base=loose?centralBinder:absPath('.binder');return sub?sub.split('/').reduce(join,base):base}
+// Style files are named after the script's path in its binder. Loose files can come from anywhere, so their full path is used instead
+// (two loose "Draft.fountain" files in different folders must not share one).
+function styleKey(rel){return loose?absPath(rel).replace(/[\\\/:]+/g,'__').replace(/^_+/,''):rel.replace(/\//g,'__')}
+function styleFile(rel){return bpath('styles/'+styleKey(rel)+'.json')}
+// "Name.fountain", or "Name 2.fountain" ... if that exists in that folder; nothing is ever overwritten
+async function uniqueRel(dir,base,ext){
+  var n=1,rel;ext=ext||'.fountain';
+  do{rel=(dir?dir+'/':'')+base+(n>1?' '+n:'')+ext;n++}while(await exists(absPath(rel)));
+  return rel;
+}
+
+/* --- autosave --- */
+// Called after every change (text, title page or fonts). Native: write the script about a second after typing stops.
+// Browser: keep it in localStorage. Either way the Draft date is stamped at the moment of saving.
+function queueSave(){
+  dirty=true;clearTimeout(saveT);
+  if(native)saveT=setTimeout(function(){flush().catch(function(e){toast('Autosave failed: '+((e&&e.message)||e),6000)})},800);
+  else saveT=setTimeout(function(){if(!mdMode)stampDraft();store(KEY,composeText());store(KEY+':mode',mdMode?'md':'fountain')},400);
+}
+async function flush(){
+  clearTimeout(saveT);
+  if(!native||!filePath||!dirty)return;
+  dirty=false;                                              // cleared first: anything typed during the write marks it dirty again
+  ioBusy=true;
+  try{
+    // Shared binders (Dropbox, iCloud, Syncthing...): if the file differs from what we last read or wrote, someone else saved it.
+    // Never overwrite that silently.
+    if(await exists(filePath)){
+      var disk=await readText(filePath);
+      if(disk!==diskText&&!(await resolveConflict(disk)))return;
+    }
+    if(!mdMode)stampDraft();
+    var text=composeText();
+    if(fileEol!=='\n')text=text.replace(/\n/g,fileEol);
+    await writeText(filePath,text);diskText=text;
+    if(!mdMode)await saveStyles();
+  }catch(e){dirty=true;throw e}finally{ioBusy=false}
+  if(!mdMode)showDraft();
+}
+// The file changed on disk while we hold unsaved edits. Three ways out; cancelling keeps the edits and asks again at the next save.
+async function resolveConflict(disk){
+  var choice=await ask({title:'This script changed outside InText',message:'Another app, person or sync service saved a different version. Which should win?',choices:[
+    {label:'Keep my version (replace theirs)',value:'mine'},
+    {label:'Use the version on disk (discard my unsaved changes)',value:'theirs'},
+    {label:'Keep both (save mine as a separate copy)',value:'both'}]});
+  if(choice==='mine')return true;
+  if(choice==='theirs'){reloadFrom(disk);return false}
+  if(choice==='both'){
+    var rel=await uniqueRel(dirOf(fileRel),scriptBase()+' (my version '+stamp()+')',extOf(fileRel));
+    await writeText(absPath(rel),composeText());
+    reloadFrom(disk);tree=await scanTree();renderDrawer();
+    toast('Your version was saved as “'+baseName(rel)+'”',5000);
+    return false;
+  }
+  dirty=true;return false;
+}
+// Show the on-disk text in the editor, keeping the caret where it was.
+function reloadFrom(disk){
+  var pos=view.state.selection.main.head;
+  setScript(fileRel,disk,autoNamed);
+  view.dispatch({selection:{anchor:Math.min(pos,view.state.doc.length)}});
+}
+// Run when the window regains focus and every few seconds: pick up changes made outside InText (a collaborator's sync, another editor).
+// With unsaved edits nothing happens here; flush() notices the difference at the next save and asks.
+async function checkExternal(){
+  if(!native||!filePath||dirty||ioBusy)return;
+  if(!(await exists(filePath)))return;
+  var disk=await readText(filePath);
+  if(disk!==diskText&&!dirty&&!ioBusy){reloadFrom(disk);toast('Updated: this script was changed outside InText',4000)}
+}
+// Scripts the app created are named from their title. This waits for a pause in typing (a title is written letter by letter,
+// and renaming on every letter would be silly), never overwrites an existing file, and leaves files you named yourself alone.
+async function maybeRename(){
+  if(!native||!autoNamed||!filePath||mdMode||!mget('Title'))return;
+  await flush();
+  var want=cleanName(oneLine(mget('Title')));
+  if(!want||want===scriptBase())return;
+  var nrel=(dirOf(fileRel)?dirOf(fileRel)+'/':'')+want+'.fountain';
+  if(await exists(absPath(nrel)))return;
+  await movePath(fileRel,nrel,false);
+}
+/* --- backups --- */
+// A timecoded copy in <binder>/.binder/backups, only when the text changed since the last one. Autosave overwrites the script
+// itself, so these copies are the only way back to an earlier version.
+async function backup(){
+  if(!native||!binder||!filePath)return;
+  var t=composeText();
+  if(!view.state.doc.length&&(mdMode||!mget('Title')))return;         // nothing written yet
+  if(t===lastBackup)return;
+  var dir=bpath('backups');await ensureDir(dir);
+  await writeText(join(dir,fileRel.replace(SCRIPTX,'').replace(/\//g,' - ')+' '+stamp()+extOf(fileRel)),t);
+  lastBackup=t;
+}
+
+/* --- font marks: saved next to the script, not in it --- */
+async function saveStyles(){
+  if(!native||!filePath||mdMode)return;
+  var marks=getFontMarks(view),p=styleFile(fileRel);
+  if(marks.length){await ensureDir(bpath('styles'));await writeJson(p,{fonts:marks})}
+  else if(await exists(p))await removePath(p,false);
+}
+async function loadStyles(){
+  var d=native&&filePath&&!mdMode?await readJson(styleFile(fileRel),null):null;
+  setFontMarks(view,d&&d.fonts);
+}
+
+/* --- the binder --- */
+function recents(){try{return JSON.parse(store(RECENT)||'[]')}catch(e){return []}}
+function addRecent(p){store(RECENT,JSON.stringify([p].concat(recents().filter(function(x){return x!==p})).slice(0,6)))}
+function showSplash(){
+  var r=recents();
+  // The Shelf: binders and loose screenplays opened recently, newest first
+  $('spRecent').innerHTML=shelfHtml(r);                   // the same drawing boot.js used before the app loaded
+  $('splash').classList.remove('closed');
+}
+// .binder holds everything InText adds to a binder, so scripts stay plain files that any app can open. The name says what it configures.
+// binder.md is written once, for whoever finds the folder; it is never overwritten, so people can add their own notes to it.
+var BINDER_README=['# .binder','',
+'This is the configuration folder of an InText binder. InText keeps everything it adds to your scripts here,',
+'so the scripts themselves stay ordinary `.fountain`, `.md` and `.txt` files that any other app can open.','',
+'It is safe to sync or share this folder with the binder. Deleting it only resets InText\'s extras; your scripts are not inside it.','',
+'| Item | What it configures |','| --- | --- |',
+'| `backups/` | Timecoded copies of your scripts, made about every 15 minutes while you write. |',
+'| `fonts/`, `fonts.json` | Custom fonts installed for this binder, and the list of them. |',
+'| `styles/` | Which words and lines of each script use which font. One file per script. |',
+'| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
+'| `dictionary.json` | The Binder dictionary: words the spell checker should accept in this binder. |',
+'| `binder.json` | Basic information about the binder. |',''].join('\n');
+// base: a binder folder (default: the open one). Loose screenplays use the central .binder, which has no earlier .intext to migrate.
+async function initBinderDir(base){
+  var d=base?join(base,'.binder'):bpath(),old=base?join(base,'.intext'):loose?null:absPath('.intext');
+  // A FILE called .binder can't hold anything: set it aside (renamed, never deleted) so the folder can be made
+  if(await pathKind(d)==='file')await renameFile(d,d+' (damaged '+stamp()+')');
+  // Earlier versions called this folder .intext; rename it (once) so nothing is lost.
+  if(old&&!(await exists(d))&&(await exists(old)))await renameFile(old,d);
+  await ensureDir(d);
+  // Missing folders are made here; one that exists as a FILE is left for the health check (repairBinder) to set aside
+  for(var sub of ['backups','fonts','styles','images'])if(!(await pathKind(join(d,sub))))await ensureDir(join(d,sub));
+  if(!(await exists(join(d,'binder.json'))))await writeJson(join(d,'binder.json'),{app:'InText',version:1,created:new Date().toISOString()});
+  if(!(await exists(join(d,'binder.md'))))await writeText(join(d,'binder.md'),BINDER_README);
+}
+// ---- .binder health check, run every time a binder opens ----
+// Each item InText keeps in .binder is checked for the damage that sync conflicts, crashes mid-write or hand edits cause:
+// unreadable JSON, a file where a folder belongs (or the reverse), entries of the wrong shape, references to font files that are
+// gone, styling for scripts that no longer exist. Anything damaged is MOVED into .binder/repaired (never deleted) and replaced by
+// a clean version, salvaging what can be salvaged. Returns a short description of each fix (empty when all is well).
+// scripts: the binder's scripts (relative paths), to spot leftover styling; null skips that check (the central .binder).
+async function repairBinder(d,scripts){
+  var fixed=[],rep=join(d,'repaired');
+  var setAside=async function(p,why){await ensureDir(rep);await renameFile(p,join(rep,baseName(p)+' '+stamp()));fixed.push(why)};
+  var isObj=function(v){return v&&typeof v==='object'&&!Array.isArray(v)};
+  // the four folders must be folders
+  for(var sub of ['backups','fonts','styles','images']){
+    var sp=join(d,sub),k=await pathKind(sp);
+    if(k==='file')await setAside(sp,sub+' was a file instead of a folder');
+    if(k!=='dir')await ensureDir(sp);
+  }
+  // A JSON file: parse it, clean it, write it back only if something changed. Unreadable -> set aside, rebuilt from what can be salvaged.
+  var json=async function(name,clean,salvage){
+    var p=join(d,name),k=await pathKind(p);
+    if(k==='dir'){await setAside(p,name+' was a folder instead of a file');var c0=clean(undefined);await writeJson(p,c0);return c0}
+    if(!k)return clean(undefined);
+    var raw=await readText(p),v;
+    try{v=JSON.parse(raw)}catch(e){
+      await setAside(p,name+' was unreadable');
+      var s=clean(salvage?salvage(raw):undefined);await writeJson(p,s);return s;
+    }
+    var c=clean(v);
+    if(JSON.stringify(c)!==JSON.stringify(v)){await writeJson(p,c);fixed.push(name+' had invalid entries')}
+    return c;
+  };
+  await json('binder.json',function(v){return isObj(v)&&v.app==='InText'?v:Object.assign({app:'InText',version:1,created:new Date().toISOString()},isObj(v)?v:{},{app:'InText'})});
+  // dictionary: words only, no duplicates. From a broken file, every quoted word is recovered.
+  await json('dictionary.json',function(v){var o=[];(Array.isArray(v)?v:[]).forEach(function(w){if(typeof w==='string'&&w.trim()&&o.indexOf(w.trim())<0)o.push(w.trim())});return o},
+    function(raw){return (raw.match(/"((?:[^"\\]|\\.)*)"/g)||[]).map(function(q){try{return JSON.parse(q)}catch(e){return ''}})});
+  // fonts: entries need a family and a file that is really in fonts/
+  var have=(await listDir(join(d,'fonts'))).filter(function(e){return !e.dir}).map(function(e){return e.name});
+  var fj=join(d,'fonts.json');
+  if(await pathKind(fj)||have.length)await json('fonts.json',function(v){
+    var o=[],seen={};
+    (Array.isArray(v)?v:[]).forEach(function(f){if(isObj(f)&&typeof f.family==='string'&&f.family&&typeof f.file==='string'&&have.indexOf(f.file)>-1&&!seen[f.family]){seen[f.family]=1;o.push(f)}});
+    return o;
+  });
+  // pictures: a safe name and a sensible width per entry
+  await json('images.json',function(v){
+    var o={};
+    if(isObj(v))Object.keys(v).forEach(function(n){
+      if(!safeImg(n))return;var e=isObj(v[n])?v[n]:{};
+      var w=typeof e.width==='number'&&e.width>=0.5&&e.width<=6.5?e.width:4;
+      var px=Array.isArray(e.px)&&e.px.length===2&&e.px.every(function(x){return typeof x==='number'&&x>=0})?e.px:[0,0];
+      o[n]=Object.assign({},e,{width:w,px:px});
+    });
+    return o;
+  });
+  // styling: one readable {fonts:[...]} per script that still exists
+  var keys=scripts?scripts.map(function(r){return r.replace(/\//g,'__')+'.json'}):null;
+  for(var e of await listDir(join(d,'styles'))){
+    var p=join(join(d,'styles'),e.name);
+    if(e.dir||!/\.json$/i.test(e.name)){continue}
+    if(keys&&keys.indexOf(e.name)<0){await setAside(p,'styling for a script that no longer exists ('+e.name.replace(/__/g,'/').replace(/\.json$/,'')+')');continue}
+    var v=null;try{v=JSON.parse(await readText(p))}catch(err){await setAside(p,'unreadable styling ('+e.name+')');continue}
+    var marks=(isObj(v)&&Array.isArray(v.fonts)?v.fonts:[]).filter(function(m){return isObj(m)&&Number.isInteger(m.from)&&Number.isInteger(m.to)&&m.from>=0&&m.to>m.from&&typeof m.font==='string'&&m.font});
+    if(!isObj(v)||!Array.isArray(v.fonts)||marks.length!==v.fonts.length){await writeJson(p,{fonts:marks});fixed.push('invalid styling entries ('+e.name+')')}
+  }
+  return fixed;
+}
+
+// Show a script in the editor. A fresh editor state means a clean Undo history. The title page goes to the header, a backup of the
+// text as opened is taken straight away (autosave is about to start overwriting it), and its font marks are re-applied.
+function setScript(rel,text,auto){
+  fileRel=rel;filePath=absPath(rel);autoNamed=auto;dirty=false;lastBackup=null;diskText=text;fileEol=/\r\n/.test(text)?'\r\n':'\n';
+  var note=isNoteName(rel);closeTitlePanel();
+  // A note is just text: no title page to split off and nothing hidden from the editor.
+  var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);meta=s.meta;metaBlocks=s.blocks;
+  resetDoc(view,s.body,note?'md':'fountain');applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
+  loadImages().then(refreshImagesUi).catch(function(){});
+  loadStyles().catch(function(){});backup().catch(function(){});
+}
+async function openScript(rel){
+  await flush();
+  setScript(rel,await readText(absPath(rel)),false);
+  store(LAST+binder,rel);renderDrawer();
+}
+async function newScriptIn(dir){
+  await flush();
+  var rel=await uniqueRel(dir,'Untitled');
+  await writeText(absPath(rel),'');
+  if(dir)expanded[dir]=true;
+  tree=await scanTree();setScript(rel,'',true);store(LAST+binder,rel);renderDrawer();
+  view.focus();
+}
+// A new empty Markdown note, named Untitled note, Untitled note 2 ...
+async function newNoteIn(dir){
+  await flush();
+  var rel=await uniqueRel(dir,'Untitled note','.md');
+  await writeText(absPath(rel),'');
+  if(dir)expanded[dir]=true;
+  tree=await scanTree();setScript(rel,'',false);store(LAST+binder,rel);renderDrawer();
+  view.focus();
+}
+// "Make a screenplay copy": the note's text as a new .fountain script beside it. The note is left alone.
+async function toScreenplay(rel){
+  await flush();
+  var nrel=await uniqueRel(dirOf(rel),baseName(rel).replace(SCRIPTX,''));
+  await writeText(absPath(nrel),await readText(absPath(rel)));
+  tree=await scanTree();await openScript(nrel);toast('Created “'+baseName(nrel)+'”');
+}
+async function refreshScripts(){tree=await scanTree();renderDrawer()}
+async function openBinder(path){
+  try{
+    await flush();
+    var t=await readTree(path);                             // fails here if the folder is gone or access was lost
+    binder=path;loose=false;addRecent(path);tree=t;
+    try{expanded=JSON.parse(store(EXP+path)||'{}')}catch(e){expanded={}}
+    await initBinderDir();
+    var fixed=await repairBinder(bpath(),flatRels(t));
+    await loadDicts();
+    await loadFonts(bpath());
+    await loadImages();
+    var last=store(LAST+path),all=flatRels(t);
+    if(last&&all.indexOf(last)>-1)await openScript(last);
+    else if(all.length)await openScript(all[0]);
+    else await newScriptIn('');
+    $('splash').classList.add('closed');
+    warmSpell();
+    if(fixed.length)toast('Repaired this binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
+  }catch(e){toast('Could not open that binder: '+((e&&e.message)||e),6000)}
+}
+$('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
+$('spRecent').addEventListener('click',function(e){var b=e.target.closest('.rc');if(b)(SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
+$('spNewS').onclick=function(){newLooseScreenplay().catch(failed)};
+$('spOpenS').onclick=function(){openScreenplayDialog().catch(failed)};
+
+/* --- loose screenplays: not in any binder --- */
+// Their InText files (backups, fonts, styling, pictures, dictionary) go in a central .binder in the app's configuration folder.
+// The Binder tab then shows just that one file.
+async function scanTree(){return loose?(fileRel?[{name:baseName(fileRel),rel:fileRel,dir:false}]:[]):readTree(binder)}
+function dirPart(p){return String(p).replace(/[\\\/][^\\\/]*$/,'')}
+// "Name.ext", or "Name 2.ext" ... in any folder (uniqueRel does the same inside the open binder)
+async function uniqueIn(dir,base,ext){var n=1,nm;do{nm=base+(n>1?' '+n:'')+ext;n++}while(await exists(join(dir,nm)));return nm}
+// Documents/InText, where new loose screenplays go
+async function looseHome(){var d=join(await documentPath(),'InText');await ensureDir(d);return d}
+async function useCentral(){
+  centralBinder=centralBinder||join(await appConfigPath(),'.binder');
+  await initBinderDir();
+  var fixed=await repairBinder(bpath(),null);
+  if(fixed.length)toast('Repaired InText’s central .binder folder: '+fixed.join('; ')+'.',8000);await loadDicts();await loadFonts(bpath());await loadImages();
+}
+// Open a screenplay file on its own. If it is inside a binder on the Shelf it opens in that binder instead, with everything the
+// binder keeps for it.
+async function openPath(path,auto){
+  try{
+    var home=recents().filter(function(b){return !SCRIPTX.test(b)&&(path.indexOf(b+'/')===0||path.indexOf(b+'\\')===0)})[0];
+    if(home){store(LAST+home,path.slice(home.length+1).replace(/\\/g,'/'));await openBinder(home);return}
+    await flush();
+    var text=await readText(path);
+    binder=dirPart(path);loose=true;fileRel=baseName(path);
+    await useCentral();
+    tree=await scanTree();setScript(fileRel,text,!!auto);addRecent(path);renderDrawer();
+    $('splash').classList.add('closed');warmSpell();
+  }catch(e){toast('Could not open that screenplay: '+((e&&e.message)||e),6000)}
+}
+// "New Screenplay": an empty script in Documents/InText, named from its title once one is written.
+async function newLooseScreenplay(){
+  await flush();
+  var dir=await looseHome(),rel=await uniqueIn(dir,'Untitled','.fountain');
+  await writeText(join(dir,rel),'');
+  await openPath(join(dir,rel),true);
+  view.focus();
+}
+// "Open Screenplay": any file. Fountain, Markdown and text open as they are; other formats (Final Draft, Fade In ...) are converted
+// into a new .fountain file in Documents/InText, so the original is never touched.
+async function openScreenplayDialog(){
+  var r=await pickFile();if(!r)return;
+  if(SCRIPTX.test(r.path))return openPath(r.path);
+  var im=await importFile(r.file),dir=await looseHome();
+  var rel=await uniqueIn(dir,cleanName(r.file.name.replace(/\.[^.]+$/,''))||'Imported','.fountain');
+  await writeText(join(dir,rel),im.text);
+  await openPath(join(dir,rel));
+}
+
+/* --- moving scripts into and between binders --- */
+// The script is copied with everything InText keeps for it (styling, the pictures it uses and their sizes, the fonts its styling
+// needs), then removed from where it was. Copy-then-delete rather than rename, because the two folders can be on different drives.
+async function moveToBinder(rel,dest){
+  await flush();
+  if(!loose&&dest===binder)throw new Error('It is already in this binder');
+  var src=absPath(rel),name=baseName(rel),ext=extOf(name),stem=name.slice(0,name.length-ext.length);
+  await initBinderDir(dest);
+  var db=join(dest,'.binder'),nm=name,k=1;
+  while(await exists(join(dest,nm)))nm=stem+' '+(++k)+ext;                      // never overwrite a script that is already there
+  var text=await readText(src);
+  if(!isNoteName(name)){
+    // pictures: same name and same picture -> reuse; same name, different picture -> numbered copy, and the lines are rewritten
+    var di=await readJson(join(db,'images.json'),{}),ren={},used=[];
+    text.split('\n').forEach(function(l){var m=l.trim().match(/^\[\[image:\s*(.+?)\s*\]\]$/i);if(m&&safeImg(m[1])&&used.indexOf(m[1])<0)used.push(m[1])});
+    for(var n of used){
+      var from=join(imgDir(),n);if(!(await exists(from)))continue;
+      var bytes=await readBytes(from),e2=extOf(n),st2=n.slice(0,n.length-e2.length),to=n,j=1;
+      await ensureDir(join(db,'images'));
+      while(await exists(join(join(db,'images'),to))){if(sameBytes(await readBytes(join(join(db,'images'),to)),bytes))break;to=st2+' '+(++j)+e2}
+      if(!(await exists(join(join(db,'images'),to))))await writeBytes(join(join(db,'images'),to),bytes);
+      di[to]=images[n]||di[to]||{width:4};if(to!==n)ren[n]=to;
+    }
+    if(used.length)await writeJson(join(db,'images.json'),di);
+    text=renameImageLines(text,ren);
+    // styling, and the fonts it uses (unless the destination binder already has a font of that name)
+    var sty=await readJson(styleFile(rel),null);
+    if(sty&&sty.fonts&&sty.fonts.length){
+      await ensureDir(join(db,'styles'));await writeJson(join(join(db,'styles'),nm+'.json'),sty);
+      var df=await readJson(join(db,'fonts.json'),[]),need={};sty.fonts.forEach(function(m){need[m.font]=1});
+      for(var fam of Object.keys(need)){
+        var fe=fontEntryOf(fam);if(!fe||df.some(function(x){return x.family===fam}))continue;
+        try{await ensureDir(join(db,'fonts'));await writeBytes(join(join(db,'fonts'),fe.file),await readBytes(join(bpath('fonts'),fe.file)));df.push(fe)}catch(err){}
+      }
+      await writeJson(join(db,'fonts.json'),df);
+    }
+  }
+  await writeText(join(dest,nm),text);
+  // Only now that the copy is safely written is the original removed
+  var wasOpen=rel===fileRel;
+  if(wasOpen){clearTimeout(saveT);clearTimeout(renameT);dirty=false}
+  try{if(await exists(styleFile(rel)))await removePath(styleFile(rel),false)}catch(err){}
+  await removePath(src,false);
+  addRecent(dest);
+  if(wasOpen){store(LAST+dest,nm);fileRel=filePath=null;await openBinder(dest)}
+  else{tree=await scanTree();renderDrawer()}
+  toast('Moved “'+name+'” to '+baseName(dest)+(nm!==name?' as “'+nm+'”':''),4000);
+}
+// Pick the destination: binders on the Shelf, or any folder (which becomes a binder).
+async function moveToBinderAsk(rel){
+  var others=recents().filter(function(p){return !SCRIPTX.test(p)&&(loose||p!==binder)});
+  var dest=await ask({title:'Move “'+baseName(rel)+'” to binder…',message:'It moves with its styling, pictures and fonts.',
+    choices:others.map(function(p){return {label:baseName(p)+' — '+p,value:p}}).concat([{label:'Choose a folder…',value:'?'}])});
+  if(dest===null||dest===undefined)return;
+  if(dest==='?'){dest=await pickFolder();if(!dest)return}
+  return moveToBinder(rel,dest);
+}
+
+/* --- Binder tab: a small file manager --- */
+function treeHtml(nodes,depth){
+  return nodes.map(function(n){
+    var pad='padding-left:'+(4+depth*14)+'px',a=' data-rel="'+esc(n.rel)+'" draggable="true"';
+    if(n.dir){
+      var open=!!expanded[n.rel];
+      // A folder's children are always in the page, just collapsed, so opening and closing can animate (see .kids in the CSS).
+      return '<div class="fr dir'+(open?' open':'')+'"'+a+' data-dir="1" style="'+pad+'"><span class="tg">▸</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
+        +'<div class="kids'+(open?' open':'')+'"><div class="ki">'+treeHtml(n.children,depth+1)+'</div></div>';
+    }
+    return '<div class="fr'+(n.rel===fileRel?' cur':'')+'"'+a+' style="'+pad+'"><span class="tg"></span><span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span><button class="mo" aria-label="Actions">⋯</button></div>';
+  }).join('');
+}
+function saveExpanded(){store(EXP+binder,JSON.stringify(expanded))}
+function rowMenu(rel,isDir){
+  var go=function(act){return function(){fileAction(act,rel,isDir).catch(failed)}};
+  return isDir
+    ?[{label:'New script here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}]
+    :loose?[{label:'Rename…',run:go('rename')},{label:'Move to binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
+    :[{label:'Open',run:go('open')},{label:'Rename…',run:go('rename')},{label:'Duplicate',run:go('duplicate')}].concat(isNoteName(rel)?[{label:'Make a screenplay copy',run:go('toscreenplay')}]:[],[{label:'Move to…',run:go('move')},{label:'Move to binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]);
+}
+// Clicks inside the Binder tab. Returns true when the click was one of ours.
+function treeClick(e){
+  var mi=e.target.closest('.mi');
+  if(mi){fileAction(mi.dataset.act,mi.dataset.rel,true).catch(failed);return true}
+  var row=e.target.closest('.fr');if(!row)return false;
+  var rel=row.dataset.rel,isDir=!!row.dataset.dir;
+  if(e.target.closest('.mo')){var r=e.target.getBoundingClientRect();showCtx(r.left,r.bottom,rowMenu(rel,isDir));return true}
+  if(isDir){
+    expanded[rel]=!expanded[rel];saveExpanded();
+    row.classList.toggle('open',!!expanded[rel]);             // toggling classes instead of re-rendering is what lets the CSS animate it
+    var kids=row.nextElementSibling;if(kids&&kids.classList.contains('kids'))kids.classList.toggle('open',!!expanded[rel]);
+  }
+  else{body.classList.remove('open');openScript(rel).catch(failed)}
+  return true;
+}
+async function fileAction(act,rel,isDir){
+  if(act==='open'){body.classList.remove('open');return openScript(rel)}
+  if(act==='newscript')return newScriptIn(rel);
+  if(act==='newnote')return newNoteIn(rel);
+  if(act==='toscreenplay')return toScreenplay(rel);
+  if(act==='tobinder')return moveToBinderAsk(rel);
+  if(act==='newfolder')return newFolder(rel);
+  if(act==='rename')return renameItem(rel,isDir);
+  if(act==='duplicate')return duplicateItem(rel);
+  if(act==='move')return moveTo(rel,isDir);
+  if(act==='delete')return deleteItem(rel,isDir);
+}
+async function newFolder(dir){
+  var name=cleanName(await ask({title:'New folder',input:true,value:'New folder',ok:'Create'})||'');if(!name)return;
+  var rel=dir?dir+'/'+name:name;
+  if(await exists(absPath(rel)))throw new Error('“'+name+'” already exists here');
+  await ensureDir(absPath(rel));
+  if(dir)expanded[dir]=true;expanded[rel]=true;saveExpanded();
+  await refreshScripts();
+}
+async function renameItem(rel,isDir){
+  var old=rel.split('/').pop(),ext=isDir?'':extOf(old),base=isDir?old:old.slice(0,old.length-ext.length);
+  var name=cleanName(await ask({title:'Rename',input:true,value:base,ok:'Rename'})||'');if(!name||name===base)return;
+  var dir=dirOf(rel),nrel=(dir?dir+'/':'')+name+ext;      // a note keeps .md / .txt, a script keeps .fountain
+  if(await exists(absPath(nrel)))throw new Error('“'+name+'” already exists here');
+  autoNamed=autoNamed&&rel!==fileRel;                       // naming it yourself means the app stops renaming it from the title
+  await movePath(rel,nrel,isDir);
+}
+// Rename or move a file or folder. Font marks go with each script, and the open script keeps working at its new path.
+async function movePath(from,to,isDir){
+  await flush();
+  var moved=isDir?flatRels(tree).filter(function(r){return r.indexOf(from+'/')===0}):[from];
+  await renameFile(absPath(from),absPath(to));
+  for(var i=0;i<moved.length;i++){
+    var nw=to+moved[i].slice(from.length);
+    try{if(await exists(styleFile(moved[i])))await renameFile(styleFile(moved[i]),styleFile(nw))}catch(e){}
+  }
+  // A loose screenplay is on the Shelf by its full path, so the Shelf follows the rename
+  if(loose)store(RECENT,JSON.stringify(recents().map(function(p){return p===absPath(from)?absPath(to):p})));
+  if(fileRel&&(fileRel===from||fileRel.indexOf(from+'/')===0)){fileRel=to+fileRel.slice(from.length);filePath=absPath(fileRel);store(LAST+binder,fileRel)}
+  await refreshScripts();
+}
+async function duplicateItem(rel){
+  var base=baseName(rel).replace(SCRIPTX,'')+' copy',nrel=await uniqueRel(dirOf(rel),base,extOf(rel));
+  await copyFile(absPath(rel),absPath(nrel));
+  await refreshScripts();
+}
+// "Move to…" lists every folder; dragging a row onto a folder does the same thing.
+async function moveTo(rel,isDir){
+  var choices=[{label:'(Top level of the binder)',value:''}].concat(dirRels(tree).filter(function(d){return !isDir||(d!==rel&&d.indexOf(rel+'/')!==0)}).map(function(d){return {label:d,value:d}}));
+  var dest=await ask({title:'Move “'+baseName(rel)+'” to…',choices:choices});
+  if(dest===null)return;
+  return moveItem(rel,dest,isDir);
+}
+async function moveItem(rel,destDir,isDir){
+  if(isDir===undefined)isDir=dirRels(tree).indexOf(rel)>-1;
+  if(destDir===dirOf(rel))return;
+  if(isDir&&(destDir===rel||destDir.indexOf(rel+'/')===0))throw new Error('A folder can’t be moved into itself');
+  var nrel=(destDir?destDir+'/':'')+baseName(rel);
+  if(await exists(absPath(nrel)))throw new Error('“'+baseName(rel)+'” already exists in that folder');
+  if(destDir){expanded[destDir]=true;saveExpanded()}
+  await movePath(rel,nrel,isDir);
+}
+async function deleteItem(rel,isDir){
+  var ok=await ask({title:'Delete “'+baseName(rel)+'”?',message:(isDir?'The folder and everything in it will be deleted. ':'')+'This can’t be undone. Backups in .binder are kept.',ok:'Delete',danger:true});
+  if(!ok)return;
+  var gone=isDir?flatRels(tree).filter(function(r){return r.indexOf(rel+'/')===0}):[rel];
+  var wasOpen=fileRel&&(fileRel===rel||fileRel.indexOf(rel+'/')===0);
+  if(wasOpen){clearTimeout(saveT);clearTimeout(renameT);dirty=false;fileRel=filePath=null}    // so autosave can't bring it back
+  await removePath(absPath(rel),isDir);
+  for(var i=0;i<gone.length;i++){try{if(await exists(styleFile(gone[i])))await removePath(styleFile(gone[i]),false)}catch(e){}}
+  tree=await scanTree();
+  if(wasOpen&&loose){showSplash();return}                       // nothing left to show: back to the Shelf
+  if(wasOpen){var all=flatRels(tree);if(all.length)await openScript(all[0]);else await newScriptIn('')}
+  else renderDrawer();
+}
+$('list').addEventListener('contextmenu',function(e){
+  var row=e.target.closest('.fr');if(!row)return;
+  e.preventDefault();showCtx(e.clientX,e.clientY,rowMenu(row.dataset.rel,!!row.dataset.dir));
+});
+// Drag a script or folder onto a folder (or onto the binder name at the top) to move it
+$('list').addEventListener('dragstart',function(e){var r=e.target.closest('.fr');if(r){e.dataTransfer.setData('text/plain',r.dataset.rel);e.dataTransfer.effectAllowed='move'}});
+$('list').addEventListener('dragover',function(e){if(e.target.closest('.dir,.hint'))e.preventDefault()});
+$('list').addEventListener('drop',function(e){
+  var t=e.target.closest('.dir,.hint'),src=e.dataTransfer.getData('text/plain');
+  if(!t||!src)return;
+  e.preventDefault();moveItem(src,t.dataset.rel||'').catch(failed);
+});
+
+/* --- opening and copying --- */
+// Open... imports a file (Fountain, Final Draft, Fade In...). In the native app the result becomes a NEW script in the binder,
+// so the original file is never touched; in a browser it replaces the text (one Undo step restores it).
+async function loadFile(f){
+  try{
+    // .md / .markdown / .txt open as notes in the Markdown editor. A .txt that is really Final Draft or Open Screenplay XML still goes through the importer.
+    var head=new TextDecoder().decode(new Uint8Array(await f.slice(0,400).arrayBuffer()));
+    var asNote=isNoteName(f.name)&&!/<FinalDraft|<document[\s>]/i.test(head);
+    var r=asNote?{text:new TextDecoder().decode(new Uint8Array(await f.arrayBuffer())).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')}:await importFile(f);
+    if(native&&binder&&loose){                                     // no binder open: the import becomes a new loose file in Documents/InText
+      await flush();
+      var lh=await looseHome();binder=lh;
+      var lrel=await uniqueRel('',cleanName((r.pack?r.pack.name:f.name).replace(/\.[^.]+$/,''))||'Imported',asNote?extOf(f.name).toLowerCase():'.fountain');
+      fileRel=lrel;                                                  // so the pack's styling is keyed to the new file
+      var lr=r.pack?await applyPack(r.pack,lrel):null;
+      if(lr&&lr.renames)r.text=renameImageLines(r.text,lr.renames);
+      await writeText(join(lh,lrel),r.text);
+      await openPath(join(lh,lrel));
+      return;
+    }
+    if(native&&binder){
+      await flush();
+      var base=cleanName((r.pack?r.pack.name:f.name).replace(/\.[^.]+$/,''))||'Imported',rel=await uniqueRel(dirOf(fileRel||''),base,asNote?extOf(f.name).toLowerCase():'.fountain');
+      var rpt=r.pack?await applyPack(r.pack,rel):null;               // fonts, pictures, styling and dictionary words from an InText Pack
+      if(rpt&&rpt.renames)r.text=renameImageLines(r.text,rpt.renames);
+      await writeText(absPath(rel),r.text);
+      tree=await scanTree();setScript(rel,r.text,false);store(LAST+binder,rel);renderDrawer();
+      toast('Imported '+f.name+(asNote?' as a new note':' as a new script')+(rpt&&rpt.missing.length?'. Not available, shown in the default font: '+rpt.missing.join(', '):''),rpt&&rpt.missing.length?7000:3500);
+    }else{
+      var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=s.meta;metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
+      if(asNote!==mdMode){                                           // the other editor variant: a fresh state (no Undo across the switch)
+        resetDoc(view,s.body,asNote?'md':'fountain');applyMode(asNote);sync(view.state);queueSave();
+        toast('Opened '+f.name+(r.pack?'. (Fonts and styling from the pack need the desktop app.)':''),3500);
+      }else{
+        view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body},selection:{anchor:0},scrollIntoView:true});
+        toast('Opened '+f.name+'. Undo restores your previous text.'+(r.pack?' (Fonts and styling from the pack need the desktop app.)':''),3500);
+      }
+      aliases={};saveAl();
+    }
+  }catch(e){toast(e.message||'Could not open that file',4500)}
+}
+// Native: system open dialog. Browser: the hidden <input type=file>. Both end up in loadFile.
+async function openDoc(){
+  if(!native){$('file').click();return}
+  var r=await pickFile();if(r)loadFile(r.file);
+}
+$('file').addEventListener('change',function(){var f=this.files[0];this.value='';if(f)loadFile(f)});
+
+// A one-off copy of the script, named "<script name> <date> <time>". It never changes which file is open.
+async function carbonCopy(){
+  if(!mdMode)stampDraft();
+  var ext=mdMode?(extOf(fileRel)||'.md').slice(1):'fountain',text=composeText(),name=scriptBase()+' '+stamp()+'.'+ext;
+  if(!native){save(name,text,'text/plain');return}
+  var p=await saveAs({name:name,label:mdMode?'Markdown':'Fountain',ext:ext},text);
+  if(p)toast('Carbon copy saved: '+baseName(p));
+}
+function copyText(){
+  var txt=composeText();
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Copied')},function(){toast('Copy failed')});
+  else toast('Copy not available here');
+}
+
+
+/* --- sharing: InText Pack (.intextpack) --- */
+// A pack is the script as a normal .fountain file plus InText's extras in one zip (see pack.js). Fonts travel as references
+// (Fontsource id / Google family) that the other person's InText downloads, not as copies.
+function usedFonts(marks){var s={};marks.forEach(function(x){s[x.font]=1});return Object.keys(s)}
+function fontEntryOf(family){return fonts.filter(function(x){return x.family===family})[0]}
+async function openPackDialog(){
+  if(mdMode){toast('Packs are for screenplays. Use Carbon Copy for a note.',3500);return}
+  var marks=native&&filePath?getFontMarks(view):[],used=usedFonts(marks),by={fontsource:0,google:0,file:0};
+  used.forEach(function(f){var e=fontEntryOf(f);by[(e&&e.source&&e.source.type)||'file']++});
+  var words=getDict('binder').length;
+  $('packInfo').textContent='“'+scriptBase()+'” goes in as a normal .fountain file, so any app can still open it. InText adds '+
+    used.length+(used.length===1?' font':' fonts')+(used.length?' ('+by.fontsource+' from Fontsource, '+by.google+' from Google Fonts, '+by.file+' installed from files)':'')+', '+
+    marks.length+' styled '+(marks.length===1?'range':'ranges')+' and '+words+' dictionary '+(words===1?'word':'words')+'.';
+  $('packFilesRow').hidden=by.file===0;$('pFiles').checked=false;
+  $('packd').hidden=false;
+}
+async function sharePack(){
+  var includeFiles=$('pFiles').checked,marks=native&&filePath?getFontMarks(view):[],list=[];
+  for(var f of usedFonts(marks)){
+    var e=fontEntryOf(f);
+    if(!e){list.push({family:f,source:{type:'file'}});continue}              // styled with a font that isn't installed here: keep its name anyway
+    var item={family:e.family,source:e.source||{type:'file'},file:e.file};
+    if(includeFiles&&item.source.type==='file')item.bytes=await fontBytes(fontDir(),e);
+    list.push(item);
+  }
+  stampDraft();
+  var pics=await packImages();
+  var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.intextpack';
+  if(!native){save(name,bytes,'application/zip');return true}
+  var p=await saveAs({name:name,label:'InText Pack',ext:'intextpack'},bytes);
+  if(p)toast('Pack saved: '+baseName(p));
+  return !!p;
+}
+$('packX').onclick=function(){$('packd').hidden=true};
+$('packd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
+$('packGo').onclick=function(){sharePack().then(function(ok){if(ok)$('packd').hidden=true}).catch(failed)};
+// Unpack a pack's extras next to the script that was just written. Fonts that can't be fetched (offline, or installed by hand
+// on the sender's side) are listed in the result; the styling still attaches to them by name and appears once they are installed.
+async function applyPack(p,rel){
+  var man=p.manifest,missing=[];
+  for(var f of man.fonts||[]){
+    if(fontEntryOf(f.family))continue;
+    try{
+      var s=f.source||{},file=f.file&&f.file.replace(/^fonts\//,'');
+      if(s.type==='fontsource')await installFontsource(fontDir(),s.id);
+      else if(s.type==='google')await installGoogle(fontDir(),s.family||f.family);
+      else if(file&&p.fontFiles[file])await installBytes(fontDir(),f.family,p.fontFiles[file],(file.match(/\.([^.]+)$/)||[])[1]||'ttf',{type:'file'});
+      else throw new Error('not available');
+    }catch(e){missing.push(f.family)}
+  }
+  // Pictures: copy them into this binder's images folder. A name that is already taken by a different picture gets a number, and the
+  // [[image: ...]] lines of the incoming script are rewritten to match (the caller does that with the returned renames).
+  var renames={};
+  for(var im of man.images||[]){
+    var bytes=p.imageFiles&&p.imageFiles[im.name];if(!bytes||!safeImg(im.name))continue;
+    await ensureDir(imgDir());
+    var nm=im.name,k=1,ext=extOf(nm),stem=nm.slice(0,nm.length-ext.length);
+    while(await exists(join(imgDir(),nm))){
+      var cur=await readBytes(join(imgDir(),nm));
+      if(sameBytes(cur,bytes))break;                                // the very same picture is already here: reuse it
+      nm=stem+' '+(++k)+ext;
+    }
+    if(!(await exists(join(imgDir(),nm))))await writeBytes(join(imgDir(),nm),bytes);
+    images[nm]={width:im.width||4,px:im.px||[0,0]};delete imgUrls[nm];
+    if(nm!==im.name)renames[im.name]=nm;
+  }
+  if((man.images||[]).length)await saveImages();
+  var marks=(man.styles&&man.styles.fonts)||[];
+  if(marks.length){await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:marks})}
+  // The dictionary is the recipient's own setting, so ask before changing it.
+  var theirs=(man.dictionary||[]).filter(function(w){return !inDict('binder',w)});
+  if(theirs.length&&await ask({title:'Add '+theirs.length+' dictionary '+(theirs.length===1?'word':'words')+'?',message:'The sender’s Binder dictionary has words yours doesn’t. Add them to this Binder’s dictionary so they aren’t underlined?',ok:'Add words'})){
+    theirs.forEach(function(w){addWord('binder',w)});await saveDict('binder');
+  }
+  return {missing:missing,renames:renames};
+}
+
+/* --- dictionaries --- */
+// Binder dictionary: <binder>/.binder/dictionary.json. Central dictionary: the app's configuration folder, shared by every binder.
+// In a browser both fall back to localStorage.
+async function loadDicts(){
+  try{
+    if(native){
+      setDict('central',await readJson(join(await appConfigPath(),'dictionary.json'),[]));
+      setDict('binder',binder?await readJson(bpath('dictionary.json'),[]):[]);
+    }else{
+      setDict('central',JSON.parse(store('fountain:dict:central')||'[]'));
+      setDict('binder',JSON.parse(store('fountain:dict:binder')||'[]'));
+    }
+  }catch(e){}
+  ['binder','central'].forEach(function(w){dictBase[w]=new Set(getDict(w));dictGone[w]=new Set()});   // what the file held when we loaded it
+  refreshSpellUi();
+}
+async function saveDict(which){
+  if(!native){store('fountain:dict:'+which,JSON.stringify(getDict(which)));return}
+  if(which==='central'){var d=await appConfigPath();await ensureDir(d);await writeJson(join(d,'dictionary.json'),getDict('central'));return}
+  // A shared binder may have the dictionary edited by someone else too. Words added on disk since we loaded it are kept (unless
+  // we deliberately removed them here), so two people adding words never erase each other's.
+  var path=bpath('dictionary.json'),disk=await readJson(path,[]);
+  disk.forEach(function(w){if(!dictBase.binder.has(w)&&!dictGone.binder.has(w))addWord('binder',w)});
+  var words=getDict('binder');
+  await writeJson(path,words);
+  dictBase.binder=new Set(words);refreshSpellUi();
+}
+// The spelling dictionary takes a moment to build, so it loads when the browser is idle and only AFTER start-up (the splash screen,
+// then the first script) is done. It never competes with them.
+var spellWarm=false;
+function warmSpell(){
+  if(spellWarm)return;spellWarm=true;
+  var go=function(){ensureEngine().then(refreshSpellUi).catch(function(){})};
+  if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:5000});else setTimeout(go,1500);
+}
+function refreshSpellUi(){if(view)view.dispatch({effects:refreshSpell.of(null)})}
+function addToDict(which,w){dictGone[which].delete(w.toLowerCase());addWord(which,w);refreshSpellUi();saveDict(which).catch(failed);toast('Added “'+w+'” to the '+(which==='binder'?'Binder':'Central')+' dictionary')}
+function dropFromDict(which,w){dictGone[which].add(w.toLowerCase());removeWord(which,w);refreshSpellUi();saveDict(which).catch(failed)}
+
+/* --- editor context menu: spelling, fonts, clipboard --- */
+function applyFontTo(from,to,font){applyFont(view,from,to,font);queueSave()}   // queueSave: the font marks are saved with the script
+function fontItems(r){
+  var out=[{label:'Default font',run:function(){applyFontTo(r.from,r.to,null)}}];
+  if(!fonts.length)out.push({label:'No fonts installed yet (Appearance > Fonts…)',disabled:true});
+  fonts.forEach(function(f){out.push({label:f.family,style:"font-family:'"+f.family+"'",run:function(){applyFontTo(r.from,r.to,f.family)}})});
+  return out;
+}
+// Fountain's force flags, for the line that was right-clicked. Each one is a toggle: a ✓ marks the flags the line already has, and
+// choosing it again removes it. The flag's own character is shown on the right, so the menu also teaches the syntax.
+var FLAGS=[['.','Scene heading','.'],['@','Character','@'],['!','Action','!'],['>','Transition','>'],['c','Centered','> <'],['~','Lyric','~'],
+  ['^','Dual dialogue','^'],['#','Section','#'],['=','Synopsis','='],['===','Page break','==='],['[[','Note','[[ ]]']];
+function hasFlag(k,t){
+  t=t.trim();
+  if(k==='.')return /^\.(?!\.)/.test(t);if(k==='>')return /^>/.test(t)&&!/<$/.test(t);if(k==='c')return /^>.*<$/.test(t);
+  if(k==='^')return /\^\s*$/.test(t);if(k==='=')return /^=(?!==)/.test(t);if(k==='===')return t==='===';if(k==='[[')return /^\[\[.*\]\]$/.test(t);
+  return t[0]===k;
+}
+function forceItems(line){
+  return FLAGS.map(function(f){return {label:(hasFlag(f[0],line.text)?'✓ ':'')+f[1],hint:f[2],run:function(){
+    var l=view.state.doc.line(line.number),r=flag(f[0])(l.text,l.length);          // re-read the line: the text may have changed since the menu opened
+    view.dispatch({changes:{from:l.from,to:l.to,insert:r.t},selection:{anchor:l.from+r.col},scrollIntoView:true,userEvent:'input'});view.focus();
+  }}});
+}
+var isMac=/Mac/.test(navigator.platform||navigator.userAgent),mod=isMac?'⌘':'Ctrl+';
+function editorMenu(pos){
+  var st=view.state,sel=st.selection.main,line=st.doc.lineAt(pos),off=pos-line.from,items=[];
+  var tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
+  var inSel=!sel.empty&&pos>=sel.from&&pos<=sel.to;
+  if(tok){
+    var w=tok.word,a=line.from+tok.from,z=line.from+tok.to;
+    if(isMisspelled(w)){
+      var sg=suggest(w);
+      if(sg.length)sg.forEach(function(s){items.push({label:s,style:'font-weight:700',run:function(){view.dispatch({changes:{from:a,to:z,insert:s}})}})});
+      else items.push({label:'No suggestions',disabled:true});
+      items.push({sep:1},{label:'Ignore',run:function(){ignoreWord(w);refreshSpellUi()}},
+        {label:'Add “'+w+'” to Binder dictionary',run:function(){addToDict('binder',w)}},
+        {label:'Add “'+w+'” to Central dictionary',run:function(){addToDict('central',w)}});
+    }else{
+      ['binder','central'].forEach(function(wh){if(inDict(wh,w))items.push({label:'Remove “'+w+'” from the '+(wh==='binder'?'Binder':'Central')+' dictionary',run:function(){dropFromDict(wh,w)}})});
+    }
+    if(items.length)items.push({sep:1});
+  }
+  if(native&&binder&&!mdMode){
+    // One entry: the highlighted selection if there is one, otherwise the whole line
+    var tgt=!sel.empty?{from:sel.from,to:sel.to}:{from:line.from,to:line.to};
+    items.push({label:'Change font…',sub:fontItems(tgt)},{sep:1});
+  }
+  if(!mdMode)items.push({label:'Force element',sub:forceItems(line)});
+  if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
+  items.push({sep:1},{label:'Undo',hint:mod+'Z',run:function(){undo(view);view.focus()}},{label:'Redo',hint:mod+(isMac?'⇧Z':'Y'),run:function(){redo(view);view.focus()}},{sep:1});
+  items.push({label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
+    {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
+  return items;
+}
+ed.addEventListener('contextmenu',function(e){
+  var wrap=e.target.closest&&e.target.closest('.img-wrap');
+  if(wrap){e.preventDefault();showCtx(e.clientX,e.clientY,imageMenu(wrap.dataset.name,view.posAtDOM(wrap)));return}
+  var pos=view.posAtCoords({x:e.clientX,y:e.clientY});
+  if(pos==null)return;
+  e.preventDefault();showCtx(e.clientX,e.clientY,editorMenu(pos));
+});
+
+/* --- fonts dialog --- */
+var fqT;
+function fontDir(){return bpath()}
+function openFonts(){
+  if(!native||!binder){toast('Fonts are kept in a Binder. Open one in the desktop app first.',4000);return}
+  $('fontd').hidden=false;renderFontList();searchFonts();$('fq').focus();
+}
+function renderFontList(){
+  $('finst').innerHTML=fonts.length?fonts.map(function(f){return '<div class="fi"><span style="font-family:\''+esc(f.family)+'\'">'+esc(f.family)+'</span><button data-rm="'+esc(f.family)+'">Remove</button></div>'}).join(''):'<p class="hint">No custom fonts yet.</p>';
+}
+async function searchFonts(){
+  var q=$('fq').value.trim(),box=$('fres');
+  if($('fsrc').value==='google'){
+    box.innerHTML=q?'<div class="fi"><span>'+esc(q)+'</span><button data-g="'+esc(q)+'">Install</button></div>':'<p class="hint">Type a family name exactly as on fonts.google.com, for example Special Elite.</p>';
+    return;
+  }
+  box.innerHTML='<p class="hint">Searching…</p>';
+  try{
+    var r=await searchFontsource(q);
+    box.innerHTML=r.length?r.map(function(f){return '<div class="fi"><span>'+esc(f.family)+'</span><button data-id="'+esc(f.id)+'">Install</button></div>'}).join(''):'<p class="hint">Nothing found.</p>';
+  }catch(e){box.innerHTML='<p class="hint">Couldn’t reach Fontsource ('+esc((e&&e.message)||'offline')+'). You can still install from a file.</p>'}
+}
+async function doInstall(btn,fn,arg){
+  btn.disabled=true;btn.textContent='Installing…';
+  try{var fam=await fn(fontDir(),arg);toast('Installed '+fam);renderFontList()}catch(e){failed(e)}
+  btn.disabled=false;btn.textContent='Install';
+}
+$('fq').addEventListener('input',function(){clearTimeout(fqT);fqT=setTimeout(searchFonts,300)});
+$('fsrc').addEventListener('change',searchFonts);
+$('fres').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.id)doInstall(b,installFontsource,b.dataset.id);
+  else if(b.dataset.g)doInstall(b,installGoogle,b.dataset.g);
+});
+$('finst').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(b&&b.dataset.rm)removeFont(fontDir(),b.dataset.rm).then(renderFontList).catch(failed);
+});
+// Manual install: any .ttf / .otf / .woff / .woff2 file
+$('ffile').onclick=async function(){
+  try{
+    var r=await pickFile();if(!r)return;
+    var base=r.file.name.replace(/\.[^.]+$/,''),ext=(r.file.name.match(/\.([^.]+)$/)||[])[1]||'ttf';
+    var fam=cleanName(await ask({title:'Name this font',message:'This is the name shown in the font list.',input:true,value:base,ok:'Install'})||'');
+    if(!fam)return;
+    await installBytes(fontDir(),fam,new Uint8Array(await r.file.arrayBuffer()),ext.toLowerCase());
+    toast('Installed '+fam);renderFontList();
+  }catch(e){failed(e)}
+};
+$('fclose').onclick=function(){$('fontd').hidden=true};
+$('fontd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
+
+/* --- pictures --- */
+// A picture in a screenplay is one line, [[image: name.png]] (a Fountain note, so other apps ignore it). The file is in .binder/images
+// and its width (in inches, centred on the page) is in .binder/images.json, so the .fountain file itself stays plain text.
+var IMGW=[['Small',2],['Medium',3],['Large',4],['Full width',6]];     // 6 in is the full text width of the page
+function imgDir(){return bpath('images')}
+// File names come from the script text, which could come from anybody, so a picture name may never point outside the images folder.
+function safeImg(n){return typeof n==='string'&&n.length>0&&!/[\/\\:*?"<>|\x00-\x1f]/.test(n)&&n[0]!=='.'}
+function imgMime(n){var e=extOf(n).toLowerCase();return e==='.png'?'image/png':e==='.gif'?'image/gif':e==='.webp'?'image/webp':'image/jpeg'}
+function sameBytes(a,b){if(a.length!==b.length)return false;for(var i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true}
+function imageWidth(n){return (images[n]&&images[n].width)||4}
+// The editor asks for a URL while drawing. The first ask starts reading the file and returns null; when it arrives the widgets are redrawn.
+function imageUrl(n){
+  if(!native||!binder||!safeImg(n))return null;
+  if(imgUrls[n]!==undefined)return imgUrls[n]||null;
+  imgUrls[n]='';
+  readBytes(join(imgDir(),n)).then(function(b){imgUrls[n]=URL.createObjectURL(new Blob([b],{type:imgMime(n)}));refreshImagesUi()}).catch(function(){});
+  return null;
+}
+function refreshImagesUi(){if(view)view.dispatch({effects:refreshImages.of(null)})}
+async function loadImages(){
+  Object.keys(imgUrls).forEach(function(k){if(imgUrls[k])URL.revokeObjectURL(imgUrls[k])});imgUrls={};
+  images=native&&binder?await readJson(bpath('images.json'),{}):{};
+}
+async function saveImages(){await ensureDir(bpath());await writeJson(bpath('images.json'),images)}
+// Width and height in pixels, read by the browser itself (so every format it can display works).
+function imageSize(bytes,name){
+  return new Promise(function(res){
+    var u=URL.createObjectURL(new Blob([bytes],{type:imgMime(name)})),i=new Image();
+    i.onload=function(){URL.revokeObjectURL(u);res([i.naturalWidth,i.naturalHeight])};
+    i.onerror=function(){URL.revokeObjectURL(u);res([800,600])};
+    i.src=u;
+  });
+}
+// Pick a picture file and copy it into .binder/images under a name that is not taken. The original file is never touched.
+async function storeImage(){
+  if(!native||!binder)throw new Error('Pictures are kept in a Binder. Open one in the desktop app first.');
+  var r=await pickFile();if(!r)return null;
+  var ext=extOf(r.file.name).toLowerCase();
+  if(!/^\.(png|jpe?g|gif|webp)$/.test(ext))throw new Error('Pictures can be PNG, JPEG, GIF or WebP files.');
+  var bytes=new Uint8Array(await r.file.arrayBuffer()),stem=cleanName(r.file.name.slice(0,r.file.name.length-ext.length)).replace(/^\.+/,'')||'picture',name=stem+ext,n=1;
+  await ensureDir(imgDir());
+  while(await exists(join(imgDir(),name)))name=stem+' '+(++n)+ext;
+  await writeBytes(join(imgDir(),name),bytes);
+  var px=await imageSize(bytes,name);
+  // Default width: the picture's natural size at 96 dpi, kept between 1 and 4 inches so a big photo doesn't swallow the page.
+  images[name]={width:Math.min(4,Math.max(1,Math.round(px[0]/96*10)/10)),px:px};
+  await saveImages();return name;
+}
+// Put a picture on its own line at the caret, with a blank line after it, and move the caret below it so it shows straight away.
+async function insertImage(pos){
+  var name=await storeImage();if(!name)return;
+  var l=view.state.doc.lineAt(pos),txt='[[image: '+name+']]',empty=l.text.trim()==='';
+  var ins=empty?txt+'\n':'\n\n'+txt+'\n',at=empty?l.from:l.to;
+  view.dispatch({changes:{from:at,insert:ins},selection:{anchor:at+ins.length},scrollIntoView:true});
+  view.focus();
+}
+async function replaceImage(name,pos){
+  var nn=await storeImage();if(!nn)return;
+  images[nn].width=imageWidth(name);await saveImages();
+  var l=view.state.doc.lineAt(pos);
+  view.dispatch({changes:{from:l.from,to:l.to,insert:'[[image: '+nn+']]'}});
+}
+function imageMenu(name,pos){
+  var cur=imageWidth(name);
+  return IMGW.map(function(w){return {label:(Math.abs(cur-w[1])<.05?'✓ ':'')+w[0]+' ('+w[1]+' in)',run:function(){
+    images[name]=Object.assign({},images[name],{width:w[1]});saveImages().then(refreshImagesUi).catch(failed);queueSave();
+  }}}).concat([{sep:1},{label:'Replace picture…',run:function(){replaceImage(name,pos).catch(failed)}},
+    {label:'Remove from script',run:function(){var l=view.state.doc.lineAt(pos);view.dispatch({changes:{from:l.from,to:Math.min(view.state.doc.length,l.to+1)}})}}]);
+}
+// Rewrite [[image: old]] lines after an import renamed a picture to avoid a clash.
+function renameImageLines(text,map){
+  return text.split('\n').map(function(ln){
+    var m=ln.trim().match(/^\[\[image:\s*(.+?)\s*\]\]$/i);
+    return m&&map[m[1]]?'[[image: '+map[m[1]]+']]':ln;
+  }).join('\n');
+}
+// Names of the pictures the open script uses that exist and are safe to read
+function usedImages(){var o=[];items.forEach(function(it){if(it.type==='image'&&safeImg(it.text)&&o.indexOf(it.text)<0)o.push(it.text)});return o}
+// Pictures for a pack: the bytes plus the stored width.
+async function packImages(){
+  var out=[];
+  if(!native||!binder)return out;
+  for(var n of usedImages()){
+    try{out.push({name:n,bytes:await readBytes(join(imgDir(),n)),width:imageWidth(n),px:(images[n]&&images[n].px)||[0,0]})}catch(e){}
+  }
+  return out;
+}
+// PDFs embed JPEG data directly. A JPEG file is used as it is; anything else (PNG, GIF, WebP, CMYK JPEGs) is redrawn on a white
+// canvas and re-encoded, because PDF has no simple way to embed those and white is what shows through transparency on paper.
+function toJpeg(bytes,name){
+  return new Promise(function(res,rej){
+    var u=URL.createObjectURL(new Blob([bytes],{type:imgMime(name)})),i=new Image();
+    i.onload=function(){
+      var c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;
+      var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0);
+      URL.revokeObjectURL(u);
+      c.toBlob(function(b){if(!b)return rej(new Error('Could not convert '+name));b.arrayBuffer().then(function(a){res(new Uint8Array(a))},rej)},'image/jpeg',.92);
+    };
+    i.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read picture '+name))};
+    i.src=u;
+  });
+}
+async function pdfImages(){
+  var out={};
+  if(!native||!binder)return out;
+  for(var n of usedImages()){
+    try{
+      var jpegInfo=(await loadPdf()).jpegInfo,b=await readBytes(join(imgDir(),n)),inf=jpegInfo(b);
+      if(!inf||inf.comp===4){b=await toJpeg(b,n);inf=jpegInfo(b)}
+      if(inf)out[n]={bytes:b,w:inf.w,h:inf.h,comp:inf.comp,widthIn:imageWidth(n),url:imageUrl(n)||URL.createObjectURL(new Blob([b],{type:'image/jpeg'}))};
+    }catch(e){}                                                    // a missing picture prints as "[image ... not found]"
+  }
+  return out;
+}
+
+/* --- PDF export dialog --- */
+var pdfOpts={contd:false,sceneNums:false,split:true};     // (CONT'D) off by default; lines may break across pages by default
+try{Object.assign(pdfOpts,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}
+// The preview is built from the same drawing instructions the PDF uses, drawn at real page size (612x792) and scaled to fit.
+function renderPrev(){
+  var box=$('pdfPrev');
+  if(!pdfMod)return;                                        // the dialog loads the PDF writer before the first preview
+  box.style.setProperty('--s',Math.max(.2,Math.min(1,(box.clientWidth-16)/pdfMod.PAGE.W)));
+  box.innerHTML=pdfMod.renderPages(pdfItems(),runOpts()).map(function(ops){
+    return '<div class="pgw"><div class="pg">'+ops.map(function(o){
+      var q=pdfMod.opPos(o);
+      if(o.img){var inf=pdfImgInfo[o.img.name];return '<img src="'+esc(inf&&inf.url||'')+'" style="left:'+o.x.toFixed(1)+'px;top:'+q.top+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px">'}
+      // Bold, italic and underline exactly as the PDF prints them
+      return '<span style="left:'+q.x.toFixed(1)+'px;top:'+q.top+'px'+(q.it?';font-style:italic':'')+(q.b?';font-weight:700':'')+(q.u?';text-decoration:underline':'')+'">'+esc(q.t)+'</span>';
+    }).join('')+'</div></div>';
+  }).join('');
+}
+// The page options plus the picture data prepared for this export
+function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo})}
+async function openPdfDialog(){
+  if(mdMode){toast('PDF export is for screenplays. Use Carbon Copy to save a note.',3500);return}
+  await loadPdf();pdfImgInfo=await pdfImages();
+  $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
+  $('pdfd').hidden=false;renderPrev();
+}
+function closePdfDialog(){$('pdfd').hidden=true;$('pdfPrev').innerHTML=''}
+[['oContd','contd'],['oNums','sceneNums'],['oSplit','split']].forEach(function(p){
+  $(p[0]).addEventListener('change',function(){pdfOpts[p[1]]=this.checked;store('fountain:pdf',JSON.stringify(pdfOpts));renderPrev()});
+});
+$('pdfX').onclick=closePdfDialog;
+$('pdfd').addEventListener('click',function(e){if(e.target===this)closePdfDialog()});
+window.addEventListener('resize',function(){if(!$('pdfd').hidden)renderPrev()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('pdfd').hidden)closePdfDialog()});
+// PDFs are exports: they never become the open script. Resolves false if the save dialog was cancelled (the dialog stays open).
+async function exportPdf(){
+  pdfImgInfo=await pdfImages();
+  var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=scriptBase()+'.pdf';
+  if(!native){save(name,bytes,'application/pdf');return true}
+  var p=await saveAs({name:name,label:'PDF',ext:'pdf'},bytes);
+  if(p)toast('Exported '+baseName(p));
+  return !!p;
+}
+$('pdfGo').onclick=function(){exportPdf().then(function(ok){if(ok)closePdfDialog()}).catch(failed)};
+
+/* --- themes --- */
+// System follows the OS and is the default. Light and Dark are fixed. Daylight is light until sunset and dark until sunrise, using the
+// sun times for where the time zone says you are (see sun.js).
+var THEMES=['system','light','dark','daylight'],loc=guessLocation();
+function themeMode(){var t=store(TKEY);if(t==='sun')t='daylight';return THEMES.indexOf(t)>-1?t:'system'}   // an earlier version stored Daylight as 'sun'
+function applyTheme(){
+  var mode=themeMode();
+  if(mode==='system')delete root.dataset.theme;                            // no attribute: the stylesheet follows prefers-color-scheme
+  else if(mode==='daylight')root.dataset.theme=isNight(new Date(),loc.lat,loc.lon)?'dark':'light';
+  else root.dataset.theme=mode;
+  $('themes').style.setProperty('--i',THEMES.indexOf(mode));                // slides the highlight (see .themes::before in the CSS)
+  Array.prototype.forEach.call(document.querySelectorAll('#themes button'),function(b){var on=b.dataset.th===mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on))});
+}
+function setTheme(mode){store(TKEY,mode);applyTheme()}
+setInterval(function(){if(themeMode()==='daylight')applyTheme()},60000);   // check every minute so the switch happens on time
+
+/* --- Focus mode: typewriter scrolling (desktop) --- */
+// With a mouse or trackpad, Focus mode keeps the line you are writing just below the middle of the window, like a typewriter:
+// the page moves, your eyes don't. (On touch screens the on-screen keyboard owns the bottom half, so it stays off there.)
+var FOCUS_AT=.54;                                            // 54% down the writing area: "just below the centre"
+function typewriter(){return body.classList.contains('focus')&&window.matchMedia&&matchMedia('(pointer: fine)').matches}
+function centerCaret(smooth){
+  if(!view||!typewriter())return;
+  // requestMeasure reads the caret's position after CodeMirror has laid the change out, then scrolls, without forcing extra layouts
+  view.requestMeasure({key:'typewriter',read:function(v){return v.coordsAtPos(v.state.selection.main.head)},write:function(c){
+    if(!c)return;
+    var sc=$('sc'),r=sc.getBoundingClientRect(),d=(c.top+c.bottom)/2-(r.top+sc.clientHeight*FOCUS_AT);
+    if(Math.abs(d)<2)return;
+    // a line or two (typing, arrow keys) moves at once; a jump (a click far away, turning Focus mode on) glides
+    sc.scrollTo({top:sc.scrollTop+d,behavior:smooth||Math.abs(d)>sc.clientHeight/3?'smooth':'auto'});
+  }});
+}
+
+/* --- Full screen --- */
+// The desktop app asks the operating system for real full screen (no title bar, no dock or taskbar); a browser uses the
+// Fullscreen API. The html.full class lets the page drop its own window buttons and the space kept for the macOS traffic lights.
+function setFullUi(on){root.classList.toggle('full',!!on);$('fullS').textContent=on?'On':'Off'}
+async function toggleFull(force){
+  if(native){var w=await appWindow(),on=force!==undefined?force:!(await w.isFullscreen());await w.setFullscreen(on);setFullUi(on);return}
+  if(!document.fullscreenElement&&force!==false)await root.requestFullscreen();
+  else if(document.fullscreenElement&&force!==true)await document.exitFullscreen();
+}
+document.addEventListener('fullscreenchange',function(){setFullUi(!!document.fullscreenElement)});
+
+/* --- The window frame (desktop app) --- */
+// Windows and Linux: the window has no system frame; the header is the title bar and these are its buttons.
+// macOS keeps its own traffic lights, drawn over the header (see tauri.macos.conf.json).
+if(native){
+  appWindow().then(function(w){
+    var sync=function(){Promise.all([w.isMaximized(),w.isFullscreen()]).then(function(r){root.classList.toggle('maxed',r[0]);setFullUi(r[1])}).catch(function(){})};
+    w.onResized(sync);sync();                                  // also catches full screen left with the system's own controls
+    // Whichever way the window is closed, the last keystrokes are written first
+    w.onCloseRequested(function(){return flush().catch(function(){})});
+    $('winCtl').addEventListener('click',function(e){
+      var b=e.target.closest('button');if(!b)return;
+      if(b.dataset.w==='min')w.minimize();else if(b.dataset.w==='max')w.toggleMaximize();else w.close();
+    });
+  }).catch(function(){});
+}
+
+/* --- updates (desktop app) --- */
+// Installed copies look for a newer release (the feed set in tauri.conf.json > plugins.updater, published by
+// .github/workflows/release.yml). An update is only installed after you say so, and only if its signature matches the public key
+// built into the app. Your work is saved first; the app restarts into the new version.
+var updBusy=false,updLater=false;
+// Release notes come from CHANGELOG.md: drop the Markdown headings, keep the bullet points, and keep it short for the dialog.
+function notesText(s){s=(s||'').replace(/^#+\s*/gm,'').replace(/`/g,'').trim();return s.length>700?s.slice(0,700).replace(/\s+\S*$/,'')+' …':s}
+async function checkForUpdate(manual){
+  if(!native||updBusy)return;
+  if(!manual&&updLater)return;                              // "Later" means not again this session (Check for updates… still works)
+  updBusy=true;
+  try{
+    var up=await (await import('@tauri-apps/plugin-updater')).check();
+    if(!up){if(manual)toast('InText is up to date');return}
+    var go=await ask({title:'InText '+up.version+' is available',message:'You have '+up.currentVersion+'.'+(up.body?'\n\n'+notesText(up.body):''),ok:'Install and restart'});
+    if(!go){updLater=true;return}
+    await flush();                                           // nothing typed is lost to the restart
+    var total=0,got=0;
+    await up.downloadAndInstall(function(e){
+      if(e.event==='Started'){total=e.data.contentLength||0;toast('Downloading update…',120000)}
+      else if(e.event==='Progress'){got+=e.data.chunkLength||0;if(total)toast('Downloading update… '+Math.min(100,Math.round(got/total*100))+'%',120000)}
+      else if(e.event==='Finished')toast('Installing update…',120000);
+    });
+    await (await import('@tauri-apps/plugin-process')).relaunch();
+  }catch(e){
+    // a quiet check stays quiet (offline, or a development build without the updater set up); a manual one says what happened
+    if(manual)toast('Couldn’t check for updates: '+((e&&e.message)||e),6000);
+  }finally{updBusy=false}
+}
+
+// Jump to a scene: move the caret to the start of line i and scroll it to the top with a little headroom.
+function goto(i){
+  const p=view.state.doc.line(i+1).from;
+  view.dispatch({selection:{anchor:p},effects:EditorView.scrollIntoView(p,{y:'start',yMargin:16})});
+  view.focus();
+}
+// Everything derived from the script (header counts, drawer data) is refreshed from the parsed lines after each change.
+function sync(state){
+  items=getItems(state);
+  if(!mdMode)items.meta=lowerMeta();                       // the title page lives in the header, not in the editor text
+  // The page and scene counts walk the whole script, so they wait for a short pause in typing instead of running on every key.
+  clearTimeout(statT);if(!mdMode)statT=setTimeout(updateStats,300);
+}
+var statT;
+function updateStats(){
+  if(mdMode)return;                                         // notes have no pages or scenes to count
+  var sn=0;for(var i=0;i<items.length;i++)if(items[i].type==='scene')sn++;
+  $('stPages').textContent=pageCount(items);$('stScenes').textContent=sn;
+}
+
+// Start-up order matters: theme first, then the editor, then reveal the page once the font is ready.
+/* Boot */
+applyTheme();
+$('hex').value=tint;applyTint();
+// Keep the writing-time box live while the drawer is open (no work when it's closed)
+setInterval(function(){if(body.classList.contains('open')&&tab==='s')$('stTime').textContent=fmtTime(Date.now()-t0)},1000);
+// Ctrl/Cmd+S saves and Ctrl/Cmd+O opens. preventDefault stops the browser's own "save page" / "open file" dialogs.
+document.addEventListener('keydown',function(e){
+  // Full screen: F11 (Windows, Linux, browsers) or Ctrl+Cmd+F (macOS). Escape leaves it when nothing else is open to close.
+  if(e.key==='F11'||(e.metaKey&&e.ctrlKey&&e.key.toLowerCase()==='f')){e.preventDefault();toggleFull().catch(failed);return}
+  if(e.key==='Escape'&&native&&root.classList.contains('full')&&$('menu').hidden&&$('tp').hidden&&$('ctx').hidden&&!document.querySelector('.modal:not([hidden])')){toggleFull(false).catch(failed);return}
+  if(!(e.metaKey||e.ctrlKey)||e.altKey)return;
+  var k=e.key.toLowerCase();
+  // Autosave makes a Save command unnecessary, so Ctrl/Cmd+S just writes right now (native) or downloads a copy (browser)
+  if(k==='s'){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
+  else if(k==='o'){e.preventDefault();openDoc()}
+});
+// The Force menu is part of the always-visible toolbar now, so close it when you click anywhere else
+// Native: start empty behind the splash screen and let the binder decide what opens. Browser: the script lives in localStorage.
+// Either way the title page is split off first: it is edited in the header, not in the editor.
+// In a browser the last document is remembered along with which editor variant it needs.
+var bootMode=!native&&store(KEY+':mode')==='md';
+var first=bootMode?{meta:{},blocks:[],body:store(KEY)||''}:splitMeta(native?'':(store(KEY)!==null?store(KEY):SAMPLE));
+meta=first.meta;metaBlocks=first.blocks;
+setImageHost({url:imageUrl,width:imageWidth});
+view=createEditor(ed,{
+  mode:bootMode?'md':'fountain',
+  doc:first.body,
+  onChange:function(state){
+    sync(state);queueSave();
+    if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
+  },
+  onCaret:function(){centerCaret(false)},
+  onFocus:function(){body.classList.add('typing')},
+  onBlur:function(){setTimeout(function(){if(!view.hasFocus)body.classList.remove('typing')},150)}
+});
+applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
+initUi();
+// The Draft date box sits to the left of the page's scrollbar, whatever its width (about 15px for classic scrollbars, 0 for overlay ones)
+function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}
+if(window.ResizeObserver){var ro=new ResizeObserver(updateSbw);ro.observe($('sc'));ro.observe(ed)}
+window.addEventListener('resize',updateSbw);updateSbw();
+setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
+if(!native){loadDicts();warmSpell()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
+if(native){
+  $('tabF').hidden=false;$('mNb').hidden=false;$('mNote').hidden=false;$('mMove').hidden=false;$('mUpd').hidden=false;showSplash();
+  setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
+  setInterval(function(){checkForUpdate(false)},6*60*60*1000);               // and every 6 hours for long sessions
+  window.addEventListener('focus',function(){checkExternal().catch(function(){})});                  // changes made outside InText (sync, another editor)
+  setInterval(function(){if(!document.hidden)checkExternal().catch(function(){})},15000);
+  setInterval(function(){backup().catch(function(){})},15*60*1000);          // a backup copy every 15 minutes (if the script changed)
+  document.addEventListener('visibilitychange',function(){if(document.hidden)flush().catch(function(){})});   // don't lose the last second when the window is hidden
+}
+// Hide the page until Courier Prime has loaded (max 1.5 s). Without this the text first appears in a fallback font and visibly jumps.
+Promise.race([
+  Promise.all(['400','700','italic 400'].map(function(w){return document.fonts.load(w+' 16px "Courier Prime"')})),
+  new Promise(function(r){setTimeout(r,1500)})
+]).then(function(){root.classList.add('ready')},function(){root.classList.add('ready')});
+// Everything above has run, so the splash buttons work now (until then they are dimmed and show "Starting…")
+root.classList.add('booted');
+if(window.__intextReady)window.__intextReady();                           // press any splash button that was clicked while we were loading

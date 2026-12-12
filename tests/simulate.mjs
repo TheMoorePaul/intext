@@ -1,0 +1,563 @@
+// Simulation of InText's non-visual behaviour against a real screenplay (tests/fixtures/SunsetNights.fountain).
+//   node tests/simulate.mjs
+// It loads the real modules from src/, and evaluates the real "Binder, files and backups" section of src/main.js inside a sandbox
+// whose file system is a temporary folder, so renaming, moving, deleting, autosave, backups, conflicts and packs run the shipped code.
+// Only the browser and Tauri are replaced (by small stand-ins below).
+import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import vm from 'node:vm';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+const here=path.dirname(fileURLToPath(import.meta.url)),root=path.join(here,'..');
+const fixture=fs.readFileSync(path.join(here,'fixtures/SunsetNights.fountain'),'utf8');
+
+// ---- a working copy of src/, with fflate available (the real one if installed, otherwise a tiny stand-in for stored zips) ----
+const work=fs.mkdtempSync(path.join(os.tmpdir(),'intext-sim-'));
+fs.cpSync(path.join(root,'src'),path.join(work,'src'),{recursive:true});
+fs.writeFileSync(path.join(work,'package.json'),'{"type":"module"}');
+const fl=path.join(work,'node_modules/fflate');fs.mkdirSync(fl,{recursive:true});
+fs.writeFileSync(path.join(fl,'package.json'),'{"type":"module","main":"index.js"}');
+if(fs.existsSync(path.join(root,'node_modules/fflate')))fs.cpSync(path.join(root,'node_modules/fflate'),fl,{recursive:true});
+else fs.writeFileSync(path.join(fl,'index.js'),`
+const T=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^(c>>>8);return ~c>>>0};
+export const strToU8=s=>new TextEncoder().encode(s),strFromU8=b=>new TextDecoder().decode(b);
+export function zipSync(files){const parts=[],cd=[];let off=0;
+  for(const [name,data0] of Object.entries(files)){const data=Array.isArray(data0)?data0[0]:data0,nm=strToU8(name),c=crc(data);
+    const lh=Buffer.alloc(30);lh.writeUInt32LE(0x04034b50,0);lh.writeUInt16LE(20,4);lh.writeUInt32LE(c,14);lh.writeUInt32LE(data.length,18);lh.writeUInt32LE(data.length,22);lh.writeUInt16LE(nm.length,26);
+    parts.push(lh,Buffer.from(nm),Buffer.from(data));
+    const ch=Buffer.alloc(46);ch.writeUInt32LE(0x02014b50,0);ch.writeUInt16LE(20,4);ch.writeUInt16LE(20,6);ch.writeUInt32LE(c,16);ch.writeUInt32LE(data.length,20);ch.writeUInt32LE(data.length,24);ch.writeUInt16LE(nm.length,28);ch.writeUInt32LE(off,42);cd.push(ch,Buffer.from(nm));
+    off+=30+nm.length+data.length}
+  const cdb=Buffer.concat(cd),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(cd.length/2,8);end.writeUInt16LE(cd.length/2,10);end.writeUInt32LE(cdb.length,12);end.writeUInt32LE(off,16);
+  return new Uint8Array(Buffer.concat([...parts,cdb,end]))}
+export function unzipSync(b){const buf=Buffer.from(b),out={};let p=buf.length-22;while(p>=0&&buf.readUInt32LE(p)!==0x06054b50)p--;if(p<0)throw new Error('not a zip');
+  let q=buf.readUInt32LE(p+16);const n=buf.readUInt16LE(p+10);
+  for(let i=0;i<n;i++){const nl=buf.readUInt16LE(q+28),el=buf.readUInt16LE(q+30),cl=buf.readUInt16LE(q+32),lo=buf.readUInt32LE(q+42),sz=buf.readUInt32LE(q+24),name=buf.toString('utf8',q+46,q+46+nl);
+    const lnl=buf.readUInt16LE(lo+26),lel=buf.readUInt16LE(lo+28);out[name]=new Uint8Array(buf.subarray(lo+30+lnl+lel,lo+30+lnl+lel+sz));q+=46+nl+el+cl}return out}
+`);
+const M=n=>import(pathToFileURL(path.join(work,'src',n+'.js')).href);
+const [meta,parser,pdf,pack,tools,spell,sun,imp,mdm,em,shelfM]=await Promise.all(['meta','parser','pdf','pack','tools','spell','sun','import','markdown','emphasis','shelf'].map(M));
+
+// ---- tiny test runner ----
+let fails=0,passes=0;
+const ok=(c,m)=>{if(c){passes++;console.log('  ok   '+m)}else{fails++;console.log('  FAIL '+m)}};
+const section=t=>console.log('\n'+t);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ============ 1. title page ============
+section('Title page (hidden from the editor, edited in the header)');
+const s0=meta.splitMeta(fixture);
+ok(s0.meta.Title==='**SUNSET NIGHTS**'&&s0.meta.Author==='Paul Moore'&&s0.meta['Draft date']==='7/11/2017','keys read, multi-line Title and Contact kept');
+ok(s0.blocks.includes('Title')&&s0.blocks.includes('Contact')&&!s0.blocks.includes('Author'),'knows which fields use the "block" layout');
+ok(meta.joinMeta(s0.meta,s0.body,s0.blocks)===fixture,'saving an untouched script reproduces the file byte for byte');
+ok(meta.plain(s0.meta.Title).text==='SUNSET NIGHTS'&&meta.plain(s0.meta.Title).wrap==='**','header shows the title without asterisks and remembers the wrapper');
+ok(meta.draftDateLike('7/11/2017',new Date(2026,11,8))==='12/8/2026','draft date keeps the file\'s M/D/YYYY style');
+ok(meta.draftDateLike('2017-07-11',new Date(2026,11,8))==='2026-12-08'&&meta.draftDateLike('',new Date(2026,11,8))==='December 8, 2026'&&meta.draftDateLike('25/12/2017',new Date(2026,11,8))==='8/12/2026','other date styles are recognised, day-first when the first number can\'t be a month');
+
+// ============ 2. parser ============
+
+section('Multi-line titles');
+{
+  const a=meta.splitMeta('Title:\n    _**BRICK & STEEL**_\n    _**FULL RETIRED**_\nCredit: Written by\nAuthor: Stu Maschwitz\n\nEXT. PATIO - DAY\n');
+  ok(a.meta.Title==='_**BRICK & STEEL**_\n_**FULL RETIRED**_'&&a.body==='EXT. PATIO - DAY\n'&&a.meta.Author==='Stu Maschwitz','a two-line title stays two lines and the title page stays hidden from the editor');
+  ok(meta.joinMeta(a.meta,a.body,a.blocks).startsWith('Title:\n    _**BRICK & STEEL**_\n    _**FULL RETIRED**_\nCredit: Written by\n'),'saved back exactly in the indented form');
+  const b=meta.splitMeta('Title: Sunset\nNights\nCredit: Written by\nAuthor: Me\n\nINT. X - DAY');
+  ok(b.meta.Title==='Sunset\nNights'&&b.meta.Credit==='Written by'&&b.body==='INT. X - DAY','an UNindented second title line no longer ends the title page early');
+  ok(meta.plain('_**X**_').wrap==='_**'&&meta.plain('*a* and *b*').wrap===''&&meta.plain('**SUNSET NIGHTS**').wrap==='**','emphasis wrappers: combined ones work, "*a* and *b*" is not mistaken for one');
+}
+
+section('Parser on the full screenplay');
+const lines=s0.body.split('\n'),items=parser.parse(lines);
+const kinds={};items.forEach(i=>kinds[i.type]=(kinds[i.type]||0)+1);
+ok(lines.length===items.length,'one parsed entry per line ('+lines.length+')');
+ok(kinds.scene===57,'57 scene headings (55 INT/EXT + 2 forced with a leading dot), got '+kinds.scene);
+ok(kinds.center===2,'both >centered< lines found');
+ok(!items.some(i=>i.type==='char'&&(/\s$/.test(i.text)||/\^/.test(i.text))),'no cue keeps a stray space or ^ (the "ROY DRAGE ^" line)');
+const groups=new Map();items.forEach((it,i)=>{if(it.g!=null)(groups.get(it.g)||groups.set(it.g,[]).get(it.g)).push(i)});
+ok(groups.size===7,'7 dual-dialogue pairs, including the back-to-back RAY JIN / CHIEF GLOVER^ rows (got '+groups.size+')');
+ok([...groups.values()].every(g=>new Set(g.map(i=>items[i].col)).size===2),'every pair has exactly two columns');
+ok(items.every((it,i)=>!/\^/.test(it.text)||it.type!=='char'),'no ^ left on any character line');
+
+// hidden force-flag markers: what the editor would hide on every line of the script
+let badMarks=0,hiddenKinds={};
+lines.forEach((l,i)=>{const [a,b]=parser.marks(items[i],l);if(a<0||b<0||a+b>l.length)badMarks++;
+  if(a)hiddenKinds['start '+JSON.stringify(l.slice(0,a))]=1;if(b)hiddenKinds['end '+JSON.stringify(l.slice(l.length-b))]=1});
+ok(badMarks===0,'force-flag marker ranges are always inside their line');
+ok(Object.keys(hiddenKinds).every(k=>/^(start "(\.|!|@|~|>|> )"|end "( <|<| \^|\^)")$/.test(k)),'only real markers are ever hidden: '+Object.keys(hiddenKinds).slice(0,8).join(' '));
+
+// ============ 3. Tab cycling ============
+section('Tab cycling on every non-empty line');
+let cycleBad=0,n=0;
+for(const l of lines){if(!l.trim())continue;n++;
+  let t=l;for(const to of ['scene','action','char','par','dia']){const r=tools.retype(t,to);t=r.t;
+    const again=tools.retype(t,to).t;if(again!==t){cycleBad++;break}}   // applying the same element twice must change nothing
+}
+ok(cycleBad===0,'retyping is stable (idempotent) for all '+n+' lines');
+ok(tools.retype('ROY DRAGE (O.S.)','par').t==='(ROY DRAGE (O.S.))'&&tools.retype('(ROY DRAGE (O.S.))','char').t==='@ROY DRAGE (O.S.)','nested parentheses survive a round trip');
+
+// ============ 4. spell tokens ============
+section('Spell-check word selection');
+let toks=0,weird=0;for(const l of lines){for(const t of spell.tokens(l)){toks++;if(/\d|^-|-$/.test(t.word)||t.word.length<2)weird++}}
+ok(weird===0,'tokens are clean words ('+toks+' words in the script)');
+ok(spell.tokens('ROY DRAGE (O.S.)').length===0,'cues in capitals are not checked');
+ok(spell.tokens('"I want $1,500," said Roy.').map(t=>t.word).join(',')==='want,said','numbers, money and names mid-sentence are skipped');
+
+// ============ 5. PDF ============
+section('PDF export, every option combination');
+const itemsM=Object.assign(items.slice(),{meta:Object.fromEntries(Object.entries(s0.meta).map(([k,v])=>[k.toLowerCase(),v]))});
+for(const o of [{},{contd:true},{sceneNums:true},{split:false},{contd:true,sceneNums:true,split:false}]){
+  const pages=pdf.paginate(pdf.layout(items,o),o),ops=pdf.renderPages(itemsM,o).flat();
+  const minX=Math.min(...ops.map(p=>p.x)),maxX=Math.max(...ops.map(p=>p.x+p.t.length*7.2)),maxLn=Math.max(...pages.flat().map(e=>e.ln));
+  const lastKeep=pages.slice(0,-1).filter(p=>p.length&&p[p.length-1].r.keep).length;
+  const lim=o.sceneNums?[79,562]:[108,540];
+  ok(minX>=lim[0]-.1&&maxX<=lim[1]+.1&&maxLn<=53,JSON.stringify(o)+' -> '+pages.length+' pages, x '+minX.toFixed(0)+'..'+maxX.toFixed(0)+' pt, last line '+maxLn+', pages ending on a cue/slugline: '+lastKeep);
+  if(lastKeep)ok(false,'a page ends with a slugline, cue or parenthetical');
+}
+const withContd=pdf.paginate(pdf.layout(items,{contd:true}),{contd:true});
+const mores=withContd.flat().filter(e=>e.r.segs[0].t==='(MORE)').length,conts=withContd.flat().filter(e=>/\(CONT'D\)/.test(e.r.segs[0].t)).length;
+ok(mores>0&&conts>=mores,'(MORE) at page bottoms ('+mores+') each continue with a NAME (CONT\'D) cue; '+conts+' (CONT\'D) cues in total');
+const noContd=pdf.layout(items,{}).filter(r=>r.segs.some(s=>/\(CONT'D\)/.test(s.t))).length;
+ok(noContd===0,'with the option off no (CONT\'D) is added');
+const whole=pdf.paginate(pdf.layout(items,{split:false}),{split:false});const pg=new Map();whole.forEach((p,i)=>p.forEach(e=>pg.set(e.r,i)));
+const rowsW=pdf.layout(items,{split:false});let broken=0;rowsW.forEach((r,i)=>{if(r.keepAll&&r.keepAll<=54&&new Set(rowsW.slice(i,i+r.keepAll).map(x=>pg.get(x))).size>1)broken++});
+ok(broken===0,'"Break lines across pages" off keeps every paragraph and speech whole');
+const bytes=pdf.buildPdf(itemsM,{contd:true,sceneNums:true});fs.writeFileSync(path.join(work,'sunset.pdf'),bytes);
+ok(Buffer.from(bytes).toString('latin1').startsWith('%PDF-1.4')&&bytes.length>50000,'PDF written ('+bytes.length+' bytes, validated separately with qpdf)');
+const first=Buffer.from(bytes).toString('latin1');ok(/SUNSET NIGHTS/.test(first)&&!/\*\*SUNSET/.test(first),'title page shows SUNSET NIGHTS without the asterisks');
+
+// ============ 6. Binder, in a sandbox ============
+section('Binder: autosave, backups, file manager, conflicts (real main.js code, temporary folder)');
+const docs=fs.mkdtempSync(path.join(os.tmpdir(),'intext-docs-'));
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'intext-binder-')),cfg=fs.mkdtempSync(path.join(os.tmpdir(),'intext-cfg-'));
+fs.writeFileSync(path.join(tmp,'SunsetNights.fountain'),fixture);
+const src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+const block=src.slice(src.indexOf('/* ---------- Binder, files and backups ---------- */'),src.indexOf('/* --- PDF export dialog --- */'));
+const dr0=src.indexOf("var tab='s'"),dr1=src.indexOf('function renderDrawer');
+const drawerBits=src.slice(dr0,dr1);                       // aliases + analyze(), the Characters tab logic
+
+const els={},mkcl=()=>{const s=new Set();return {add:x=>s.add(x),remove:x=>s.delete(x),toggle:(x,f)=>{f===undefined?(s.has(x)?s.delete(x):s.add(x)):(f?s.add(x):s.delete(x));return s.has(x)},contains:x=>s.has(x)}};
+const el=id=>els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',hidden:false,checked:false,style:{setProperty(){}},dataset:{},classList:mkcl(),listeners:{},
+  addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f)},fire(t,ev={}){(this.listeners[t]||[]).forEach(f=>f.call(this,Object.assign({target:this,stopPropagation(){}},ev)))},
+  setAttribute(){},focus(){},click(){},closest(){return null},querySelector(){return null},contains(){return false},getBoundingClientRect(){return {left:0,bottom:0}}});
+const nfs={
+  join:(a,b)=>path.join(a,b),baseName:p=>path.basename(p),
+  exists:async p=>fs.existsSync(p),readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
+  ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),renameFile:async(a,b)=>fs.renameSync(a,b),removePath:async(p,r)=>fs.rmSync(p,{recursive:!!r,force:true}),copyFile:async(a,b)=>fs.copyFileSync(a,b),
+  readJson:async(p,fb)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return fb}},writeJson:async(p,o)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(o,null,2))},
+  readBytes:async p=>new Uint8Array(fs.readFileSync(p)),writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
+  appConfigPath:async()=>cfg,documentPath:async()=>docs,
+  pathKind:async p=>{if(!fs.existsSync(p))return null;return fs.statSync(p).isDirectory()?'dir':'file'},listDir:async p=>fs.readdirSync(p,{withFileTypes:true}).map(e=>({name:e.name,dir:e.isDirectory()})),
+  readTree:async function rt(r,rel=''){const out=[];for(const e of fs.readdirSync(rel?path.join(r,rel):r,{withFileTypes:true})){if(e.name.startsWith('.'))continue;const x=rel?rel+'/'+e.name:e.name;
+    if(e.isDirectory())out.push({name:e.name,rel:x,dir:true,children:await rt(r,x)});else if(/\.(fountain|md|markdown|txt)$/i.test(e.name))out.push({name:e.name,rel:x,dir:false})}
+    return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name))},
+};
+const answers=[],asked=[],toasts=[],saved=[];
+let docText='',marks=[],fontsInstalled=[];
+let edMode='fountain';
+const lineAtP=pos=>{let from=0;for(const t of docText.split('\n')){if(pos<=from+t.length)return {from,to:from+t.length,text:t};from+=t.length+1}return {from,to:docText.length,text:''}};
+const view={state:{doc:{toString:()=>docText,get length(){return docText.length},lineAt:lineAtP},selection:{main:{head:0}}},focus(){},posAtDOM:()=>0,
+  dispatch(tr){if(tr.changes){const c=tr.changes,to=c.to===undefined?c.from:c.to;docText=docText.slice(0,c.from===undefined?0:c.from)+(c.insert||'')+docText.slice(c.from===undefined?docText.length:to)}}};
+const fontStubs={
+  fonts:[],loadFonts:async()=>{},installBytes:async(d,family,b,ext,source)=>{ctx.fonts.push({family,file:family+'.'+ext,source});fontsInstalled.push(family+':'+((source||{}).type||'file'))},
+  installFontsource:async(d,id)=>{if(id==='gone')throw new Error('offline');ctx.fonts.push({family:id.toUpperCase(),file:id+'.woff2',source:{type:'fontsource',id}});fontsInstalled.push(id+':fontsource');return id},
+  installGoogle:async(d,f)=>{ctx.fonts.push({family:f,file:f+'.woff2',source:{type:'google',family:f}});fontsInstalled.push(f+':google');return f},
+  removeFont:async()=>{},searchFontsource:async()=>[],fontBytes:async()=>new Uint8Array([1,2,3]),
+};
+const ctx=vm.createContext(Object.assign({
+  console,setTimeout,clearTimeout,Date,JSON,Promise,Object,Array,Set,Map,String,Math,Error,RegExp,Uint8Array,File,
+  $:el,ed:el('ed'),body:{classList:mkcl()},root:{classList:mkcl(),dataset:{}},document:{querySelectorAll:()=>[],querySelector:q=>el('q:'+q),addEventListener(){},hidden:false,createElement:tag=>tag==='canvas'?{getContext:()=>({measureText:s=>({width:6*String(s).length})})}:el('tmp'+Math.random())},window:{addEventListener(){}},getComputedStyle:()=>({fontWeight:'400',fontSize:'12px',fontFamily:'x'}),
+  KEY:'k',TKEY:'t',items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
+  esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
+  toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
+  isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
+  importFile:imp.importFile,splitMeta:meta.splitMeta,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
+  resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
+  Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
+  tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
+  navigator:{platform:'Linux',userAgent:''},guessLocation:sun.guessLocation,shelfHtml:shelfM.shelfHtml,loadPdf:async()=>pdf,updateStats(){},pageCount:parser.pageCount,
+},nfs,fontStubs));
+vm.runInContext('function sync(){items=__parse(view.state.doc.toString().split("\\n"));items.meta=lowerMeta()}',Object.assign(ctx,{__parse:parser.parse}));
+vm.runInContext(drawerBits.replace(/\bstore\b/g,'store'),ctx);
+vm.runInContext(block,ctx);
+const C=n=>vm.runInContext(n,ctx);                          // read a sandbox variable
+const call=async(code)=>vm.runInContext(code,ctx);
+const readB=(p)=>fs.readFileSync(path.join(tmp,p),'utf8'),has=p=>fs.existsSync(path.join(tmp,p)),ls=d=>fs.existsSync(path.join(tmp,d))?fs.readdirSync(path.join(tmp,d)):[];
+
+// -- open the binder
+await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
+ok(C('binder')===tmp&&C('fileRel')==='SunsetNights.fountain','binder opened, the only script opens automatically');
+ok(has('.binder/binder.json')&&['backups','fonts','styles'].every(d=>has('.binder/'+d)),'.binder created with backups, fonts and styles inside');
+ok(C('meta.Title')==='**SUNSET NIGHTS**'&&el('tTitle').textContent==='SUNSET NIGHTS'&&el('tBy').textContent==='Written by Paul Moore','the header title box shows the title without asterisks, then "Written by Paul Moore"');
+ok(docText===s0.body&&!/^Title:/m.test(docText.slice(0,200)),'the editor holds the script only, with no title page in it');
+ok(ls('.binder/backups').length===1,'a backup of the script as opened was taken at once ('+ls('.binder/backups')[0]+')');
+
+// -- autosave
+docText+='\nMASON\nOne more line, added in the editor.\n';await call('sync();queueSave()');await call('flush()');
+let onDisk=readB('SunsetNights.fountain');
+const diff=onDisk.split('\n').filter((l,i,a)=>!fixture.split('\n').includes(l));
+ok(onDisk.startsWith('Title:\n    **SUNSET NIGHTS**\nCredit: Written by\nAuthor: Paul Moore\nDraft date: ')&&/Contact:\n    paul@thepaulmoore.com\n    \(703\) 474-4144\n\n>1 BAD HEIST</.test(onDisk),'autosave rewrote the file with the title page layout intact');
+const d=new Date();ok(onDisk.includes('Draft date: '+(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()),'Draft date set to today, still in M/D/YYYY ('+onDisk.match(/Draft date: (.*)/)[1]+')');
+ok(diff.length===3,'only the draft date and the three added lines differ from the original ('+diff.length+' differing lines)');
+await sleep(1100);await call('backup()');await sleep(30);ok(ls('.binder/backups').length===2,'a changed script gets a new timecoded backup');
+await call('backup()');ok(ls('.binder/backups').length===2,'an unchanged script does not');
+
+// -- header edits
+// the title page panel: fields are found by data-k; typing fires input on the panel
+const tpIn=(k,v,tag='INPUT')=>el('tpF').fire('input',{target:{dataset:{k},value:v,tagName:tag,style:{}}});
+await call('fillTitlePanel()');ok(/data-k="Title"/.test(el('tpF').innerHTML)&&el('tpF').innerHTML.indexOf('data-k="Subtitle"')>el('tpF').innerHTML.indexOf('data-k="Title"')&&el('tpF').innerHTML.indexOf('data-k="Subtitle"')<el('tpF').innerHTML.indexOf('data-k="Credit"'),'the panel lists the title page fields, Subtitle right below Title');
+ok(!/data-k="Draft date"/i.test(el('tpF').innerHTML)&&/data-k="Contact"/.test(el('tpF').innerHTML)&&/paul@thepaulmoore\.com\n\(703\)/.test(el('tpF').innerHTML),'no Draft date field; multi-line Contact is shown in a text box with its lines');
+const ti={set value(v){tpIn('Title',v,'TEXTAREA')}};ti.value='Sunset Nights II';
+ok(C('meta.Title')==='**Sunset Nights II**','editing the title keeps its bold wrapper');
+ti.value='';ok(C('meta.Title')==='','clearing the title leaves the field empty');
+ti.value='SUNSET NIGHTS';await call('flush()');ok(/^Title:\n    \*\*SUNSET NIGHTS\*\*\n/.test(readB('SunsetNights.fountain')),'restoring it writes the original layout back');
+tpIn('Subtitle','A Heist Story');await call('flush()');
+ok(/^Title:\n    \*\*SUNSET NIGHTS\*\*\nSubtitle: A Heist Story\nCredit: Written by\n/.test(readB('SunsetNights.fountain')),'a new Subtitle is written right after the Title');
+tpIn('Subtitle','');await call('flush()');ok(!/Subtitle/.test(readB('SunsetNights.fountain')),'emptying a field leaves it off the title page');
+
+// -- new scripts, renaming from the title
+await call("newScriptIn('')");await sleep(40);
+ok(C('fileRel')==='Untitled.fountain'&&has('Untitled.fountain')&&C('autoNamed')===true,'new script created as Untitled.fountain');
+await call("newScriptIn('')");ok(C('fileRel')==='Untitled 2.fountain','a second one never overwrites the first (Untitled 2)');
+await call("mset('Title','Night Shift')");await call('queueSave()');await call('maybeRename()');
+ok(C('fileRel')==='Night Shift.fountain'&&!has('Untitled 2.fountain')&&has('Night Shift.fountain'),'an app-made script is renamed from its title');
+ok(/^Title: Night Shift\n/.test(readB('Night Shift.fountain')),'and its title page was written');
+
+// -- file manager
+answers.push('Drafts');await call("newFolder('')");ok(has('Drafts')&&fs.statSync(path.join(tmp,'Drafts')).isDirectory(),'new folder');
+await call("openScript('SunsetNights.fountain')");await sleep(30);
+await call("applyFont(view,0,5,'Special Elite')");await call('queueSave()');await call('flush()');
+ok(has('.binder/styles/SunsetNights.fountain.json'),'font styling saved next to the script, not in it');
+await call("moveItem('SunsetNights.fountain','Drafts')");
+ok(!has('SunsetNights.fountain')&&has('Drafts/SunsetNights.fountain')&&C('fileRel')==='Drafts/SunsetNights.fountain','moving a script into a folder works and the open script follows it');
+ok(has('.binder/styles/Drafts__SunsetNights.fountain.json')&&!has('.binder/styles/SunsetNights.fountain.json'),'its font styling moved with it');
+answers.push('Archive');await call("renameItem('Drafts',true)");
+ok(has('Archive/SunsetNights.fountain')&&!has('Drafts')&&C('fileRel')==='Archive/SunsetNights.fountain'&&has('.binder/styles/Archive__SunsetNights.fountain.json'),'renaming a folder updates the open script and its styling');
+await call("duplicateItem('Archive/SunsetNights.fountain')");ok(has('Archive/SunsetNights copy.fountain'),'duplicate -> "SunsetNights copy"');
+let threw='';try{await call("moveItem('Archive','Archive/x',true)")}catch(e){threw=e.message}ok(/into itself/.test(threw),'a folder cannot be moved into itself');
+answers.push('x');await call("newFolder('Archive')").catch(()=>{});
+const tr=await nfs.readTree(tmp);ok(tr.some(n=>n.dir&&n.name==='Archive'&&n.children.length>=2),'tree lists the folder with its scripts, hides .binder');
+ok(!JSON.stringify(tr).includes('.binder'),'.binder never shows in the Scripts tab');
+
+// -- external changes (shared binder)
+const p=path.join(tmp,'Archive/SunsetNights.fountain');
+const theirs=fs.readFileSync(p,'utf8').replace('Paul Moore','Pat Writer');fs.writeFileSync(p,theirs);
+await call('checkExternal()');ok(C("meta.Author")==='Pat Writer'&&toasts.some(t=>/outside InText/.test(t)),'an outside change is picked up when nothing is unsaved');
+docText+='\nMY EDIT.\n';await call('sync();queueSave()');
+fs.writeFileSync(p,theirs.replace('Pat Writer','Sam Other'));
+answers.push('both');await call('flush()');await sleep(20);
+ok(asked.includes('This script changed outside InText'),'unsaved edits plus an outside change ask what to do');
+ok(ls('Archive').some(f=>/my version/.test(f))&&fs.readFileSync(p,'utf8').includes('Sam Other')&&C('meta.Author')==='Sam Other','"Keep both" saved my version as a copy and loaded theirs');
+docText+='\nEDIT TWO.\n';await call('sync();queueSave()');fs.writeFileSync(p,fs.readFileSync(p,'utf8')+'\nOUTSIDE.\n');
+answers.push(null);await call('flush()');ok(C('dirty')===true&&!fs.readFileSync(p,'utf8').includes('EDIT TWO'),'cancelling keeps my edits and writes nothing');
+answers.push('mine');await call('flush()');ok(fs.readFileSync(p,'utf8').includes('EDIT TWO')&&!fs.readFileSync(p,'utf8').includes('OUTSIDE.'),'"Keep mine" overwrites');
+// own writes are never mistaken for outside changes
+const before=toasts.length;await call('checkExternal()');ok(toasts.length===before,'our own save does not trigger "changed outside"');
+
+// -- Windows line endings
+fs.writeFileSync(path.join(tmp,'Win.fountain'),fixture.replace(/\n/g,'\r\n'));
+await call("openScript('Win.fountain')");await sleep(20);docText+='\nx\n';await call('sync();queueSave()');await call('flush()');
+ok(/\r\n/.test(readB('Win.fountain'))&&!/[^\r]\n/.test(readB('Win.fountain')),'a CRLF file is saved with CRLF line endings');
+
+// -- dictionaries
+fs.writeFileSync(path.join(tmp,'.binder/dictionary.json'),JSON.stringify(['aaa']));await call('loadDicts()');
+fs.writeFileSync(path.join(tmp,'.binder/dictionary.json'),JSON.stringify(['aaa','bbb']));          // someone else adds "bbb"
+await call("addToDict('binder','ccc')");await sleep(20);
+ok(JSON.stringify(JSON.parse(readB('.binder/dictionary.json')))==='["aaa","bbb","ccc"]','adding a word keeps words others added meanwhile');
+await call("dropFromDict('binder','aaa')");await sleep(20);
+ok(!JSON.parse(readB('.binder/dictionary.json')).includes('aaa')&&JSON.parse(readB('.binder/dictionary.json')).includes('bbb'),'removing a word really removes it');
+await call("addToDict('central','zzz')");await sleep(20);ok(JSON.parse(fs.readFileSync(path.join(cfg,'dictionary.json'),'utf8')).includes('zzz'),'Central Dictionary written to the app config folder');
+
+// -- sharing
+await call("openScript('Archive/SunsetNights.fountain')");await sleep(30);
+ctx.fonts.length=0;ctx.fonts.push({family:'Special Elite',file:'se.woff2',source:{type:'fontsource',id:'special-elite'}},{family:'Handmade',file:'hm.ttf',source:{type:'file'}});
+marks=[{from:0,to:5,font:'Special Elite',text:docText.slice(0,5)},{from:6,to:9,font:'Handmade',text:docText.slice(6,9)}];
+await call('getDict("binder")');el('pFiles').checked=false;
+await call('openPackDialog()');ok(/2 fonts \(1 from Fontsource, 0 from Google Fonts, 1 installed from files\)/.test(el('packInfo').textContent)&&el('packFilesRow').hidden===false,'pack dialog summarises fonts by source and offers the font-file option');
+saved.length=0;await call('sharePack()');const packPath=saved.find(f=>/intextpack$/.test(f));
+const pbytes=new Uint8Array(fs.readFileSync(packPath)),rp=pack.readPack(pbytes);
+ok(rp&&rp.name==='SunsetNights.fountain'&&rp.text.startsWith('Title:'),'pack is a zip holding the .fountain and intext.json');
+ok(rp.manifest.fonts.length===2&&rp.manifest.fonts[0].source.id==='special-elite'&&Object.keys(rp.fontFiles).length===0,'fonts are referenced by source and no font files are copied by default');
+ok(rp.text===fs.readFileSync(path.join(tmp,'Archive/SunsetNights.fountain'),'utf8').replace(/Draft date: .*/,m=>rp.text.match(/Draft date: .*/)[0]),'the script inside is the file itself (apart from the freshly stamped draft date)');
+// receive it: offline for one font, dictionary words accepted
+ctx.fonts.length=0;marks=[];answers.length=0;answers.push(true);
+const rcv=await imp.importFile(new File([pbytes],'SunsetNights.intextpack'));
+ok(rcv.pack&&rcv.pack.manifest.script==='SunsetNights.fountain','importer recognises a pack and hands it over whole');
+await call('loadFile(new File([Uint8Array.from(__p)],"SunsetNights.intextpack"))'.replace('__p','['+Array.from(pbytes).join(',')+']'));await sleep(40);
+ok(fontsInstalled.includes('special-elite:fontsource')&&has('.binder/styles/Archive__SunsetNights 2.fountain.json'),'receiving it installs referenced fonts and writes the styling for the new script');
+ok(/Not available, shown in the default font: Handmade/.test(toasts[toasts.length-1]||''),'a font that was installed by hand (not shared) is reported, not silently dropped');
+ok(C('fileRel')==='Archive/SunsetNights 2.fountain'&&has('Archive/SunsetNights 2.fountain')&&C('meta.Title')==='**SUNSET NIGHTS**','the pack arrives as a NEW script beside the open one, never replacing anything');
+// without InText the .fountain still opens: simulate by unzipping
+ok(pack.readPack(new Uint8Array([1,2,3]))===null,'a non-zip is not mistaken for a pack');
+
+// -- Characters tab on the real script
+
+// ============ 7. new in this round: Markdown notes, .binder, pictures ============
+section('Markdown tokenizer (standard Markdown only)');
+{
+  const b=mdm.mdBlocks(['# Title','','Para with *it*','===','','> quote','- item','1. one','```js','# not a heading','```','---','Setext two','---','end']);
+  const ty=b.map(x=>x.type+(x.lvl||'')).join(' ');
+  ok(ty==='h1 blank h1 hmark blank q li li code code code hr h2 hmark p','block types: ATX and Setext headings, quote, lists, fenced code (# inside is not a heading), rule ('+ty+')');
+  const t='A **bold** and *it* with `co*de*` and [lnk](http://a.b "t") snake_case_name _ok_ https://x.y/z',r=mdm.mdInline(t),cls=c=>r.filter(x=>x.cls===c).map(x=>t.slice(x.from,x.to));
+  ok(cls('b')[0]==='bold'&&cls('i').join()==='it,ok'&&cls('c')[0]==='co*de*','bold, italic and code found; nothing inside code is emphasis');
+  ok(!r.some(x=>t.slice(x.from,x.to).includes('case')&&x.cls==='i'),'underscores inside a word are not emphasis');
+  ok(cls('a')[0]==='lnk'&&cls('u').some(u=>u.startsWith('http://a.b'))&&cls('u').includes('https://x.y/z'),'link text, link address and bare URLs');
+  ok(r.every((x,i)=>i===0||r[i-1].to<=x.from),'ranges are sorted and never overlap');
+  ok(mdm.mdSkip(t).map(x=>t.slice(x.from,x.to)).includes('co*de*'),'spell check skips code and addresses');
+  const readme=fs.readFileSync(path.join(root,'README.md'),'utf8').split('\n'),rb=mdm.mdBlocks(readme);
+  ok(rb.length===readme.length&&rb.every(x=>x.type!=='code'||true),'the project README parses one entry per line ('+readme.length+' lines)');
+}
+section('Picture lines in the parser');
+{
+  const it=parser.parse(['INT. A - DAY','','[[image: Sunset beach.jpg]]','','Text.','','[[just a note]]']);
+  ok(it[2].type==='image'&&it[2].text==='Sunset beach.jpg'&&it[6].type==='note','[[image: name]] is a picture, any other [[...]] stays a note');
+}
+section('.binder folder');
+ok(!has('.intext')&&has('.binder/binder.md'),'the folder is .binder and holds binder.md');
+{
+  const md=readB('.binder/binder.md');
+  ok(/configuration folder/i.test(md)&&['backups/','fonts/','styles/','images/','dictionary.json','binder.json'].every(k=>md.includes('`'+k+'`')),'binder.md says it is the configuration folder and lists what each item configures');
+  ok(has('.binder/images')&&has('.binder/backups'),'images folder is created with the others');
+  fs.writeFileSync(path.join(tmp,'.binder/binder.md'),'# my own notes\n');await call('initBinderDir()');
+  ok(readB('.binder/binder.md')==='# my own notes\n','an existing binder.md is never overwritten');
+  const old=fs.mkdtempSync(path.join(os.tmpdir(),'intext-legacy-'));fs.mkdirSync(path.join(old,'.intext'));fs.writeFileSync(path.join(old,'.intext/dictionary.json'),'["kept"]');
+  const keep=C('binder');await call('binder='+JSON.stringify(old));await call('initBinderDir()');await call('binder='+JSON.stringify(keep));
+  ok(!fs.existsSync(path.join(old,'.intext'))&&fs.readFileSync(path.join(old,'.binder/dictionary.json'),'utf8')==='["kept"]'&&fs.existsSync(path.join(old,'.binder/binder.md')),'a folder from an earlier version (.intext) is renamed to .binder with its contents');
+  ok(!JSON.stringify(await nfs.readTree(tmp)).includes('.binder'),'.binder never shows in the Scripts tab');
+}
+
+section('Markdown notes: open, edit, save, rename');
+{
+  fs.writeFileSync(path.join(tmp,'Ideas.md'),'Title: not a title page\n\n# Plan\n\nSome *text*.\n');fs.writeFileSync(path.join(tmp,'old.txt'),'plain text\n');
+  const names=JSON.stringify(await nfs.readTree(tmp));ok(names.includes('Ideas.md')&&names.includes('old.txt'),'the Scripts tab lists .md and .txt files');
+  await call("openScript('Ideas.md')");await sleep(20);
+  ok(C('mdMode')===true&&edMode==='md','a .md file opens in the Markdown editor variant');
+  ok(docText==='Title: not a title page\n\n# Plan\n\nSome *text*.\n','nothing is split off: a note has no title page, even if it starts like one');
+  docText+='More.\n';await call('sync();queueSave()');await call('flush()');
+  ok(readB('Ideas.md')==='Title: not a title page\n\n# Plan\n\nSome *text*.\nMore.\n','saved exactly as typed (no draft date, no title page rewrite)');
+  ok(ls('.binder/backups').some(f=>/^Ideas .*\.md$/.test(f)),'its backups keep the .md extension');
+  answers.length=0;answers.push('Plans');await call("renameItem('Ideas.md',false)");
+  ok(has('Plans.md')&&!has('Ideas.md')&&C('fileRel')==='Plans.md','renaming a note keeps its .md extension');
+  await call("duplicateItem('Plans.md')");ok(has('Plans copy.md'),'duplicating keeps the extension');
+  await call("newNoteIn('')");ok(has('Untitled note.md')&&C('mdMode')===true,'New note creates Untitled note.md');
+  await call("toScreenplay('Plans.md')");await sleep(20);
+  ok(has('Plans.fountain')&&C('mdMode')===false&&edMode==='fountain'&&has('Plans.md'),'"Make a screenplay copy" writes a .fountain and switches back to the screenplay editor, leaving the note alone');
+  await call('loadFile(new File(["# Hi there\\n"],"Imported.md"))');await sleep(30);
+  ok(has('Imported.md')&&C('mdMode')===true&&docText==='# Hi there\n','opening a .md file imports it as a note');
+  await call('loadFile(new File(["just words\\n"],"Words.txt"))');await sleep(30);
+  ok(has('Words.txt')&&C('mdMode')===true,'.txt files open as notes too');
+  await call("openScript('Archive/SunsetNights.fountain')");await sleep(30);
+  ok(C('mdMode')===false&&edMode==='fountain'&&/^Title:/.test(readB('Archive/SunsetNights.fountain')),'going back to a screenplay restores the screenplay editor');
+}
+
+section('Pictures');
+const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
+{
+  ctx.pickFile=async()=>({file:new File([jpg],'Sunset beach.jpg'),path:'x'});
+  await call("newScriptIn('')");                              // a script of its own, so the real screenplay above stays untouched
+  docText='INT. KITCHEN - DAY\n\nSome action here.';await call('sync()');
+  await call('insertImage('+docText.length+')');
+  ok(docText.endsWith('Some action here.\n\n[[image: Sunset beach.jpg]]\n')&&has('.binder/images/Sunset beach.jpg'),'Insert picture copies the file into .binder/images and writes one [[image: ...]] line with a blank line before it');
+  const rec=JSON.parse(readB('.binder/images.json'))['Sunset beach.jpg'];
+  ok(rec&&rec.width===3.1&&rec.px[0]===300,'its width (3.1 in, from 300 px at 96 dpi) and size are stored in images.json, not in the script');
+  await call('insertImage('+docText.length+')');
+  ok(has('.binder/images/Sunset beach 2.jpg')&&docText.includes('[[image: Sunset beach 2.jpg]]'),'a second picture with the same file name never overwrites the first');
+  const menu=await call("imageMenu('Sunset beach.jpg',0)");
+  ok(menu.slice(0,4).map(m=>m.label.replace('✓ ','')).join('|')==='Small (2 in)|Medium (3 in)|Large (4 in)|Full width (6 in)','width menu: Small, Medium, Large, Full width');
+  menu[2].run();await sleep(30);ok(JSON.parse(readB('.binder/images.json'))['Sunset beach.jpg'].width===4,'choosing Large stores 4 inches');
+  ok(C("safeImg('a.png')")===true&&C("safeImg('../x.png')")===false&&C("safeImg('.hidden')")===false&&C("imageUrl('../../etc/passwd')")===null,'picture names can never point outside the images folder');
+  // --- PDF
+  await call('sync()');
+  const its=parser.parse(docText.split('\n'));its.meta={title:'T'};
+  const info=await call('pdfImages()');
+  ok(info['Sunset beach.jpg']&&info['Sunset beach.jpg'].w===300&&info['Sunset beach.jpg'].h===200&&info['Sunset beach.jpg'].comp===3&&info['Sunset beach.jpg'].widthIn===4,'a JPEG is used as it is for the PDF (300x200, RGB, 4 in wide)');
+  const pages=pdf.renderPages(its,{images:info}),op=pages.flat().find(o=>o.img);
+  ok(op&&Math.abs(op.w-288)<.01&&Math.abs(op.h-192)<.01&&Math.abs(op.x-(108+(432-288)/2))<.01,'the picture is 4 in wide and centred between the margins (x='+(op&&op.x)+')');
+  const pdfBytes=pdf.buildPdf(its,{images:info}),pdfFile=path.join(work,'pics.pdf');fs.writeFileSync(pdfFile,pdfBytes);
+  const txt=Buffer.from(pdfBytes).toString('latin1');
+  ok(/\/Filter \/DCTDecode/.test(txt)&&/\/Im1 Do/.test(txt)&&/\/Im2 Do/.test(txt),'both pictures are embedded as JPEG image objects');
+  let chk='';try{chk=execFileSync('qpdf',['--check',pdfFile]).toString()}catch(e){chk=String(e.stdout||e)}
+  ok(/No syntax or stream encoding errors/.test(chk),'qpdf accepts the PDF with pictures');
+  const filler=Array.from({length:22},(_,i)=>'Action line '+i).join('\n\n')+'\n\n[[image: Sunset beach.jpg]]\n',fi=parser.parse(filler.split('\n'));fi.meta={};
+  const fp=pdf.renderPages(fi,{images:info});
+  ok(fp.length===2&&fp[1].some(o=>o.img&&o.ln===0),'a picture that does not fit in the rest of a page starts the next one');
+  const nf=pdf.layout(parser.parse(['[[image: gone.png]]']),{}).map(r=>r.segs.map(s=>s.t).join(''));
+  ok(nf.join('').includes('[image gone.png not found]'),'a missing picture is reported in the PDF, not dropped silently');
+  const tall=pdf.layout(parser.parse(['[[image: Sunset beach.jpg]]']),{images:{'Sunset beach.jpg':{w:100,h:3000,widthIn:6}}}).find(r=>r.img);
+  ok(tall.img.h<=52*12+.01,'a very tall picture is shrunk to fit one page');
+  // --- packs carry pictures
+  saved.length=0;await call('sync()');await call('sharePack()');
+  const pk=pack.readPack(new Uint8Array(fs.readFileSync(saved.find(f=>/intextpack$/.test(f)))));
+  ok(Object.keys(pk.imageFiles).sort().join('|')==='Sunset beach 2.jpg|Sunset beach.jpg'&&pk.manifest.images.length===2&&pk.manifest.images[0].width,'a pack carries the pictures the script uses, with their widths');
+  const countBefore=ls('.binder/images').length;
+  answers.length=0;answers.push(false);await call('loadFile(new File([Uint8Array.from(['+Array.from(fs.readFileSync(saved.find(f=>/intextpack$/.test(f)))).join(',')+'])],"Pics.intextpack"))');await sleep(60);
+  ok(ls('.binder/images').length===countBefore,'receiving a pack whose pictures are already here (identical files) reuses them');
+  // clash: same names, different pictures here
+  fs.writeFileSync(path.join(tmp,'.binder/images/Sunset beach.jpg'),Buffer.from([0xFF,0xD8,0xFF,0xD9]));fs.writeFileSync(path.join(tmp,'.binder/images/Sunset beach 2.jpg'),Buffer.from([0xFF,0xD8,0xFF,0xD9]));
+  answers.length=0;answers.push(false);await call('loadFile(new File([Uint8Array.from(['+Array.from(fs.readFileSync(saved.find(f=>/intextpack$/.test(f)))).join(',')+'])],"Pics.intextpack"))');await sleep(60);
+  const lines2=docText.split('\n').filter(l=>/^\[\[image:/.test(l)).map(l=>l.match(/^\[\[image:\s*(.+?)\s*\]\]$/)[1]);
+  ok(lines2.length===2&&lines2.every(n=>has('.binder/images/'+n)&&Buffer.compare(fs.readFileSync(path.join(tmp,'.binder/images',n)),Buffer.from(jpg))===0)&&!lines2.includes('Sunset beach.jpg'),'clashing picture names get a number and the imported script points at the right files ('+lines2.join(', ')+')');
+  ok(readB('.binder/images/Sunset beach.jpg').length===4,'the pictures that were already here are untouched');
+}
+
+
+
+section('Shelf, loose screenplays and the central .binder');
+{
+  await call('showSplash()');ok(/<h3>On Your Shelf<\/h3>/.test(el('spRecent').innerHTML)&&!/Recent binders/.test(el('spRecent').innerHTML),'the recent list is called On Your Shelf');
+  await call('newLooseScreenplay()');await sleep(30);
+  const lp=path.join(docs,'InText','Untitled.fountain');
+  ok(fs.existsSync(lp)&&C('loose')===true&&C('autoNamed')===true,'New Screenplay creates Documents/InText/Untitled.fountain, outside any binder');
+  ok(fs.existsSync(path.join(cfg,'.binder/binder.md'))&&fs.existsSync(path.join(cfg,'.binder/backups'))&&fs.existsSync(path.join(cfg,'.binder/images')),'a central .binder is set up in the app configuration folder');
+  ok(JSON.stringify(await call('scanTree()'))===JSON.stringify([{name:'Untitled.fountain',rel:'Untitled.fountain',dir:false}]),'the Scripts tab shows just that screenplay');
+  await call("mset('Title','Loose Ends')");docText='INT. CAR - NIGHT\n\nRain.\n';await call('sync();queueSave()');await call('flush()');await call('maybeRename()');
+  const lp2=path.join(docs,'InText','Loose Ends.fountain');
+  ok(fs.existsSync(lp2)&&!fs.existsSync(lp)&&/Rain\./.test(fs.readFileSync(lp2,'utf8')),'it autosaves and is named from its title like any new script');
+  ok(JSON.parse(C('store(RECENT)'))[0]===lp2,'the Shelf follows the rename');
+  await call('backup()');ok(fs.readdirSync(path.join(cfg,'.binder/backups')).some(f=>/^Loose Ends /.test(f)),'its backups go to the central .binder');
+  await call("applyFont(view,0,3,'Special Elite')");await call('queueSave()');await call('flush()');
+  ok(fs.readdirSync(path.join(cfg,'.binder/styles')).some(f=>f.includes('InText__Loose Ends.fountain')),'its styling goes to the central .binder, keyed by full path');
+  // a screenplay somewhere else entirely
+  const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-else-'));fs.writeFileSync(path.join(other,'Draft.fountain'),'EXT. FIELD - DAY\n\nWind.\n');
+  ctx.pickFile=async()=>({file:new File([fs.readFileSync(path.join(other,'Draft.fountain'))],'Draft.fountain'),path:path.join(other,'Draft.fountain')});
+  await call('openScreenplayDialog()');await sleep(30);
+  ok(C('loose')===true&&C('filePath')===path.join(other,'Draft.fountain')&&docText.startsWith('EXT. FIELD'),'Open Screenplay opens a file from anywhere, in place');
+  // a screenplay that is inside a binder on the Shelf opens in that binder
+  await call('openPath('+JSON.stringify(path.join(tmp,'Archive/SunsetNights.fountain'))+')');await sleep(40);
+  ok(C('loose')===false&&C('binder')===tmp&&C('fileRel')==='Archive/SunsetNights.fountain','a file inside a binder on the Shelf opens in its binder instead');
+  ok(/class="rc loose".*Screenplay/.test((await call('showSplash()'),el('spRecent').innerHTML)),'loose screenplays are on the Shelf too, marked Screenplay');
+
+  section('Move to binder');
+  await call('openPath('+JSON.stringify(lp2)+')');await sleep(30);
+  ctx.pickFile=async()=>({file:new File([jpg],'Car.jpg'),path:'x'});
+  await call('insertImage('+docText.length+')');await call('sync();queueSave()');await call('flush()');
+  ok(fs.existsSync(path.join(cfg,'.binder/images/Car.jpg')),'(a picture added to the loose screenplay lives in the central .binder)');
+  answers.length=0;answers.push(tmp);await call("moveToBinderAsk('Loose Ends.fountain')");await sleep(60);
+  ok(has('Loose Ends.fountain')&&!fs.existsSync(lp2),'moving a loose screenplay into a binder puts it there and removes the original');
+  ok(has('.binder/images/Car.jpg')&&JSON.parse(readB('.binder/images.json'))['Car.jpg']&&has('.binder/styles/Loose Ends.fountain.json'),'its picture, picture size and styling come with it');
+  ok(C('loose')===false&&C('binder')===tmp&&C('fileRel')==='Loose Ends.fountain','the open screenplay follows it into the binder');
+  ok(!fs.readdirSync(path.join(cfg,'.binder/styles')).some(f=>f.includes('Loose Ends')),'its old styling file is cleaned up');
+  // between binders, with a name clash at the destination
+  const b2=fs.mkdtempSync(path.join(os.tmpdir(),'intext-b2-'));fs.writeFileSync(path.join(b2,'Plans.fountain'),'already here\n');
+  await call('moveToBinder("Plans.fountain",'+JSON.stringify(b2)+')');await sleep(40);
+  ok(fs.existsSync(path.join(b2,'Plans 2.fountain'))&&fs.readFileSync(path.join(b2,'Plans.fountain'),'utf8')==='already here\n'&&!has('Plans.fountain'),'between binders: a script with the same name is never overwritten (Plans 2)');
+  ok(fs.existsSync(path.join(b2,'.binder/binder.md'))&&C('binder')===tmp,'the destination gets its .binder; moving a script that is not open leaves you where you were');
+  let thr='';try{await call('moveToBinder("Loose Ends.fountain",'+JSON.stringify(tmp)+')')}catch(e){thr=e.message}
+  ok(/already in this binder/.test(thr),'moving into the same binder is refused');
+  await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
+}
+
+
+section('Multi-line title in a real file');
+{
+  fs.writeFileSync(path.join(tmp,'Multi.fountain'),'Title:\n    **FIRST LINE**\n    **SECOND LINE**\nAuthor: Me\n\nINT. ROOM - DAY\n\nHi.\n');
+  await call("openScript('Multi.fountain')");await sleep(20);
+  ok(el('tTitle').textContent==='FIRST LINE SECOND LINE'&&docText==='INT. ROOM - DAY\n\nHi.\n','the header box shows both title lines; the editor shows only the script');
+  docText+='More.\n';await call('sync();queueSave()');await call('flush()');
+  ok(readB('Multi.fountain').startsWith('Title:\n    **FIRST LINE**\n    **SECOND LINE**\nAuthor: Me\n'),'saving keeps the two-line title as written');
+  const pg=pdf.renderPages(Object.assign([],{meta:{title:'**FIRST LINE**\n**SECOND LINE**',subtitle:'The sub',copyright:'© 2026',notes:'Draft notes','draft date':'1/1/2026'}}),{})[0];
+  const L=t=>pg.find(o=>o.t===t);
+  ok(L('FIRST LINE')&&L('SECOND LINE')&&L('SECOND LINE').ln===L('FIRST LINE').ln+1&&L('The sub').ln===L('SECOND LINE').ln+2&&L('FIRST LINE').f==='F3','PDF title page: each title line on its own line (bold), subtitle below after a blank line');
+  ok(L('© 2026').ln===53&&L('1/1/2026').ln===53&&L('Draft notes').ln===51,'copyright bottom-left, notes and draft date bottom-right');
+  await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
+}
+
+
+section('On Your Shelf: entries that no longer exist are removed at start-up');
+{
+  const mem=new Map();globalThis.localStorage={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v))};
+  const base=fs.mkdtempSync(path.join(os.tmpdir(),'intext-shelf-')),mk=(...p)=>{fs.mkdirSync(path.join(base,...p),{recursive:true});return path.join(base,p[0])};
+  const good=mk('Good','.binder'),old=mk('Old','.intext'),bare=mk('NoBinder'),gone=path.join(base,'Deleted');
+  const lf=path.join(base,'Loose.fountain');fs.writeFileSync(lf,'x');const lgone=path.join(base,'Gone.fountain');const locked=path.join(base,'Locked');
+  localStorage.setItem('fountain:recent',JSON.stringify([good,old,bare,gone,lf,lgone,locked]));
+  const removed=await shelfM.scanShelf(async p=>{if(p.startsWith(locked))throw new Error('forbidden');return fs.existsSync(p)});
+  const left=shelfM.shelf();
+  ok(left.includes(good)&&left.includes(old)&&left.includes(lf),'binders with a .binder (or an older .intext) and screenplays that exist stay');
+  ok(removed.length===3&&!left.includes(bare)&&!left.includes(gone)&&!left.includes(lgone),'a folder without .binder, a deleted folder and a deleted screenplay are removed');
+  ok(left.includes(locked),'an entry that cannot be checked (no access) is kept, not removed');
+  ok(/On Your Shelf/.test(shelfM.shelfHtml(left))&&shelfM.shelfHtml([])==='','the shelf is drawn by the small module the splash loads first');
+  const bootSrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),idx=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  ok(/src="\/src\/boot\.js"/.test(idx)&&!/src="\/src\/main\.js"/.test(idx)&&/import\('\.\/main\.js'\)/.test(bootSrc)&&!/^import .*main/m.test(bootSrc),'the page starts boot.js, which loads main.js in the background (not before the splash)');
+}
+
+section('.binder health check when a binder opens');
+{
+  const b=fs.mkdtempSync(path.join(os.tmpdir(),'intext-broken-')),B=(...p)=>path.join(b,'.binder',...p);
+  fs.writeFileSync(path.join(b,'Script.fountain'),'INT. A - DAY\n');
+  fs.mkdirSync(B('styles'),{recursive:true});fs.mkdirSync(B('images.json'));fs.writeFileSync(B('fonts'),'oops');
+  fs.writeFileSync(B('binder.json'),'{{{');fs.writeFileSync(B('dictionary.json'),'["alpha","beta","gam');
+  fs.writeFileSync(B('styles','Script.fountain.json'),JSON.stringify({fonts:[{from:0,to:3,font:'X',text:'INT'},{from:5,to:2,font:'X'},'junk']}));
+  fs.writeFileSync(B('styles','Deleted script.fountain.json'),'{"fonts":[]}');
+  toasts.length=0;await call('openBinder('+JSON.stringify(b)+')');await sleep(40);
+  ok(C('binder')===b&&C('fileRel')==='Script.fountain','a damaged binder still opens');
+  ok(fs.statSync(B('fonts')).isDirectory()&&fs.statSync(B('images.json')).isFile()&&JSON.stringify(JSON.parse(fs.readFileSync(B('images.json'),'utf8')))==='{}','a file where a folder belongs (and the reverse) is set aside and replaced');
+  ok(JSON.parse(fs.readFileSync(B('binder.json'),'utf8')).app==='InText','unreadable binder.json is rebuilt');
+  ok(JSON.stringify(JSON.parse(fs.readFileSync(B('dictionary.json'),'utf8')))==='["alpha","beta"]','the words of a broken dictionary are recovered');
+  ok(JSON.parse(fs.readFileSync(B('styles','Script.fountain.json'),'utf8')).fonts.length===1,'invalid styling entries are dropped, valid ones kept');
+  ok(!fs.existsSync(B('styles','Deleted script.fountain.json')),'styling left over from a deleted script is cleared away');
+  const kept=fs.readdirSync(B('repaired'));
+  ok(kept.length===5&&['fonts','images.json','binder.json','dictionary.json','Deleted script.fountain.json'].every(n=>kept.some(k=>k.startsWith(n+' '))),'every damaged item is kept in .binder/repaired, nothing is deleted ('+kept.length+')');
+  ok(toasts.some(t=>/Repaired this binder/.test(t)),'the writer is told what was repaired');
+  toasts.length=0;await call('openBinder('+JSON.stringify(b)+')');await sleep(20);
+  ok(!toasts.some(t=>/Repaired/.test(t))&&fs.readdirSync(B('repaired')).length===5,'a healthy binder opens without any repair');
+  const c=fs.mkdtempSync(path.join(os.tmpdir(),'intext-file-'));fs.writeFileSync(path.join(c,'.binder'),'not a folder');
+  await call('openBinder('+JSON.stringify(c)+')');await sleep(20);
+  ok(fs.statSync(path.join(c,'.binder')).isDirectory()&&fs.readdirSync(c).some(n=>/^\.binder \(damaged /.test(n)),'a FILE named .binder is renamed aside and a proper folder is made');
+  await call('openBinder('+JSON.stringify(tmp)+')');await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
+}
+
+section('Bold, italic and underline in the PDF');
+{
+  const r=t=>{const x=em.rich(t);return x.t+'|'+x.s.join('')};
+  ok(r('He is **very** tired.')==='He is very tired.|00000011110000000','**bold** -> bold, markers removed');
+  ok(r('*soft* ***loud*** _low_')==='soft loud low|2222033330444','*italic*, ***bold italic***, _underline_');
+  ok(r('5 * 3 * 2')==='5 * 3 * 2|000000000'&&r('file_name_here')==='file_name_here|00000000000000','arithmetic and snake_case are left alone');
+  ok(r('\\*not\\* italic')==='*not* italic|000000000000','\\* prints a literal asterisk');
+  ok(r('**bold *and it* bold**')==='bold and it bold|1111133333311111','nested emphasis combines');
+  const its=parser.parse(s0.body.split('\n'));its.meta=meta.splitMeta(fixture).meta;for(const k of Object.keys(its.meta))its.meta[k.toLowerCase()]=its.meta[k];
+  const ops=pdf.renderPages(its,{}).flat();
+  ok(ops.some(o=>o.f==='F3'&&o.t==='Whoa!')&&ops.some(o=>o.f==='F2'&&o.t==='my'),'SunsetNights: **Whoa!** prints in Courier-Bold, *my* in Courier-Oblique');
+  ok(ops.some(o=>o.f==='F3'&&/SUNSET NIGHTS/.test(o.t)),'the bold title page title prints bold');
+  ok(!ops.some(o=>o.t&&/\*\*|(^|\s)\*\w/.test(o.t)),'no emphasis asterisks are printed anywhere');
+  const long=parser.parse(['A long sentence that has **bold words spanning a line wrap somewhere in the middle of it** to check wrapping.']);long.meta={};
+  const lo=pdf.renderPages(long,{}).flat();
+  ok(lo.filter(o=>o.f==='F3').map(o=>o.t).join(' ')==='bold words spanning a line wrap somewhere in the middle of it','bold survives a line wrap');
+  const u=parser.parse(['The note reads _DO NOT OPEN_ now.']);u.meta={};
+  const b=Buffer.from(pdf.buildPdf(u,{})).toString('latin1');
+  ok(/\/BaseFont \/Courier-Bold\b/.test(b)&&/\/BaseFont \/Courier-BoldOblique/.test(b)&&/0\.6 w [\d.]+ [\d.]+ m [\d.]+ [\d.]+ l S/.test(b),'all four Courier faces are declared and underlines are drawn');
+  const f=path.join(work,'emph.pdf');fs.writeFileSync(f,pdf.buildPdf(its,{}));
+  let c='';try{c=execFileSync('qpdf',['--check',f]).toString()}catch(e){c=String(e.stdout||e)}
+  ok(/No syntax or stream encoding errors/.test(c),'qpdf accepts the styled PDF');
+}
+
+
+section('Force flags in the editor context menu');
+{
+  const fi=await call("forceItems({number:1,text:'INT. HOUSE - DAY'})");
+  ok(fi.map(x=>x.label).join('|')==='Scene heading|Character|Action|Transition|Centered|Lyric|Dual dialogue|Section|Synopsis|Page break|Note'&&fi[0].hint==='.'&&fi[4].hint==='> <','all eleven force flags, each with its character as a hint');
+  ok((await call("forceItems({number:1,text:'.THE ROOF'})"))[0].label==='✓ Scene heading'&&(await call("forceItems({number:1,text:'> THE END <'})"))[4].label==='✓ Centered'&&!(await call("forceItems({number:1,text:'> THE END <'})"))[3].label.startsWith('✓'),'flags the line already has are ticked (centred text is not a transition)');
+  ok((await call("forceItems({number:1,text:'...and then'})"))[0].label==='Scene heading','an ellipsis is not a forced scene heading');
+}
+
+section('Characters tab logic on the real script');
+await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
+const an=await call('analyze()');const names=an.list.map(c=>c.name);
+ok(names.includes('ROY DRAGE')&&!names.some(n=>/\(|\^|\s$/.test(n)),'extensions like (O.S.) / (V.O.) and ^ merge into one character ('+names.length+' characters)');
+const roy=an.list.find(c=>c.name==='ROY DRAGE');console.log('       characters: '+an.list.slice(0,12).map(c=>c.name+' ('+c.sc.length+')').join(', ')+' ...');
+ok(roy&&roy.sc.length>3,'ROY DRAGE appears in '+(roy&&roy.sc.length)+' scenes');
+ok(an.list.every(c=>c.sc.every(s=>an.idx[s]!==undefined)),'every scene number on a chip points at a real scene heading');
+
+section('Daylight theme in different time zones (noon is day, 22:00 and 00:30 are night, 1h before sunset is day, 1h after is night)');
+import {execFileSync} from 'node:child_process';
+const probe=`import {isNight,guessLocation,sunTimes} from ${JSON.stringify(pathToFileURL(path.join(work,'src','sun.js')).href)};
+const l=guessLocation(),r=[];
+for(const [m,d] of [[11,21],[5,21],[2,20],[8,22]]){
+  const day=new Date(2026,m,d,12),t=sunTimes(day,l.lat,l.lon);
+  const setLocal=new Date(Date.UTC(2026,m,d)+((t.set%1440)+1440)%1440*60000);
+  r.push(isNight(day,l.lat,l.lon)===false&&isNight(new Date(2026,m,d,22),l.lat,l.lon)&&isNight(new Date(2026,m,d,0,30),l.lat,l.lon)
+    &&!isNight(new Date(setLocal.getTime()-3600e3),l.lat,l.lon)&&isNight(new Date(setLocal.getTime()+3600e3),l.lat,l.lon));
+}
+console.log(JSON.stringify({lat:l.lat,lon:l.lon,ok:r.every(Boolean)}));`;
+for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','Europe/London','Europe/Berlin','Africa/Lagos','Africa/Johannesburg','Asia/Kolkata','Asia/Tokyo','Australia/Sydney','Pacific/Auckland','Pacific/Honolulu','UTC']){
+  const o=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',probe],{env:{...process.env,TZ:tz}}).toString());
+  ok(o.ok,tz.padEnd(22)+' ('+o.lat+', '+o.lon+')');
+}
+console.log('\n'+passes+' passed, '+fails+' failed');
+console.log('(temp folders: '+tmp+')');
+process.exit(fails?1:0);

@@ -1,0 +1,55 @@
+// Two small shared UI pieces: a context menu and a prompt/confirm dialog. Both reuse elements that already exist in index.html.
+const $=id=>document.getElementById(id);
+
+export function hideCtx(){const m=$('ctx');m.hidden=true;m.innerHTML=''}
+
+// items: {label, run, style, disabled, hint} buttons (hint: grey text on the right), {sep:1} dividers, {header:'text'} captions,
+// or {label, sub:[...]} which opens a nested list with a Back button (nested lists beat flyout menus on touch screens).
+export function showCtx(x,y,items,back){
+  const m=$('ctx');m.innerHTML='';
+  if(back){const b=document.createElement('button');b.textContent='‹ Back';b.onclick=()=>showCtx(x,y,back);m.appendChild(b)}
+  items.forEach(it=>{
+    if(it.sep){m.appendChild(document.createElement('hr'));return}
+    if(it.header){const d=document.createElement('div');d.className='ch';d.textContent=it.header;m.appendChild(d);return}
+    const b=document.createElement('button');
+    b.textContent=it.label+(it.sub?'  ›':'');
+    if(it.hint){const k=document.createElement('span');k.className='k';k.textContent=it.hint;b.appendChild(k)}   // a shortcut or syntax hint, on the right
+    if(it.style)b.setAttribute('style',it.style);
+    b.disabled=!!it.disabled;
+    b.onclick=()=>{if(it.sub)showCtx(x,y,it.sub,items);else{hideCtx();if(it.run)it.run()}};
+    m.appendChild(b);
+  });
+  m.hidden=false;
+  // measure after it is visible, then keep it fully on screen
+  const r=m.getBoundingClientRect();
+  m.style.left=Math.max(4,Math.min(x,innerWidth-r.width-4))+'px';
+  m.style.top=Math.max(4,Math.min(y,innerHeight-r.height-4))+'px';
+}
+
+// Dismiss the context menu on any outside press, Escape, scroll or resize.
+export function initUi(){
+  document.addEventListener('pointerdown',e=>{if(!$('ctx').hidden&&!$('ctx').contains(e.target))hideCtx()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hideCtx()});
+  addEventListener('resize',hideCtx);
+  addEventListener('scroll',hideCtx,true);
+}
+
+// Prompt / confirm / pick-one dialog. Resolves to: the typed text (input), true (confirm), the chosen value (choices), or null (cancelled).
+export function ask({title,message='',input=false,value='',choices=null,ok='OK',danger=false}){
+  return new Promise(resolve=>{
+    const d=$('ask'),inp=$('askI'),list=$('askL'),okb=$('askOk');
+    $('askT').textContent=title;$('askM').textContent=message;$('askM').hidden=!message;
+    inp.hidden=!input;inp.value=value;
+    list.innerHTML='';list.hidden=!choices;
+    okb.textContent=ok;okb.classList.toggle('danger',danger);okb.hidden=!!choices;     // with choices, tapping one IS the answer
+    const done=v=>{d.hidden=true;document.removeEventListener('keydown',key);resolve(v)};
+    const key=e=>{if(e.key==='Escape')done(null);else if(e.key==='Enter'&&input)done(inp.value)};
+    if(choices)choices.forEach(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=()=>done(c.value);list.appendChild(b)});
+    okb.onclick=()=>done(input?inp.value:true);
+    $('askX').onclick=()=>done(null);
+    d.onclick=e=>{if(e.target===d)done(null)};
+    document.addEventListener('keydown',key);
+    d.hidden=false;
+    if(input){inp.focus();inp.select()}
+  });
+}

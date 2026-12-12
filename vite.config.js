@@ -1,0 +1,28 @@
+export default {
+  base: './',
+  // The Tauri window loads exactly this address in development, so the port must never change
+  server: {
+    port: 5173, strictPort: true,
+    // transform the entry files as soon as the server starts, so the window's first request is already ready
+    warmup: { clientFiles: ['./index.html', './src/boot.js', './src/main.js'] }
+  },
+  // Dependencies that are only imported on demand (the spelling engine, zip reading, Tauri's dialog and file plugins) are listed here.
+  // Without this Vite finds them later, re-bundles, and reloads the whole page in the middle of start-up (a long splash screen).
+  optimizeDeps: {
+    include: ['nspell', 'fflate', '@tauri-apps/plugin-dialog', '@tauri-apps/plugin-fs', '@tauri-apps/api/path', '@tauri-apps/api/window', '@tauri-apps/api/core', '@tauri-apps/plugin-updater', '@tauri-apps/plugin-process',
+              '@codemirror/state', '@codemirror/view', '@codemirror/commands']
+  },
+  build: {
+    // The web views InText runs in: WebView2 (Chromium) on Windows, the system WebKit elsewhere (Safari 15 or newer on every macOS
+    // Tauri 2 supports, once Safari is updated). Naming them lets the build keep modern syntax instead of rewriting it into longer code.
+    target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari15',
+    // Smaller output for releases; readable output with source maps for debug builds (npm run tauri build -- --debug)
+    minify: process.env.TAURI_ENV_DEBUG ? false : 'esbuild',
+    sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    // CodeMirror is the bulk of the app and rarely changes: in its own file, it stays cached between app updates in a browser
+    rollupOptions: { output: { manualChunks: { codemirror: ['@codemirror/state', '@codemirror/view', '@codemirror/commands'] } } },
+    reportCompressedSize: false
+  },
+  // Keep the Rust compiler's messages visible in the same terminal
+  clearScreen: false
+};

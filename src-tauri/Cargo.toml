@@ -1,0 +1,45 @@
+[package]
+name = "intext"
+version = "0.19.1"
+edition = "2021"
+license = "MIT"
+
+# lib + bin split is what lets the same code run as a desktop app and, later, as an iOS/Android app
+[lib]
+name = "intext_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# image-png: lets the app replace the window icon with a PNG it draws (the accent-coloured icon, see src/icon.js)
+tauri = { version = "2", features = ["image-png"] }
+# tauri::generate_context!() expands to code that refers to these two crates by name, so the app crate must list them
+# (Tauri's own template does too), even though no code here uses them directly
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+# remembers which folders the user granted access to, so binders reopen after a restart
+tauri-plugin-persisted-scope = "2"
+
+# Desktop only: in-app updates (download, verify the signature, install) and the restart afterwards
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+
+# macOS only: talking to AppKit to set the Dock icon (set_dock_icon in src/lib.rs)
+[target.'cfg(target_os = "macos")'.dependencies]
+objc = "0.2"
+
+# Release builds: smaller and faster. One codegen unit plus link-time optimisation lets the compiler see the whole program;
+# opt-level "s" favours size (the app's work happens in the web view, so Rust speed hardly matters); panic = "abort" drops the
+# unwinding machinery; strip removes debug symbols. Debug builds (tauri dev) are unaffected, so they still compile quickly.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+

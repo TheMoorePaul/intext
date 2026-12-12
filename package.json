@@ -1,0 +1,35 @@
+{
+  "name": "intext",
+  "private": true,
+  "version": "0.19.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/licenses.mjs && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "test": "node tests/simulate.mjs",
+    "licenses": "node scripts/licenses.mjs",
+    "release": "node scripts/release.mjs",
+    "updater:setup": "node scripts/updater-setup.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@fontsource/courier-prime": "^5.1.0",
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tauri-apps/plugin-fs": "^2.0.0",
+    "nspell": "^2.1.5",
+    "dictionary-en": "^4.0.0",
+    "@tauri-apps/plugin-updater": "^2.0.0",
+    "@tauri-apps/plugin-process": "^2.0.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "@tauri-apps/cli": "^2.0.0"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,328 @@
+import {EditorState,RangeSetBuilder,StateField,StateEffect} from '@codemirror/state';
+import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder} from '@codemirror/view';
+import {history,historyKeymap,defaultKeymap,indentWithTab} from '@codemirror/commands';
+import {parse,marks} from './parser.js';
+import {cycleElement} from './tools.js';
+import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
+import {mdBlocks,mdInline,mdSkip} from './markdown.js';
+import {scan,rich} from './emphasis.js';
+
+// Which CSS class each speech element gets inside a dual-dialogue column. The names differ from the page classes on purpose so the
+// normal indents (.char, .dia ...) don't apply inside the grid.
+const KIND={char:'dc',par:'dp',dia:'dd',lyric:'dl'};
+
+// Dual dialogue (two blocks) is drawn as real columns while the cursor is outside the group.
+// Tapping it, or moving into it, swaps back to the editable lines.
+// A block widget that replaces the raw lines of a dual-dialogue pair with a real two-column grid. CodeMirror lines are stacked blocks,
+// so side-by-side columns can't be made from the lines themselves; a widget is the reliable way to get true alignment.
+class DualWidget extends WidgetType{
+  constructor(cols){super();this.cols=cols}
+  // CodeMirror reuses the existing DOM when eq() is true. Line numbers are part of the data, so a shifted group is redrawn.
+  eq(o){return JSON.stringify(o.cols)===JSON.stringify(this.cols)}
+  toDOM(view){
+    const w=document.createElement('div');
+    w.className='dual-grp';w.style.setProperty('--n',this.cols.length);
+    this.cols.forEach(col=>{
+      const c=document.createElement('div');
+      col.forEach(x=>{
+        const d=document.createElement('div');d.className=x.c;d.dataset.l=x.l;
+        // Emphasis inside the columns: one span per run of the same style, markers left out (as on any line you're not editing)
+        const r=rich(x.t);let k=0;
+        while(k<r.t.length){
+          let z=k;while(z<r.t.length&&r.s[z]===r.s[k])z++;
+          const sp=document.createElement('span');sp.textContent=r.t.slice(k,z);
+          if(r.s[k])sp.className=((r.s[k]&1?' em-b':'')+(r.s[k]&2?' em-i':'')+(r.s[k]&4?' em-u':'')).trim();
+          d.appendChild(sp);k=z;
+        }
+        c.appendChild(d);
+      });
+      w.appendChild(c);
+    });
+    // Tapping the columns drops the caret at the end of the tapped line. That puts the selection inside the group, which swaps the
+    // widget back to editable lines. preventDefault stops the browser from placing a caret inside the widget itself.
+    w.addEventListener('mousedown',e=>{
+      e.preventDefault();
+      const el=e.target.closest('[data-l]'),pos=el?view.state.doc.line(+el.dataset.l).to:view.posAtDOM(w);
+      view.dispatch({selection:{anchor:pos}});view.focus();
+    });
+    return w;
+  }
+  // CodeMirror lays out blocks it hasn't measured using this guess (24 px per line); a decent guess avoids a visible scroll jump.
+  get estimatedHeight(){return Math.max(...this.cols.map(c=>c.length))*24}
+  // We handle mouse events ourselves above, so tell CodeMirror to leave them alone.
+  ignoreEvent(){return true}
+}
+
+// ---------- Pictures ----------
+// A picture line is  [[image: name.png]]. The file itself lives in .binder/images, so the widget asks the host (main.js) for a URL and
+// a width. Until the file has been read the host returns null and a small placeholder is shown instead.
+let imageHost={url:()=>null,width:()=>4};
+export const setImageHost=h=>{imageHost=h};
+// Dispatch this when a picture finished loading or its width changed, so the widgets are rebuilt.
+export const refreshImages=StateEffect.define();
+class ImageWidget extends WidgetType{
+  constructor(name){super();this.name=name;this.url=imageHost.url(name);this.w=imageHost.width(name)}
+  // Same picture, same size, same loaded state: keep the existing DOM (otherwise the image would flash on every keystroke elsewhere).
+  eq(o){return o.name===this.name&&o.url===this.url&&o.w===this.w}
+  toDOM(view){
+    const w=document.createElement('div');w.className='img-wrap';w.dataset.name=this.name;
+    if(this.url){
+      const i=document.createElement('img');i.src=this.url;i.alt=this.name;i.draggable=false;
+      // 1 inch is 6em on the page (Courier is 10 characters to the inch at 0.6em each), so the stored width in inches maps straight to em.
+      i.style.width=(this.w*6)+'em';w.appendChild(i);
+    }else{w.className+=' img-missing';w.textContent='Picture: '+this.name}
+    // Same trick as the dual-dialogue widget: a tap puts the caret on the line, which swaps the widget for the editable [[image: ...]] text.
+    w.addEventListener('mousedown',e=>{if(e.button!==0)return;e.preventDefault();view.dispatch({selection:{anchor:view.posAtDOM(w)}});view.focus()});
+    return w;
+  }
+  get estimatedHeight(){return this.w*96*0.66}
+  ignoreEvent(){return true}
+}
+
+// Where the widgets go, worked out once per text change: dual-dialogue groups {a,b (first/last line index), cols} and picture lines.
+// A caret move then only rebuilds the handful of widgets, instead of walking every line of the script again.
+function widgetSpots(items){
+  const groups=new Map(),pics=[];
+  items.forEach((it,i)=>{
+    if(it.type==='image'){pics.push({i,name:it.text});return}
+    if(it.g==null)return;
+    let g=groups.get(it.g);if(!g)groups.set(it.g,g={a:i,b:i,cols:[]});
+    g.b=i;(g.cols[it.col]=g.cols[it.col]||[]).push({c:KIND[it.type],t:it.text,l:i+1});
+  });
+  return {groups:[...groups.values()],pics};
+}
+// One widget per dual-dialogue group and per picture, except where the selection is: a widget can't be edited in place, so the
+// raw lines show there instead.
+function widgetDeco(spots,doc,sel){
+  const out=[];
+  for(const g of spots.groups){
+    const from=doc.line(g.a+1).from,to=doc.line(g.b+1).to;
+    if(sel.from<=to&&sel.to>=from)continue;
+    out.push(Decoration.replace({widget:new DualWidget(g.cols),block:true}).range(from,to));
+  }
+  for(const p of spots.pics){
+    const l=doc.line(p.i+1);
+    if(sel.from<=l.to&&sel.to>=l.from)continue;
+    out.push(Decoration.replace({widget:new ImageWidget(p.name),block:true}).range(l.from,l.to));
+  }
+  return Decoration.set(out,true);                                   // sorts the two kinds of widget into one set
+}
+
+// Parsed lines plus the widgets, kept in one field so both stay in sync. Reading the new doc/selection from the transaction
+// (rather than tr.state) avoids asking for a state that is still being built. doc.toJSON() hands over CodeMirror's own line
+// array, which is cheaper than joining the whole script into one string and splitting it again on every keystroke.
+const model=StateField.define({
+  create(s){const items=parse(s.doc.toJSON()),spots=widgetSpots(items);return {items,spots,deco:widgetDeco(spots,s.doc,s.selection.main)}},
+  update(v,tr){
+    const pics=tr.effects.some(e=>e.is(refreshImages));
+    if(!tr.docChanged&&!tr.selection&&!pics)return v;
+    let {items,spots}=v;
+    if(tr.docChanged){items=parse(tr.newDoc.toJSON());spots=widgetSpots(items)}
+    return {items,spots,deco:widgetDeco(spots,tr.newDoc,tr.newSelection.main)};
+  },
+  provide:f=>EditorView.decorations.from(f,v=>v.deco)
+});
+// ---------- Markdown notes (.md / .txt) ----------
+// The second editor variant. It keeps the text exactly as typed and only styles standard Markdown; there is no Fountain parsing at all.
+const mdModel=StateField.define({
+  create:s=>({items:mdBlocks(s.doc.toJSON())}),
+  update:(v,tr)=>tr.docChanged?{items:mdBlocks(tr.newDoc.toJSON())}:v
+});
+// Both editor variants answer getItems; callers only ever look at line types.
+export const getItems=s=>(s.field(model,false)||s.field(mdModel)).items;
+const hasModel=s=>!!s.field(model,false);
+
+// Force-flag markers (. @ ! > ~ ^) are real text. On lines you're not editing we hide them with a replace decoration; on the
+// line you are editing they are shown in grey so you can still see and delete them.
+const hide=Decoration.replace({}),grey=Decoration.mark({class:'fm'});
+
+// One class per line from its Fountain type. Force-flag markers are hidden unless the line is being edited.
+// One class per line from its Fountain type, so CSS can indent and style each element. Rebuilt on any doc/selection/focus change
+// because the active line's markers depend on all three.
+const format=ViewPlugin.fromClass(class{
+  constructor(v){this.build(v)}
+  update(u){if(u.docChanged||u.selectionSet||u.focusChanged||u.viewportChanged)this.build(u.view)}
+  // Only the lines on screen (CodeMirror's viewport, which already includes a margin above and below) get decorations, so typing
+  // in a 120-page script costs the same as in a 2-page one. Scrolling changes the viewport and rebuilds them.
+  // Two sets: everything that styles the page (deco), and only the hidden markers (atomic). Keeping them apart matters: the caret
+  // should skip over invisible characters, but not over a whole bold word.
+  build(v){
+    const s=v.state,all=[],hid=[],cur=v.hasFocus?s.doc.lineAt(s.selection.main.head).number-1:-1;
+    const items=s.field(model).items;
+    eachVisibleLine(v,i=>{
+      const it=items[i];if(!it)return;
+      const l=s.doc.line(i+1),act=i===cur;
+      all.push(Decoration.line({class:it.type+(it.dual?' dual':'')+(it.f?' f':'')+(act?' cur':'')}).range(l.from));
+      const [p,q]=marks(it,l.text),d=act?grey:hide;
+      const add=(a,b)=>{if(b<=a)return;all.push(d.range(a,b));if(!act)hid.push(hide.range(a,b))};
+      add(l.from,l.from+p);add(l.to-q,l.to);
+      // Bold / italic / underline, styled the way the PDF prints them. The * and _ markers behave like force flags: hidden on other
+      // lines, grey on the line being edited.
+      if(EMPH.test(it.type)&&/[*_]/.test(l.text)){
+        const e=scan(l.text),n=l.text.length-q;
+        for(let k=p;k<n;){
+          if(e.mark[k]){let z=k;while(z<n&&e.mark[z])z++;add(l.from+k,l.from+z);k=z;continue}
+          const st=e.st[k];let z=k;while(z<n&&!e.mark[z]&&e.st[z]===st)z++;
+          if(st)all.push(emMark(st).range(l.from+k,l.from+z));
+          k=z;
+        }
+      }
+    });
+    this.deco=Decoration.set(all,true);this.atomic=Decoration.set(hid,true);
+  }
+// Atomic ranges make the caret skip over hidden markers instead of stopping on invisible characters.
+},{decorations:v=>v.deco,provide:p=>EditorView.atomicRanges.of(v=>(v.plugin(p)||{}).atomic||Decoration.none)});
+// Lines whose emphasis is styled (not notes, boneyard or synopses, which aren't printed)
+const EMPH=/^(action|dia|par|lyric|center|tr|char|scene|sec)$/;
+// Call fn(line index) once for every line in the visible ranges, in order. (Ranges can share a line, around a widget.)
+function eachVisibleLine(v,fn){
+  let done=-1;
+  for(const {from,to} of v.visibleRanges){
+    for(let pos=from;pos<=to;){
+      const line=v.state.doc.lineAt(pos);pos=line.to+1;
+      if(line.number-1<=done)continue;
+      done=line.number-1;fn(done);
+    }
+  }
+}
+const emCache=new Map();
+const emMark=st=>{if(!emCache.has(st))emCache.set(st,Decoration.mark({class:((st&1?' em-b':'')+(st&2?' em-i':'')+(st&4?' em-u':'')).trim()}));return emCache.get(st)};
+
+// Styling for Markdown mode: a class per line (md-h1, md-q ...) and a mark per inline piece (bold, italic, code, link, grey syntax).
+const mdMarks={m:Decoration.mark({class:'md-m'}),b:Decoration.mark({class:'md-b'}),i:Decoration.mark({class:'md-i'}),c:Decoration.mark({class:'md-c'}),a:Decoration.mark({class:'md-a'}),u:Decoration.mark({class:'md-u'})};
+const mdFormat=ViewPlugin.fromClass(class{
+  constructor(v){this.deco=this.build(v)}
+  update(u){if(u.docChanged||u.viewportChanged)this.deco=this.build(u.view)}
+  build(v){
+    const s=v.state,b=new RangeSetBuilder(),items=s.field(mdModel).items;
+    eachVisibleLine(v,i=>{                                       // only what is on screen, as in the screenplay editor
+      const it=items[i];if(!it)return;
+      const l=s.doc.line(i+1);
+      b.add(l.from,l.from,Decoration.line({class:'md-'+it.type+(it.lvl?' md-h'+it.lvl:'')}));
+      if(it.type==='hmark'){if(l.to>l.from)b.add(l.from,l.to,mdMarks.m);return}
+      if(it.type==='code'||it.type==='hr'||it.type==='blank')return;
+      // The leading # / > / bullet is syntax: grey it, then style the rest of the line inline.
+      let p=0;const pm=l.text.match(it.type==='h'?/^ {0,3}#{1,6}\s*/:it.type==='q'?/^\s*(>\s?)+/:it.type==='li'?/^\s*([-*+]|\d{1,9}[.)])\s+/:null);
+      if(pm){p=pm[0].length;b.add(l.from,l.from+p,mdMarks.m)}
+      mdInline(l.text.slice(p)).forEach(r=>b.add(l.from+p+r.from,l.from+p+r.to,mdMarks[r.cls]));
+    });
+    return b.finish();
+  }
+},{decorations:v=>v.deco});
+
+// Editor setup. lineWrapping because screenplay lines are paragraphs; history/keymap come from CodeMirror so undo, redo,
+// IME composition and mobile selection work without custom code.
+// ---------- Spell checking ----------
+// Dispatch this effect to redraw the underlines (after the dictionary finished loading or a user dictionary changed).
+export const refreshSpell=StateEffect.define();
+const CHECKED=/^(action|dia|par|lyric|center)$/;      // not scene headings, cues, transitions, notes
+const bad=Decoration.mark({class:'misspelled'});
+
+// Only the lines on screen are checked, so very long scripts stay fast.
+// checked(item) says whether a line's type is spell-checked; skip(text) gives stretches of a line to leave alone (Markdown code and links).
+const spellFor=(checked,skip)=>ViewPlugin.fromClass(class{
+  constructor(v){this.deco=this.build(v)}
+  update(u){
+    if(u.docChanged||u.viewportChanged||u.selectionSet||u.transactions.some(t=>t.effects.some(e=>e.is(refreshSpell))))this.deco=this.build(u.view);
+  }
+  build(v){
+    const s=v.state,items=getItems(s),b=new RangeSetBuilder(),head=v.hasFocus?s.selection.main.head:-1;
+    if(this.items!==items){this.items=items;if(hasModel(s))setKnown(knownFrom(items))}          // names in the script are never misspellings
+    eachVisibleLine(v,i=>{
+      const it=items[i];if(!it||!checked(it.type))return;
+      const line=s.doc.line(i+1),sk=skip?skip(line.text):[];
+      for(const t of tokens(line.text)){
+        if(sk.length&&sk.some(r=>t.from<r.to&&t.to>r.from))continue;
+        const a=line.from+t.from,z=line.from+t.to;
+        if(z===head)continue;                                                    // don't underline a word while it is still being typed
+        if(isMisspelled(t.word))b.add(a,z,bad);
+      }
+    });
+    return b.finish();
+  }
+},{decorations:v=>v.deco});
+const spellPlugin=spellFor(t=>CHECKED.test(t),null),mdSpell=spellFor(t=>/^(p|q|li|h)$/.test(t),mdSkip);
+
+// ---------- Custom fonts on words and lines ----------
+// A set of marks that moves with the text as you edit. They are saved outside the .fountain file (see main.js).
+const setFonts=StateEffect.define();                 // {from,to,font} (font null = clear) or {all:[...]} to replace everything
+const fontMark=f=>Decoration.mark({attributes:{style:"font-family:'"+f.replace(/['"\\]/g,'')+"',var(--mono)"},font:f});
+const listMarks=set=>{const r=[];set.between(0,1e9,(from,to,d)=>{r.push({from,to,font:d.spec.font})});return r};
+const toSet=ms=>Decoration.set(ms.filter(m=>m.to>m.from).map(m=>fontMark(m.font).range(m.from,m.to)),true);
+
+const fontField=StateField.define({
+  create:()=>Decoration.none,
+  update(v,tr){
+    v=v.map(tr.changes);
+    for(const e of tr.effects)if(e.is(setFonts)){
+      const {from,to,font,all}=e.value;
+      if(all){v=toSet(all);continue}
+      const out=[];
+      // Trim marks that overlap the new range rather than deleting them, so a font on a whole line survives a different font on one word.
+      listMarks(v).forEach(m=>{
+        if(m.to<=from||m.from>=to){out.push(m);return}
+        if(m.from<from)out.push({from:m.from,to:from,font:m.font});
+        if(m.to>to)out.push({from:to,to:m.to,font:m.font});
+      });
+      if(font)out.push({from,to,font});
+      v=toSet(out);
+    }
+    return v;
+  },
+  provide:f=>EditorView.decorations.from(f)
+});
+export const applyFont=(v,from,to,font)=>v.dispatch({effects:setFonts.of({from,to,font})});
+// Marks plus a snapshot of the text each covers, so they can be re-attached if the file was edited elsewhere in between.
+export function getFontMarks(v){
+  return listMarks(v.state.field(fontField,false)||Decoration.none).map(m=>({...m,text:v.state.doc.sliceString(m.from,m.to)}));
+}
+export function setFontMarks(v,saved){
+  const s=v.state.doc.toString(),ok=[];
+  for(const m of saved||[]){
+    if(s.slice(m.from,m.to)===m.text){ok.push(m);continue}
+    if(m.text.length<3)continue;                                            // too short to find again reliably
+    let best=-1,i=-1;
+    while((i=s.indexOf(m.text,i+1))>-1)if(best<0||Math.abs(i-m.from)<Math.abs(best-m.from))best=i;   // nearest occurrence
+    if(best>-1)ok.push({...m,from:best,to:best+m.text.length});
+  }
+  v.dispatch({effects:setFonts.of({all:ok})});
+}
+
+// Enter writes TWO line breaks (a blank line, which is what separates screenplay elements) and Shift+Enter writes one.
+// Only on devices with a precise pointer (mouse / trackpad + keyboard): on a touch screen Enter keeps its usual single break
+// until a mobile-friendly version exists.
+const fine=()=>typeof matchMedia!=='function'||matchMedia('(pointer: fine)').matches;
+const newlines=n=>v=>{v.dispatch(v.state.replaceSelection('\n'.repeat(n)),{scrollIntoView:true,userEvent:'input'});return true};
+const enterKeys=[{key:'Enter',run:v=>fine()?newlines(2)(v):false},{key:'Shift-Enter',run:v=>fine()?newlines(1)(v):false}];
+
+// Everything that makes up an editor state. A fresh state per script means opening another script starts with a clean
+// undo history, so Undo can never reach back into a different script. mode: 'fountain' (screenplays) or 'md' (Markdown notes).
+function buildState(doc,{onChange,onFocus,onBlur,onCaret},mode='fountain'){
+  const md=mode==='md';
+  return EditorState.create({doc,extensions:[
+    md?mdModel:model,history(),
+    // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element. Listed before the default keymap so they win.
+    // Markdown: ordinary Enter, and Tab indents (indentWithTab).
+    keymap.of(md?[indentWithTab,...defaultKeymap,...historyKeymap]
+      :[...enterKeys,{key:'Tab',run:v=>{cycleElement(v,getItems(v.state),1);return true},shift:v=>{cycleElement(v,getItems(v.state),-1);return true}},...defaultKeymap,...historyKeymap]),
+    EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,spellPlugin]),
+    placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
+    // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.
+    EditorView.contentAttributes.of({autocapitalize:'sentences',spellcheck:'false','aria-label':md?'Note':'Screenplay'}),
+    // keep the caret 40px away from the edges so it never hides behind the header
+    EditorView.scrollMargins.of(()=>({top:40,bottom:40})),
+    EditorView.updateListener.of(u=>{if(u.docChanged)onChange(u.state);if(onCaret&&(u.docChanged||u.selectionSet))onCaret(u.view)}),   // onCaret: Focus mode keeps the line centred
+    EditorView.domEventHandlers({focus:onFocus,blur:onBlur})
+  ]});
+}
+
+// Editor setup. lineWrapping because screenplay lines are paragraphs; history/keymap come from CodeMirror so undo,
+// redo, IME composition and mobile selection work without custom code.
+export function createEditor(parent,o){
+  const v=new EditorView({parent,state:buildState(o.doc,o,o.mode)});
+  v.opts=o;                          // kept so resetDoc can rebuild the state with the same callbacks
+  return v;
+}
+
+// Swap in another script or note (and the editor variant it needs). setState doesn't fire the update listener, so callers refresh anything derived from the text.
+export function resetDoc(v,doc,mode='fountain'){v.setState(buildState(doc,v.opts,mode))}

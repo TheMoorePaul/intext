@@ -1,0 +1,438 @@
+/* :root holds the whole look: --r is the single corner radius (change it to make the UI rounder or squarer); */
+/* the colours below are the light theme, with dark variants right after. */
+:root{--r:3px;--bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#7b8190;--line:#e2e5ec;--accent:#2b4fd8;
+  --mono:"Courier Prime","Courier New",Courier,monospace;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#8fa8ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#8fa8ff;color-scheme:dark}
+/* Accent color: JS only sets --tint; surfaces get a light wash and the accent is clamped for contrast */
+:root.tinted{--bg:color-mix(in srgb,var(--tint) 6%,#f5f6f8);--paper:color-mix(in srgb,var(--tint) 3%,#fff);--line:color-mix(in srgb,var(--tint) 12%,#e2e5ec)}
+@media (prefers-color-scheme:dark){:root.tinted:not([data-theme="light"]){--bg:color-mix(in srgb,var(--tint) 8%,#101318);--paper:color-mix(in srgb,var(--tint) 6%,#171b22);--line:color-mix(in srgb,var(--tint) 12%,#262c37)}}
+:root.tinted[data-theme="dark"]{--bg:color-mix(in srgb,var(--tint) 8%,#101318);--paper:color-mix(in srgb,var(--tint) 6%,#171b22);--line:color-mix(in srgb,var(--tint) 12%,#262c37)}
+@supports (color:oklch(from red l c h)){
+  :root.tinted{--accent:oklch(from var(--tint) clamp(.38,l,.55) c h)}
+  @media (prefers-color-scheme:dark){:root.tinted:not([data-theme="light"]){--accent:oklch(from var(--tint) clamp(.72,l,.86) c h)}}
+  :root.tinted[data-theme="dark"]{--accent:oklch(from var(--tint) clamp(.72,l,.86) c h)}
+}
+*{box-sizing:border-box}
+/* The app fills the screen and scrolls inside #sc, so the header and keyboard toolbar never scroll away. */
+html{height:100%}
+body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header{flex:none;border-bottom:1px solid var(--line);position:relative;z-index:6}
+.bar{height:52px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.ib{width:40px;height:40px;border-radius:var(--r);display:grid;place-items:center;color:var(--mute)}
+.ib:hover,.ib:active{background:var(--line);color:var(--fg)}
+.ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.logo{display:block;flex:none;height:13px;width:54.3px;margin-left:6px;overflow:visible}
+.logo.big{height:46px;width:192.3px;margin:0}
+.logo .lt{fill:currentColor}
+.logo .sl{fill:var(--accent)}
+/* The slash is drawn twice: a background-coloured copy with a thick outline cuts a gap through the letters (as in the icon), then the coloured slash goes on top */
+.logo .cut{fill:var(--bg);stroke:var(--bg);stroke-width:14;stroke-linejoin:miter}
+.ttl{flex:0 1 210px;min-width:0;line-height:1.2;text-align:right}
+.ttl b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl span{font-size:12px;color:var(--mute)}
+
+main{flex:1;min-height:0;position:relative}
+#sc{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 10px}
+
+/* The page: every line is a div, styled by its Fountain element type */
+/* The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left edge and ending 1.0 in from the right, as in the PDF.
+   Courier is 10 characters to the inch and each character is 0.6em wide, so 1 inch = 6em and the page is 9em + 36em (60 characters) + 6em = 51em.
+   The font size is whatever makes that page fit the window, capped at 24px (150% of the 16px base) so text stops growing on wide screens.
+   Below 754px wide (phones, small tablets) the margins are dropped and the text uses the full width, because a 51em page would shrink the text under 14px. */
+#ed{box-sizing:border-box;width:51em;max-width:none;min-height:70%;margin:0 auto;padding:36px 6em 45vh 9em;
+  font:min(24px,calc((100vw - 40px)/51))/1.5 var(--mono);outline:0;white-space:pre-wrap;overflow-wrap:break-word;caret-color:var(--accent);
+  -webkit-user-select:text;user-select:text}
+
+/* Element styles. Indents are percentages of the 60-column page (char 22/60, parenthetical 16/60, dialogue 10/60), the same */
+/* proportions as the PDF, so they stay correct when the font shrinks on a phone. */
+.scene{font-weight:700;text-transform:uppercase}
+.char{margin-left:36.7%}
+.dia,.lyric{margin-left:16.7%;width:58.3%}
+.par{margin-left:26.7%;width:41.7%}
+.tr{text-align:right}
+.center{text-align:center}
+.lyric{font-style:italic}
+.sec{font-weight:700;color:var(--accent)}
+.syn,.note,.bone,.meta{color:var(--mute)}
+.syn,.note{font-style:italic}
+.pb{color:var(--mute);text-align:center;border-bottom:1px dashed var(--line)}
+/* Expanded dual-dialogue lines get a bar in the gutter (outside the text box) so their indents still match normal dialogue. */
+.dual{position:relative}
+.dual::before{content:"";position:absolute;left:-12px;top:.15em;bottom:.15em;width:2px;background:var(--accent)}
+/* Force-flag markers on the line being edited are grey, so they read as syntax rather than text. */
+.fm{color:var(--mute)}
+/* Focus mode dims every line except the one with the caret (.cur is added by the editor). */
+.focus .cm-line{opacity:.3;transition:opacity .15s}
+.focus .cm-line.cur{opacity:1}
+
+#sh{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+/* The scenes drawer slides over the page; #sh is the dimmed backdrop that closes it. */
+#panel{position:fixed;top:0;left:0;bottom:0;width:min(320px,86vw);background:var(--paper);border-right:1px solid var(--line);z-index:11;
+  transform:translateX(-102%);transition:transform .2s;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.open #sh{opacity:1;pointer-events:auto}
+.open #panel{transform:none}
+#panel h2{margin:0;padding:16px 18px 8px;font-size:15px}
+#list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 24px}
+#list .sb{display:flex;gap:10px;width:100%;text-align:left;padding:10px;border-radius:var(--r);font:14px/1.3 var(--mono)}
+#list .sb:hover,#list .sb:active{background:var(--line)}
+#list .sb i{font-style:normal;color:var(--mute);min-width:2ch;text-align:right}
+.tabs{display:flex;gap:4px;margin:14px 14px 8px;background:var(--line);border-radius:var(--r);padding:2px}
+.tabs button{flex:1;padding:7px;border-radius:var(--r);font-size:13px;color:var(--mute)}
+.tabs button.on{background:var(--paper);color:var(--fg);box-shadow:0 1px 2px #0002}
+.ch{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin:0 4px 8px}
+.chh{display:flex;align-items:baseline;gap:8px}
+.chh b{font:700 14px var(--mono);flex:1;min-width:0;overflow-wrap:anywhere}
+.chh span{font-size:12px;color:var(--mute)}
+.alts{font-size:12px;color:var(--mute);margin-top:4px}
+.alts button{color:var(--accent);margin-left:6px;font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.chips button{min-width:30px;height:28px;padding:0 8px;border-radius:var(--r);background:var(--line);font:600 12px var(--mono)}
+.chips button:active{background:var(--accent);color:var(--paper)}
+.chips em{font-size:12px;color:var(--mute);font-style:normal}
+.pick{cursor:pointer}
+.pick .chips{pointer-events:none}
+.pick .alts button{display:none}
+.ch.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ord{font:700 11px var(--mono);font-style:normal;background:var(--accent);color:var(--paper);border-radius:var(--r);padding:1px 7px}
+.mstart{margin:0 4px 10px;width:calc(100% - 8px);padding:9px;border:1px dashed var(--line);border-radius:var(--r);color:var(--mute);font-size:13px}
+.hint{margin:0 4px 10px;font-size:12px;color:var(--mute)}
+#mbar{display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);font-size:13px}
+#mbar[hidden]{display:none}
+#mbar span{flex:1;min-width:0;overflow-wrap:anywhere}
+#mbar button{padding:8px 12px;border-radius:var(--r);background:var(--line);font-weight:600}
+#mbar #mgo{background:var(--accent);color:var(--paper)}
+#mbar #mgo:disabled{opacity:.4}
+#list .empty{padding:10px;color:var(--mute);font:14px system-ui,sans-serif}
+
+/* Scrolls if it ever outgrows the screen, since it now holds several options. */
+#menu{position:fixed;right:10px;top:calc(56px + env(safe-area-inset-top,0px));min-width:220px;max-height:calc(100% - 72px);overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:6px;box-shadow:0 8px 28px #0003;z-index:12}
+#menu button[hidden]{display:none}
+#menu button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px 12px;border-radius:var(--r)}
+#menu button:hover{background:var(--line)}
+#menu em{font-style:normal;color:var(--mute)}
+#cp{padding:6px 12px 10px}
+#cp .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#cp .sw button{display:block;position:relative;width:100%;aspect-ratio:1;padding:0;border-radius:var(--r);border:2px solid var(--line);background:var(--c)}
+#cp .sw button:hover{background:var(--c)}
+#cp .sw .no{--c:var(--paper)}
+#cp .sw .no::after{content:"";position:absolute;inset:0;border-radius:var(--r);background:linear-gradient(135deg,transparent 44%,var(--mute) 44% 56%,transparent 56%)}
+#cp .sw .on{outline:2px solid var(--fg);outline-offset:2px}
+#hex{display:block;margin-top:12px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--fg);font:16px var(--mono)}
+#hex:focus{outline:2px solid var(--accent);outline-offset:1px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:var(--r);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#toast.on{opacity:1}
+
+/* CodeMirror brings its own box styles; these hand control back to the page (no extra padding or scroll box, so #sc does the scrolling). */
+/* CodeMirror inside the page column */
+#ed .cm-editor{min-height:60vh;background:none}
+#ed .cm-editor.cm-focused{outline:0}
+#ed .cm-scroller{font:inherit;overflow:visible}
+#ed .cm-content{padding:0;caret-color:var(--accent)}
+#ed .cm-line{padding:0;min-height:1.5em}
+.cm-placeholder{color:var(--mute)}
+
+/* Dual dialogue columns (shown when the cursor is elsewhere) */
+.dual-grp{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 4%;cursor:text;overflow-wrap:anywhere;white-space:pre-wrap}
+.dual-grp .dc{margin-left:29%}
+.dual-grp .dp{margin-left:14%;color:var(--mute)}
+.dual-grp .dl{font-style:italic}
+
+/* Hold the editor back until the font is ready (see main.js) */
+/* See main.js: the editor stays invisible until the web font is ready. */
+#sc{opacity:0;transition:opacity .12s}
+.ready #sc{opacity:1}
+
+/* Scene numbers as outlined sticky notes: no fill, just a hairline outline, a folded corner drawn as one diagonal line,
+   and a slight tilt that differs from note to note so the row looks stuck on by hand. */
+.chips{gap:8px 7px;margin-top:10px}
+.chips button{position:relative;min-width:32px;height:30px;padding:0 9px;background:transparent;color:var(--fg);border:1px solid var(--mute);border-radius:1px;
+  font:700 12px var(--mono);transform:rotate(-1.5deg);transition:transform .1s,border-color .1s}
+.chips button:nth-child(3n+2){transform:rotate(1.2deg)}
+.chips button:nth-child(3n){transform:rotate(-.5deg)}
+.chips button:hover,.chips button:active{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}
+.chips button::after{content:"";position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;
+  background:linear-gradient(135deg,transparent calc(50% - .5px),var(--mute) calc(50% - .5px),var(--mute) calc(50% + .5px),transparent calc(50% + .5px))}
+
+/* Stats box at the bottom of the Scenes tab: pages, scenes and how long the app has been open */
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 12px 12px;padding:10px 6px;border:1px solid var(--line);border-radius:var(--r);text-align:center}
+#stats[hidden]{display:none}
+#stats b{display:block;font:700 16px var(--mono)}
+#stats span{font-size:11px;color:var(--mute)}
+
+
+/* Menu submenus: indented under their heading, chevron turns when open */
+#menu .sub em{transition:transform .12s}
+#menu .sub.open em{transform:rotate(90deg)}
+.subm{margin:0 0 4px 10px;padding-left:8px;border-left:1px solid var(--line)}
+.subm #cp{padding:6px 4px 10px}
+
+/* Binder tab: the open script is bold */
+#list .sb.cur{font-weight:700}
+#list .hint{margin:0 4px 8px;font-size:12px;color:var(--mute)}
+
+/* Shared button look for dialogs and the splash screen. .pri is the main action. */
+.pri{background:var(--accent)!important;color:var(--bg)!important}
+.sp-actions button,.dbtns button{padding:10px 16px;border-radius:var(--r);background:var(--line);font-weight:600}
+
+/* Splash screen: covers the app until a binder is open. Only exists in the native app (html.native, set before first paint). */
+#splash{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);overflow-y:auto;padding:env(safe-area-inset-top,0px) 20px}
+.native #splash:not(.closed){display:flex}
+.sp-in{margin:auto;max-width:460px;width:100%;padding:32px 0;text-align:center}
+.sp-in .logo{margin:0 auto 18px}
+.sp-sub{margin:0 0 28px;color:var(--mute);font-size:15px;line-height:1.5}
+/* The four splash buttons form one grid: two equal columns spanning the same width as the Shelf list below, so every outer edge lines up. */
+.sp-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp-actions button{width:100%;box-sizing:border-box;border:1px solid transparent}
+#spRecent{margin-top:28px;text-align:left}
+#spRecent h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+#spRecent .rc{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px}
+#spRecent .rc:hover{border-color:var(--mute)}
+#spRecent .rc span{display:block;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.sp-note{margin:28px 0 0;font-size:12px;line-height:1.5;color:var(--mute)}
+
+/* Export dialog */
+.modal{position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:center;justify-content:center;padding:12px}
+.modal[hidden]{display:none}
+.dlg{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);width:min(720px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 12px 40px #0006}
+.dlg h2{margin:0;padding:16px 18px 6px;font-size:16px}
+.opts{padding:6px 18px 10px;display:grid;gap:10px}
+.opts label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.opts input{margin-top:3px;accent-color:var(--accent)}
+.opts small{display:block;color:var(--mute);font-size:12px;line-height:1.35}
+/* Preview pages are drawn at real PDF size (612x792 pt) and scaled with --s, so what you see is the layout the PDF gets */
+.prev{flex:1;min-height:180px;overflow-y:auto;background:var(--line);padding:12px 8px;--s:.5}
+.pgw{width:calc(612px*var(--s));height:calc(792px*var(--s));margin:0 auto 12px}
+.pg{position:relative;width:612px;height:792px;background:#fff;color:#000;transform:scale(var(--s));transform-origin:0 0;box-shadow:0 1px 6px #0004;font:12px/12px "Courier Prime",Courier,monospace}
+.pg span{position:absolute;white-space:pre}
+.dbtns{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px}
+
+/* Title and credit are edited right in the header; they look like plain text until hovered or focused */
+/* The title box in the header: a button showing the title and "credit author"; it opens the title page panel (#tp) */
+button.ttl{display:block;background:none;border:1px solid transparent;border-radius:var(--r);padding:3px 7px;color:var(--fg);font:inherit;cursor:pointer;text-align:right}
+button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
+.ttl b{font:600 14px/1.25 system-ui,sans-serif}
+.ttl b.ph{color:var(--mute)}
+.ttl span{display:block;font:12px/1.25 system-ui,sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The title page panel: labelled fields, styled like the menus */
+#tp{position:fixed;z-index:12;width:min(340px,calc(100vw - 20px));max-height:calc(100% - 80px);overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px 8px;box-shadow:0 8px 28px #0003}
+#tp[hidden]{display:none}
+#tp label{display:block;margin-bottom:8px}
+#tp label span{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+#tp input,#tp textarea{display:block;width:100%;box-sizing:border-box;font:14px/1.4 system-ui,sans-serif;color:var(--fg);background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:3px 0;outline:0;resize:none;overflow:hidden}
+#tp input:focus,#tp textarea:focus{border-bottom-color:var(--accent)}
+#tp input::placeholder,#tp textarea::placeholder{color:var(--mute);opacity:.7}
+#tp label:first-child input,#tp label:first-child textarea{font-weight:600;font-size:16px}
+#tp .tph{margin:4px 0 0;font-size:11px;color:var(--mute);line-height:1.4}
+
+/* Draft date: small box bottom right. It ignores clicks so it never gets in the way of the text underneath. */
+#draft{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;padding:3px 8px;font:11px var(--mono);color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:var(--r);pointer-events:none}
+#draft:empty{display:none}
+
+/* Spelling: a wavy red underline, like every other editor */
+.misspelled{text-decoration:underline wavy #d6455d;text-decoration-thickness:1px;text-underline-offset:3px}
+
+/* Context menu */
+#ctx{position:fixed;z-index:60;min-width:200px;max-width:min(320px,92vw);max-height:70vh;overflow-y:auto;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 28px #0004}
+#ctx[hidden]{display:none}
+#ctx button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:var(--r)}
+#ctx button:hover:not(:disabled){background:var(--line)}
+#ctx button:disabled{color:var(--mute);cursor:default}
+#ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+#ctx .ch{padding:5px 10px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+
+/* Prompt dialog and Fonts dialog */
+.dlg.sm{width:min(420px,100%)}
+.askm{margin:0;padding:2px 18px 8px;font-size:13px;color:var(--mute);line-height:1.45}
+.askm[hidden]{display:none}
+.ain{display:block;width:calc(100% - 36px);margin:4px 18px 8px;padding:8px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:16px system-ui,sans-serif}
+.ain[hidden]{display:none}
+.ain:focus{outline:2px solid var(--accent);outline-offset:1px}
+.alist{padding:0 18px 8px;max-height:46vh;overflow-y:auto;display:grid;gap:4px}
+.alist[hidden]{display:none}
+.alist button{text-align:left;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r)}
+.alist button:hover{border-color:var(--mute)}
+.pri.danger,.danger{background:#c0392b!important;color:#fff!important}
+.frow{display:flex;gap:8px;padding:0 18px;align-items:center}
+.frow select{padding:8px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:14px system-ui,sans-serif}
+.frow .ain{margin:0;flex:1;width:auto}
+.fh{margin:10px 18px 4px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.flist{padding:4px 18px;max-height:24vh;overflow-y:auto}
+.fi{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.fi button{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r);font-size:12px}
+
+/* Binder tab as a file tree: folders expand, every row has a ... menu, rows can be dragged onto folders */
+.fr{display:flex;align-items:center;gap:4px;padding:6px 4px;cursor:pointer;border-radius:var(--r);font:14px var(--mono)}
+.fr:hover{background:var(--line)}
+.fr.cur{font-weight:700}
+.fr .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr .tg{width:16px;color:var(--mute)}
+.fr .mo{padding:0 8px;color:var(--mute);opacity:.7}
+.fr .mo:hover{opacity:1}
+#list .hint{display:flex;align-items:center;gap:6px;border-radius:var(--r)}
+#list .hint b{flex:1;font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .mi{padding:3px 8px;border:1px solid var(--line);border-radius:var(--r);font-size:12px;color:var(--fg)}
+
+@media (max-width:753px){   /* 14px is the smallest size the page layout may use: 14px * 51em + 40px of window chrome = 754px */
+  #ed{width:100%;padding:28px 6px 45vh;font:14px/1.5 var(--mono)}
+}
+
+/* ---- Motion. Panels that appear and disappear are toggled with the [hidden] attribute by the code; here [hidden] is
+   restyled (instead of display:none) so they can fade and slide both ways. visibility waits until the fade ends, so a hidden
+   panel can't be clicked or tabbed to. ---- */
+#menu{transition:opacity .16s ease,transform .16s ease,visibility 0s}
+#menu[hidden]{display:block;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.98);transform-origin:top right;pointer-events:none;transition:opacity .16s ease,transform .16s ease,visibility 0s .16s}
+#ctx{transition:opacity .12s ease,visibility 0s}
+#ctx[hidden]{display:block;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s ease,visibility 0s .12s}
+.modal{transition:opacity .18s ease,visibility 0s}
+.modal[hidden]{display:flex;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s}
+.dlg{transition:transform .18s ease}
+.modal[hidden] .dlg{transform:translateY(8px) scale(.98)}
+.native #splash{display:flex;transition:opacity .3s ease,visibility 0s}
+.native #splash.closed{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility 0s .3s}
+
+/* Expanding sections (menu submenus, accent colour panel, folders in the file tree): the row height animates from 0fr to 1fr.
+   The inner element holds the content and clips it (overflow hidden, min-height 0), which is what makes a height animation possible without knowing the height. */
+.subm,#cp,.kids{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease}
+.subm>.si,#cp>.cpi,.kids>.ki{overflow:hidden;min-height:0}
+.subm[hidden],#cp[hidden]{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease,visibility 0s .22s}
+#cp,.subm #cp{padding:0}
+#cp>.cpi{padding:6px 4px 10px}
+.kids:not(.open){grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s .22s}
+.fr .tg{display:inline-block;transition:transform .2s ease}
+.fr.dir.open .tg{transform:rotate(90deg)}
+
+
+/* Theme choice: four buttons, the current one filled */
+#menu .lbl{padding:6px 12px 2px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+#menu .themes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 12px 8px}
+#menu .themes button{display:block;padding:6px 2px;text-align:center;font-size:12px;border:1px solid var(--line);border-radius:var(--r)}
+#menu .themes button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+
+/* Theme choice as one connected control. The coloured highlight is a single element that slides to the chosen option:
+   the code sets --i (0 to 3) on #themes and the transform below moves it one button-width per step. */
+#menu .themes{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:2px 12px 8px;padding:2px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+#menu .themes::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/4);border-radius:calc(var(--r) - 1px);background:var(--accent);
+  transform:translateX(calc(var(--i,0)*100%));transition:transform .26s cubic-bezier(.4,0,.2,1)}
+#menu .themes button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);transition:color .2s ease}
+#menu .themes button:hover{background:none}
+#menu .themes button.on{background:none;color:var(--bg)}
+
+/* The draft date box stays clear of the page's scrollbar. --sbw is the scrollbar's width, measured by the code (0 for overlay scrollbars). */
+#draft{right:calc(10px + var(--sbw,0px))}
+
+/* Until the app has finished starting, the splash buttons would do nothing; show that instead of letting them be clicked */
+.sp-load{display:none;margin:18px 0 0;font-size:12px;color:var(--mute)}
+/* The splash works immediately (see boot.js). Only a click made before the app finished loading shows "Starting…" while it waits. */
+html.waiting .sp-load{display:block}
+html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
+.sp-actions{transition:opacity .2s ease}
+
+/* ---------- Markdown notes (.md / .txt) ---------- */
+/* The note editor is a plain reading column in the UI font: no page margins, no Courier. Syntax characters stay visible but grey. */
+#ed.md{width:min(46em,100%);max-width:none;padding:36px 20px 45vh;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#ed.md .cm-line{min-height:1.65em}
+.md-h{font-weight:700;line-height:1.3;padding-top:.5em}
+.md-h1{font-size:1.75em}.md-h2{font-size:1.45em}.md-h3{font-size:1.2em}.md-h4,.md-h5,.md-h6{font-size:1.05em}
+.md-h5,.md-h6{color:var(--mute)}
+.md-q{border-left:3px solid var(--line);padding-left:12px;color:var(--mute)}
+.md-code{font-family:var(--mono);font-size:.92em;background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.md-hr{color:var(--mute)}
+.md-m,.md-hmark{color:var(--mute)}
+.md-b{font-weight:700}.md-i{font-style:italic}
+.md-c{font-family:var(--mono);font-size:.92em;background:color-mix(in srgb,var(--fg) 8%,transparent);border-radius:2px}
+.md-a{color:var(--accent)}.md-u{color:var(--mute);text-decoration:underline}
+/* A note has no title page, toolbar, page count or draft date */
+body.md-mode .ttl{visibility:hidden;pointer-events:none}
+body.md-mode #draft,body.md-mode #stats{display:none}
+.tabs button[hidden]{display:none}
+
+/* ---------- Pictures in screenplays ---------- */
+/* Centred in the text column; the width comes from the picture's stored size in inches (see ImageWidget in editor.js). */
+.img-wrap{text-align:center;padding:.4em 0;cursor:pointer}
+.img-wrap img{display:inline-block;max-width:100%;height:auto;vertical-align:top}
+.img-missing{color:var(--mute);font-style:italic;border:1px dashed var(--line);padding:.8em}
+/* The raw [[image: ...]] line while it is being edited */
+.image{color:var(--mute);font-style:italic}
+/* The PDF preview draws pictures as absolutely placed images, like the text */
+.pg img{position:absolute}
+
+/* Fountain emphasis in the screenplay editor (**bold**, *italic*, _underline_), matching what the PDF prints */
+.em-b{font-weight:700}.em-i{font-style:italic}.em-u{text-decoration:underline}
+
+/* Splash: the single-screenplay buttons sit under the binder buttons, quieter */
+.sp-loose{margin-top:10px}
+.sp-loose button{background:none;border-color:var(--line)}
+/* Shelf entries: name, a small kind label (Binder / Screenplay), then the path */
+#spRecent .rc em{float:right;font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+/* Binder tab for a loose screenplay */
+#list .hint .lh{display:block;font-size:12px;color:var(--mute);font-weight:400;margin-top:2px}
+#list .hint{flex-wrap:wrap}
+#list .hint .lh{flex-basis:100%}
+
+/* ---------- Header: drawer button and wordmark on the left, the title box in the middle, the menu on the right ---------- */
+/* The title box is centred on the window itself (not on the space between the groups, which differs with the macOS traffic
+   lights and the window buttons). --clear is the room the wider of the two side groups needs, kept free on both sides so a long
+   title is cut off with an ellipsis instead of running under them. */
+.bar{position:relative;--pl:10px;--pr:10px;--clear:128px;padding-left:var(--pl);padding-right:var(--pr)}
+.side{display:flex;align-items:center;gap:8px;min-width:0}
+.side.r{margin-left:auto}
+.bar>.ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;text-align:center;max-width:calc(100% - 2*var(--clear))}
+html.frameless:not(.full) .bar{--clear:190px}
+html.mac.native:not(.full) .bar{--clear:200px}
+
+/* ---------- Focus mode on desktop: the writing line stays just below the middle (see centerCaret in main.js) ---------- */
+/* Room above the first line and below the last, so even those can sit at that height */
+@media (pointer:fine){
+  body.focus #ed{padding-top:54vh;padding-bottom:50vh}
+  #ed{transition:padding-top .3s ease}
+}
+
+/* ---------- Scrollbars in the app's own style ---------- */
+/* Thin, square-ish (the UI's --r radius), on a clear track, in the theme's muted ink; the accent while dragging. WebKit and
+   Chromium (every desktop web view) use the ::-webkit-scrollbar rules; other browsers get the standard properties. */
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--mute) 38%,transparent);border:3px solid transparent;background-clip:padding-box;border-radius:var(--r)}
+::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--mute) 65%,transparent)}
+::-webkit-scrollbar-thumb:active{background-color:var(--accent)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--mute) 45%,transparent) transparent}}
+
+/* ---------- Window frame (desktop app) ---------- */
+/* Windows / Linux: InText's header is the title bar. Its buttons sit at the top right, square like the rest of the UI. */
+#winCtl{display:none}
+html.frameless #winCtl{display:flex;position:fixed;top:0;right:0;z-index:70;height:52px;align-items:center;padding-right:6px;gap:2px}
+html.frameless.full #winCtl{display:none}
+#winCtl button{width:38px;height:32px;display:grid;place-items:center;border-radius:var(--r);color:var(--mute)}
+#winCtl button:hover{background:var(--line);color:var(--fg)}
+#winCtl button[data-w="close"]:hover{background:#d64545;color:#fff}
+#winCtl svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.2}
+#winCtl .rs,html.maxed #winCtl .mx{display:none}
+html.maxed #winCtl .rs{display:inline}
+html.frameless:not(.full) .bar{--pr:128px}                           /* room for the three buttons */
+html.frameless:not(.full) #menu{right:132px}
+/* A hairline around the frameless window, in the theme's line colour, so it doesn't melt into what's behind it */
+html.frameless:not(.full):not(.maxed)::after{content:"";position:fixed;inset:0;border:1px solid var(--line);pointer-events:none;z-index:80}
+/* macOS: the system traffic lights float over the header's left end; keep that space free (not needed in full screen) */
+html.mac.native:not(.full) .bar{--pl:82px}
+/* The splash screen covers the header, so its own empty space moves the window too, and it clears the window buttons */
+html.native #splash .sp-in{padding-top:56px}
+/* Context menu hints (the force flag's character, a shortcut) sit on the right in grey */
+#ctx button{display:flex;align-items:baseline;gap:16px}
+#ctx button .k{margin-left:auto;color:var(--mute);font:12px var(--mono)}
+
+/* Small screens: the wordmark is swapped for the icon's T/E (same shapes, same cut slash in the accent colour), which leaves the
+   centred title box room for the title */
+.logo.mark{display:none;height:18px;width:24.5px;margin-left:6px}
+@media (max-width:600px){
+  .side.l .logo:not(.mark){display:none}
+  .side.l .logo.mark{display:block}
+  .bar{--clear:96px}
+}
+
+/* Dialog messages may hold several paragraphs (update notes) */
+#askM{white-space:pre-line;max-height:50vh;overflow-y:auto}

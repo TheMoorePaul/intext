@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover lets the page use the full phone screen; the CSS pads for the notch with env(safe-area-inset-*). -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>InText</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<!-- Linked here instead of imported from JS so the browser has the styles before first paint (no flash of unstyled page). -->
+<!-- Platform classes, set before the first paint: native (desktop app), mac (keeps the system traffic lights over the header),
+     frameless (Windows/Linux: InText draws its own title bar and window buttons) -->
+<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');c.add(/Mac/.test(navigator.platform||navigator.userAgent)?'mac':'frameless')}})(document.documentElement.classList)</script>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<!-- data-tauri-drag-region: in the desktop app the header is the title bar; dragging its empty space moves the window, double-clicking it maximizes -->
+<header data-tauri-drag-region>
+<div class="bar" data-tauri-drag-region>
+  <div class="side l" data-tauri-drag-region><button class="ib" id="bScenes" aria-label="Scenes"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <svg class="logo" viewBox="0 0 418.0 100" role="img" aria-label="InText" focusable="false"><title>InText</title><g class="lt"><polygon points="0.0,0.0 20.0,0.0 20.0,100.0 0.0,100.0"/><polygon points="35.0,0.0 55.0,0.0 55.0,100.0 35.0,100.0"/><polygon points="85.0,0.0 105.0,0.0 105.0,100.0 85.0,100.0"/><polygon points="35.0,0.0 56.0,0.0 105.0,100.0 84.0,100.0"/><polygon points="120.0,0.0 184.0,0.0 184.0,20.0 120.0,20.0"/><polygon points="142.0,0.0 162.0,0.0 162.0,100.0 142.0,100.0"/><polygon points="198.0,0.0 218.0,0.0 218.0,100.0 198.0,100.0"/><polygon points="198.0,0.0 256.0,0.0 256.0,20.0 198.0,20.0"/><polygon points="198.0,40.0 248.0,40.0 248.0,60.0 198.0,60.0"/><polygon points="198.0,80.0 256.0,80.0 256.0,100.0 198.0,100.0"/><polygon points="271.0,0.0 295.0,0.0 339.0,100.0 315.0,100.0"/><polygon points="315.0,0.0 339.0,0.0 295.0,100.0 271.0,100.0"/><polygon points="354.0,0.0 418.0,0.0 418.0,20.0 354.0,20.0"/><polygon points="376.0,0.0 396.0,0.0 396.0,100.0 376.0,100.0"/></g><polygon class="cut" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/><polygon class="sl" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/></svg><!-- On small screens the wordmark gives way to the app icon's T/E, drawn the same way: theme ink, accent-coloured slash --><svg class="logo mark" viewBox="120 0 136 100" role="img" aria-label="InText" focusable="false"><title>InText</title><g class="lt"><polygon points="120,0 184,0 184,20 120,20"/><polygon points="142,0 162,0 162,100 142,100"/><polygon points="198,0 218,0 218,100 198,100"/><polygon points="198,0 256,0 256,20 198,20"/><polygon points="198,40 248,40 248,60 198,60"/><polygon points="198,80 256,80 256,100 198,100"/></g><polygon class="cut" points="191,0 207,0 169,100 153,100"/><polygon class="sl" points="191,0 207,0 169,100 153,100"/></svg></div>
+  <button class="ttl" id="ttlBox" aria-haspopup="dialog" aria-label="Title page"><b id="tTitle">Untitled</b><span id="tBy"></span></button>
+  <div class="side r" data-tauri-drag-region>
+  <button class="ib" id="bMenu" aria-label="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="19" cy="12" r=".6"/></svg></button></div>
+</div>
+</header>
+<!-- Window buttons for the frameless desktop window (Windows and Linux). Fixed to the top right, so they also work over the splash screen. -->
+<div id="winCtl" aria-label="Window"><button data-w="min" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button><button data-w="max" aria-label="Maximize"><svg viewBox="0 0 12 12"><rect class="mx" x="2" y="2" width="8" height="8"/><path class="rs" d="M4 2h6v6M2 4h6v6H2z"/></svg></button><button data-w="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
+
+<main><div id="sc"><div id="ed"></div></div></main>
+
+<div id="sh"></div>
+<aside id="panel"><div class="tabs"><button class="on" data-t="s">Scenes</button><button data-t="c">Characters</button><button data-t="f" id="tabF" hidden>Binder</button></div><div id="list"></div>
+<div id="stats"><div><b id="stPages">1</b><span>pages</span></div><div><b id="stScenes">0</b><span>scenes</span></div><div><b id="stTime">0:00</b><span>writing time</span></div></div>
+<div id="mbar" hidden><span id="mtxt"></span><button id="mx">Cancel</button><button id="mgo" disabled>Merge</button></div></aside>
+<div id="menu" hidden>
+  <button data-m="new">New script</button>
+  <button data-m="newnote" id="mNote" hidden>New note</button>
+  <button data-m="open">Open…</button>
+  <button data-m="binder" id="mNb" hidden>Change binder…</button>
+  <button data-m="tobinder" id="mMove" hidden>Move to binder…</button>
+  <button data-m="update" id="mUpd" hidden>Check for updates…</button>
+  <button data-m="sub" data-s="export" class="sub">Export <em>›</em></button>
+  <div class="subm" id="sm-export" hidden><div class="si">
+    <button data-m="carbon">Carbon Copy…</button>
+    <button data-m="pdf">Export to PDF…</button>
+    <button data-m="pack">Share as InText Pack…</button>
+    <button data-m="copy">Copy Fountain text</button>
+  </div></div>
+  <button data-m="sub" data-s="look" class="sub">Appearance <em>›</em></button>
+  <div class="subm" id="sm-look" hidden><div class="si">
+    <div class="lbl">Theme</div>
+    <div class="themes" id="themes" role="radiogroup" aria-label="Theme">
+      <button data-th="system" role="radio">System</button><button data-th="light" role="radio">Light</button><button data-th="dark" role="radio">Dark</button><button data-th="daylight" role="radio" title="Light by day, dark after sunset">Daylight</button>
+    </div>
+    <button data-m="color">Accent color <em id="cS">Off</em></button>
+    <div id="cp" hidden><div class="cpi"><div class="sw">
+      <button class="no" data-c="" aria-label="No color"></button>
+      <button style="--c:#2b4fd8" data-c="#2b4fd8" aria-label="Blue"></button>
+      <button style="--c:#0f9d9a" data-c="#0f9d9a" aria-label="Teal"></button>
+      <button style="--c:#2f9e5b" data-c="#2f9e5b" aria-label="Green"></button>
+      <button style="--c:#d98a0b" data-c="#d98a0b" aria-label="Amber"></button>
+      <button style="--c:#d6455d" data-c="#d6455d" aria-label="Rose"></button>
+      <button style="--c:#7a4fd6" data-c="#7a4fd6" aria-label="Violet"></button>
+      <button style="--c:#5b6577" data-c="#5b6577" aria-label="Slate"></button>
+    </div>
+    <input id="hex" type="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Custom hex, e.g. #c2410c" aria-label="Custom hex color"></div></div>
+    <button data-m="fonts">Fonts…</button>
+    <button data-m="focus">Focus mode <em id="fS">Off</em></button>
+    <button data-m="full">Full screen <em id="fullS">Off</em></button>
+  </div></div>
+</div>
+<div id="toast"></div>
+<!-- Title page: opened from the title box in the header. Fields are built by main.js (fillTitlePanel); the Draft date is automatic. -->
+<div id="tp" hidden role="dialog" aria-label="Title page"><div id="tpF"></div><p class="tph">Empty fields are left off the title page. The draft date is set each time the script is saved.</p></div>
+<!-- Hidden on purpose: the menu's Open file button clicks it. No accept filter, so every file stays selectable on iOS. -->
+<input type="file" id="file" hidden>
+
+<!-- Draft date: the title page's hidden Draft date field, shown here; it is rewritten on every autosave -->
+<div id="draft" title="Draft date. Updated automatically each time the script is saved."></div>
+<!-- Context menu: right-click in the editor (spelling, fonts, clipboard) or the Binder tab (file actions) -->
+<div id="ctx" hidden></div>
+<!-- Prompt / confirm / choose dialog, used for renaming, deleting and moving -->
+<div id="ask" class="modal" hidden><div class="dlg sm" role="dialog"><h2 id="askT"></h2><p id="askM" class="askm"></p><input id="askI" class="ain" hidden autocomplete="off"><div id="askL" class="alist" hidden></div><div class="dbtns"><button id="askX">Cancel</button><button id="askOk" class="pri">OK</button></div></div></div>
+<!-- Share as InText Pack: the script as a normal .fountain plus InText's extras, in one file -->
+<div id="packd" class="modal" hidden><div class="dlg sm" role="dialog" aria-label="Share as InText Pack">
+  <h2>Share as InText Pack</h2>
+  <p id="packInfo" class="askm"></p>
+  <div class="opts"><label id="packFilesRow"><input type="checkbox" id="pFiles"><span>Include font files installed from files<small>Only tick this if the fonts' licences allow sharing. Fonts from Fontsource and Google Fonts are never copied: the other person's InText downloads them.</small></span></label></div>
+  <div class="dbtns"><button id="packX">Cancel</button><button id="packGo" class="pri">Save…</button></div>
+</div></div>
+<!-- Fonts: install from free open sources or from a file; installed fonts are stored in the Binder's .binder folder -->
+<div id="fontd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Fonts">
+  <h2>Fonts</h2>
+  <p class="askm">Fonts are saved in this Binder’s .binder folder, never in the .fountain file. Apply one with Change font… in the editor’s right-click menu: it changes the highlighted text, or the whole line if nothing is highlighted. PDFs always use standard Courier.</p>
+  <div class="frow"><select id="fsrc"><option value="fontsource">Fontsource (open-source fonts)</option><option value="google">Google Fonts (type the exact name)</option></select><input id="fq" class="ain" placeholder="Search or type a family name" autocomplete="off"></div>
+  <div id="fres" class="flist"></div>
+  <h3 class="fh">Installed in this Binder</h3>
+  <div id="finst" class="flist"></div>
+  <div class="dbtns"><button id="ffile">Install from file…</button><button id="fclose" class="pri">Done</button></div>
+</div></div>
+<!-- Splash: shown at every launch of the native app until a binder folder is chosen -->
+<div id="splash" data-tauri-drag-region>
+  <div class="sp-in">
+    <svg class="logo big" viewBox="0 0 418.0 100" role="img" aria-label="InText" focusable="false"><title>InText</title><g class="lt"><polygon points="0.0,0.0 20.0,0.0 20.0,100.0 0.0,100.0"/><polygon points="35.0,0.0 55.0,0.0 55.0,100.0 35.0,100.0"/><polygon points="85.0,0.0 105.0,0.0 105.0,100.0 85.0,100.0"/><polygon points="35.0,0.0 56.0,0.0 105.0,100.0 84.0,100.0"/><polygon points="120.0,0.0 184.0,0.0 184.0,20.0 120.0,20.0"/><polygon points="142.0,0.0 162.0,0.0 162.0,100.0 142.0,100.0"/><polygon points="198.0,0.0 218.0,0.0 218.0,100.0 198.0,100.0"/><polygon points="198.0,0.0 256.0,0.0 256.0,20.0 198.0,20.0"/><polygon points="198.0,40.0 248.0,40.0 248.0,60.0 198.0,60.0"/><polygon points="198.0,80.0 256.0,80.0 256.0,100.0 198.0,100.0"/><polygon points="271.0,0.0 295.0,0.0 339.0,100.0 315.0,100.0"/><polygon points="315.0,0.0 339.0,0.0 295.0,100.0 271.0,100.0"/><polygon points="354.0,0.0 418.0,0.0 418.0,20.0 354.0,20.0"/><polygon points="376.0,0.0 396.0,0.0 396.0,100.0 376.0,100.0"/></g><polygon class="cut" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/><polygon class="sl" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/></svg>
+    <p class="sp-sub">Writing software designed by humans for humans, written by robots.</p>
+    <div class="sp-actions"><button id="spOpen" class="pri">Open Binder</button><button id="spNew">Create Binder</button></div>
+    <!-- A single screenplay, outside any binder. Its InText files go in the central .binder in the app's configuration folder. -->
+    <div class="sp-actions sp-loose"><button id="spNewS">New Screenplay</button><button id="spOpenS">Open Screenplay</button></div>
+    <p class="sp-load">Starting…</p>
+    <div id="spRecent"></div>
+    <p class="sp-note">A binder is a folder. Each script is a .fountain file inside it (sub-folders are fine), saved automatically. A hidden .binder folder inside it keeps InText’s own files: timecoded backups every 15 minutes, your dictionary and your fonts. A screenplay opened on its own keeps those in InText’s central .binder instead; new ones are saved in Documents/InText.</p>
+  </div>
+</div>
+<!-- Export dialog: options on top, a live page preview below -->
+<div id="pdfd" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-label="Export to PDF">
+    <h2>Export to PDF</h2>
+    <div class="opts">
+      <label><input type="checkbox" id="oContd"><span>(CONT’D)<small>Marks a character who speaks again after action, and a speech that continues on the next page.</small></span></label>
+      <label><input type="checkbox" id="oNums"><span>Include scene numbers<small>Printed in both margins. A number typed as #12A# at the end of a scene heading is used as written.</small></span></label>
+      <label><input type="checkbox" id="oSplit"><span>Break lines across pages<small>Off keeps each paragraph and speech whole, moving it to the next page instead.</small></span></label>
+    </div>
+    <div id="pdfPrev" class="prev"></div>
+    <div class="dbtns"><button id="pdfX">Cancel</button><button id="pdfGo" class="pri">Export…</button></div>
+  </div>
+</div>
+<!-- boot.js shows the splash at once and loads the rest of the app (main.js) behind it -->
+<script type="module" src="/src/boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,224 @@
+# Changelog
+
+InText follows [Semantic Versioning](https://semver.org/). While it is below 1.0, a **minor** bump (0.x.0) marks new features or a
+change in how files are stored, and a **patch** bump (0.x.y) marks fixes, polish, assets or documentation. 1.0.0 will be the first
+public release.
+
+Versions before 0.15.0 were assigned afterwards, by retracing the project's revisions; each one is a round of changes as it was
+delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
+the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
+
+## [0.19.1] - 2026-12-11
+### Changed
+- The sidebar's Scripts tab is now called Binder.
+- README: a section on how InText is made and what it is for — built with human writers in mind, for focused, undistracted writing.
+
+## [0.19.0] - 2026-12-11
+### Added
+- Updates for compiled versions: a GitHub Actions release pipeline (`.github/workflows/release.yml`) that tests, builds macOS
+  (Apple silicon and Intel), Windows and Linux, signs the update bundles and publishes them as a draft release with an update feed;
+  and an in-app updater that checks it, shows the release notes, and installs a signed update after saving your work.
+- Menu > Check for updates….
+- `npm run release -- <version>` (sets the version everywhere, checks the changelog entry) and `npm run updater:setup` (feed address
+  and public key).
+
+## [0.18.0] - 2026-12-11
+### Added
+- The app icon follows the accent colour while InText runs: in the browser tab, as the window icon on Windows and Linux (taskbar
+  and title bar), and in the macOS Dock (a small native command, `set_dock_icon`). The accent is darkened or lightened where needed
+  to stay readable on the tile. The installed icon is never changed; macOS restores its Dock icon when the app quits.
+### Changed
+- The icon's tile is now white, with ink letters, the slash in the brand blue and a faint edge so it stays visible on white
+  backgrounds. All installed sizes and the favicon regenerated from the same drawing (`src/icon.js`).
+
+## [0.17.2] - 2026-12-11
+### Changed
+- On screens 600 px wide or less, the header shows the icon's T/E instead of the full wordmark, in the theme's ink with the slash in
+  the accent colour, so the centred title has room.
+
+## [0.17.1] - 2026-12-11
+### Changed
+- The title box is centred in the header (on the window itself, whatever the platform's window buttons), with its text centred; the
+  title page panel opens centred under it.
+
+## [0.17.0] - 2026-12-11
+### Changed
+- The header toolbar (INT/EXT, NAME, ( ), TO:, Force, Undo) is gone. The title box now sits next to the wordmark; the menu stays on
+  the right.
+- The force flags moved into the editor's right-click menu: **Force element ›** lists all eleven, each with its character shown, a
+  ✓ on the ones the clicked line already has, and choosing one again removes it. It acts on the line that was clicked.
+### Added
+- Undo and Redo in the editor's right-click menu, with their shortcuts shown.
+
+## [0.16.0] - 2026-12-11
+### Added
+- Full screen (Appearance > Full screen, F11, or Ctrl+Cmd+F on macOS; Escape leaves it). Real operating-system full screen in the
+  desktop app, the Fullscreen API in a browser.
+- Focus mode on desktop keeps the line being written just below the middle of the window (typewriter scrolling).
+- InText's own window frame: on Windows and Linux the header is the title bar (drag to move, double-click to maximize) with square
+  minimize / maximize / close buttons; on macOS the traffic lights sit over the header. A hairline frame in the theme's colours.
+- Scrollbars drawn in the app's style: thin, on a clear track, the accent colour while dragging.
+- Whichever way the window is closed, unsaved typing is written first.
+### Changed
+- The header toolbar is centred in the window.
+
+## [0.15.2] - 2026-12-11
+### Changed (performance and size; no change in behaviour)
+- The screenplay and Markdown editors style only the lines on screen, so typing and moving the caret cost the same in a long script as
+  in a short one. Dual-dialogue and picture positions are worked out once per edit instead of on every caret move, and the parser
+  reads CodeMirror's line list directly instead of rebuilding the whole text.
+- The spell checker keeps its cache while you type (it used to be cleared on every keystroke) and only caches the dictionary's
+  answers.
+- Page and scene counts update after a short pause in typing rather than on every key.
+- The PDF writer, the importers and InText Packs (with the zip library) load on first use, keeping them out of start-up. CodeMirror
+  gets its own cacheable file.
+- Release builds target the actual web views (WebView2, Safari 15+), with a size-optimised Rust profile (LTO, one codegen unit,
+  `opt-level = "s"`, `panic = "abort"`, stripped symbols).
+### Fixed
+- Underline detection no longer uses a regex lookbehind, which older macOS web views cannot parse (that would have stopped the app
+  from starting there).
+- Removed an unused file-listing helper.
+
+## [0.15.1] - 2026-12-11
+### Changed
+- Splash buttons without ellipses: Open Binder, Create Binder, New Screenplay, Open Screenplay.
+- "Font for word" / "Font for selection" / "Font for line" in the editor's right-click menu are now one entry, **Change font…**:
+  it changes the highlighted selection, or the whole line when nothing is highlighted.
+
+## [0.15.0] - 2026-12-11
+### Added
+- The splash screen loads first (`src/boot.js`) and the rest of the app loads behind it. A splash button pressed early runs once the
+  app is ready, showing "Starting…" meanwhile.
+- At launch, binders whose `.binder` folder is gone and screenplays that no longer exist are removed from "On Your Shelf".
+- A health check of `.binder` every time a binder opens: unreadable JSON is rebuilt (dictionary words recovered), files and folders in
+  the wrong form are fixed, invalid font, picture and styling entries are dropped, styling of deleted scripts is cleared. Damaged
+  items are kept in `.binder/repaired`.
+
+## [0.14.1] - 2026-12-11
+### Added
+- MIT license (`LICENSE`), `THIRD_PARTY_NOTICES.md`, and `scripts/licenses.mjs`, which bundles the license texts of every shipped
+  JavaScript package with each build.
+
+## [0.14.0] - 2026-12-11
+### Changed
+- The header title is now a box that opens a title page panel: Title, Subtitle, Credit, Author, Source, Contact, Copyright, Notes,
+  plus any other fields the file has. The Draft date stays automatic.
+- Multi-line titles are kept as written (the " - " folding from 0.13.3 is undone).
+- Splash buttons capitalized consistently: Open Binder…, Create Binder…, New Screenplay, Open Screenplay….
+### Added
+- The PDF title page prints the subtitle, every line of multi-line fields, Copyright (bottom left) and Notes (bottom right).
+
+## [0.13.3] - 2026-12-11
+### Fixed
+- A title line that wasn't indented ended the title page early and showed Credit, Author and the rest in the editor.
+- Combined emphasis wrappers such as `_**TITLE**_` are recognized in the header.
+
+## [0.13.2] - 2026-12-11
+### Changed
+- New app icon: the T/E and slash of the wordmark on an ink tile, at every size (PNG, ICO, ICNS, favicon). `public/logo.svg` updated
+  to the current wordmark.
+
+## [0.13.1] - 2026-12-11
+### Changed
+- Splash buttons form a 2×2 grid aligned with the shelf list. "Shelf" renamed "On Your Shelf".
+
+## [0.13.0] - 2026-12-11
+### Added
+- "On Your Shelf" (formerly "Recent binders") lists binders and single screenplays.
+- New Screenplay (in `Documents/InText`) and Open Screenplay… on the splash screen, for screenplays outside any binder. Their InText
+  files go in a central `.binder` in the app's configuration folder.
+- Move to binder…: moves a script into or between binders with its styling, pictures and fonts.
+
+## [0.12.0] - 2026-12-11
+### Added
+- `**bold**`, `*italic*`, `***bold italic***` and `_underline_` print in the PDF (Courier Bold / Oblique / Bold Oblique, drawn
+  underline) and its preview, and are styled in the editor with the markers hidden like force flags.
+
+## [0.11.0] - 2026-12-11
+### Added
+- Enter inserts two line breaks in screenplays, Shift+Enter one (keyboard and mouse devices).
+- Markdown notes: `.md` and `.txt` files open in a Markdown-only variant of the editor, with a heading outline.
+- Pictures in screenplays (`[[image: name]]`), centred, stored in `.binder/images`, embedded in PDFs and carried by InText Packs.
+### Changed
+- **Storage:** the `.intext` folder is now `.binder` (renamed automatically on open) and contains a `binder.md` explaining it.
+
+## [0.10.1] - 2026-12-09
+### Fixed
+- Rust build: added `serde` and `serde_json`, which `tauri::generate_context!` needs.
+- Loading of the English dictionary under Vite.
+- Slow splash screen (pre-bundled dependencies, spell checker loads after start-up).
+- Theme buttons wired up, with a sliding highlight; credit and author read as one sentence; Draft date box clear of the scrollbar;
+  wordmark letter spacing.
+
+## [0.10.0] - 2026-12-08
+### Added
+- InText Pack (`.intextpack`) for sharing a script with its fonts, styling and dictionary words.
+- Shared binders: conflict detection (keep mine / theirs / both), dictionary merging, pick-up of outside changes.
+- Daylight theme and a four-button theme selector (System, Light, Dark, Daylight).
+- Simulation test suite (`tests/simulate.mjs`) run against a real screenplay.
+### Changed
+- Editor text scales to the window like a printed page (up to 150%), full width on phones. Smoother menus and alignment fixes.
+### Fixed
+- Issues found by the simulation: cues with a space before `^`, title page layout and date style on save, Windows line endings, a
+  slugline stranded at a page bottom, Daylight in southern time zones.
+
+## [0.9.0] - 2026-12-08
+### Added
+- Binders (formerly notebooks) with an `.intext` folder for InText's own files.
+- Scripts tab as a file manager: folders, rename, duplicate, move (drag too), delete.
+- Spell checker with Binder and Central dictionaries.
+- Title and credit edited in the header; a hidden Draft date stamped on every save.
+- Tab / Shift+Tab cycle a line through Scene Heading, Action, Character, Parenthetical, Dialogue.
+- Custom fonts for words and lines (Fontsource, Google Fonts, or a file).
+### Changed
+- Wordmark rebalanced so the slash covers the T and E evenly.
+
+## [0.8.0] - 2026-12-07
+### Added
+- Splash screen and folder-based notebooks, autosave, timecoded backups every 15 minutes.
+- Export submenu: Carbon Copy, Export to PDF dialog with live preview and options ((CONT'D), scene numbers, breaking lines across
+  pages), Copy Fountain text. Appearance submenu. A theme that follows sunrise and sunset.
+### Changed
+- Toolbar moved between the wordmark and the title, greyed; upright wordmark with the slash cutting the T and E; New script first
+  in the menu.
+
+## [0.7.0] - 2026-12-07
+### Added
+- Desktop app (Tauri) with native open and save.
+- Credit under the title in the header; stats box (pages, scenes, writing time); Focus mode.
+### Changed
+- Toolbar moved from the bottom of the screen into the header; outline-only sticky notes.
+
+## [0.6.0] - 2026-12-07
+### Added
+- PDF export to standard screenplay format (US Letter, Courier 12, 1.5 in / 1 in margins, 54 lines per page); (CONT'D) toggle, off
+  by default.
+### Changed
+- Squarer UI; scene chips styled as sticky notes; code annotated with comments.
+
+## [0.5.0] - 2026-12-06
+### Added
+- Dual dialogue in two aligned columns, several pairs in a row.
+- Open Final Draft, Fade In, Highland, Celtx and text files; export Fountain and PDF.
+- Wordmark drawn as SVG.
+
+## [0.4.0] - 2026-12-06
+### Changed
+- Moved to its own build (Vite) on CodeMirror 6, using only open-source libraries whose licenses permit use by AI.
+
+## [0.3.0] - 2026-12-06
+### Added
+- Characters tab: the scenes each character appears in, and merging of differently named characters.
+- Accent color with swatches and a custom hex value.
+### Changed
+- Renamed InText, with the INT/EXT wordmark and an I/E browser icon.
+
+## [0.2.0] - 2026-12-06
+### Changed
+- One live editor instead of separate edit and preview views, with every Fountain force flag. Force flags are hidden away from the
+  current line and grey on it; no border around the page.
+
+## [0.1.0] - 2026-12-06
+### Added
+- First editor: Fountain screenplay editing in the browser, with a scene list, themes and minimal menus.
+

@@ -43,7 +43,7 @@
     "updater": {
       "pubkey": "PASTE_YOUR_UPDATER_PUBLIC_KEY_HERE",
       "endpoints": [
-        "https://github.com/OWNER/REPO/releases/latest/download/latest.json"
+        "https://github.com/TheMoorePaul/intext/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

@@ -8,6 +8,14 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.22.0] - 2026-12-12
+### Added
+- A small Check for Updates button on the splash screen, under the shelf.
+- An empty shelf says "Looking a little dusty... Start writing to add some binders to your shelf!" instead of showing nothing.
+- The updater points at github.com/TheMoorePaul/intext, and release builds are signed.
+### Fixed
+- Messages and dialogs (including an update offer) now show above the splash screen instead of behind it.
+
 ## [0.21.1] - 2026-12-12
 ### Changed
 - The license names Paul Moore as the copyright holder.

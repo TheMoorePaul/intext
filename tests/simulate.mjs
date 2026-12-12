@@ -478,7 +478,8 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(left.includes(good)&&left.includes(old)&&left.includes(lf),'binders with a .binder (or an older .intext) and screenplays that exist stay');
   ok(removed.length===3&&!left.includes(bare)&&!left.includes(gone)&&!left.includes(lgone),'a folder without .binder, a deleted folder and a deleted screenplay are removed');
   ok(left.includes(locked),'an entry that cannot be checked (no access) is kept, not removed');
-  ok(/On Your Shelf/.test(shelfM.shelfHtml(left))&&shelfM.shelfHtml([])==='','the shelf is drawn by the small module the splash loads first');
+  ok(/On Your Shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
+  ok(/On Your Shelf<\/h3><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some binders to your shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
   const bootSrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),idx=fs.readFileSync(path.join(root,'index.html'),'utf8');
   ok(/src="\/src\/boot\.js"/.test(idx)&&!/src="\/src\/main\.js"/.test(idx)&&/import\('\.\/main\.js'\)/.test(bootSrc)&&!/^import .*main/m.test(bootSrc),'the page starts boot.js, which loads main.js in the background (not before the splash)');
 }

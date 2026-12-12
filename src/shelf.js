@@ -19,10 +19,12 @@ export function setFound(list){
 
 // The list as HTML: name, a small kind label, then the full path
 export function shelfHtml(list){
-  return list.length?'<h3>On Your Shelf</h3>'+list.map(p=>{
+  // An empty shelf still shows itself, with a nudge, so the splash screen doesn't look broken on a first launch
+  if(!list.length)return '<h3>On Your Shelf</h3><p class="dusty">Looking a little dusty...<br>Start writing to add some binders to your shelf!</p>';
+  return '<h3>On Your Shelf</h3>'+list.map(p=>{
     const s=isScriptPath(p);
     return '<button class="rc'+(s?' loose':'')+'" data-p="'+esc(p)+'"><b>'+esc(s?base(p).replace(SCRIPTX,''):base(p))+'</b><em>'+(s?'Screenplay':'Binder')+'</em><span>'+esc(p)+'</span></button>';
-  }).join(''):'';
+  }).join('');
 }
 
 // Check every shelf entry still exists on this device: a binder must still have its .binder folder (or the .intext folder of an

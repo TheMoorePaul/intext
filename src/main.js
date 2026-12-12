@@ -642,6 +642,7 @@ async function openBinder(path){
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
 $('spRecent').addEventListener('click',function(e){var b=e.target.closest('.rc');if(b)(SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
 $('spNewS').onclick=function(){newLooseScreenplay().catch(failed)};
+$('spUpd').onclick=function(){checkForUpdate(true)};
 $('spOpenS').onclick=function(){openScreenplayDialog().catch(failed)};
 
 /* --- loose screenplays: not in any binder --- */

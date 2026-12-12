@@ -458,3 +458,13 @@ html.native #splash .sp-in{padding-top:56px}
 /* Drag and drop in the Binder tab: where a dragged script or folder would land is outlined in the accent colour */
 #list .drop-on{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #list [draggable="true"]{-webkit-user-drag:element}
+
+/* Splash: an empty shelf says so, in a quiet dashed box where the binders will go */
+#spRecent .dusty{margin:0;padding:18px 12px;border:1px dashed var(--line);border-radius:var(--r);text-align:center;font-size:13px;line-height:1.5;color:var(--mute)}
+/* Splash: Check for Updates, under the shelf. Readable, but small and quiet: no border until hovered */
+.sp-upd{display:block;margin:10px auto 0;padding:4px 10px;font-size:12px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
+.sp-upd:hover{color:var(--fg);border-color:var(--line)}
+html:not(.native) .sp-upd{display:none}
+/* Messages and dialogs must show above the splash screen too (an update found from the splash asks there) */
+#toast{z-index:60}
+.modal{z-index:55}

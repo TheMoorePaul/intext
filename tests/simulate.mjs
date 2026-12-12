@@ -431,7 +431,7 @@ section('Shelf, loose screenplays and the central .binder');
   // a screenplay that is inside a binder on the Shelf opens in that binder
   await call('openPath('+JSON.stringify(path.join(tmp,'Archive/SunsetNights.fountain'))+')');await sleep(40);
   ok(C('loose')===false&&C('binder')===tmp&&C('fileRel')==='Archive/SunsetNights.fountain','a file inside a binder on the Shelf opens in its binder instead');
-  ok(/class="rc loose".*Screenplay/.test((await call('showSplash()'),el('spRecent').innerHTML)),'loose screenplays are on the Shelf too, marked Screenplay');
+  ok(/class="rc script loose".*Screenplay/.test((await call('showSplash()'),el('spRecent').innerHTML)),'loose screenplays are on the Shelf too, marked Screenplay');
 
   section('Move to binder');
   await call('openPath('+JSON.stringify(lp2)+')');await sleep(30);
@@ -482,7 +482,7 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(removed.length===3&&!left.includes(bare)&&!left.includes(gone)&&!left.includes(lgone),'a folder without .binder, a deleted folder and a deleted screenplay are removed');
   ok(left.includes(locked),'an entry that cannot be checked (no access) is kept, not removed');
   ok(/On Your Shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
-  ok(/On Your Shelf<\/h3><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some Binders to your Shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
+  ok(/On Your Shelf<\/h3><div class="shelf empty"><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some Binders to your Shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
   const bootSrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),idx=fs.readFileSync(path.join(root,'index.html'),'utf8');
   ok(/src="\/src\/boot\.js"/.test(idx)&&!/src="\/src\/main\.js"/.test(idx)&&/import\('\.\/main\.js'\)/.test(bootSrc)&&!/^import .*main/m.test(bootSrc),'the page starts boot.js, which loads main.js in the background (not before the splash)');
 }
@@ -645,6 +645,16 @@ section('Add comment in the editor menu');
 {
   let labels=null;try{labels=await call('editorMenu(0).map(function(i){return i.label||""})')}catch(e){labels=String(e)}
   ok(Array.isArray(labels)&&labels.includes('Add comment')&&labels.indexOf('Add comment')<labels.indexOf('Undo'),'the editor’s right-click menu offers Add comment, ahead of Undo ('+(Array.isArray(labels)?labels.filter(Boolean).slice(0,6).join(', '):labels)+')');
+}
+
+section('Enter: one line break or two');
+{
+  const at=(src,lineNo,col)=>{const L=src.split('\n'),it=parser.parse(L),i=lineNo-1;return parser.enterBreaksFor(L[i],col===undefined?L[i].length:col,it[i],i===0||!L[i-1].trim())};
+  ok(at('INT. KITCHEN - NIGHT',1)===1,'after a scene heading: one');
+  ok(at('INT. A - DAY\n\nMAYA',3)===1&&at('INT. A - DAY\n\nMAYA\nHi.',3)===1&&at('INT. A - DAY\n\n@McCOY',3)===1,'after a character cue, even one still being typed: one');
+  ok(at('INT. A - DAY\n\nMAYA\n(beat)\nHi.',4)===1,'after a parenthetical: one');
+  ok(at('INT. A - DAY\n\nShe waits by the door.',3)===2&&at('INT. A - DAY\n\nMAYA\nHi.',4)===2&&at('INT. A - DAY\n\nCUT TO:',3)===2,'after action, dialogue or a transition: two (a blank line)');
+  ok(at('INT. A - DAY\n\nShe waits by the door.',3,4)===1,'splitting a line in two: one');
 }
 
 section('Keyboard shortcuts');

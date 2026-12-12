@@ -198,9 +198,6 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .sp-actions button{width:100%;box-sizing:border-box;border:1px solid transparent}
 #spRecent{margin-top:28px;text-align:left}
 #spRecent h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-#spRecent .rc{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);margin-bottom:6px}
-#spRecent .rc:hover{border-color:var(--mute)}
-#spRecent .rc span{display:block;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
 .sp-note{margin:28px 0 0;font-size:12px;line-height:1.5;color:var(--mute)}
 
 /* Export dialog */
@@ -376,7 +373,6 @@ body.md-mode #draft,body.md-mode #stats{display:none}
 .sp-loose{margin-top:10px}
 .sp-loose button{background:none;border-color:var(--line)}
 /* Shelf entries: name, a small kind label (Binder / Screenplay), then the path */
-#spRecent .rc em{float:right;font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 /* Binder tab for a loose screenplay */
 #list .hint .lh{display:block;font-size:12px;color:var(--mute);font-weight:400;margin-top:2px}
 #list .hint{flex-wrap:wrap}
@@ -461,14 +457,12 @@ html.native #splash .sp-in{padding-top:56px}
 .fr.ro.dir{cursor:default}
 .empty.sm{padding:4px 22px;font-size:12px}
 /* The splash shelf can now be long: it scrolls instead of pushing the buttons off screen */
-#spRecent{max-height:38vh;overflow-y:auto}
 
 /* Drag and drop in the Binder tab: where a dragged script or folder would land is outlined in the accent colour */
 #list .drop-on{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #list [draggable="true"]{-webkit-user-drag:element}
 
 /* Splash: an empty shelf says so, in a quiet dashed box where the binders will go */
-#spRecent .dusty{margin:0;padding:18px 12px;border:1px dashed var(--line);border-radius:var(--r);text-align:center;font-size:13px;line-height:1.5;color:var(--mute)}
 /* Splash: Check for Updates, under the shelf. Readable, but small and quiet: no border until hovered */
 .sp-upd{display:block;margin:10px auto 0;padding:4px 10px;font-size:12px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
 .sp-upd:hover{color:var(--fg);border-color:var(--line)}
@@ -567,3 +561,58 @@ body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((10
 .kreset{width:24px;color:var(--mute)}
 .kreset[hidden]{visibility:hidden;display:inline-block}
 .knote{min-height:1.4em;margin:4px 0 0}
+
+/* --- The title page above the script (renderTitlePage). It is a page of its own: as tall as a printed page (11 in = 66em at
+   this scale, less the page's top padding), the title block a third of the way down and the corners at the bottom, as in the
+   PDF. A dashed rule marks where the script's first page starts. --- */
+#tpage{box-sizing:border-box;height:calc(66em - 36px);display:flex;flex-direction:column;justify-content:space-between;
+  padding:17em 0 1em;margin-bottom:2.5em;border-bottom:1px dashed var(--line);cursor:pointer;line-height:1.25}
+#tpage[hidden],.focus #tpage{display:none}
+#tpage:hover .tp-mid{color:var(--fg)}
+.tp-mid{text-align:center}
+.tp-title{font-weight:400}
+.tp-gap1{margin-top:1.25em}
+.tp-gap2{margin-top:2.5em}
+.tp-ph{color:var(--mute)}
+.tp-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:2em}
+.tp-r{text-align:right}
+@media (max-width:753px){#tpage{height:auto;min-height:70vh;padding-top:30vh}}
+
+/* Binder tab: screenplay and note icons before the name */
+.fr .ficon{flex:none;width:15px;height:15px;margin-right:3px;color:var(--mute)}
+.fr .ficon svg{display:block;width:100%;height:100%}
+.fr .ficon.script{color:var(--accent)}
+.fr.cur .ficon{color:var(--fg)}
+.fr.cur .ficon.script{color:var(--accent)}
+
+/* --- The Shelf on the splash screen: covers standing side by side on a grey shelf, scrolling sideways --- */
+.shelf{--shelf:color-mix(in srgb,var(--bg) 90%,#000);background:var(--shelf);border-radius:var(--r);padding:14px 12px 0;
+  overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scroll-padding:12px;overscroll-behavior-x:contain;
+  box-shadow:inset 0 -6px 0 color-mix(in srgb,var(--shelf) 80%,#000);cursor:grab;scrollbar-width:thin}
+/* in the dark theme a darker shelf would vanish into the background, so it is a lighter grey there */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .shelf{--shelf:color-mix(in srgb,var(--bg) 88%,#fff)}}
+:root[data-theme="dark"] .shelf{--shelf:color-mix(in srgb,var(--bg) 88%,#fff)}
+.shelf.dragging{cursor:grabbing;scroll-snap-type:none}
+.shelf.dragging .rc{pointer-events:none}
+.shelf .row{display:flex;align-items:flex-end;gap:10px;width:max-content;padding-bottom:6px}
+/* one cover */
+#spRecent .rc{position:relative;flex:none;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;
+  width:104px;height:134px;padding:12px 10px 9px 22px;text-align:left;background:var(--paper);border:1px solid var(--line);
+  border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px #0002;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+#spRecent .rc:hover,#spRecent .rc:focus-visible{transform:translateY(-4px);box-shadow:0 6px 12px #0003}
+#spRecent .rc b{font-style:normal;color:var(--fg);font-size:13px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+#spRecent .rc em{font-style:normal;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+/* Binder: a coloured spine down the left with two rings */
+#spRecent .rc .spine{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:2px 0 0 2px}
+#spRecent .rc.binder .spine{background:var(--accent);
+  background-image:radial-gradient(circle at 50% 30%,var(--paper) 0 2px,transparent 2.5px),radial-gradient(circle at 50% 70%,var(--paper) 0 2px,transparent 2.5px)}
+/* Loose screenplay: a script with brass brads (top and bottom holes, as in a three-hole punched script with two brads) */
+#spRecent .rc.script{height:126px;width:96px}
+#spRecent .rc.script .spine{background:radial-gradient(circle at 50% 14%,#c9a646 0 2.5px,transparent 3px),radial-gradient(circle at 50% 86%,#c9a646 0 2.5px,transparent 3px)}
+/* Note: a page with a folded corner */
+#spRecent .rc.note{height:118px;width:92px;padding-left:12px;
+  background:linear-gradient(225deg,var(--shelf,var(--bg)) 0 10px,var(--line) 10px 11px,var(--paper) 11px)}
+#spRecent .rc.note .spine{display:none}
+/* nothing on the shelf yet */
+.shelf.empty{cursor:default;padding:0}
+.shelf .dusty{margin:0;padding:26px 12px 30px;text-align:center;font-size:13px;line-height:1.5;color:var(--mute)}

@@ -189,6 +189,7 @@ $('menu').addEventListener('click',function(e){
   }
   closeMenu();
   if(a==='focus')toggleFocus();
+  else if(a==='tpage')setShowTp(!showTp);
   else if(a==='keys')openKeys();
   else if(a==='full')toggleFull().catch(failed);
   else if(a==='open')openDoc().catch(failed);
@@ -328,11 +329,43 @@ function oneLine(v){return String(v||'').split('\n').map(function(l){return plai
 // anything more goes in the subtitle (see liftSubtitle), which may run to several lines.
 var TPF=[['Title',false,'Untitled'],['Subtitle',true,''],['Credit',false,'Written by'],['Author',false,'Your name'],['Source',false,'Based on the novel by …'],
   ['Contact',true,'Email, phone, agent'],['Copyright',false,'© '+new Date().getFullYear()+' …'],['Notes',true,'']];
+/* --- the title page, drawn above the script --- */
+// The title page as it will print, laid out like the PDF's (title, subtitle, credit, author and source in the upper middle;
+// contact and copyright bottom left; notes and the draft date bottom right), on a page of its own above the script. Clicking it
+// opens the title page panel. Hidden with Appearance > Title page, in Focus mode, and for notes (they have no title page).
+var showTp=store('fountain:titlepage')!=='off';
+function tpLine(v,upper){
+  // one value, line by line, with its emphasis wrapper (**bold**, *italic*, _underline_) turned into styling
+  return String(v||'').split('\n').filter(function(l){return l.trim()}).map(function(l){
+    var p=plain(l.trim()),w=p.wrap,st=(w.indexOf('**')>-1?'font-weight:700;':'')+((w.split('*').length-1)%2?'font-style:italic;':'')+(w.indexOf('_')>-1?'text-decoration:underline;':'');
+    return '<div'+(st?' style="'+st+'"':'')+'>'+esc(upper?p.text.toUpperCase():p.text)+'</div>';
+  }).join('');
+}
+function renderTitlePage(){
+  var el=$('tpage');
+  if(!el){el=document.createElement('div');el.id='tpage';el.title='Click to edit the title page';ed.insertBefore(el,ed.firstChild);el.onclick=openTitlePanel}
+  var t=mget('Title'),au=mget(tpKey('Author')),dd=mget('Draft date')?draftDateLike(mget('Draft date'),new Date()):'';
+  var mid=(t?'<div class="tp-title">'+tpLine(t,true)+'</div>':'<div class="tp-title tp-ph">UNTITLED</div>')
+    +(mget('Subtitle')?'<div class="tp-gap1">'+tpLine(mget('Subtitle'))+'</div>':'')
+    +(mget('Credit')?'<div class="tp-gap2">'+tpLine(mget('Credit'))+'</div>':'')
+    +(au?'<div class="tp-gap1">'+tpLine(au)+'</div>':'')
+    +(mget('Source')?'<div class="tp-gap2">'+tpLine(mget('Source'))+'</div>':'')
+    +(!t&&!au?'<div class="tp-gap2 tp-ph">Click to add a title page</div>':'');
+  var left=tpLine(mget('Contact'))+(mget('Copyright')?'<div class="tp-gap1">'+tpLine(mget('Copyright'))+'</div>':'');
+  var right=tpLine(mget('Notes'))+(dd?'<div'+(mget('Notes')?' class="tp-gap1"':'')+'>'+esc(dd)+'</div>':'');
+  el.innerHTML='<div class="tp-mid">'+mid+'</div><div class="tp-foot"><div class="tp-l">'+left+'</div><div class="tp-r">'+right+'</div></div>';
+  el.hidden=!showTp||mdMode;
+}
+function setShowTp(on){
+  showTp=on;store('fountain:titlepage',on?'on':'off');$('tpgS').textContent=on?'On':'Off';renderTitlePage();
+  window.dispatchEvent(new Event('resize'));               // the script moved: the margin comments re-measure
+}
 function setMetaInputs(){
   var t=oneLine(mget('Title')),sub=oneLine(mget('Subtitle')),by=[oneLine(mget('Credit')),oneLine(mget(tpKey('Author')))].filter(Boolean).join(' ');
   $('tTitle').textContent=(t||'Untitled')+(sub?' - '+sub:'');$('tTitle').classList.toggle('ph',!t);   // "Title - Subtitle"
   $('tBy').textContent=by||'Add title page…';
   $('ttlBox').title=(t||'Untitled')+(sub?' - '+sub:'')+'\nClick to edit the title page';
+  renderTitlePage();
 }
 function fillTitlePanel(){
   wraps={};
@@ -385,6 +418,7 @@ function applyMode(note){
   var c=document.querySelector('.tabs [data-t="c"]'),sc=document.querySelector('.tabs [data-t="s"]');
   if(c)c.hidden=mdMode;if(sc)sc.textContent=mdMode?'Outline':'Scenes';
   if(mdMode&&tab==='c')tab='s';
+  if($('tpage'))$('tpage').hidden=!showTp||mdMode;
 }
 
 /* --- paths inside the binder --- */
@@ -669,7 +703,23 @@ async function openBinder(path){
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
 }
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
-$('spRecent').addEventListener('click',function(e){var b=e.target.closest('.rc');if(b)(SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
+$('spRecent').addEventListener('click',function(e){
+  if(shelfDragged){shelfDragged=false;return}                // the end of a drag along the shelf isn't a click on a cover
+  var b=e.target.closest('.rc');if(b)(SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
+// The Shelf scrolls sideways: trackpad swipes and touch work by themselves; a mouse wheel scrolls it too, and with a mouse you can
+// grab the shelf and drag it along.
+var shelfDragged=false;
+$('spRecent').addEventListener('wheel',function(e){
+  var s=e.target.closest('.shelf');if(!s||s.scrollWidth<=s.clientWidth||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
+  e.preventDefault();s.scrollLeft+=e.deltaY;
+},{passive:false});
+$('spRecent').addEventListener('pointerdown',function(e){
+  var s=e.target.closest('.shelf');if(!s||e.pointerType!=='mouse'||e.button!==0)return;
+  var x0=e.clientX,l0=s.scrollLeft;shelfDragged=false;
+  function move(ev){var dx=ev.clientX-x0;if(Math.abs(dx)>5){shelfDragged=true;s.classList.add('dragging')}if(shelfDragged)s.scrollLeft=l0-dx}
+  function up(){document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);s.classList.remove('dragging');setTimeout(function(){shelfDragged=false},0)}
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);
+});
 $('spNewS').onclick=function(){newLooseScreenplay().catch(failed)};
 $('spUpd').onclick=function(){checkForUpdate(true)};
 $('spOpenS').onclick=function(){openScreenplayDialog().catch(failed)};
@@ -849,6 +899,11 @@ async function moveToBinderAsk(rel){
 }
 
 /* --- Binder tab: a small file manager --- */
+// Small icons in the Binder tab, so screenplays and notes are told apart at a glance: a clapperboard for a screenplay (the app
+// icon's shape), a page with a folded corner for a note. Drawn in currentColor, so they follow the theme.
+var ICON_SCRIPT='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5h11v7h-11z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2.3 6.3 2 3.4l11-1.6.4 2.9z" fill="currentColor"/><path d="M5 2.9 6.9 5.2M8.6 2.4l1.9 2.3" style="stroke:var(--paper)" stroke-width="1.1"/></svg>';
+var ICON_NOTE='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M5.5 8h5M5.5 10.5h5" stroke="currentColor" stroke-width="1.1"/></svg>';
+function fileIcon(name){var n=isNoteName(name);return '<span class="ficon '+(n?'note':'script')+'" title="'+(n?'Note':'Screenplay')+'">'+(n?ICON_NOTE:ICON_SCRIPT)+'</span>'}
 function treeHtml(nodes,depth){
   return nodes.map(function(n){
     var pad='padding-left:'+(4+depth*14)+'px',a=' data-rel="'+esc(n.rel)+'" draggable="true"';
@@ -858,7 +913,7 @@ function treeHtml(nodes,depth){
       return '<div class="fr dir'+(open?' open':'')+'"'+a+' data-dir="1" style="'+pad+'"><span class="tg">▸</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
         +'<div class="kids'+(open?' open':'')+'"><div class="ki">'+treeHtml(n.children,depth+1)+'</div></div>';
     }
-    return '<div class="fr'+(n.rel===fileRel?' cur':'')+'"'+a+' style="'+pad+'"><span class="tg"></span><span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span><button class="mo" aria-label="Actions">⋯</button></div>';
+    return '<div class="fr'+(n.rel===fileRel?' cur':'')+'"'+a+' style="'+pad+'"><span class="tg"></span>'+fileIcon(n.name)+'<span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span><button class="mo" aria-label="Actions">⋯</button></div>';
   }).join('');
 }
 function saveExpanded(){store(EXP+binder,JSON.stringify(expanded))}
@@ -868,14 +923,14 @@ function saveExpanded(){store(EXP+binder,JSON.stringify(expanded))}
 // scripts (read when first opened), and clicking a script switches to that binder with that script open.
 var treeView='this',allOpen={},otherTrees={};     // otherTrees: binder path -> its tree, 'loading' or 'error'
 function viewSwitch(){
-  return '<div class="tv" role="tablist"><button data-tv="this" class="'+(treeView==='this'?'on':'')+'">This Binder</button><button data-tv="all" class="'+(treeView==='all'?'on':'')+'">All Binders</button></div>';
+  return '<div class="tv" role="tablist"><button data-tv="this" class="'+(treeView==='this'?'on':'')+'">This Binder</button><button data-tv="all" class="'+(treeView==='all'?'on':'')+'">On Your Shelf</button></div>';
 }
 function otherHtml(b,nodes,depth){
   return nodes.map(function(n){
     var pad='padding-left:'+(18+depth*14)+'px';
     var a=' data-ob="'+esc(b)+'" data-orel="'+esc(n.rel)+'" draggable="true" style="'+pad+'"';
     if(n.dir)return '<div class="fr dir open ro"'+a+' data-dir="1"><span class="tg">▸</span><span class="fn">'+esc(n.name)+'</span></div>'+otherHtml(b,n.children,depth+1);
-    return '<div class="fr ro'+(b===binder&&n.rel===fileRel?' cur':'')+'"'+a+'><span class="tg"></span><span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span></div>';
+    return '<div class="fr ro'+(b===binder&&n.rel===fileRel?' cur':'')+'"'+a+'><span class="tg"></span>'+fileIcon(n.name)+'<span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span></div>';
   }).join('');
 }
 function allBindersHtml(){
@@ -1846,6 +1901,7 @@ view=createEditor(ed,{
   onBlur:function(){setTimeout(function(){if(!view.hasFocus)body.classList.remove('typing')},150)}
 });
 applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
+$('tpgS').textContent=showTp?'On':'Off';
 initUi();
 // The Draft date box sits to the left of the page's scrollbar, whatever its width (about 15px for classic scrollbars, 0 for overlay ones)
 function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}

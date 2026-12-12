@@ -8,6 +8,21 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.26.0] - 2026-12-12
+### Added
+- The title page, formatted as it prints, on a page of its own above the script: title, subtitle, credit, author and source in
+  the upper middle, contact and copyright bottom left, notes and the draft date bottom right. Click it to edit the title page.
+  Appearance > Title page turns it off; Focus mode hides it, and notes don't have one.
+- Icons in the Binder tab: a clapperboard for screenplays, a page for notes.
+### Changed
+- On Your Shelf on the splash screen is a real shelf now: covers standing side by side on a grey shelf, left to right, instead of
+  a list. Binders have a coloured spine with rings, loose screenplays brass brads, notes a folded corner; the full path is the
+  tooltip. It scrolls sideways with a trackpad swipe, a touch swipe, the mouse wheel, or by dragging it with the mouse, and the
+  empty part of the shelf is grey.
+- The Binder tab's "All Binders" view is called "On Your Shelf".
+- Enter makes one line break instead of two after a scene heading, a character cue (also while it's still being typed) and a
+  parenthetical, and when it splits a line in two. Everywhere else it still leaves a blank line between elements.
+
 ## [0.25.0] - 2026-12-12
 ### Added
 - Keyboard shortcuts… in the menu: every shortcut in one list (save, open, undo, redo, find, find next/previous, full screen,

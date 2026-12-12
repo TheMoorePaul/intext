@@ -4,7 +4,7 @@ import {history,undo,redo,defaultKeymap,indentWithTab} from '@codemirror/command
 import {search,searchKeymap,openSearchPanel,findNext,findPrevious} from '@codemirror/search';
 import {getKey} from './keys.js';
 import {autocompletion,completionKeymap,acceptCompletion,completionStatus} from '@codemirror/autocomplete';
-import {parse,marks} from './parser.js';
+import {parse,marks,enterBreaksFor} from './parser.js';
 import {cycleElement} from './tools.js';
 import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
 import {mdBlocks,mdInline,mdSkip} from './markdown.js';
@@ -317,9 +317,17 @@ const completion=[
 ];
 
 // Enter writes TWO line breaks (a blank line, which is what separates screenplay elements) and Shift+Enter writes one.
+// Enter writes just one where the next element follows directly: after a scene heading, a character cue or a parenthetical,
+// and when it splits a line in two (there is text after the caret). See enterBreaks.
 // Only on devices with a precise pointer (mouse / trackpad + keyboard): on a touch screen Enter keeps its usual single break
 // until a mobile-friendly version exists.
 const fine=()=>typeof matchMedia!=='function'||matchMedia('(pointer: fine)').matches;
+// How many line breaks Enter makes at the caret: 1 or 2 (the rules are in parser.js, enterBreaksFor).
+export function enterBreaks(state){
+  const pos=state.selection.main.head,line=state.doc.lineAt(pos);
+  const prevBlank=line.number===1||!state.doc.line(line.number-1).text.trim();
+  return enterBreaksFor(line.text,pos-line.from,getItems(state)[line.number-1],prevBlank);
+}
 const newlines=n=>v=>{v.dispatch(v.state.replaceSelection('\n'.repeat(n)),{scrollIntoView:true,userEvent:'input'});return true};
 
 // The writer's shortcuts (keys.js, changed in Menu > Keyboard shortcuts…). In a compartment so a change applies at once.
@@ -330,7 +338,7 @@ const cycle=dir=>v=>{cycleElement(v,getItems(v.state),dir);return true};
 function writerKeys(md){
   const bind=(id,run,extra)=>getKey(id)?[Object.assign({key:getKey(id),run,preventDefault:true},extra)]:[];
   const inPanel={scope:'editor search-panel'};
-  const fountain=md?[]:[...bind('para',v=>fine()?newlines(2)(v):false),...bind('lineBreak',v=>fine()?newlines(1)(v):false),
+  const fountain=md?[]:[...bind('para',v=>fine()?newlines(enterBreaks(v.state))(v):false),...bind('lineBreak',v=>fine()?newlines(1)(v):false),
     ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1))];
   const rest=searchKeymap.filter(b=>b.run!==openSearchPanel&&b.run!==findNext);
   return keymap.of([...fountain,...bind('undo',undo),...bind('redo',redo),...bind('find',openSearchPanel,inPanel),

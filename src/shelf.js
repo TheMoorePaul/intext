@@ -17,14 +17,16 @@ export function setFound(list){
   try{localStorage.setItem(FOUND,JSON.stringify(sorted))}catch(e){}
 }
 
-// The list as HTML: name, a small kind label, then the full path
+// The Shelf as HTML: a row of covers standing side by side on a grey shelf, scrolled sideways when they don't all fit.
+// Binders look like binders (a coloured spine with rings), loose screenplays like a script with brass brads, notes like a page
+// with a folded corner. The full path is the tooltip.
 export function shelfHtml(list){
   // An empty shelf still shows itself, with a nudge, so the splash screen doesn't look broken on a first launch
-  if(!list.length)return '<h3>On Your Shelf</h3><p class="dusty">Looking a little dusty...<br>Start writing to add some Binders to your Shelf!</p>';
-  return '<h3>On Your Shelf</h3>'+list.map(p=>{
-    const s=isScriptPath(p);
-    return '<button class="rc'+(s?' loose':'')+'" data-p="'+esc(p)+'"><b>'+esc(s?base(p).replace(SCRIPTX,''):base(p))+'</b><em>'+(s?(/\.fountain$/i.test(p)?'Screenplay':'Note'):'Binder')+'</em><span>'+esc(p)+'</span></button>';
-  }).join('');
+  if(!list.length)return '<h3>On Your Shelf</h3><div class="shelf empty"><p class="dusty">Looking a little dusty...<br>Start writing to add some Binders to your Shelf!</p></div>';
+  return '<h3>On Your Shelf</h3><div class="shelf"><div class="row">'+list.map(p=>{
+    const s=isScriptPath(p),kind=s?(/\.fountain$/i.test(p)?'script':'note'):'binder';
+    return '<button class="rc '+kind+(s?' loose':'')+'" data-p="'+esc(p)+'" title="'+esc(p)+'"><i class="spine"></i><b>'+esc(s?base(p).replace(SCRIPTX,''):base(p))+'</b><em>'+({binder:'Binder',script:'Screenplay',note:'Note'})[kind]+'</em></button>';
+  }).join('')+'</div></div>';
 }
 
 // Check every shelf entry still exists on this device: a binder must still have its .binder folder (or the .intext folder of an

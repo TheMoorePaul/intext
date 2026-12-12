@@ -133,7 +133,8 @@ screenplay lives in the browser's storage and the splash is skipped.
 
 ## The Shelf, loose screenplays, and moving between Binders
 
-The splash screen's **On Your Shelf** list shows your recent Binders and recent single screenplays. Besides Open Binder / Create
+The splash screen's **On Your Shelf** is a shelf of covers, side by side: your recent Binders (with a coloured spine and rings),
+loose screenplays (with brass brads) and loose notes. Scroll or swipe it sideways when it's full, or grab it with the mouse. Besides Open Binder / Create
 Binder, it offers:
 
 - **New screenplay**: an empty screenplay in `Documents/InText`, outside any Binder (it names itself from the title once you write one)
@@ -192,6 +193,13 @@ No accounts, no servers, no "collaboration seats":
 The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left and ending 1.0 in from the right, exactly
 like the PDF. What you see is what you'll hand to someone. It scales to fit the window, up to 150% of the 16px base. Below 754px wide
 (phones, small tablets) the margins go away and the text uses the full width.
+
+The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Appearance > Title page
+hides it if you'd rather not scroll past it, and Focus mode hides it anyway.
+
+Enter leaves a blank line between elements, except where the next element follows directly: after a scene heading, a character
+cue and a parenthetical, Enter makes a single line break, and so it does when it splits a line in two. Shift+Enter is always a
+single line break.
 
 The page has visible edges, and the space around it is a shade darker, so your eyes stay on the text. That space is where comments
 go: Fountain notes (`[[like this]]`) in screenplays and HTML comments (`<!-- like this -->`) in notes show up as small cards

@@ -93,3 +93,16 @@ export function marks(it,t){
   if(p+q>t.length)q=t.length-p;
   return [p,q];
 }
+
+// How many line breaks Enter should make: 1 where the next element follows directly (after a scene heading, a character cue or a
+// parenthetical) or where Enter splits a line (text after the caret), otherwise 2, a blank line between elements.
+// text: the line, col: the caret's column, it: the line's parsed entry, prevBlank: whether the line above is empty.
+export function enterBreaksFor(text,col,it,prevBlank){
+  if(text.slice(col).trim())return 1;                                   // breaking a line apart
+  const t=text.trim(),ty=it&&it.type;
+  if(ty==='scene'||ty==='char'||ty==='par')return 1;
+  // A cue being typed: the parser only calls a line a character once a line follows it, so an all-caps line after a blank line
+  // (or one starting with @) counts as a cue here. Transitions (CUT TO:) are left out: a blank line follows them.
+  if(ty==='action'&&!it.f&&prevBlank&&t&&(t[0]==='@'||(t===t.toUpperCase()&&/[A-Z]/.test(t)&&!/TO:$/.test(t))))return 1;
+  return 2;
+}

@@ -24,7 +24,11 @@ jobs:
   test:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      # This repository stores its history with SHA-256 object IDs, which actions/checkout can't fetch yet ("couldn't find remote
+      # ref"). A plain git clone detects the format by itself. The repository is public, so no token is needed to read it.
+      - name: Check out
+        shell: bash
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Tag matches the app version
@@ -52,7 +56,11 @@ jobs:
       # installers are still built and released, but the in-app updater has nothing signed to install from this release.
       SIGN_UPDATES: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
-      - uses: actions/checkout@v4
+      # This repository stores its history with SHA-256 object IDs, which actions/checkout can't fetch yet ("couldn't find remote
+      # ref"). A plain git clone detects the format by itself. The repository is public, so no token is needed to read it.
+      - name: Check out
+        shell: bash
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
 
       - name: Linux build libraries
         if: matrix.platform == 'ubuntu-22.04'

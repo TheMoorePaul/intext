@@ -11,7 +11,7 @@ soup. I don't want to spend those ninety minutes fighting my software, and I def
 that says my screenwriting app is "evolving into a subscription platform" and my drafts now live on someone else's server.
 
 So I followed in the footsteps of every Hollywood great, abandoned every ethical fiber I had and told Claude to make InText. It's a
-Fountain screenwriting editor. Your scripts are plain text files on your own computer. If InText vanishes tomorrow, your work doesn't.
+Fountain screenwriting editor. Your screenplays and notes are plain text files on your own computer. If InText vanishes tomorrow, your work doesn't.
 That's the whole pitch, honestly. Everything below is detail.
 
 ## Installing
@@ -50,7 +50,7 @@ Where things live:
 
 - `src/parser.js`  the Fountain line parser, plus force-flag marker lengths
 - `src/editor.js`  CodeMirror setup: per-line styling, hidden force flags, history
-- `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old scripts deserve to come with you
+- `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old screenplays deserve to come with you
 - `src/pdf.js`     screenplay PDF export, no library, just math and stubbornness
 - `src/tools.js`   line edits: force flags (right-click in the editor > Force element) and Tab / Shift+Tab element cycling
 - `src/main.js`    the drawer (scenes, characters), menu, themes, accent color, boot
@@ -59,7 +59,7 @@ Where things live:
 - `src-tauri/src/lib.rs`  the entire native side: a window, plus the dialog and file plugins
 - `src-tauri/tauri.conf.json`  app name/id, window size, which dev server to load, bundle icons
 - `src-tauri/capabilities/default.json`  the short list of things the window is allowed to do (pick files, read/write the file you picked). That's it.
-- `src-tauri/icons/`  the app icon (drawn by `src/icon.js`: white tile, ink T/E, brand-blue slash). Regenerate with
+- `src-tauri/icons/`  the app icon (drawn by `src/icon.js`: a clapperboard with teal stripes, and an ink I/E with a teal slash on the board). Regenerate with
   `npx tauri icon <1024px png>` if you change it. While the app runs, the browser tab, window and Dock icons follow your accent colour,
   which is a small thing that makes me unreasonably happy
 
@@ -84,34 +84,34 @@ When you launch it you get a splash screen asking for a **binder**. A binder is 
 workspace. Nothing magic, nothing proprietary:
 
     My Binder/
-      Act 1/Opening.fountain        scripts are ordinary .fountain files, in whatever folder structure you like
+      Act 1/Opening.fountain        screenplays are ordinary .fountain files, in whatever folder structure you like
       Notes.fountain
       Ideas.md                      notes: .md and .txt files open in a Markdown-only editor
-      .binder/                      everything InText adds, kept off to the side, away from your scripts
-        backups/                    timecoded copies, every 15 minutes if the script changed
+      .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
+        backups/                    timecoded copies, every 15 minutes if the file changed
         fonts/ + fonts.json         custom fonts installed for this binder
-        styles/                     which words/lines use which font, one small file per script
+        styles/                     which words/lines use which font, one small file per screenplay or note
         images/ + images.json       pictures used in screenplays, and how wide each one is shown
         dictionary.json             this binder's spelling dictionary
         binder.json                 format version
         binder.md                   a short note explaining what this folder is (written once, never overwritten)
 
-Delete `.binder` and you still have every script, untouched. That's on purpose.
+Delete `.binder` and you still have every screenplay and note, untouched. That's on purpose.
 
-- The Binder tab in the sidebar is a file manager: folders, new script/folder, rename, duplicate, move (dragging works too), delete.
+- The Binder tab in the sidebar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
   decided to update itself. I've been there. Never again.
 - **The title page** is edited from the title box in the header. Click it and you get a panel with Title, Subtitle, Credit, Author,
   Source, Contact, Copyright and Notes (plus any other fields the file already has). Empty fields are left out; multi-line values keep
   Fountain's indented form. The title page is written back to the top of the file on every save, with `Draft date` set to today,
   exactly where Fountain expects it.
-- The Central Dictionary lives in the app's configuration folder (one per user); each binder's dictionary lives in
+- The central dictionary lives in the app's configuration folder (one per user); each binder's dictionary lives in
   `.binder/dictionary.json`.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
   Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
 - **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,
   emphasis, code, quotes, lists, links). The raw text is never changed. Notes have no title page, force flags or PDF; the first
-  drawer tab becomes an outline of your headings. "Make a screenplay copy" (file menu in Scripts) turns a note into a script, for when
+  drawer tab becomes an outline of your headings. "Make a screenplay copy" (the file's ⋯ menu in the Binder tab) turns a note into a screenplay, for when
   the 2am idea turns out to be good.
 - **Pictures**: right-click in a screenplay > Insert picture here. A picture is one line, `[[image: name.png]]`, which is just an
   ordinary Fountain note, so other apps politely ignore it. It's shown centred. The file is copied to `.binder/images` and its width
@@ -125,21 +125,21 @@ Delete `.binder` and you still have every script, untouched. That's on purpose.
   to touch `.binder`. Ask me how I found out.
 
 Export > Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. In a plain browser there are no binders: the
-script lives in the browser's storage and the splash is skipped.
+screenplay lives in the browser's storage and the splash is skipped.
 
 ## The Shelf, loose screenplays, and moving between binders
 
-The splash screen's **On Your Shelf** list shows your recent binders and recent single screenplays. Besides Open binder / Create
+The splash screen's **On your shelf** list shows your recent binders and recent single screenplays. Besides Open binder / Create
 binder, it offers:
 
-- **New Screenplay**: an empty script in `Documents/InText`, outside any binder (it names itself from the title once you write one)
-- **Open Screenplay**: any file, opened right where it is. Fountain, `.md` and `.txt` open as they are; other formats get converted
-  into a new `.fountain` in `Documents/InText`. If the file lives inside a binder that's on your Shelf, it opens in that binder instead.
+- **New screenplay**: an empty screenplay in `Documents/InText`, outside any binder (it names itself from the title once you write one)
+- **Open screenplay**: any file, opened right where it is. Fountain, `.md` and `.txt` open as they are; other formats get converted
+  into a new `.fountain` in `Documents/InText`. If the file lives inside a binder that's on your shelf, it opens in that binder instead.
 
-A screenplay that isn't in any binder keeps its InText extras (backups, styling, pictures, fonts, dictionary) in a **central
-`.binder`** in the app's configuration folder. **Move to binder…** (main menu, or a script's ⋯ menu in the Binder tab) moves a script
+A screenplay or note that isn't in any binder keeps its InText extras (backups, styling, pictures, fonts, dictionary) in a **central
+`.binder`** in the app's configuration folder. **Move to binder…** (main menu, or a file's ⋯ menu in the Binder tab) moves a screenplay or note
 into a binder, or from one binder to another, bringing its styling, pictures, picture sizes and whatever fonts its styling uses. It
-copies first, and only removes the original after the copy is safely written. It never overwrites a script with the same name; the new
+copies first, and only removes the original after the copy is safely written. It never overwrites a file with the same name; the new
 one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 
 ## Start-up and binder health
@@ -152,34 +152,34 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
   links, and gives up after 12 levels, 250,000 folders or 20 seconds (`find_binders` in `src-tauri/src/lib.rs`). Binders it finds are
   added to the app's file access, which is remembered.
 - Every launch, the shelf is also checked: a binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
-  dropped from "On Your Shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
+  dropped from "On your shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
 - Every time a binder opens, its `.binder` folder gets a checkup and any repairs it needs: unreadable JSON files are rebuilt
   (dictionary words are rescued from a broken file), a file sitting where a folder belongs (or the reverse) is fixed, invalid entries
-  in `fonts.json`, `images.json` and the styling files are dropped, and styling left over from deleted scripts is cleared. **Nothing is
+  in `fonts.json`, `images.json` and the styling files are dropped, and styling left over from deleted screenplays and notes is cleared. **Nothing is
   deleted.** Every damaged item is moved to `.binder/repaired` with a timestamp, and a message tells you what was fixed.
 
 ## Sharing with other InText people
 
 **InText Pack** (Export > Share as InText Pack…) is a single `.intextpack` file, which is really just a zip:
 
-    Sunset Nights.fountain   the script exactly as it is on disk: any app (or anyone who unzips it) still gets a plain Fountain file
-    intext.json              fonts used (by source), the styled ranges, the Binder dictionary words
+    Sunset Nights.fountain   the screenplay exactly as it is on disk: any app (or anyone who unzips it) still gets a plain Fountain file
+    intext.json              fonts used (by source), the styled ranges, the binder dictionary words
     fonts/                   font files, only if you tick "Include font files installed from files"
 
 - Fonts travel as **references**: a Fontsource id or a Google Fonts family. The other person's InText downloads them from the
   publisher, so nobody has to email font files around. Fonts you installed by hand show up as unavailable unless you chose to include
   them.
-- Opening a pack (Open…) adds it to the Binder as a **new** script next to the one you have open. Nothing is ever replaced. Styling
+- Opening a pack (Open…) adds it to the Binder as a **new** screenplay next to the one you have open. Nothing is ever replaced. Styling
   attaches by font name, so if a font couldn't be fetched (you're offline), it just shows up once it's installed. The sender's
   dictionary words are offered to you, never slipped in.
 
 **Shared Binders** (a Binder inside Dropbox, iCloud Drive, Syncthing, a network drive...) just work, because a Binder is only files.
 No accounts, no servers, no "collaboration seats":
 
-- If a script changes on disk while you have unsaved edits, InText asks: keep mine, use theirs, or keep both (yours is saved as
+- If a screenplay or note changes on disk while you have unsaved edits, InText asks: keep mine, use theirs, or keep both (yours is saved as
   `Name (my version <date time>).fountain`). With nothing unsaved, it quietly reloads and lets you know.
 - That check runs when the window gets focus back, and every 15 seconds.
-- The Binder dictionary is merged on save, so two people adding words don't wipe each other out. The Central Dictionary, recent
+- The binder dictionary is merged on save, so two people adding words don't wipe each other out. The central dictionary, recent
   Binders, theme and accent colour are per user and live outside the Binder.
 - Backups are timecoded files in `.binder/backups`, so two people's backups never overwrite each other.
 
@@ -188,6 +188,13 @@ No accounts, no servers, no "collaboration seats":
 The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left and ending 1.0 in from the right, exactly
 like the PDF. What you see is what you'll hand to someone. It scales to fit the window, up to 150% of the 16px base. Below 754px wide
 (phones, small tablets) the margins go away and the text uses the full width.
+
+The page has visible edges, and the space around it is a shade darker, so your eyes stay on the text. That space is where comments
+go: Fountain notes (`[[like this]]`) in screenplays and HTML comments (`<!-- like this -->`) in notes show up as small cards
+beside the page, level with their line, with a thin line running to the spot in the text. The comments disappear from the page
+itself and you edit them right in the cards (Enter or Escape when you're done; empty a card to delete its comment). Right-click >
+Add comment makes a new one. The file still holds them as ordinary Fountain notes or HTML comments, so other apps see them as
+usual. Narrow windows and Focus mode have no room for cards, so there the comments show in the text again.
 
 ## Tests
 
@@ -214,7 +221,7 @@ Stuff that's been picked for a later round. Same rules as everything else: quiet
   suspect your lead has fewer lines than the funny neighbor. (They do.)
 - **Today:** a quiet count of pages and words written today, with an optional target. No streaks. I am not going to guilt you for
   having a life.
-- **Compare with a backup:** see what changed between the script and one of its backups. For the "wait, what did I cut last Tuesday" moments.
+- **Compare with a backup:** see what changed between the screenplay and one of its backups. For the "wait, what did I cut last Tuesday" moments.
 - **Phones and tablets:** InText on iOS, iPadOS and Android, with the same binders and files as the desktop app. So you can fix that one line on the bus.
 
 ## How InText gets made, and what it's for
@@ -226,7 +233,15 @@ runs the real code against a real screenplay) checks the behaviour, and where it
 looked at. Then I run it, I find the thing that's wrong, and that starts the next round. Every round is written down in `CHANGELOG.md`
 under a version number. Libraries are only used if they're open source and their licences allow use by AI (`THIRD_PARTY_NOTICES.md`).
 
-**The intent.** InText is for human writers, and it should keep being built with them in mind. Its whole job is to get out of the way:
+Claude wrote this README too, working from my notes and from how the app actually behaves. I'll get around to rewriting it in my own
+words when I have the time and energy. For now, the screenplay gets that energy.
+
+**The intent.** InText is for human writers, and it should keep being built with them in mind. The goal is for humans to take the
+project over in the end: people reading, changing and maintaining the code themselves. Claude is the first coder because it gets the
+tool built while I get back to writing screenplays, which is the whole point of having the tool. The comments that explain *why*,
+the tests and the changelog are there so that handing it over to people is easy when the time comes.
+
+Its whole job is to get out of the way:
 
 - **The page comes first.** Nothing should compete with the words. New features live in menus, the sidebar or the right-click menu,
   never in some toolbar that's always on screen, and Focus mode should always be able to strip everything else away.
@@ -234,13 +249,13 @@ under a version number. Libraries are only used if they're open source and their
   phone. Anything the app needs to say waits for a pause, or for you to ask (updates are offered, never forced).
 - **Fewer, better controls.** Menus stay short. A feature earns its spot by helping someone write. If it mostly adds options, it
   probably doesn't belong. (The Tab key passed this test. Barely. Kidding. Mostly.)
-- **Your work stays yours.** Scripts are plain `.fountain`, `.md` and `.txt` files that any other app can open. InText's extras sit
+- **Your work stays yours.** Screenplays and notes are plain `.fountain`, `.md` and `.txt` files that any other app can open. InText's extras sit
   beside them in `.binder`, never inside them. Saving is automatic, and nothing is ever deleted without asking. If this app dies, your
   screenplay doesn't. If someone ever tries to turn it into a subscription, your screenplay is still sitting right there in a folder,
   and the code is MIT-licensed, so you can just keep running the version you have.
-- **The words are yours.** The robots write the software; you write the script. Help with the craft (formatting, spelling,
+- **The words are yours.** The robots write the software; you write the screenplay. Help with the craft (formatting, spelling,
   structure, exporting) is welcome. Anything that would write in your place should be approached with a lot of care, if at all.
-- **Quiet and fast.** It should open quickly, stay snappy in a 120-page script, and work offline.
+- **Quiet and fast.** It should open quickly, stay snappy in a 120-page screenplay, and work offline.
 
 When in doubt about a change, ask: does this help someone stay in the scene they're writing?
 

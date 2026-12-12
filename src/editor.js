@@ -9,6 +9,8 @@ import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
 import {mdBlocks,mdInline,mdSkip} from './markdown.js';
 import {scan,rich} from './emphasis.js';
 import {scriptWords,suggest} from './complete.js';
+import {marginNotes} from './margins.js';
+export {addComment} from './margins.js';
 
 // Which CSS class each speech element gets inside a dual-dialogue column. The names differ from the page classes on purpose so the
 // normal indents (.char, .dia ...) don't apply inside the grid.
@@ -333,6 +335,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret},mode='fountain'){
     keymap.of(md?[indentWithTab,...searchKeymap,...defaultKeymap,...historyKeymap]
       :[...enterKeys,...searchKeymap,{key:'Tab',run:v=>{cycleElement(v,getItems(v.state),1);return true},shift:v=>{cycleElement(v,getItems(v.state),-1);return true}},...defaultKeymap,...historyKeymap]),
     EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,spellPlugin]),
+    marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.
     EditorView.contentAttributes.of({autocapitalize:'sentences',spellcheck:'false','aria-label':md?'Note':'Screenplay'}),

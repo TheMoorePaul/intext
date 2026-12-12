@@ -251,7 +251,7 @@ await call('checkExternal()');ok(C("meta.Author")==='Pat Writer'&&toasts.some(t=
 docText+='\nMY EDIT.\n';await call('sync();queueSave()');
 fs.writeFileSync(p,theirs.replace('Pat Writer','Sam Other'));
 answers.push('both');await call('flush()');await sleep(20);
-ok(asked.includes('This script changed outside InText'),'unsaved edits plus an outside change ask what to do');
+ok(asked.includes('This screenplay changed outside InText'),'unsaved edits plus an outside change ask what to do');
 ok(ls('Archive').some(f=>/my version/.test(f))&&fs.readFileSync(p,'utf8').includes('Sam Other')&&C('meta.Author')==='Sam Other','"Keep both" saved my version as a copy and loaded theirs');
 docText+='\nEDIT TWO.\n';await call('sync();queueSave()');fs.writeFileSync(p,fs.readFileSync(p,'utf8')+'\nOUTSIDE.\n');
 answers.push(null);await call('flush()');ok(C('dirty')===true&&!fs.readFileSync(p,'utf8').includes('EDIT TWO'),'cancelling keeps my edits and writes nothing');
@@ -409,7 +409,7 @@ const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
 
 section('Shelf, loose screenplays and the central .binder');
 {
-  await call('showSplash()');ok(/<h3>On Your Shelf<\/h3>/.test(el('spRecent').innerHTML)&&!/Recent binders/.test(el('spRecent').innerHTML),'the recent list is called On Your Shelf');
+  await call('showSplash()');ok(/<h3>On your shelf<\/h3>/.test(el('spRecent').innerHTML)&&!/Recent binders/.test(el('spRecent').innerHTML),'the recent list is called On Your Shelf');
   await call('newLooseScreenplay()');await sleep(30);
   const lp=path.join(docs,'InText','Untitled.fountain');
   ok(fs.existsSync(lp)&&C('loose')===true&&C('autoNamed')===true,'New Screenplay creates Documents/InText/Untitled.fountain, outside any binder');
@@ -480,8 +480,8 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(left.includes(good)&&left.includes(old)&&left.includes(lf),'binders with a .binder (or an older .intext) and screenplays that exist stay');
   ok(removed.length===3&&!left.includes(bare)&&!left.includes(gone)&&!left.includes(lgone),'a folder without .binder, a deleted folder and a deleted screenplay are removed');
   ok(left.includes(locked),'an entry that cannot be checked (no access) is kept, not removed');
-  ok(/On Your Shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
-  ok(/On Your Shelf<\/h3><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some binders to your shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
+  ok(/On your shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
+  ok(/On your shelf<\/h3><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some binders to your shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
   const bootSrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),idx=fs.readFileSync(path.join(root,'index.html'),'utf8');
   ok(/src="\/src\/boot\.js"/.test(idx)&&!/src="\/src\/main\.js"/.test(idx)&&/import\('\.\/main\.js'\)/.test(bootSrc)&&!/^import .*main/m.test(bootSrc),'the page starts boot.js, which loads main.js in the background (not before the splash)');
 }
@@ -647,6 +647,27 @@ ok(names.includes('ROY DRAGE')&&!names.some(n=>/\(|\^|\s$/.test(n)),'extensions 
 const roy=an.list.find(c=>c.name==='ROY DRAGE');console.log('       characters: '+an.list.slice(0,12).map(c=>c.name+' ('+c.sc.length+')').join(', ')+' ...');
 ok(roy&&roy.sc.length>3,'ROY DRAGE appears in '+(roy&&roy.sc.length)+' scenes');
 ok(an.list.every(c=>c.sc.every(s=>an.idx[s]!==undefined)),'every scene number on a chip points at a real scene heading');
+
+section('Comments in the margins, the dark icon');
+{
+  const [mg,ic]=await Promise.all(['comments','icon'].map(M));
+  {
+    const f=mg.findComments('INT. A - DAY\n\nHi. [[check this\nline]] and [[image: x.png]] and [[ ]] [[ok]]',false);
+    ok(f.length===2&&f[0].text==='check this line'&&f[1].text==='ok','Fountain notes become comments; pictures and empty notes don’t');
+    const g=mg.findComments('# Hi\n<!-- a\nnote --> text [[not this]]',true);
+    ok(g.length===1&&g[0].text==='a note','notes use HTML comments, not Fountain notes');
+    const src='Hi. [[old note]] there.',n=mg.findComments(src,false)[0],e=mg.commentEdit(n,'new ]] note]',false);
+    ok(src.slice(0,e.from)+e.insert+src.slice(e.to)==='Hi. [[new ] ] note] ]] there.'&&mg.findComments(src.slice(0,e.from)+e.insert+src.slice(e.to),false)[0].text==='new ] ] note]','editing a card rewrites only the inside of the note, and typed "]]" can’t end it early');
+    const m2='a <!-- x --> b',e2=mg.commentEdit(mg.findComments(m2,true)[0],' y --> z ',true);
+    ok(m2.slice(0,e2.from)+e2.insert+m2.slice(e2.to)==='a <!-- y -- > z --> b','the same for HTML comments in notes');
+    ok(JSON.stringify(mg.stack([{want:0,h:30},{want:10,h:20},{want:200,h:10}]))==='[0,38,200]','cards on one side are pushed down just enough not to overlap');
+  }
+  const L=ic.iconSvg(),D=ic.iconSvg(ic.BRAND,true);
+  ok(/fill='#ffffff'\/><rect width='1024' height='272'/.test(L)&&/stroke='#e2e5ec'/.test(L),'the light icon: white board with a faint edge');
+  ok(/fill='#1b1f2a'\/><rect width='1024' height='272'/.test(D)&&!/stroke='#e2e5ec'/.test(D)&&/<g fill='#ffffff' mask/.test(D),'the dark icon: ink board, white letters, no edge');
+  const dk=ic.readableOnWhite('#1b2a6b',true),lt=ic.readableOnWhite('#1b2a6b');
+  ok(dk!==lt&&parseInt(dk.slice(1,3),16)>parseInt(lt.slice(1,3),16),'a dark accent is lightened for the dark icon ('+lt+' / '+dk+')');
+}
 
 section('Title page: extra title lines become the subtitle');
 {

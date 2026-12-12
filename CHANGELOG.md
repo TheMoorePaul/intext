@@ -8,6 +8,35 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.24.2] - 2026-12-12
+### Added
+- Comments in the margins: Fountain notes (`[[ ]]`, not pictures) in screenplays and `<!-- -->` comments in notes appear as
+  cards beside the page, level with their line, with a hairline running just under the text to the comment's spot. A comment in
+  the left half of the page goes to the left margin, otherwise to the right; cards stack without overlapping. While the cards
+  show, the comments are hidden in the page and edited in the cards instead (Enter or Escape to finish, Shift+Enter for a line
+  break, empty a card to delete the comment); the file keeps them as ordinary notes and comments. Right-click > Add comment.
+  When a screenplay has comments the page makes room for the cards on narrower windows (the text gets a little smaller, never
+  under 14px). In Focus mode, or without room, there are no cards and the comments show in the text.
+### Changed
+- Consistent names: Fountain files are called screenplays everywhere in the app ("New screenplay", "+ Screenplay", "Remove from
+  screenplay" ...), and .md and .txt files are called notes. Messages that can be about either now name the one that's open
+  ("This note changed outside InText"); a loose note is labelled "Loose note", and the shelf marks loose notes as Note. The README
+  follows the same naming.
+- Capitalization in the interface follows one rule: sentence case for buttons, menus, headings and labels ("Open binder", "Check
+  for updates", "On your shelf"), with capitals kept for names (InText, Fountain, Carbon Copy, InText Pack, Google Fonts).
+  "Binder" and "Central" dictionaries are now "this binder's dictionary" and "the central dictionary".
+- New app icon: a clapperboard with teal stripes, and I/E on the board with a teal slash. The installed icons (macOS, Windows,
+  Linux) and the browser tab icon use it, and it still takes on your accent colour while InText runs. The small-screen header
+  mark is now the icon's I/E.
+- The default colour is the icon's teal (#2AA996) instead of blue: the wordmark's slash is that exact teal in both themes, and
+  the accent used for text and highlights is the same teal, darker in the light theme and lighter in the dark theme so it stays
+  readable. A colour picked under Accent color still overrides it everywhere, the wordmark included.
+- The app icon has a dark version (ink board, white letters), used for the window, Dock and browser tab icons while InText is in
+  dark mode, and it switches when the theme does.
+- The page has visible edges, and the space around it is darker (10% in the light theme, 25% in the dark theme, where 10% barely
+  shows), so attention narrows to the text.
+- README: says that Claude wrote the README as well, and that the goal is for people to take the project over eventually.
+
 ## [0.24.1] - 2026-12-12
 ### Changed
 - A title written over several lines (more lines under "Title:" before "Credit:") now keeps only its first line as the title;

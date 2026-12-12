@@ -36,7 +36,7 @@ export function readPack(bytes){
   if(manifest.format!=='intext-pack')return null;
   if(manifest.version>PACK_VERSION)throw new Error('This pack was made by a newer version of InText. Update the app to open it.');
   const name=manifest.script&&z[manifest.script]?manifest.script:Object.keys(z).find(n=>/\.fountain$/i.test(n)&&!n.includes('/'));
-  if(!name)throw new Error('This pack has no script in it.');
+  if(!name)throw new Error('This pack has no screenplay in it.');
   const fontFiles={};
   for(const n of Object.keys(z))if(n.startsWith('fonts/')&&n.length>6)fontFiles[n.slice(6)]=z[n];
   const imageFiles={};

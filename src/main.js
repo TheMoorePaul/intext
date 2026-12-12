@@ -2,7 +2,7 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind} from './editor.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment} from './editor.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {isNight,guessLocation} from './sun.js';
 import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
@@ -106,7 +106,7 @@ function renderDrawer(){
     }).join('')+'</div>'+h;
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
-    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>Loose screenplay</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Script</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No scripts yet.</div>')
+    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>'+(mdMode?'Loose note':'Loose screenplay')+'</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Screenplay</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No screenplays or notes yet.</div>')
       // shown only while something is being dragged: a plain target for "move to the top level of the binder"
       +'<div class="rootdrop" data-rel="">Drop here to move to the top level of '+esc(binder?baseName(binder):'the binder')+'</div>');
   }else{
@@ -160,7 +160,7 @@ $('mgo').onclick=function(){
 /* ---------- Menu ---------- */
 function toast(t,ms){var el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(function(){el.classList.remove('on')},ms||1600)}
 // Closing also resets the two-step 'New script' confirmation so a stale tap can't wipe the script.
-function closeMenu(){$('menu').hidden=true;$('cp').hidden=true;closeSubs();confirmNew=false;document.querySelector('[data-m="new"]').textContent='New script'}
+function closeMenu(){$('menu').hidden=true;$('cp').hidden=true;closeSubs();confirmNew=false;document.querySelector('[data-m="new"]').textContent='New screenplay'}
 function closeSubs(){
   Array.prototype.forEach.call(document.querySelectorAll('.subm'),function(x){x.hidden=true});
   Array.prototype.forEach.call(document.querySelectorAll('#menu .sub'),function(x){x.classList.remove('open')});
@@ -213,28 +213,34 @@ function applyTint(){
 }
 function setTint(c){tint=c;store('fountain:tint',c);$('hex').value=c;applyTint()}
 
-/* --- the app icon follows the accent colour while InText runs --- */
+/* --- the app icon follows the accent colour and the theme while InText runs --- */
 // The browser tab, the running window (Windows, Linux) and the macOS Dock show the icon with the slash in the accent, made darker
-// or lighter where needed to stay readable on the white tile. The installed icon (Finder, Start menu, shortcuts) is never changed:
-// it stays the recognisable default, and macOS puts the Dock icon back by itself when the app quits.
-var iconT,iconShown=BRAND,favHref=null;
+// or lighter where needed to stay readable. In the dark theme they show the dark version (ink board, white letters). The installed
+// icon (Finder, Start menu, shortcuts) is never changed: it stays the recognisable default, and macOS puts the Dock icon back by
+// itself when the app quits.
+var iconT,iconShown='',favHref=null;
+// Dark as the page actually shows it: the theme picked in the menu, or the system's when the theme is System
+function themeIsDark(){return root.dataset.theme?root.dataset.theme==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)}
 function updateIcon(){
   clearTimeout(iconT);
   iconT=setTimeout(function(){                                 // typing a hex code changes the accent on every key; wait for a pause
-    var acc=tint?readableOnWhite(tint):BRAND;
-    if(acc===iconShown)return;
-    iconShown=acc;
+    var dark=themeIsDark(),acc=tint?readableOnWhite(tint,dark):BRAND,key=acc+(dark?':dark':'');
+    if(key===iconShown)return;
+    var first=!iconShown;iconShown=key;
+    var plain=acc===BRAND&&!dark;                              // exactly the installed icon: nothing to draw
     var link=document.querySelector('link[rel="icon"]');
-    if(link){if(favHref===null)favHref=link.getAttribute('href');link.setAttribute('href',acc===BRAND?favHref:'data:image/svg+xml,'+encodeURIComponent(iconSvg(acc)))}
-    if(!native)return;
-    iconPng(acc,256).then(async function(png){
+    if(link){if(favHref===null)favHref=link.getAttribute('href');link.setAttribute('href',plain?favHref:'data:image/svg+xml,'+encodeURIComponent(iconSvg(acc,dark)))}
+    if(!native||(first&&plain))return;                         // at start-up the installed icon is already showing
+    iconPng(acc,256,dark).then(async function(png){
       if(root.classList.contains('mac')){
         var core=await import('@tauri-apps/api/core');
-        await core.invoke('set_dock_icon',{png:acc===BRAND?[]:Array.from(png)});   // empty: the app's own icon again
+        await core.invoke('set_dock_icon',{png:plain?[]:Array.from(png)});   // empty: the app's own icon again
       }else await (await appWindow()).setIcon(png);
     }).catch(function(){});
   },300);
 }
+// the System theme follows the OS, so the icon has to as well
+if(window.matchMedia){var darkQ=matchMedia('(prefers-color-scheme: dark)');if(darkQ.addEventListener)darkQ.addEventListener('change',updateIcon)}
 $('hex').addEventListener('input',function(){
   var v=this.value.trim().replace(/^#/,'');
   if(/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)){tint='#'+(v.length===3?v.replace(/./g,'$&$&'):v).toLowerCase();store('fountain:tint',tint);applyTint()}
@@ -366,7 +372,7 @@ function showDraft(){$('draft').textContent='Draft · '+draftDateLike(mget('Draf
 function pdfItems(){stampDraft();var it=items.slice();it.meta=lowerMeta();return it}
 
 // File name for exports and (in a browser) downloads
-function docName(){return cleanName(oneLine(mget('Title'))).replace(/\s+/g,'-')||'script'}
+function docName(){return cleanName(oneLine(mget('Title'))).replace(/\s+/g,'-')||'screenplay'}
 var NOTE=/\.(md|markdown|txt)$/i,SCRIPTX=/\.(fountain|md|markdown|txt)$/i;     // .md / .markdown / .txt open as notes
 function isNoteName(n){return NOTE.test(n||'')}
 function extOf(n){return (String(n).match(/\.[^.\/]+$/)||[''])[0]}
@@ -429,7 +435,7 @@ async function flush(){
 }
 // The file changed on disk while we hold unsaved edits. Three ways out; cancelling keeps the edits and asks again at the next save.
 async function resolveConflict(disk){
-  var choice=await ask({title:'This script changed outside InText',message:'Another app, person or sync service saved a different version. Which should win?',choices:[
+  var choice=await ask({title:'This '+(mdMode?'note':'screenplay')+' changed outside InText',message:'Another app, person or sync service saved a different version. Which should win?',choices:[
     {label:'Keep my version (replace theirs)',value:'mine'},
     {label:'Use the version on disk (discard my unsaved changes)',value:'theirs'},
     {label:'Keep both (save mine as a separate copy)',value:'both'}]});
@@ -456,7 +462,7 @@ async function checkExternal(){
   if(!native||!filePath||dirty||ioBusy)return;
   if(!(await exists(filePath)))return;
   var disk=await readText(filePath);
-  if(disk!==diskText&&!dirty&&!ioBusy){reloadFrom(disk);toast('Updated: this script was changed outside InText',4000)}
+  if(disk!==diskText&&!dirty&&!ioBusy){reloadFrom(disk);toast('Updated: this '+(mdMode?'note':'screenplay')+' was changed outside InText',4000)}
 }
 // Scripts the app created are named from their title. This waits for a pause in typing (a title is written letter by letter,
 // and renaming on every letter would be silly), never overwrites an existing file, and leaves files you named yourself alone.
@@ -510,15 +516,15 @@ function showSplash(){
 // .binder holds everything InText adds to a binder, so scripts stay plain files that any app can open. The name says what it configures.
 // binder.md is written once, for whoever finds the folder; it is never overwritten, so people can add their own notes to it.
 var BINDER_README=['# .binder','',
-'This is the configuration folder of an InText binder. InText keeps everything it adds to your scripts here,',
-'so the scripts themselves stay ordinary `.fountain`, `.md` and `.txt` files that any other app can open.','',
-'It is safe to sync or share this folder with the binder. Deleting it only resets InText\'s extras; your scripts are not inside it.','',
+'This is the configuration folder of an InText binder. InText keeps everything it adds to your screenplays and notes here,',
+'so the files themselves stay ordinary `.fountain` screenplays and `.md` or `.txt` notes that any other app can open.','',
+'It is safe to sync or share this folder with the binder. Deleting it only resets InText\'s extras; your screenplays and notes are not inside it.','',
 '| Item | What it configures |','| --- | --- |',
-'| `backups/` | Timecoded copies of your scripts, made about every 15 minutes while you write. |',
+'| `backups/` | Timecoded copies of your screenplays and notes, made about every 15 minutes while you write. |',
 '| `fonts/`, `fonts.json` | Custom fonts installed for this binder, and the list of them. |',
-'| `styles/` | Which words and lines of each script use which font. One file per script. |',
+'| `styles/` | Which words and lines of each screenplay or note use which font. One file per screenplay or note. |',
 '| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
-'| `dictionary.json` | The Binder dictionary: words the spell checker should accept in this binder. |',
+'| `dictionary.json` | The binder’s dictionary: words the spell checker should accept in this binder. |',
 '| `binder.json` | Basic information about the binder. |',''].join('\n');
 // base: a binder folder (default: the open one). Loose screenplays use the central .binder, which has no earlier .intext to migrate.
 async function initBinderDir(base){
@@ -591,7 +597,7 @@ async function repairBinder(d,scripts){
   for(var e of await listDir(join(d,'styles'))){
     var p=join(join(d,'styles'),e.name);
     if(e.dir||!/\.json$/i.test(e.name)){continue}
-    if(keys&&keys.indexOf(e.name)<0){await setAside(p,'styling for a script that no longer exists ('+e.name.replace(/__/g,'/').replace(/\.json$/,'')+')');continue}
+    if(keys&&keys.indexOf(e.name)<0){await setAside(p,'styling for a screenplay or note that no longer exists ('+e.name.replace(/__/g,'/').replace(/\.json$/,'')+')');continue}
     var v=null;try{v=JSON.parse(await readText(p))}catch(err){await setAside(p,'unreadable styling ('+e.name+')');continue}
     var marks=(isObj(v)&&Array.isArray(v.fonts)?v.fonts:[]).filter(function(m){return isObj(m)&&Number.isInteger(m.from)&&Number.isInteger(m.to)&&m.from>=0&&m.to>m.from&&typeof m.font==='string'&&m.font});
     if(!isObj(v)||!Array.isArray(v.fonts)||marks.length!==v.fonts.length){await writeJson(p,{fonts:marks});fixed.push('invalid styling entries ('+e.name+')')}
@@ -693,7 +699,7 @@ async function openPath(path,auto){
     await useCentral();
     tree=await scanTree();setScript(fileRel,text,!!auto);addRecent(path);renderDrawer();
     $('splash').classList.add('closed');warmSpell();
-  }catch(e){toast('Could not open that screenplay: '+((e&&e.message)||e),6000)}
+  }catch(e){toast('Could not open that '+(isNoteName(path)?'note':'screenplay')+': '+((e&&e.message)||e),6000)}
 }
 // "New Screenplay": an empty script in Documents/InText, named from its title once one is written.
 async function newLooseScreenplay(){
@@ -824,7 +830,7 @@ async function moveAcross(srcB,rel,isDir,dest,destDir){
   addRecent(dest);delete otherTrees[srcB];delete otherTrees[dest];
   if(follow!==null){store(LAST+dest,follow);fileRel=filePath=null;await openBinder(dest)}   // the open script moved: go with it
   else{if(srcB===binder||dest===binder)tree=await scanTree();renderDrawer()}
-  toast('Moved “'+name+'”'+(isDir?' ('+count+' script'+(count===1?'':'s')+')':'')+' to '+baseName(dest),4000);
+  toast('Moved “'+name+'”'+(isDir?' ('+count+' file'+(count===1?'':'s')+')':'')+' to '+baseName(dest),4000);
 }
 async function moveToBinder(rel,dest){
   if(!loose&&dest===binder)throw new Error('It is already in this binder');
@@ -875,7 +881,7 @@ function allBindersHtml(){
   if(!list.length)return '<div class="empty">No binders on your shelf yet.</div>';
   return list.map(function(b){
     var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
-    var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No scripts yet.</div>'):'';
+    var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
     return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg">▸</span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+'</div>'+kids;
   }).join('');
 }
@@ -894,7 +900,7 @@ async function openInBinder(b,rel){
 function rowMenu(rel,isDir){
   var go=function(act){return function(){fileAction(act,rel,isDir).catch(failed)}};
   return isDir
-    ?[{label:'New script here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}]
+    ?[{label:'New screenplay here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}]
     :loose?[{label:'Rename…',run:go('rename')},{label:'Move to binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
     :[{label:'Open',run:go('open')},{label:'Rename…',run:go('rename')},{label:'Duplicate',run:go('duplicate')}].concat(isNoteName(rel)?[{label:'Make a screenplay copy',run:go('toscreenplay')}]:[],[{label:'Move to…',run:go('move')},{label:'Move to binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]);
 }
@@ -1048,7 +1054,7 @@ $('list').addEventListener('drop',function(e){
   e.preventDefault();
   if(d.b===t.b){moveAcross(d.b,d.rel,d.dir,t.b,t.dir).catch(failed);return}
   // between binders: a folder asks first (it can hold a lot); a single script just goes
-  (d.dir?ask({title:'Move the folder “'+baseName(d.rel)+'” to '+baseName(t.b)+'?',message:'Its scripts move with their styling, pictures and fonts.',ok:'Move'}):Promise.resolve(true))
+  (d.dir?ask({title:'Move the folder “'+baseName(d.rel)+'” to '+baseName(t.b)+'?',message:'Its screenplays and notes move with their styling, pictures and fonts.',ok:'Move'}):Promise.resolve(true))
     .then(function(ok){if(ok)return moveAcross(d.b,d.rel,d.dir,t.b,t.dir)}).catch(failed);
 });
 
@@ -1079,7 +1085,7 @@ async function loadFile(f){
       if(rpt&&rpt.renames)r.text=renameImageLines(r.text,rpt.renames);
       await writeText(absPath(rel),r.text);
       tree=await scanTree();setScript(rel,r.text,false);store(LAST+binder,rel);renderDrawer();
-      toast('Imported '+f.name+(asNote?' as a new note':' as a new script')+(rpt&&rpt.missing.length?'. Not available, shown in the default font: '+rpt.missing.join(', '):''),rpt&&rpt.missing.length?7000:3500);
+      toast('Imported '+f.name+(asNote?' as a new note':' as a new screenplay')+(rpt&&rpt.missing.length?'. Not available, shown in the default font: '+rpt.missing.join(', '):''),rpt&&rpt.missing.length?7000:3500);
     }else{
       var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
       if(asNote!==mdMode){                                           // the other editor variant: a fresh state (no Undo across the switch)
@@ -1186,7 +1192,7 @@ async function applyPack(p,rel){
   if(marks.length){await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:marks})}
   // The dictionary is the recipient's own setting, so ask before changing it.
   var theirs=(man.dictionary||[]).filter(function(w){return !inDict('binder',w)});
-  if(theirs.length&&await ask({title:'Add '+theirs.length+' dictionary '+(theirs.length===1?'word':'words')+'?',message:'The sender’s Binder dictionary has words yours doesn’t. Add them to this Binder’s dictionary so they aren’t underlined?',ok:'Add words'})){
+  if(theirs.length&&await ask({title:'Add '+theirs.length+' dictionary '+(theirs.length===1?'word':'words')+'?',message:'The sender’s binder dictionary has words yours doesn’t. Add them to this binder’s dictionary so they aren’t underlined?',ok:'Add words'})){
     theirs.forEach(function(w){addWord('binder',w)});await saveDict('binder');
   }
   return {missing:missing,renames:renames};
@@ -1267,10 +1273,10 @@ function editorMenu(pos){
       if(sg.length)sg.forEach(function(s){items.push({label:s,style:'font-weight:700',run:function(){view.dispatch({changes:{from:a,to:z,insert:s}})}})});
       else items.push({label:'No suggestions',disabled:true});
       items.push({sep:1},{label:'Ignore',run:function(){ignoreWord(w);refreshSpellUi()}},
-        {label:'Add “'+w+'” to Binder dictionary',run:function(){addToDict('binder',w)}},
-        {label:'Add “'+w+'” to Central dictionary',run:function(){addToDict('central',w)}});
+        {label:'Add “'+w+'” to this binder’s dictionary',run:function(){addToDict('binder',w)}},
+        {label:'Add “'+w+'” to the central dictionary',run:function(){addToDict('central',w)}});
     }else{
-      ['binder','central'].forEach(function(wh){if(inDict(wh,w))items.push({label:'Remove “'+w+'” from the '+(wh==='binder'?'Binder':'Central')+' dictionary',run:function(){dropFromDict(wh,w)}})});
+      ['binder','central'].forEach(function(wh){if(inDict(wh,w))items.push({label:'Remove “'+w+'” from '+(wh==='binder'?'this binder’s':'the central')+' dictionary',run:function(){dropFromDict(wh,w)}})});
     }
     if(items.length)items.push({sep:1});
   }
@@ -1281,6 +1287,8 @@ function editorMenu(pos){
   }
   if(!mdMode)items.push({label:'Force element',sub:forceItems(line)});
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
+  // a Fountain note ([[ ]]) or, in notes, an HTML comment, shown as a card in the margin when there's room
+  items.push({label:'Add comment',run:function(){addComment(view,pos,mdMode)}});
   items.push({sep:1},{label:'Undo',hint:mod+'Z',run:function(){undo(view);view.focus()}},{label:'Redo',hint:mod+(isMac?'⇧Z':'Y'),run:function(){redo(view);view.focus()}},{sep:1});
   items.push({label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
     {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
@@ -1298,7 +1306,7 @@ ed.addEventListener('contextmenu',function(e){
 var fqT;
 function fontDir(){return bpath()}
 function openFonts(){
-  if(!native||!binder){toast('Fonts are kept in a Binder. Open one in the desktop app first.',4000);return}
+  if(!native||!binder){toast('Fonts are kept in a binder. Open one in the desktop app first.',4000);return}
   $('fontd').hidden=false;renderFontList();searchFonts();$('fq').focus();
 }
 function renderFontList(){
@@ -1385,7 +1393,7 @@ function imageSize(bytes,name){
 }
 // Pick a picture file and copy it into .binder/images under a name that is not taken. The original file is never touched.
 async function storeImage(){
-  if(!native||!binder)throw new Error('Pictures are kept in a Binder. Open one in the desktop app first.');
+  if(!native||!binder)throw new Error('Pictures are kept in a binder. Open one in the desktop app first.');
   var r=await pickFile();if(!r)return null;
   var ext=extOf(r.file.name).toLowerCase();
   if(!/^\.(png|jpe?g|gif|webp)$/.test(ext))throw new Error('Pictures can be PNG, JPEG, GIF or WebP files.');
@@ -1417,7 +1425,7 @@ function imageMenu(name,pos){
   return IMGW.map(function(w){return {label:(Math.abs(cur-w[1])<.05?'✓ ':'')+w[0]+' ('+w[1]+' in)',run:function(){
     images[name]=Object.assign({},images[name],{width:w[1]});saveImages().then(refreshImagesUi).catch(failed);queueSave();
   }}}).concat([{sep:1},{label:'Replace picture…',run:function(){replaceImage(name,pos).catch(failed)}},
-    {label:'Remove from script',run:function(){var l=view.state.doc.lineAt(pos);view.dispatch({changes:{from:l.from,to:Math.min(view.state.doc.length,l.to+1)}})}}]);
+    {label:mdMode?'Remove from note':'Remove from screenplay',run:function(){var l=view.state.doc.lineAt(pos);view.dispatch({changes:{from:l.from,to:Math.min(view.state.doc.length,l.to+1)}})}}]);
 }
 // Rewrite [[image: old]] lines after an import renamed a picture to avoid a clash.
 function renameImageLines(text,map){
@@ -1593,7 +1601,8 @@ function applyTheme(){
   if(mode==='system')delete root.dataset.theme;                            // no attribute: the stylesheet follows prefers-color-scheme
   else if(mode==='daylight')root.dataset.theme=isNight(new Date(),loc.lat,loc.lon)?'dark':'light';
   else root.dataset.theme=mode;
-  $('themes').style.setProperty('--i',THEMES.indexOf(mode));                // slides the highlight (see .themes::before in the CSS)
+  $('themes').style.setProperty('--i',THEMES.indexOf(mode));
+  updateIcon();                                             // light or dark icon to match                // slides the highlight (see .themes::before in the CSS)
   Array.prototype.forEach.call(document.querySelectorAll('#themes button'),function(b){var on=b.dataset.th===mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on))});
 }
 function setTheme(mode){store(TKEY,mode);applyTheme()}

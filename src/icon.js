@@ -1,24 +1,32 @@
-// The app icon, drawn in code so it can follow the accent colour while InText runs: the T/E of the INT/EXT wordmark on a white
-// tile, with the slash in the accent. The installed icons (src-tauri/icons, public/favicon.svg) are this same drawing in the
-// default blue; only the browser tab, the running window and the macOS Dock are re-tinted live.
+// The app icon, drawn in code so it can follow the accent colour while InText runs: a clapperboard. The clapper stick runs
+// across the top in ink with accent stripes, and the board below carries I/E (interior/exterior, as in INT./EXT.) with the
+// slash in the accent. The installed icons (src-tauri/icons, public/favicon.svg) are this same drawing in the default teal;
+// only the browser tab, the running window and the macOS Dock are re-tinted live.
 
-export const BRAND='#2b4fd8';
+export const BRAND='#2aa996';
 const INK='#1b1f2a',TILE='#ffffff',EDGE='#e2e5ec';
 
-// Geometry copied from the wordmark (the T, the E and the slash between them), scaled onto a 1024 tile.
-const S=5,OX=(1024-136*S)/2,OY=(1024-100*S)/2;
-const LETTERS=['120,0 184,0 184,20 120,20','142,0 162,0 162,100 142,100','198,0 218,0 218,100 198,100',
-  '198,0 256,0 256,20 198,20','198,40 248,40 248,60 198,60','198,80 256,80 256,100 198,100'];
-const SLASH='191,0 207,0 169,100 153,100';
+// The clapper stick: four slanted stripes on an ink band 272 units tall, with a 32-unit gap before the board.
+const STRIPES=['-5.20,0 160.93,0 29.40,272 -136.73,272','327.07,0 493.20,0 361.67,272 195.54,272',
+  '659.34,0 825.47,0 693.94,272 527.81,272','991.61,0 1157.74,0 1026.21,272 860.08,272'];
+// I and E in the wordmark's letter geometry (100 units tall), placed at 4x on the board. The slash is the wordmark's slash.
+const LETTERS=['0,0 20,0 20,100 0,100','44,0 64,0 64,100 44,100','44,0 102,0 102,20 44,20','44,40 94,40 94,60 44,60','44,80 102,80 102,100 44,100'];
+const SLASH='50,0 66,0 28,100 12,100';
 
-export function iconSvg(accent=BRAND){
-  return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024' width='1024' height='1024'>"+
+// dark: the dark-mode version, an ink board with white letters (no edge line: it's visible on light backgrounds by itself).
+export function iconSvg(accent=BRAND,dark=false){
+  const board=dark?INK:TILE,ink=dark?TILE:INK;
+  return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024' width='1024' height='1024'><title>InText</title><defs>"+
+    "<clipPath id='ic'><rect x='4' y='4' width='1016' height='1016' rx='108'/></clipPath>"+
+    // the gap around the slash is cut out of the letters with a mask, as in the wordmark
+    "<mask id='im' maskUnits='userSpaceOnUse' x='-500' y='-500' width='2000' height='2000'><rect x='-500' y='-500' width='2000' height='2000' fill='#fff'/>"+
+    "<polygon fill='#000' stroke='#000' stroke-width='16' points='"+SLASH+"'/></mask></defs>"+
+    "<g clip-path='url(#ic)'><rect width='1024' height='1024' fill='"+board+"'/><rect width='1024' height='272' fill='"+INK+"'/>"+
+    STRIPES.map(p=>"<polygon fill='"+accent+"' points='"+p+"'/>").join('')+
+    "<g transform='translate(304 464) scale(4)'><g fill='"+ink+"' mask='url(#im)'>"+LETTERS.map(p=>"<polygon points='"+p+"'/>").join('')+"</g>"+
+    "<polygon fill='"+accent+"' points='"+SLASH+"'/></g></g>"+
     // a faint edge keeps the white tile visible on white backgrounds (Start menu, Finder, a light browser tab bar)
-    "<rect x='4' y='4' width='1016' height='1016' rx='108' fill='"+TILE+"' stroke='"+EDGE+"' stroke-width='8'/>"+
-    "<g transform='translate("+OX+" "+OY+") scale("+S+") translate(-120 0)'>"+
-    LETTERS.map(p=>"<polygon fill='"+INK+"' points='"+p+"'/>").join('')+
-    // the tile colour drawn thick around the slash cuts the gap through the letters, as in the wordmark
-    "<polygon fill='"+TILE+"' stroke='"+TILE+"' stroke-width='14' points='"+SLASH+"'/><polygon fill='"+accent+"' points='"+SLASH+"'/></g></svg>";
+    (dark?'':"<rect x='4' y='4' width='1016' height='1016' rx='108' fill='none' stroke='"+EDGE+"' stroke-width='8'/>")+"</svg>";
 }
 
 // ---- keeping any accent readable on the white tile ----
@@ -37,9 +45,10 @@ function fromOklch(L,C,h){
   const l=(L+.3963377774*A+.2158037573*B)**3,m=(L-.1055613458*A-.0638541728*B)**3,s=(L-.0894841775*A-1.291485548*B)**3;
   return [4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s];
 }
-export function readableOnWhite(hex){
+// onDark: the same idea for the dark-mode icon's ink board, where the accent is kept between 0.62 and 0.86 instead.
+export function readableOnWhite(hex,onDark=false){
   if(!/^#[0-9a-f]{6}$/i.test(hex||''))return BRAND;
-  const {L,C,h}=toOklch(hex),L2=Math.min(.55,Math.max(.38,L));
+  const {L,C,h}=toOklch(hex),L2=onDark?Math.min(.86,Math.max(.62,L)):Math.min(.55,Math.max(.38,L));
   // reduce chroma until the colour fits in sRGB (a binary search; 20 steps is far below what anyone can see)
   let lo=0,hi=C,rgb=fromOklch(L2,C,h);
   const inGamut=c=>c.every(v=>v>=-1e-4&&v<=1+1e-4);
@@ -48,9 +57,9 @@ export function readableOnWhite(hex){
 }
 
 // The icon as PNG bytes, drawn by the web view itself (an SVG painted onto a canvas), for the window and Dock icons.
-export function iconPng(accent,size=256){
+export function iconPng(accent,size=256,dark=false){
   return new Promise((res,rej)=>{
-    const img=new Image(),url=URL.createObjectURL(new Blob([iconSvg(accent)],{type:'image/svg+xml'}));
+    const img=new Image(),url=URL.createObjectURL(new Blob([iconSvg(accent,dark)],{type:'image/svg+xml'}));
     img.onload=()=>{
       const c=document.createElement('canvas');c.width=c.height=size;
       c.getContext('2d').drawImage(img,0,0,size,size);URL.revokeObjectURL(url);

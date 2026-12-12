@@ -1,10 +1,11 @@
 /* :root holds the whole look: --r is the single corner radius (change it to make the UI rounder or squarer); */
-/* the colours below are the light theme, with dark variants right after. */
-:root{--r:3px;--bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#7b8190;--line:#e2e5ec;--accent:#2b4fd8;
+/* the colours below are the light theme, with dark variants right after. --logo is the brand teal of the icon and the wordmark's */
+/* slash; --accent is the same teal made darker (light theme) or lighter (dark theme) so text in it stays readable. */
+:root{--r:3px;--bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#7b8190;--line:#e2e5ec;--accent:#008474;--logo:#2aa996;
   --mono:"Courier Prime","Courier New",Courier,monospace;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#8fa8ff;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#8fa8ff;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#42bba7;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#42bba7;color-scheme:dark}
 /* Accent color: JS only sets --tint; surfaces get a light wash and the accent is clamped for contrast */
 :root.tinted{--bg:color-mix(in srgb,var(--tint) 6%,#f5f6f8);--paper:color-mix(in srgb,var(--tint) 3%,#fff);--line:color-mix(in srgb,var(--tint) 12%,#e2e5ec)}
 @media (prefers-color-scheme:dark){:root.tinted:not([data-theme="light"]){--bg:color-mix(in srgb,var(--tint) 8%,#101318);--paper:color-mix(in srgb,var(--tint) 6%,#171b22);--line:color-mix(in srgb,var(--tint) 12%,#262c37)}}
@@ -29,14 +30,19 @@ header{flex:none;border-bottom:1px solid var(--line);position:relative;z-index:6
 .logo{display:block;flex:none;height:13px;width:54.3px;margin-left:6px;overflow:visible}
 .logo.big{height:46px;width:192.3px;margin:0}
 .logo .lt{fill:currentColor}
-.logo .sl{fill:var(--accent)}
+.logo .sl{fill:var(--logo)}
+.tinted .logo .sl{fill:var(--accent)}                      /* a chosen accent colours the slash, like the icon */
 /* The slash is drawn twice: a background-coloured copy with a thick outline cuts a gap through the letters (as in the icon), then the coloured slash goes on top */
 .logo .cut{fill:var(--bg);stroke:var(--bg);stroke-width:14;stroke-linejoin:miter}
 .ttl{flex:0 1 210px;min-width:0;line-height:1.2;text-align:right}
 .ttl b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ttl span{font-size:12px;color:var(--mute)}
 
-main{flex:1;min-height:0;position:relative}
+/* Around the page the background is 10% darker, so the eye settles on the page; the page itself keeps the usual background. */
+main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg) 90%,#000)}
+/* In the dark theme 10% darker barely shows against an already dark page, so the surround goes 25% darker there. */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) main{background:color-mix(in srgb,var(--bg) 75%,#000)}}
+:root[data-theme="dark"] main{background:color-mix(in srgb,var(--bg) 75%,#000)}
 #sc{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 10px}
 
 /* The page: every line is a div, styled by its Fountain element type */
@@ -44,7 +50,9 @@ main{flex:1;min-height:0;position:relative}
    Courier is 10 characters to the inch and each character is 0.6em wide, so 1 inch = 6em and the page is 9em + 36em (60 characters) + 6em = 51em.
    The font size is whatever makes that page fit the window, capped at 24px (150% of the 16px base) so text stops growing on wide screens.
    Below 754px wide (phones, small tablets) the margins are dropped and the text uses the full width, because a 51em page would shrink the text under 14px. */
-#ed{box-sizing:border-box;width:51em;max-width:none;min-height:70%;margin:0 auto;padding:36px 6em 45vh 9em;
+/* The page has visible edges: a sheet in the page colour with a hairline at each side, running the full height of the scroll area. */
+#ed{box-sizing:border-box;width:51em;max-width:none;min-height:100%;margin:0 auto;padding:36px 6em 45vh 9em;
+  background:var(--bg);box-shadow:-1px 0 0 var(--line),1px 0 0 var(--line);
   font:min(24px,calc((100vw - 40px)/51))/1.5 var(--mono);outline:0;white-space:pre-wrap;overflow-wrap:break-word;caret-color:var(--accent);
   -webkit-user-select:text;user-select:text}
 
@@ -425,9 +433,9 @@ html.native #splash .sp-in{padding-top:56px}
 #ctx button{display:flex;align-items:baseline;gap:16px}
 #ctx button .k{margin-left:auto;color:var(--mute);font:12px var(--mono)}
 
-/* Small screens: the wordmark is swapped for the icon's T/E (same shapes, same cut slash in the accent colour), which leaves the
+/* Small screens: the wordmark is swapped for the icon's I/E (same shapes, same cut slash in the accent colour), which leaves the
    centred title box room for the title */
-.logo.mark{display:none;height:18px;width:24.5px;margin-left:6px}
+.logo.mark{display:none;height:18px;width:18.4px;margin-left:6px}
 @media (max-width:600px){
   .side.l .logo:not(.mark){display:none}
   .side.l .logo.mark{display:block}
@@ -522,3 +530,22 @@ html:not(.native) .sp-upd{display:none}
 .cm-tooltip.cm-tooltip-autocomplete>ul>li{padding:3px 10px;color:var(--fg)}
 .cm-tooltip.cm-tooltip-autocomplete>ul>li[aria-selected]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--fg)}
 .cm-tooltip-autocomplete .cm-completionMatchedText{text-decoration:none;font-weight:700}
+
+/* --- Comments in the margins (margins.js): cards beside the page, a hairline from each card to its comment --- */
+.mnotes{position:absolute;top:0;left:0;right:0;pointer-events:none;z-index:2}
+.mnotes[hidden],.focus .mnotes{display:none}
+.mlines{position:absolute;top:0;left:0;overflow:visible}
+.mlines path{fill:none;stroke:color-mix(in srgb,var(--mute) 55%,transparent);stroke-width:1}
+.mlines circle{fill:color-mix(in srgb,var(--mute) 70%,transparent)}
+.mlines .on{stroke:var(--accent);fill:none}
+.mlines circle.on{fill:var(--accent)}
+.mnote{position:absolute;box-sizing:border-box;padding:6px 8px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+  font:12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);pointer-events:auto;cursor:text;outline:0;
+  white-space:pre-wrap;overflow-wrap:anywhere}
+.mnote.on{border-color:var(--accent);color:var(--fg)}
+.mnote:focus{color:var(--fg);box-shadow:0 0 0 1px var(--accent)}
+/* where a hidden comment sits in the text: takes no room; the card's line ends on it */
+.cspot{display:inline-block;width:0}
+/* With comments in the script, the page leaves about 150px free on each side for their cards: the text gets a little smaller on
+   windows too narrow for both (never under the 14px floor; below that there is no room, and the cards stay hidden). */
+body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((100vw - 340px)/51)))}

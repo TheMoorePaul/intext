@@ -15,7 +15,7 @@ if(native){
   // Drop binders and screenplays that no longer exist on this device, then redraw
   const redraw=()=>{
     if(!document.getElementById('splash').classList.contains('closed'))box.innerHTML=shelfHtml(shelf());
-    window.dispatchEvent(new Event('intext:shelf'));               // the Binder tab's "All binders" view listens for this
+    window.dispatchEvent(new Event('intext:shelf'));               // the Binder tab's "All Binders" view listens for this
   };
   // 1. drop shelf entries that no longer exist; 2. look for binders anywhere in the home folder (in the background: it can take a
   // few seconds) and put the ones found on the shelf

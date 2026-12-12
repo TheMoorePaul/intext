@@ -37,8 +37,8 @@
   <button data-m="newnote" id="mNote" hidden>New note</button>
   <button data-m="open">Open…</button>
   <button data-m="find">Find and replace…</button>
-  <button data-m="binder" id="mNb" hidden>Change binder…</button>
-  <button data-m="tobinder" id="mMove" hidden>Move to binder…</button>
+  <button data-m="binder" id="mNb" hidden>Change Binder…</button>
+  <button data-m="tobinder" id="mMove" hidden>Move to Binder…</button>
   <button data-m="update" id="mUpd" hidden>Check for updates…</button>
   <button data-m="sub" data-s="export" class="sub">Export <em>›</em></button>
   <div class="subm" id="sm-export" hidden><div class="si">
@@ -93,10 +93,10 @@
 <!-- Fonts: install from free open sources or from a file; installed fonts are stored in the Binder's .binder folder -->
 <div id="fontd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Fonts">
   <h2>Fonts</h2>
-  <p class="askm">Fonts are saved in this binder’s .binder folder, never in the .fountain file. Apply one with Change font… in the editor’s right-click menu: it changes the highlighted text, or the whole line if nothing is highlighted. PDFs always use standard Courier.</p>
+  <p class="askm">Fonts are saved in this Binder’s .binder folder, never in the .fountain file. Apply one with Change font… in the editor’s right-click menu: it changes the highlighted text, or the whole line if nothing is highlighted. PDFs always use standard Courier.</p>
   <div class="frow"><select id="fsrc"><option value="fontsource">Fontsource (open-source fonts)</option><option value="google">Google Fonts (type the exact name)</option></select><input id="fq" class="ain" placeholder="Search or type a family name" autocomplete="off"></div>
   <div id="fres" class="flist"></div>
-  <h3 class="fh">Installed in this binder</h3>
+  <h3 class="fh">Installed in this Binder</h3>
   <div id="finst" class="flist"></div>
   <div class="dbtns"><button id="ffile">Install from file…</button><button id="fclose" class="pri">Done</button></div>
 </div></div>
@@ -105,14 +105,14 @@
   <div class="sp-in">
     <svg class="logo big" viewBox="0 0 418.0 100" role="img" aria-label="InText" focusable="false"><title>InText</title><g class="lt"><polygon points="0.0,0.0 20.0,0.0 20.0,100.0 0.0,100.0"/><polygon points="35.0,0.0 55.0,0.0 55.0,100.0 35.0,100.0"/><polygon points="85.0,0.0 105.0,0.0 105.0,100.0 85.0,100.0"/><polygon points="35.0,0.0 56.0,0.0 105.0,100.0 84.0,100.0"/><polygon points="120.0,0.0 184.0,0.0 184.0,20.0 120.0,20.0"/><polygon points="142.0,0.0 162.0,0.0 162.0,100.0 142.0,100.0"/><polygon points="198.0,0.0 218.0,0.0 218.0,100.0 198.0,100.0"/><polygon points="198.0,0.0 256.0,0.0 256.0,20.0 198.0,20.0"/><polygon points="198.0,40.0 248.0,40.0 248.0,60.0 198.0,60.0"/><polygon points="198.0,80.0 256.0,80.0 256.0,100.0 198.0,100.0"/><polygon points="271.0,0.0 295.0,0.0 339.0,100.0 315.0,100.0"/><polygon points="315.0,0.0 339.0,0.0 295.0,100.0 271.0,100.0"/><polygon points="354.0,0.0 418.0,0.0 418.0,20.0 354.0,20.0"/><polygon points="376.0,0.0 396.0,0.0 396.0,100.0 376.0,100.0"/></g><polygon class="cut" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/><polygon class="sl" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/></svg>
     <p class="sp-sub">Writing software designed by humans for humans, written by robots.</p>
-    <div class="sp-actions"><button id="spOpen" class="pri">Open binder</button><button id="spNew">Create binder</button></div>
+    <div class="sp-actions"><button id="spOpen" class="pri">Open Binder</button><button id="spNew">Create Binder</button></div>
     <!-- A single screenplay, outside any binder. Its InText files go in the central .binder in the app's configuration folder. -->
     <div class="sp-actions sp-loose"><button id="spNewS">New screenplay</button><button id="spOpenS">Open screenplay</button></div>
     <p class="sp-load">Starting…</p>
     <div id="spRecent"></div>
     <!-- Small on purpose: useful now and then, never the point of the splash screen -->
     <button id="spUpd" class="sp-upd">Check for updates</button>
-    <p class="sp-note">A binder is a folder. Each screenplay is a .fountain file inside it, and each note a .md or .txt file (sub-folders are fine), all saved automatically. A hidden .binder folder inside it keeps InText’s own files: timecoded backups every 15 minutes, your dictionary and your fonts. A screenplay opened on its own keeps those in InText’s central .binder instead; new ones are saved in Documents/InText.</p>
+    <p class="sp-note">A Binder is a folder. Each screenplay is a .fountain file inside it, and each note a .md or .txt file (sub-folders are fine), all saved automatically. A hidden .binder folder inside it keeps InText’s own files: timecoded backups every 15 minutes, your dictionary and your fonts. A screenplay opened on its own keeps those in InText’s central .binder instead; new ones are saved in Documents/InText.</p>
     <p class="sp-ver" id="spVer"></p>
   </div>
 </div>

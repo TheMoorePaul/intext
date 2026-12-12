@@ -1,20 +1,21 @@
 // Comments in the margins. Fountain notes ([[like this]], but not [[image: …]] pictures) and Markdown/HTML comments
 // (<!-- like this -->) are shown as cards in the darker space beside the page, level with their line, and are edited there.
-// In the text itself they are hidden while the cards are showing (the file still holds them exactly as Fountain/Markdown
-// writes them), and a thin line runs from each card to the spot in the text where its comment sits.
+// In the page itself they are hidden (the file still holds them exactly as Fountain/Markdown writes them); a comment on a line
+// of its own takes its line with it. A thin line runs from each card to the spot in the text where its comment sits.
 //
 // Placement: a comment whose spot is in the left half of the page goes to the left margin, otherwise to the right, so the line
 // to it stays short. The line runs just under the text, like an underline, ending in a dot at the comment's spot. Cards on one
 // side are stacked in text order and pushed down just enough not to overlap. If the window leaves too little room beside the
-// page (phones, narrow windows), or in Focus mode, there are no cards and the comments show in the text as ordinary notes.
+// page (phones, narrow windows), or in Focus mode, there are no cards: each comment is a small flag in the accent colour
+// instead, and clicking the flag opens the comment for reading and editing right there.
 import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {StateField,StateEffect} from '@codemirror/state';
-import {findComments,stack,commentEdit,OPEN} from './comments.js';
+import {findComments,stack,commentEdit,hideRange,OPEN} from './comments.js';
 
 const MIN_W=120,MAX_W=230,PAD=14;   // card width limits, space from the window and page edges
 
-// Whether the cards are showing (and so the comments hidden in the text). Set by the plugin below after each layout.
-const showCards=StateEffect.define();
+// 'cards' (cards in the margins) or 'flags' (no room for cards: flags in the text). Set by the plugin below after each layout.
+const setMode=StateEffect.define();
 // Ask the plugin to put the caret in the card of the comment that starts at this position (used by "Add comment").
 export const focusComment=StateEffect.define();
 
@@ -25,22 +26,33 @@ class Spot extends WidgetType{
   ignoreEvent(){return false}
 }
 const spot=Decoration.replace({widget:new Spot()});
+// Without room for cards: a little flag in the accent colour. `at` (where the hidden stretch starts) finds its comment on click.
+const FLAG='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1v12" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M2.8 1.5h7.4l-1.9 2.8 1.9 2.8H2.8z" fill="currentColor"/></svg>';
+class Flag extends WidgetType{
+  constructor(at){super();this.at=at}
+  eq(o){return o.at===this.at}
+  toDOM(){const s=document.createElement('span');s.className='cflag';s.dataset.at=this.at;s.title='Comment';s.innerHTML=FLAG;return s}
+  ignoreEvent(){return true}      // clicks are the plugin's (they open the comment), not the editor's
+}
 
 // The comments of the document, whether the cards are showing, and the decorations that hide the comments while they are.
 // A state field (not a view plugin) because a hidden comment may span line breaks, which only a field may replace.
 const commentsField=md=>StateField.define({
-  create:st=>build(findComments(st.doc.toString(),md),false),
+  create:st=>build(comments(st.doc,md),'flags'),       // flags until the first layout says whether there's room for cards
   update(v,tr){
-    let show=v.show;
-    for(const e of tr.effects)if(e.is(showCards))show=e.value;
-    if(tr.docChanged)return build(findComments(tr.state.doc.toString(),md),show);
-    return show===v.show?v:build(v.list,show);
+    let mode=v.mode;
+    for(const e of tr.effects)if(e.is(setMode))mode=e.value;
+    if(tr.docChanged)return build(comments(tr.state.doc,md),mode);
+    return mode===v.mode?v:build(v.list,mode);
   },
   provide:f=>[EditorView.decorations.from(f,v=>v.deco),
     // the caret steps over a hidden comment in one move instead of wandering through invisible text
     EditorView.atomicRanges.of(view=>view.state.field(f).deco)]
 });
-function build(list,show){return {list,show,deco:show?Decoration.set(list.map(n=>spot.range(n.from,n.to))):Decoration.none}}
+function comments(doc,md){return findComments(doc.toString(),md).map(n=>Object.assign(n,{hide:hideRange(n,doc)}))}
+function build(list,mode){
+  return {list,mode,deco:Decoration.set(list.map(n=>(mode==='cards'?spot:Decoration.replace({widget:new Flag(n.hide.from)})).range(n.hide.from,n.hide.to)))};
+}
 
 export function marginNotes(md){
   const field=commentsField(md);
@@ -51,15 +63,12 @@ export function marginNotes(md){
       this.layer=document.createElement('div');this.layer.className='mnotes';
       this.svg=document.createElementNS('http://www.w3.org/2000/svg','svg');this.svg.setAttribute('class','mlines');this.svg.setAttribute('aria-hidden','true');
       this.layer.appendChild(this.svg);this.host.appendChild(this.layer);
-      // editing in a card writes straight back into the comment, so autosave and Undo treat it like any other typing
-      this.layer.addEventListener('input',e=>{const c=e.target.closest('.mnote');if(c)this.write(c,false)});
-      this.layer.addEventListener('focusin',e=>{const c=e.target.closest('.mnote');if(c){this.editing=c;this.hover(c)}});
-      this.layer.addEventListener('focusout',e=>{const c=e.target.closest('.mnote');if(c){this.write(c,true);this.editing=null;this.hover(null);this.schedule()}});
-      this.layer.addEventListener('keydown',e=>{
-        const c=e.target.closest('.mnote');if(!c)return;
-        // Enter or Escape: done, back to the page right where the comment sits. Shift+Enter makes a line break in the comment.
-        if((e.key==='Enter'&&!e.shiftKey)||e.key==='Escape'){e.preventDefault();const n=this.note(c);c.blur();if(n)view.dispatch({selection:{anchor:n.from}});view.focus()}
-      });
+      this.bind(this.layer);
+      // without room for cards, a flag opens its comment in a card that floats just below it
+      this.pop=document.createElement('div');this.pop.className='mnote pop';this.pop.hidden=true;this.editable(this.pop);
+      this.host.appendChild(this.pop);this.bind(this.pop);
+      this.onFlag=e=>{const f=e.target.closest&&e.target.closest('.cflag');if(f){e.preventDefault();this.openPop(f)}};
+      view.dom.addEventListener('mousedown',this.onFlag);
       this.layer.addEventListener('mouseover',e=>{if(!this.editing)this.hover(e.target.closest('.mnote'))});
       this.layer.addEventListener('mouseout',e=>{if(!this.editing&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.mnote')))this.hover(null)});
       this.onResize=()=>this.schedule();window.addEventListener('resize',this.onResize);
@@ -67,6 +76,37 @@ export function marginNotes(md){
       // Focus mode is a class on <body>; the cards go away (and the comments come back into the text) when it turns on
       this.mo=new MutationObserver(this.onResize);this.mo.observe(document.body,{attributes:true,attributeFilter:['class']});
       this.mark();this.schedule();
+    }
+    // editing in a card writes straight back into the comment, so autosave and Undo treat it like any other typing
+    bind(el){
+      const view=this.view;
+      el.addEventListener('input',e=>{const c=e.target.closest('.mnote');if(c)this.write(c,false)});
+      el.addEventListener('focusin',e=>{const c=e.target.closest('.mnote');if(c){this.editing=c;if(c!==this.pop)this.hover(c)}});
+      el.addEventListener('focusout',e=>{
+        const c=e.target.closest('.mnote');if(!c)return;
+        this.write(c,true);this.editing=null;this.hover(null);
+        if(c===this.pop)c.hidden=true;
+        this.schedule();
+      });
+      el.addEventListener('keydown',e=>{
+        const c=e.target.closest('.mnote');if(!c)return;
+        // Enter or Escape: done, back to the page right where the comment sits. Shift+Enter makes a line break in the comment.
+        if((e.key==='Enter'&&!e.shiftKey)||e.key==='Escape'){e.preventDefault();const n=this.note(c);c.blur();if(n)view.dispatch({selection:{anchor:n.hide.from}});view.focus()}
+      });
+    }
+    editable(c){
+      c.spellcheck=true;c.setAttribute('role','textbox');c.setAttribute('aria-label','Comment');
+      // plain text only, so pasting from a web page or a document doesn't bring its formatting along
+      try{c.contentEditable='plaintext-only'}catch(e){}
+      if(c.contentEditable!=='plaintext-only')c.contentEditable='true';
+    }
+    openPop(flag,selectAll){
+      const at=+flag.dataset.at,k=this.list.findIndex(n=>n.hide.from===at);if(k<0)return;
+      const p=this.pop,hr=this.host.getBoundingClientRect(),fr=flag.getBoundingClientRect(),w=Math.min(260,this.host.clientWidth-16);
+      p.dataset.k=k;p.textContent=this.list[k].text;p.style.width=w+'px';p.hidden=false;
+      p.style.left=Math.max(8,Math.min(fr.left-hr.left+this.host.scrollLeft-12,this.host.scrollLeft+this.host.clientWidth-w-8))+'px';
+      p.style.top=(fr.bottom-hr.top+this.host.scrollTop+6)+'px';
+      p.focus();const r=document.createRange();r.selectNodeContents(p);if(!selectAll)r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
     }
     get list(){return this.view.state.field(field).list}
     // tells the stylesheet there are comments, so the page makes room for their cards
@@ -107,22 +147,27 @@ export function marginNotes(md){
         const b=v.lineBlockAt(pos),line=v.state.doc.lineAt(pos);
         return {x:content.left+Math.min(60,pos-line.from)*cw,y:top0+b.bottom-2};
       };
-      const notes=this.list.map((n,k)=>{const a=at(n.from);return {k,side:a.x<mid?'l':'r',text:n.text,from:n.from,ax:toX(a.x),ay:toY(a.y)}});
+      const notes=this.list.map((n,k)=>{const a=at(n.hide.from);return {k,side:a.x<mid?'l':'r',text:n.text,from:n.from,ax:toX(a.x),ay:toY(a.y)}});
       return {w,left,right,notes,height:host.scrollHeight};
     }
     // Write phase: one card per comment (reused between redraws), then a second pass places them once their heights are known.
     draw(m){
-      this.setShow(!m.off);
-      if(m.off){this.layer.hidden=true;return}
+      this.setMode(m.off?'flags':'cards');
+      if(m.off){
+        this.layer.hidden=true;
+        // a comment just added with "Add comment": open it from its flag, placeholder text selected
+        if(this.pending!=null){
+          const n=this.list.find(x=>x.from===this.pending);this.pending=null;
+          if(n)requestAnimationFrame(()=>{const f=this.view.dom.querySelector('.cflag[data-at="'+n.hide.from+'"]');if(f)this.openPop(f,true)});
+        }
+        return;
+      }
       this.layer.hidden=false;this.layer.style.height=m.height+'px';
       while(this.cards.length>m.notes.length){const c=this.cards.pop();if(c===this.editing)this.editing=null;c.remove()}
       m.notes.forEach((n,i)=>{
         let c=this.cards[i];
         if(!c){
-          c=document.createElement('div');c.className='mnote';c.spellcheck=true;
-          // plain text only, so pasting from a web page or a document doesn't bring its formatting along
-          try{c.contentEditable='plaintext-only'}catch(e){}if(c.contentEditable!=='plaintext-only')c.contentEditable='true';
-          c.setAttribute('role','textbox');c.setAttribute('aria-label','Comment');this.layer.appendChild(c);this.cards.push(c);
+          c=document.createElement('div');c.className='mnote';this.editable(c);this.layer.appendChild(c);this.cards.push(c);
         }
         if(c!==this.editing&&c.textContent!==n.text)c.textContent=n.text;   // never under the caret of the card being typed in
         c.dataset.k=n.k;c.classList.toggle('l',n.side==='l');c.style.width=m.w+'px';
@@ -131,10 +176,10 @@ export function marginNotes(md){
       // heights are known only after the text is laid out, so the tops and lines are set in a measure right after this one
       this.view.requestMeasure({key:this.layer,read:()=>this.cards.map(c=>c.offsetHeight),write:hs=>this.place(m,hs)});
     }
-    // Cards showing <-> comments hidden in the text. Changed from outside the update cycle, since a plugin may not dispatch during one.
-    setShow(on){
-      if(this.view.state.field(field).show===on)return;
-      setTimeout(()=>{if(this.view.state.field(field).show!==on)this.view.dispatch({effects:showCards.of(on)})},0);
+    // Cards in the margins <-> flags in the text. Changed from outside the update cycle, since a plugin may not dispatch during one.
+    setMode(mode){
+      if(this.view.state.field(field).mode===mode)return;
+      setTimeout(()=>{if(this.view.state.field(field).mode!==mode)this.view.dispatch({effects:setMode.of(mode)})},0);
     }
     place(m,hs){
       const lines=[];
@@ -158,7 +203,7 @@ export function marginNotes(md){
         if(c){c.focus();const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r)}
       }
     }
-    destroy(){window.removeEventListener('resize',this.onResize);if(this.ro)this.ro.disconnect();this.mo.disconnect();this.host.classList.remove('has-notes');this.layer.remove()}
+    destroy(){window.removeEventListener('resize',this.onResize);this.view.dom.removeEventListener('mousedown',this.onFlag);this.pop.remove();if(this.ro)this.ro.disconnect();this.mo.disconnect();this.host.classList.remove('has-notes');this.layer.remove()}
   });
   return [field,plugin];
 }

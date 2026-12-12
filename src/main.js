@@ -106,9 +106,9 @@ function renderDrawer(){
     }).join('')+'</div>'+h;
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
-    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>'+(mdMode?'Loose note':'Loose screenplay')+'</b><span class="lh">Not in a binder. Use Move to binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Screenplay</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No screenplays or notes yet.</div>')
+    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>'+(mdMode?'Loose note':'Loose screenplay')+'</b><span class="lh">Not in a Binder. Use Move to Binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Screenplay</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No screenplays or notes yet.</div>')
       // shown only while something is being dragged: a plain target for "move to the top level of the binder"
-      +'<div class="rootdrop" data-rel="">Drop here to move to the top level of '+esc(binder?baseName(binder):'the binder')+'</div>');
+      +'<div class="rootdrop" data-rel="">Drop here to move to the top level of '+esc(binder?baseName(binder):'the Binder')+'</div>');
   }else{
     var a=analyze();
     if(!a.list.length)h='<div class="empty">No characters yet. A name in caps above a line of dialogue shows up here.</div>';
@@ -179,7 +179,7 @@ $('menu').addEventListener('click',function(e){
   if(a==='color'){$('cp').hidden=!$('cp').hidden;return}
   if(a==='update'){closeMenu();checkForUpdate(true);return}
   if(a==='tobinder'){closeMenu();if(fileRel)moveToBinderAsk(fileRel).catch(failed);return}
-  if(a==='newnote'){closeMenu();if(loose){toast('Notes live in a binder. Open or create one first.',3500);return}newNoteIn(fileRel?dirOf(fileRel):'').catch(failed);return}
+  if(a==='newnote'){closeMenu();if(loose){toast('Notes live in a Binder. Open or create one first.',3500);return}newNoteIn(fileRel?dirOf(fileRel):'').catch(failed);return}
   if(a==='new'){
     if(native){closeMenu();(loose?newLooseScreenplay():newScriptIn(fileRel?dirOf(fileRel):'')).catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
     else if(!confirmNew){confirmNew=true;b.textContent='Tap again to clear everything'}   // a browser has no binder: clearing is destructive
@@ -516,16 +516,16 @@ function showSplash(){
 // .binder holds everything InText adds to a binder, so scripts stay plain files that any app can open. The name says what it configures.
 // binder.md is written once, for whoever finds the folder; it is never overwritten, so people can add their own notes to it.
 var BINDER_README=['# .binder','',
-'This is the configuration folder of an InText binder. InText keeps everything it adds to your screenplays and notes here,',
+'This is the configuration folder of an InText Binder. InText keeps everything it adds to your screenplays and notes here,',
 'so the files themselves stay ordinary `.fountain` screenplays and `.md` or `.txt` notes that any other app can open.','',
-'It is safe to sync or share this folder with the binder. Deleting it only resets InText\'s extras; your screenplays and notes are not inside it.','',
+'It is safe to sync or share this folder with the Binder. Deleting it only resets InText\'s extras; your screenplays and notes are not inside it.','',
 '| Item | What it configures |','| --- | --- |',
 '| `backups/` | Timecoded copies of your screenplays and notes, made about every 15 minutes while you write. |',
-'| `fonts/`, `fonts.json` | Custom fonts installed for this binder, and the list of them. |',
+'| `fonts/`, `fonts.json` | Custom fonts installed for this Binder, and the list of them. |',
 '| `styles/` | Which words and lines of each screenplay or note use which font. One file per screenplay or note. |',
 '| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
-'| `dictionary.json` | The binder’s dictionary: words the spell checker should accept in this binder. |',
-'| `binder.json` | Basic information about the binder. |',''].join('\n');
+'| `dictionary.json` | The Binder’s dictionary: words the spell checker should accept in this Binder. |',
+'| `binder.json` | Basic information about the Binder. |',''].join('\n');
 // base: a binder folder (default: the open one). Loose screenplays use the central .binder, which has no earlier .intext to migrate.
 async function initBinderDir(base){
   var d=base?join(base,'.binder'):bpath(),old=base?join(base,'.intext'):loose?null:absPath('.intext');
@@ -663,8 +663,8 @@ async function openBinder(path){
     else await newScriptIn('');
     $('splash').classList.add('closed');
     warmSpell();
-    if(fixed.length)toast('Repaired this binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
-  }catch(e){toast('Could not open that binder: '+((e&&e.message)||e),6000)}
+    if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
+  }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
 }
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
 $('spRecent').addEventListener('click',function(e){var b=e.target.closest('.rc');if(b)(SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
@@ -777,7 +777,7 @@ async function moveFileAcross(srcB,rel,dest,destDir){
   // A loose screenplay can live anywhere (the Desktop, say), and InText only sends its own folders' files to the Trash. Then the
   // original simply stays where it was: the copy in the binder is the one InText uses from now on.
   try{await removePath(src,false)}
-  catch(err){if(!(loose&&srcB===binder))throw err;toast('Copied into the binder. The original is still at '+src+'; remove it yourself if you like.',8000)}
+  catch(err){if(!(loose&&srcB===binder))throw err;toast('Copied into the Binder. The original is still at '+src+'; remove it yourself if you like.',8000)}
   return nrel;
 }
 // Inside a binder that isn't open: a plain rename, carrying the styling files along
@@ -833,13 +833,13 @@ async function moveAcross(srcB,rel,isDir,dest,destDir){
   toast('Moved “'+name+'”'+(isDir?' ('+count+' file'+(count===1?'':'s')+')':'')+' to '+baseName(dest),4000);
 }
 async function moveToBinder(rel,dest){
-  if(!loose&&dest===binder)throw new Error('It is already in this binder');
+  if(!loose&&dest===binder)throw new Error('It is already in this Binder');
   return moveAcross(binder,rel,false,dest,'');
 }
 // Pick the destination: binders on the Shelf, or any folder (which becomes a binder).
 async function moveToBinderAsk(rel){
   var others=shelfBinders().filter(function(p){return loose||p!==binder});
-  var dest=await ask({title:'Move “'+baseName(rel)+'” to binder…',message:'It moves with its styling, pictures and fonts.',
+  var dest=await ask({title:'Move “'+baseName(rel)+'” to Binder…',message:'It moves with its styling, pictures and fonts.',
     choices:others.map(function(p){return {label:baseName(p)+' — '+p,value:p}}).concat([{label:'Choose a folder…',value:'?'}])});
   if(dest===null||dest===undefined)return;
   if(dest==='?'){dest=await pickFolder();if(!dest)return}
@@ -866,7 +866,7 @@ function saveExpanded(){store(EXP+binder,JSON.stringify(expanded))}
 // scripts (read when first opened), and clicking a script switches to that binder with that script open.
 var treeView='this',allOpen={},otherTrees={};     // otherTrees: binder path -> its tree, 'loading' or 'error'
 function viewSwitch(){
-  return '<div class="tv" role="tablist"><button data-tv="this" class="'+(treeView==='this'?'on':'')+'">This binder</button><button data-tv="all" class="'+(treeView==='all'?'on':'')+'">All binders</button></div>';
+  return '<div class="tv" role="tablist"><button data-tv="this" class="'+(treeView==='this'?'on':'')+'">This Binder</button><button data-tv="all" class="'+(treeView==='all'?'on':'')+'">All Binders</button></div>';
 }
 function otherHtml(b,nodes,depth){
   return nodes.map(function(n){
@@ -878,10 +878,10 @@ function otherHtml(b,nodes,depth){
 }
 function allBindersHtml(){
   var list=shelfBinders();
-  if(!list.length)return '<div class="empty">No binders on your shelf yet.</div>';
+  if(!list.length)return '<div class="empty">No Binders on your Shelf yet.</div>';
   return list.map(function(b){
     var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
-    var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
+    var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this Binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
     return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg">▸</span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+'</div>'+kids;
   }).join('');
 }
@@ -901,8 +901,8 @@ function rowMenu(rel,isDir){
   var go=function(act){return function(){fileAction(act,rel,isDir).catch(failed)}};
   return isDir
     ?[{label:'New screenplay here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}]
-    :loose?[{label:'Rename…',run:go('rename')},{label:'Move to binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
-    :[{label:'Open',run:go('open')},{label:'Rename…',run:go('rename')},{label:'Duplicate',run:go('duplicate')}].concat(isNoteName(rel)?[{label:'Make a screenplay copy',run:go('toscreenplay')}]:[],[{label:'Move to…',run:go('move')},{label:'Move to binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]);
+    :loose?[{label:'Rename…',run:go('rename')},{label:'Move to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
+    :[{label:'Open',run:go('open')},{label:'Rename…',run:go('rename')},{label:'Duplicate',run:go('duplicate')}].concat(isNoteName(rel)?[{label:'Make a screenplay copy',run:go('toscreenplay')}]:[],[{label:'Move to…',run:go('move')},{label:'Move to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]);
 }
 // Clicks inside the Binder tab. Returns true when the click was one of ours.
 function treeClick(e){
@@ -974,7 +974,7 @@ async function duplicateItem(rel){
 }
 // "Move to…" lists every folder; dragging a row onto a folder does the same thing.
 async function moveTo(rel,isDir){
-  var choices=[{label:'(Top level of the binder)',value:''}].concat(dirRels(tree).filter(function(d){return !isDir||(d!==rel&&d.indexOf(rel+'/')!==0)}).map(function(d){return {label:d,value:d}}));
+  var choices=[{label:'(Top level of the Binder)',value:''}].concat(dirRels(tree).filter(function(d){return !isDir||(d!==rel&&d.indexOf(rel+'/')!==0)}).map(function(d){return {label:d,value:d}}));
   var dest=await ask({title:'Move “'+baseName(rel)+'” to…',choices:choices});
   if(dest===null)return;
   return moveItem(rel,dest,isDir);
@@ -1192,7 +1192,7 @@ async function applyPack(p,rel){
   if(marks.length){await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:marks})}
   // The dictionary is the recipient's own setting, so ask before changing it.
   var theirs=(man.dictionary||[]).filter(function(w){return !inDict('binder',w)});
-  if(theirs.length&&await ask({title:'Add '+theirs.length+' dictionary '+(theirs.length===1?'word':'words')+'?',message:'The sender’s binder dictionary has words yours doesn’t. Add them to this binder’s dictionary so they aren’t underlined?',ok:'Add words'})){
+  if(theirs.length&&await ask({title:'Add '+theirs.length+' dictionary '+(theirs.length===1?'word':'words')+'?',message:'The sender’s Binder dictionary has words yours doesn’t. Add them to this Binder’s dictionary so they aren’t underlined?',ok:'Add words'})){
     theirs.forEach(function(w){addWord('binder',w)});await saveDict('binder');
   }
   return {missing:missing,renames:renames};
@@ -1273,13 +1273,17 @@ function editorMenu(pos){
       if(sg.length)sg.forEach(function(s){items.push({label:s,style:'font-weight:700',run:function(){view.dispatch({changes:{from:a,to:z,insert:s}})}})});
       else items.push({label:'No suggestions',disabled:true});
       items.push({sep:1},{label:'Ignore',run:function(){ignoreWord(w);refreshSpellUi()}},
-        {label:'Add “'+w+'” to this binder’s dictionary',run:function(){addToDict('binder',w)}},
+        {label:'Add “'+w+'” to this Binder’s dictionary',run:function(){addToDict('binder',w)}},
         {label:'Add “'+w+'” to the central dictionary',run:function(){addToDict('central',w)}});
     }else{
-      ['binder','central'].forEach(function(wh){if(inDict(wh,w))items.push({label:'Remove “'+w+'” from '+(wh==='binder'?'this binder’s':'the central')+' dictionary',run:function(){dropFromDict(wh,w)}})});
+      ['binder','central'].forEach(function(wh){if(inDict(wh,w))items.push({label:'Remove “'+w+'” from '+(wh==='binder'?'this Binder’s':'the central')+' dictionary',run:function(){dropFromDict(wh,w)}})});
     }
     if(items.length)items.push({sep:1});
   }
+  // Add comment comes first among the editing actions, on every screen size: on a short or narrow window the menu may have to
+  // scroll, and this is the one way to make a comment there without typing the [[ ]] or <!-- --> yourself. It makes a Fountain
+  // note ([[ ]]) or, in notes, an HTML comment: a card in the margin when there's room, otherwise a flag that opens it.
+  items.push({label:'Add comment',run:function(){addComment(view,pos,mdMode)}},{sep:1});
   if(native&&binder&&!mdMode){
     // One entry: the highlighted selection if there is one, otherwise the whole line
     var tgt=!sel.empty?{from:sel.from,to:sel.to}:{from:line.from,to:line.to};
@@ -1287,8 +1291,6 @@ function editorMenu(pos){
   }
   if(!mdMode)items.push({label:'Force element',sub:forceItems(line)});
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
-  // a Fountain note ([[ ]]) or, in notes, an HTML comment, shown as a card in the margin when there's room
-  items.push({label:'Add comment',run:function(){addComment(view,pos,mdMode)}});
   items.push({sep:1},{label:'Undo',hint:mod+'Z',run:function(){undo(view);view.focus()}},{label:'Redo',hint:mod+(isMac?'⇧Z':'Y'),run:function(){redo(view);view.focus()}},{sep:1});
   items.push({label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
     {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
@@ -1306,7 +1308,7 @@ ed.addEventListener('contextmenu',function(e){
 var fqT;
 function fontDir(){return bpath()}
 function openFonts(){
-  if(!native||!binder){toast('Fonts are kept in a binder. Open one in the desktop app first.',4000);return}
+  if(!native||!binder){toast('Fonts are kept in a Binder. Open one in the desktop app first.',4000);return}
   $('fontd').hidden=false;renderFontList();searchFonts();$('fq').focus();
 }
 function renderFontList(){
@@ -1393,7 +1395,7 @@ function imageSize(bytes,name){
 }
 // Pick a picture file and copy it into .binder/images under a name that is not taken. The original file is never touched.
 async function storeImage(){
-  if(!native||!binder)throw new Error('Pictures are kept in a binder. Open one in the desktop app first.');
+  if(!native||!binder)throw new Error('Pictures are kept in a Binder. Open one in the desktop app first.');
   var r=await pickFile();if(!r)return null;
   var ext=extOf(r.file.name).toLowerCase();
   if(!/^\.(png|jpe?g|gif|webp)$/.test(ext))throw new Error('Pictures can be PNG, JPEG, GIF or WebP files.');

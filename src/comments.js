@@ -27,3 +27,21 @@ export function cleanComment(t,md){return md?t.replace(/--+>/g,m=>m.slice(0,-1)+
 export function commentEdit(n,text,md){
   return {from:n.from+OPEN(md).length,to:n.to-CLOSE(md).length,insert:cleanComment(text,md)};
 }
+
+// What to hide in the page for a comment. A comment inside a line hides just itself. A comment on a line of its own takes its
+// whole line with it, and one of the blank lines around it, so the page reads as if it were never there (one blank line between
+// the paragraphs before and after, not three). doc is a CodeMirror Text (lineAt, line, lines).
+// Returns {from,to} of the stretch to hide; the comment's flag or the card's line sits at `from`.
+export function hideRange(n,doc){
+  const a=doc.lineAt(n.from),b=doc.lineAt(n.to);
+  const own=!a.text.slice(0,n.from-a.from).trim()&&!b.text.slice(n.to-b.from).trim();
+  if(!own)return {from:n.from,to:n.to};
+  const blank=k=>k>=1&&k<=doc.lines&&!doc.line(k).text.trim();
+  const pb=blank(a.number-1),nb=blank(b.number+1);
+  if(pb&&nb)return {from:doc.line(a.number-1).from,to:doc.line(b.number+1).from};   // blank, comment, blank -> one blank line
+  if(pb)return {from:doc.line(a.number-1).from,to:b.to};                           // blank, comment -> one blank line
+  if(nb)return {from:a.from,to:doc.line(b.number+1).from};                         // comment, blank -> one blank line
+  // text right above and below: fold the line into the end of the line above (so the line below keeps its own styling)
+  if(a.number>1)return {from:doc.line(a.number-1).to,to:b.to};
+  return b.number<doc.lines?{from:a.from,to:doc.line(b.number+1).from}:{from:a.from,to:b.to};
+}

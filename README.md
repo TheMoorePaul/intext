@@ -76,11 +76,11 @@ Parenthetical and Dialogue. Use it, ignore it, it won't judge you either way.
 ## Saving
 
 Save (Ctrl/Cmd+S) writes back to the Fountain file you opened or saved last. Other formats (FDX etc.) always ask for a new file, so
-you never quietly clobber the original. In a binder you mostly won't need it anyway, because of autosave (next section).
+you never quietly clobber the original. In a Binder you mostly won't need it anyway, because of autosave (next section).
 
 ## Binders, autosave and backups (native app)
 
-When you launch it you get a splash screen asking for a **binder**. A binder is just a folder, like an Obsidian vault or a VS Code
+When you launch it you get a splash screen asking for a **Binder**. A Binder is just a folder, like an Obsidian vault or a VS Code
 workspace. Nothing magic, nothing proprietary:
 
     My Binder/
@@ -89,10 +89,10 @@ workspace. Nothing magic, nothing proprietary:
       Ideas.md                      notes: .md and .txt files open in a Markdown-only editor
       .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
         backups/                    timecoded copies, every 15 minutes if the file changed
-        fonts/ + fonts.json         custom fonts installed for this binder
+        fonts/ + fonts.json         custom fonts installed for this Binder
         styles/                     which words/lines use which font, one small file per screenplay or note
         images/ + images.json       pictures used in screenplays, and how wide each one is shown
-        dictionary.json             this binder's spelling dictionary
+        dictionary.json             this Binder's spelling dictionary
         binder.json                 format version
         binder.md                   a short note explaining what this folder is (written once, never overwritten)
 
@@ -105,7 +105,7 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
   Source, Contact, Copyright and Notes (plus any other fields the file already has). Empty fields are left out; multi-line values keep
   Fountain's indented form. The title page is written back to the top of the file on every save, with `Draft date` set to today,
   exactly where Fountain expects it.
-- The central dictionary lives in the app's configuration folder (one per user); each binder's dictionary lives in
+- The central dictionary lives in the app's configuration folder (one per user); each Binder's dictionary lives in
   `.binder/dictionary.json`.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
   Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
@@ -124,36 +124,36 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 - Fiddly but important: `tauri.conf.json` sets `requireLiteralLeadingDot: false` for the fs plugin. Without it, macOS and Linux refuse
   to touch `.binder`. Ask me how I found out.
 
-Export > Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. In a plain browser there are no binders: the
+Export > Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. In a plain browser there are no Binders: the
 screenplay lives in the browser's storage and the splash is skipped.
 
-## The Shelf, loose screenplays, and moving between binders
+## The Shelf, loose screenplays, and moving between Binders
 
-The splash screen's **On your shelf** list shows your recent binders and recent single screenplays. Besides Open binder / Create
-binder, it offers:
+The splash screen's **On Your Shelf** list shows your recent Binders and recent single screenplays. Besides Open Binder / Create
+Binder, it offers:
 
-- **New screenplay**: an empty screenplay in `Documents/InText`, outside any binder (it names itself from the title once you write one)
+- **New screenplay**: an empty screenplay in `Documents/InText`, outside any Binder (it names itself from the title once you write one)
 - **Open screenplay**: any file, opened right where it is. Fountain, `.md` and `.txt` open as they are; other formats get converted
-  into a new `.fountain` in `Documents/InText`. If the file lives inside a binder that's on your shelf, it opens in that binder instead.
+  into a new `.fountain` in `Documents/InText`. If the file lives inside a Binder that's on your Shelf, it opens in that Binder instead.
 
-A screenplay or note that isn't in any binder keeps its InText extras (backups, styling, pictures, fonts, dictionary) in a **central
-`.binder`** in the app's configuration folder. **Move to binder…** (main menu, or a file's ⋯ menu in the Binder tab) moves a screenplay or note
-into a binder, or from one binder to another, bringing its styling, pictures, picture sizes and whatever fonts its styling uses. It
+A screenplay or note that isn't in any Binder keeps its InText extras (backups, styling, pictures, fonts, dictionary) in a **central
+`.binder`** in the app's configuration folder. **Move to Binder…** (main menu, or a file's ⋯ menu in the Binder tab) moves a screenplay or note
+into a Binder, or from one Binder to another, bringing its styling, pictures, picture sizes and whatever fonts its styling uses. It
 copies first, and only removes the original after the copy is safely written. It never overwrites a file with the same name; the new
 one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 
-## Start-up and binder health
+## Start-up and Binder health
 
-- `src/boot.js` is the only script the page loads at first. It draws the splash screen and your shelf right away, then loads the rest
+- `src/boot.js` is the only script the page loads at first. It draws the splash screen and your Shelf right away, then loads the rest
   of the app (`main.js`) in the background. If you click a splash button before that's done, it shows "Starting…" and runs the moment
   the app is ready. No staring at a spinner.
-- Every launch, InText also quietly looks through your home folder (and iCloud Drive on macOS) for binders and adds them to "On Your
+- Every launch, InText also quietly looks through your home folder (and iCloud Drive on macOS) for Binders and adds them to "On Your
   Shelf". It skips hidden folders, system and app data (Library, AppData), media folders and build output, doesn't follow symbolic
   links, and gives up after 12 levels, 250,000 folders or 20 seconds (`find_binders` in `src-tauri/src/lib.rs`). Binders it finds are
   added to the app's file access, which is remembered.
-- Every launch, the shelf is also checked: a binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
-  dropped from "On your shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
-- Every time a binder opens, its `.binder` folder gets a checkup and any repairs it needs: unreadable JSON files are rebuilt
+- Every launch, the Shelf is also checked: a Binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
+  dropped from "On Your Shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
+- Every time a Binder opens, its `.binder` folder gets a checkup and any repairs it needs: unreadable JSON files are rebuilt
   (dictionary words are rescued from a broken file), a file sitting where a folder belongs (or the reverse) is fixed, invalid entries
   in `fonts.json`, `images.json` and the styling files are dropped, and styling left over from deleted screenplays and notes is cleared. **Nothing is
   deleted.** Every damaged item is moved to `.binder/repaired` with a timestamp, and a message tells you what was fixed.
@@ -163,7 +163,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 **InText Pack** (Export > Share as InText Pack…) is a single `.intextpack` file, which is really just a zip:
 
     Sunset Nights.fountain   the screenplay exactly as it is on disk: any app (or anyone who unzips it) still gets a plain Fountain file
-    intext.json              fonts used (by source), the styled ranges, the binder dictionary words
+    intext.json              fonts used (by source), the styled ranges, the Binder dictionary words
     fonts/                   font files, only if you tick "Include font files installed from files"
 
 - Fonts travel as **references**: a Fontsource id or a Google Fonts family. The other person's InText downloads them from the
@@ -179,7 +179,7 @@ No accounts, no servers, no "collaboration seats":
 - If a screenplay or note changes on disk while you have unsaved edits, InText asks: keep mine, use theirs, or keep both (yours is saved as
   `Name (my version <date time>).fountain`). With nothing unsaved, it quietly reloads and lets you know.
 - That check runs when the window gets focus back, and every 15 seconds.
-- The binder dictionary is merged on save, so two people adding words don't wipe each other out. The central dictionary, recent
+- The Binder dictionary is merged on save, so two people adding words don't wipe each other out. The central dictionary, recent
   Binders, theme and accent colour are per user and live outside the Binder.
 - Backups are timecoded files in `.binder/backups`, so two people's backups never overwrite each other.
 
@@ -192,9 +192,10 @@ like the PDF. What you see is what you'll hand to someone. It scales to fit the 
 The page has visible edges, and the space around it is a shade darker, so your eyes stay on the text. That space is where comments
 go: Fountain notes (`[[like this]]`) in screenplays and HTML comments (`<!-- like this -->`) in notes show up as small cards
 beside the page, level with their line, with a thin line running to the spot in the text. The comments disappear from the page
-itself and you edit them right in the cards (Enter or Escape when you're done; empty a card to delete its comment). Right-click >
-Add comment makes a new one. The file still holds them as ordinary Fountain notes or HTML comments, so other apps see them as
-usual. Narrow windows and Focus mode have no room for cards, so there the comments show in the text again.
+itself (a comment on a line of its own takes the line with it) and you edit them right in the cards (Enter or Escape when you're
+done; empty a card to delete its comment). Right-click > Add comment makes a new one. The file still holds them as ordinary
+Fountain notes or HTML comments, so other apps see them as usual. Narrow windows and Focus mode have no room for cards, so there
+each comment is a small flag in the accent colour; click it to read or edit the comment.
 
 ## Tests
 
@@ -222,7 +223,7 @@ Stuff that's been picked for a later round. Same rules as everything else: quiet
 - **Today:** a quiet count of pages and words written today, with an optional target. No streaks. I am not going to guilt you for
   having a life.
 - **Compare with a backup:** see what changed between the screenplay and one of its backups. For the "wait, what did I cut last Tuesday" moments.
-- **Phones and tablets:** InText on iOS, iPadOS and Android, with the same binders and files as the desktop app. So you can fix that one line on the bus.
+- **Phones and tablets:** InText on iOS, iPadOS and Android, with the same Binders and files as the desktop app. So you can fix that one line on the bus.
 
 ## How InText gets made, and what it's for
 

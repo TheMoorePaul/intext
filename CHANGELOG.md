@@ -8,6 +8,19 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.24.3] - 2026-12-12
+### Changed
+- A comment on a line of its own no longer leaves an empty line behind when it's hidden: the line folds away with one of the
+  blank lines around it, so the page reads as if the comment weren't there.
+- Without room for cards (narrow windows, Focus mode), comments no longer show as text in the page: each is a small flag in the
+  accent colour, and clicking it opens the comment in a card just below, to read or edit. "Add comment" opens it the same way.
+- Add comment is now the first editing action in the right-click menu, on every window size, so it's never scrolled out of
+  sight on a short or narrow window.
+- "Binder" is capitalized throughout the app and README wherever it means InText's Binders (Open Binder, Move to Binder…, This
+  Binder / All Binders ...). The `.binder` folder keeps its name.
+- "Shelf" is capitalized too, as the name for all the Binders on a device: the splash screen's list is "On Your Shelf" again,
+  and messages say "your Shelf".
+
 ## [0.24.2] - 2026-12-12
 ### Added
 - Comments in the margins: Fountain notes (`[[ ]]`, not pictures) in screenplays and `<!-- -->` comments in notes appear as

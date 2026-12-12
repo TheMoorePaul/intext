@@ -409,7 +409,7 @@ const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
 
 section('Shelf, loose screenplays and the central .binder');
 {
-  await call('showSplash()');ok(/<h3>On your shelf<\/h3>/.test(el('spRecent').innerHTML)&&!/Recent binders/.test(el('spRecent').innerHTML),'the recent list is called On Your Shelf');
+  await call('showSplash()');ok(/<h3>On Your Shelf<\/h3>/.test(el('spRecent').innerHTML)&&!/Recent binders/.test(el('spRecent').innerHTML),'the recent list is called On Your Shelf');
   await call('newLooseScreenplay()');await sleep(30);
   const lp=path.join(docs,'InText','Untitled.fountain');
   ok(fs.existsSync(lp)&&C('loose')===true&&C('autoNamed')===true,'New Screenplay creates Documents/InText/Untitled.fountain, outside any binder');
@@ -448,7 +448,7 @@ section('Shelf, loose screenplays and the central .binder');
   ok(fs.existsSync(path.join(b2,'Plans 2.fountain'))&&fs.readFileSync(path.join(b2,'Plans.fountain'),'utf8')==='already here\n'&&!has('Plans.fountain'),'between binders: a script with the same name is never overwritten (Plans 2)');
   ok(fs.existsSync(path.join(b2,'.binder/binder.md'))&&C('binder')===tmp,'the destination gets its .binder; moving a script that is not open leaves you where you were');
   let thr='';try{await call('moveToBinder("Loose Ends.fountain",'+JSON.stringify(tmp)+')')}catch(e){thr=e.message}
-  ok(/already in this binder/.test(thr),'moving into the same binder is refused');
+  ok(/already in this Binder/.test(thr),'moving into the same binder is refused');
   await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
 }
 
@@ -480,8 +480,8 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(left.includes(good)&&left.includes(old)&&left.includes(lf),'binders with a .binder (or an older .intext) and screenplays that exist stay');
   ok(removed.length===3&&!left.includes(bare)&&!left.includes(gone)&&!left.includes(lgone),'a folder without .binder, a deleted folder and a deleted screenplay are removed');
   ok(left.includes(locked),'an entry that cannot be checked (no access) is kept, not removed');
-  ok(/On your shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
-  ok(/On your shelf<\/h3><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some binders to your shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
+  ok(/On Your Shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
+  ok(/On Your Shelf<\/h3><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some Binders to your Shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
   const bootSrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),idx=fs.readFileSync(path.join(root,'index.html'),'utf8');
   ok(/src="\/src\/boot\.js"/.test(idx)&&!/src="\/src\/main\.js"/.test(idx)&&/import\('\.\/main\.js'\)/.test(bootSrc)&&!/^import .*main/m.test(bootSrc),'the page starts boot.js, which loads main.js in the background (not before the splash)');
 }
@@ -581,7 +581,7 @@ section('.binder health check when a binder opens');
   ok(!fs.existsSync(B('styles','Deleted script.fountain.json')),'styling left over from a deleted script is cleared away');
   const kept=fs.readdirSync(B('repaired'));
   ok(kept.length===5&&['fonts','images.json','binder.json','dictionary.json','Deleted script.fountain.json'].every(n=>kept.some(k=>k.startsWith(n+' '))),'every damaged item is kept in .binder/repaired, nothing is deleted ('+kept.length+')');
-  ok(toasts.some(t=>/Repaired this binder/.test(t)),'the writer is told what was repaired');
+  ok(toasts.some(t=>/Repaired this Binder/.test(t)),'the writer is told what was repaired');
   toasts.length=0;await call('openBinder('+JSON.stringify(b)+')');await sleep(20);
   ok(!toasts.some(t=>/Repaired/.test(t))&&fs.readdirSync(B('repaired')).length===5,'a healthy binder opens without any repair');
   const c=fs.mkdtempSync(path.join(os.tmpdir(),'intext-file-'));fs.writeFileSync(path.join(c,'.binder'),'not a folder');
@@ -640,6 +640,12 @@ section('Deleting goes to the Trash, and always asks');
   ok(/fn move_to_trash/.test(rs)&&/InText only moves its own files to the Trash/.test(rs)&&!/plugin-fs'\);\s*await remove\(/.test(nat)&&!/\bremove\(path/.test(nat),'the app has no permanent delete left: removing goes through move_to_trash, which only accepts InText’s own files');
 }
 
+section('Add comment in the editor menu');
+{
+  let labels=null;try{labels=await call('editorMenu(0).map(function(i){return i.label||""})')}catch(e){labels=String(e)}
+  ok(Array.isArray(labels)&&labels.includes('Add comment')&&labels.indexOf('Add comment')<labels.indexOf('Undo'),'the editor’s right-click menu offers Add comment, ahead of Undo ('+(Array.isArray(labels)?labels.filter(Boolean).slice(0,6).join(', '):labels)+')');
+}
+
 section('Characters tab logic on the real script');
 await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
 const an=await call('analyze()');const names=an.list.map(c=>c.name);
@@ -660,6 +666,11 @@ section('Comments in the margins, the dark icon');
     ok(src.slice(0,e.from)+e.insert+src.slice(e.to)==='Hi. [[new ] ] note] ]] there.'&&mg.findComments(src.slice(0,e.from)+e.insert+src.slice(e.to),false)[0].text==='new ] ] note]','editing a card rewrites only the inside of the note, and typed "]]" can’t end it early');
     const m2='a <!-- x --> b',e2=mg.commentEdit(mg.findComments(m2,true)[0],' y --> z ',true);
     ok(m2.slice(0,e2.from)+e2.insert+m2.slice(e2.to)==='a <!-- y -- > z --> b','the same for HTML comments in notes');
+    const TD=t=>{const ls=t.split('\n'),st=[];let o=0;ls.forEach(l=>{st.push(o);o+=l.length+1});const line=k=>({number:k,from:st[k-1],to:st[k-1]+ls[k-1].length,text:ls[k-1]});
+      return {lines:ls.length,line,lineAt:p=>{let k=1;while(k<ls.length&&st[k]<=p)k++;return line(k)}}};
+    const hid=t=>{const n=mg.findComments(t,false)[0],h=mg.hideRange(n,TD(t));return t.slice(0,h.from)+t.slice(h.to)};
+    ok(hid('A.\n\n[[note]]\n\nB.')==='A.\n\nB.','a comment on its own line between blank lines disappears with one blank line: one gap is left, not three');
+    ok(hid('A. [[note]] more.')==='A.  more.'&&hid('A.\n[[note]]\nB.')==='A.\nB.'&&hid('A.\n\n[[note]]')==='A.\n','inside a line only the comment hides; between two lines the line goes; at the end the blank before it goes too');
     ok(JSON.stringify(mg.stack([{want:0,h:30},{want:10,h:20},{want:200,h:10}]))==='[0,38,200]','cards on one side are pushed down just enough not to overlap');
   }
   const L=ic.iconSvg(),D=ic.iconSvg(ic.BRAND,true);

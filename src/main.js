@@ -2,7 +2,7 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys} from './editor.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter} from './editor.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {isNight,guessLocation} from './sun.js';
@@ -80,11 +80,13 @@ function analyze(){
 function renderDrawer(){
   var L=$('list'),st=L.scrollTop,h='',n=0;
   if(tab==='s'&&mdMode){
-    // Notes have no scenes: the first tab lists the headings instead, indented by level.
+    // Notes have no scenes: the first tab, Outline, lists the Markdown headings instead (# to ######, and underlined === / ---
+    // headings), indented and sized by level so the outline reads like the note's structure. Clicking one goes there.
     h=items.map(function(it,i){
       if(it.type!=='h')return '';
-      return '<button class="sb ol" data-i="'+i+'" style="padding-left:'+(10+(it.lvl-1)*14)+'px"><span>'+esc(it.raw||'(empty heading)')+'</span></button>';
-    }).join('')||'<div class="empty">No headings yet. Start a line with # to make one.</div>';
+      var text=(it.raw||'').replace(/[*_`]+/g,'').trim();       // the heading's words, without emphasis markers
+      return '<button class="sb ol h'+it.lvl+'" data-i="'+i+'" style="padding-left:'+(10+(it.lvl-1)*14)+'px"><span>'+esc(text||'(empty heading)')+'</span></button>';
+    }).join('')||'<div class="empty">No headings yet. Start a line with # and a space to make one.</div>';
   }else if(tab==='s'){
     // Lengths come from the same page layout as the PDF (sceneInfo, worked out after a pause in typing). Until it is ready,
     // or right after an edit moved things, a scene without a known length simply shows none.
@@ -117,8 +119,9 @@ function renderDrawer(){
       :(a.list.length>1?'<button class="mstart" data-ms="1">Merge characters</button>':'');
     a.list.forEach(function(c){
       var k=sel.indexOf(c.name),ns=c.sc.length;
-      h+='<div class="ch'+(merging?' pick':'')+(k>-1?' on':'')+'" data-n="'+esc(c.name)+'"><div class="chh"><b>'+esc(c.name)+'</b>'+(k>-1?'<i class="ord">'+(k+1)+'</i>':'')+'<span>'+ns+(ns===1?' scene':' scenes')+'</span></div>'
-        +(c.alts.length?'<div class="alts">Also: '+esc(c.alts.join(', '))+'<button data-split="'+esc(c.name)+'">Split</button></div>':'')
+      // right-click the name (or a merged alternate) to find and replace it in the screenplay
+      h+='<div class="ch'+(merging?' pick':'')+(k>-1?' on':'')+'" data-n="'+esc(c.name)+'"><div class="chh"><b class="rn" data-rn="'+esc(c.name)+'" title="Right-click to find and replace '+esc(c.name)+'">'+esc(c.name)+'</b>'+(k>-1?'<i class="ord">'+(k+1)+'</i>':'')+'<span>'+ns+(ns===1?' scene':' scenes')+'</span></div>'
+        +(c.alts.length?'<div class="alts">Also: '+c.alts.map(function(a){return '<span class="rn alt" data-rn="'+esc(a)+'" title="Right-click to find and replace '+esc(a)+'">'+esc(a)+'</span>'}).join(', ')+'<button data-split="'+esc(c.name)+'">Split</button></div>':'')
         +'<div class="chips">'+(c.sc.map(function(s){return '<button data-i="'+a.idx[s]+'">'+s+'</button>'}).join('')||'<em>Not in a scene yet</em>')+'</div></div>';
     });
   }
@@ -705,7 +708,16 @@ async function openBinder(path){
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
 $('spRecent').addEventListener('click',function(e){
   if(shelfDragged){shelfDragged=false;return}                // the end of a drag along the shelf isn't a click on a cover
-  var b=e.target.closest('.rc');if(b)(SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
+  var b=e.target.closest('.rc');if(!b)return;
+  // Spines open out on hover with a mouse. On a touch screen there is no hover, so the first tap opens the spine into its cover
+  // and a second tap opens it.
+  if(b.closest('.spines')&&shelfTouch&&!b.classList.contains('open')){
+    $('spRecent').querySelectorAll('.rc.open').forEach(function(x){x.classList.remove('open')});
+    b.classList.add('open');b.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;
+  }
+  (SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
+var shelfTouch=false;
+$('spRecent').addEventListener('pointerdown',function(e){shelfTouch=e.pointerType!=='mouse'},true);
 // The Shelf scrolls sideways: trackpad swipes and touch work by themselves; a mouse wheel scrolls it too, and with a mouse you can
 // grab the shelf and drag it along.
 var shelfDragged=false;
@@ -1061,6 +1073,8 @@ async function deleteItem(rel,isDir){
   else renderDrawer();
 }
 $('list').addEventListener('contextmenu',function(e){
+  var rn=e.target.closest&&e.target.closest('.rn');
+  if(rn&&tab==='c'&&!merging){e.preventDefault();charMenu(rn.dataset.rn,e.clientX,e.clientY);return}
   var row=e.target.closest('.fr');if(!row)return;
   e.preventDefault();showCtx(e.clientX,e.clientY,rowMenu(row.dataset.rel,!!row.dataset.dir));
 });
@@ -1765,11 +1779,12 @@ function sync(state){
   items=getItems(state);
   if(!mdMode)items.meta=lowerMeta();                       // the title page lives in the header, not in the editor text
   // The page and scene counts walk the whole script, so they wait for a short pause in typing instead of running on every key.
-  clearTimeout(statT);if(!mdMode)statT=setTimeout(updateStats,300);
+  clearTimeout(statT);statT=setTimeout(updateStats,300);   // (in a note this only refreshes the Outline, if it's showing)
 }
 var statT;
 function updateStats(force){
-  if(mdMode)return;                                         // notes have no pages or scenes to count
+  // notes have no pages or scenes to count, but the Outline follows the headings as you type
+  if(mdMode){if(body.classList.contains('open')&&tab==='s')renderDrawer();return}
   var sn=0;for(var i=0;i<items.length;i++)if(items[i].type==='scene')sn++;
   $('stPages').textContent=pageCount(items);$('stScenes').textContent=sn;
   // Scene lengths and running time lay the script out like the PDF, so they only run while the Scenes tab can show them
@@ -1824,6 +1839,20 @@ $('list').addEventListener('drop',function(e){
 });
 
 function toggleFocus(){var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';if(on)centerCaret(true)}
+
+/* --- Finding a character (Characters tab > right-click) --- */
+// Right-click a name in the Characters tab: Find and replace opens with that name (whole words, any capitalization, keep
+// capitalization on), so renaming a character is an ordinary Replace all, with every match shown first.
+function charMenu(name,x,y){
+  showCtx(x,y,[{label:'Find and replace “'+name+'”…',run:function(){body.classList.remove('open');findCharacter(view,name)}}]);
+}
+// After Replace all on a character's name: merges follow the new name, so merged spellings stay together
+function charRenamed(old,nw){
+  var NEW=(nw||'').replace(/\s+/g,' ').trim().toUpperCase();if(!NEW||NEW===old)return;
+  Object.keys(aliases).forEach(function(k){if(aliases[k]===old)aliases[k]=NEW});
+  if(aliases[old]!==undefined){var to=aliases[old];delete aliases[old];if(to!==NEW)aliases[NEW]=to}
+  saveAl();if(body.classList.contains('open')&&tab==='c')renderDrawer();
+}
 
 /* --- Keyboard shortcuts dialog --- */
 // Every shortcut in one list (keys.js). Click one, press the new keys; Backspace or Delete leaves it without a shortcut, Escape
@@ -1897,6 +1926,7 @@ view=createEditor(ed,{
     if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
   },
   onCaret:function(){centerCaret(false)},
+  onRenamed:function(a,b){charRenamed(a,b)},
   onFocus:function(){body.classList.add('typing')},
   onBlur:function(){setTimeout(function(){if(!view.hasFocus)body.classList.remove('typing')},150)}
 });

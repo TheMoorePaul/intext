@@ -482,6 +482,8 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(removed.length===3&&!left.includes(bare)&&!left.includes(gone)&&!left.includes(lgone),'a folder without .binder, a deleted folder and a deleted screenplay are removed');
   ok(left.includes(locked),'an entry that cannot be checked (no access) is kept, not removed');
   ok(/On Your Shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
+  const five=['/a','/b','/c','/d','/e'],six=five.concat('/f');
+  ok(!/class="shelf spines"/.test(shelfM.shelfHtml(five))&&/class="shelf spines"/.test(shelfM.shelfHtml(six)),'up to five things stand as covers; from six on they stand spine-out');
   ok(/On Your Shelf<\/h3><div class="shelf empty"><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some Binders to your Shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
   const bootSrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),idx=fs.readFileSync(path.join(root,'index.html'),'utf8');
   ok(/src="\/src\/boot\.js"/.test(idx)&&!/src="\/src\/main\.js"/.test(idx)&&/import\('\.\/main\.js'\)/.test(bootSrc)&&!/^import .*main/m.test(bootSrc),'the page starts boot.js, which loads main.js in the background (not before the splash)');
@@ -655,6 +657,16 @@ section('Enter: one line break or two');
   ok(at('INT. A - DAY\n\nMAYA\n(beat)\nHi.',4)===1,'after a parenthetical: one');
   ok(at('INT. A - DAY\n\nShe waits by the door.',3)===2&&at('INT. A - DAY\n\nMAYA\nHi.',4)===2&&at('INT. A - DAY\n\nCUT TO:',3)===2,'after action, dialogue or a transition: two (a blank line)');
   ok(at('INT. A - DAY\n\nShe waits by the door.',3,4)===1,'splitting a line in two: one');
+}
+
+section('Find and replace: keep capitalization');
+{
+  const mc=await M('matchcase');
+  ok(mc.matchCase('ROY','Drew')==='DREW'&&mc.matchCase('Roy','DREW')==='Drew'&&mc.matchCase('roy','Drew')==='drew','each match keeps its capitalization: ROY / Roy / roy');
+  ok(mc.matchCase('Roy Drage','roy mccoy')==='Roy Mccoy'&&mc.matchCase('Roy','McCoy')==='McCoy'&&mc.matchCase('ROY DRAGE','McCoy')==='MCCOY','title case is built from the new text unless it has its own mixed case (McCoy)');
+  ok(mc.matchCase('JOSÉ','Pepe')==='PEPE'&&mc.matchCase('MANAGER #1','Boss')==='BOSS','accents and numbers are fine');
+  const fc=fs.readFileSync(path.join(root,'src/findcase.js'),'utf8'),mn=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/wholeWord:true/.test(fc)&&/caseSensitive:false/.test(fc)&&/Find and replace “'\+name\+'”…/.test(mn),'right-clicking a character offers Find and replace for the name: whole words, any capitalization');
 }
 
 section('Keyboard shortcuts');

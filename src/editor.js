@@ -11,6 +11,8 @@ import {mdBlocks,mdInline,mdSkip} from './markdown.js';
 import {scan,rich} from './emphasis.js';
 import {scriptWords,suggest} from './complete.js';
 import {marginNotes} from './margins.js';
+import {findExtras} from './findcase.js';
+export {findCharacter} from './findcase.js';
 export {addComment} from './margins.js';
 
 // Which CSS class each speech element gets inside a dual-dialogue column. The names differ from the page classes on purpose so the
@@ -349,11 +351,11 @@ export function reloadKeys(v){v.dispatch({effects:keysComp.reconfigure(writerKey
 
 // Everything that makes up an editor state. A fresh state per script means opening another script starts with a clean
 // undo history, so Undo can never reach back into a different script. mode: 'fountain' (screenplays) or 'md' (Markdown notes).
-function buildState(doc,{onChange,onFocus,onBlur,onCaret},mode='fountain'){
+function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed},mode='fountain'){
   const md=mode==='md';
   return EditorState.create({doc,extensions:[
     md?mdModel:model,history(),
-    search({top:true}),
+    search({top:true}),findExtras(onRenamed),                // keep capitalization, finding a character (findcase.js)
     ...(md?[]:completion),
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).

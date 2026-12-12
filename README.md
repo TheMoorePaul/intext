@@ -134,11 +134,12 @@ screenplay lives in the browser's storage and the splash is skipped.
 ## The Shelf, loose screenplays, and moving between Binders
 
 The splash screen's **On Your Shelf** is a shelf of covers, side by side: your recent Binders (with a coloured spine and rings),
-loose screenplays (with brass brads) and loose notes. Scroll or swipe it sideways when it's full, or grab it with the mouse. Besides Open Binder / Create
+loose screenplays (with brass brads) and loose notes. Scroll or swipe it sideways when it's full, or grab it with the mouse.
+Once there are more than five, they stand spine-out, like a real shelf; point at a spine (or tap it) to see its cover. Besides Open Binder / Create
 Binder, it offers:
 
-- **New screenplay**: an empty screenplay in `Documents/InText`, outside any Binder (it names itself from the title once you write one)
-- **Open screenplay**: any file, opened right where it is. Fountain, `.md` and `.txt` open as they are; other formats get converted
+- **New Screenplay**: an empty screenplay in `Documents/InText`, outside any Binder (it names itself from the title once you write one)
+- **Open Screenplay**: any file, opened right where it is. Fountain, `.md` and `.txt` open as they are; other formats get converted
   into a new `.fountain` in `Documents/InText`. If the file lives inside a Binder that's on your Shelf, it opens in that Binder instead.
 
 A screenplay or note that isn't in any Binder keeps its InText extras (backups, styling, pictures, fonts, dictionary) in a **central
@@ -200,6 +201,11 @@ hides it if you'd rather not scroll past it, and Focus mode hides it anyway.
 Enter leaves a blank line between elements, except where the next element follows directly: after a scene heading, a character
 cue and a parenthetical, Enter makes a single line break, and so it does when it splits a line in two. Shift+Enter is always a
 single line break.
+
+The Characters tab lists everyone who speaks, with the scenes they're in. Right-click a name for Find and replace: it opens with
+that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in
+cues, Roy becomes Drew in action). Names spelled two ways can be merged into one character, and the merged spellings work the
+same way. The "keep capitalization" checkbox is in the Find and replace panel for any other search too.
 
 The page has visible edges, and the space around it is a shade darker, so your eyes stay on the text. That space is where comments
 go: Fountain notes (`[[like this]]`) in screenplays and HTML comments (`<!-- like this -->`) in notes show up as small cards

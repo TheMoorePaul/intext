@@ -616,3 +616,34 @@ body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((10
 /* nothing on the shelf yet */
 .shelf.empty{cursor:default;padding:0}
 .shelf .dusty{margin:0;padding:26px 12px 30px;text-align:center;font-size:13px;line-height:1.5;color:var(--mute)}
+/* More than five on the Shelf: spines. Narrow, the name running up the spine (bottom to top, as on most shelves), the type label
+   hidden. Binders get a spine in the accent colour. Pointing at a spine (or tapping it, on a touch screen) opens it out into its
+   cover; the covers beside it move over to make room. */
+.shelf.spines .row{gap:6px}
+#spRecent .shelf.spines .rc{width:36px;padding:10px 0;align-items:center;justify-content:flex-start;
+  transition:width .2s ease,transform .15s ease,box-shadow .15s ease,background-color .2s ease}
+#spRecent .shelf.spines .rc b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;display:block;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-height:100%;-webkit-line-clamp:unset}
+#spRecent .shelf.spines .rc em,#spRecent .shelf.spines .rc .spine{display:none}
+#spRecent .shelf.spines .rc.binder{background:var(--accent);border-color:transparent}
+#spRecent .shelf.spines .rc.binder b{color:var(--paper)}
+#spRecent .shelf.spines .rc.note{background:var(--paper)}
+/* opened out: back to the full cover */
+#spRecent .shelf.spines .rc:hover,#spRecent .shelf.spines .rc.open,#spRecent .shelf.spines .rc:focus-visible{width:104px;padding:12px 10px 9px 22px;align-items:stretch;justify-content:space-between}
+#spRecent .shelf.spines .rc.script:hover,#spRecent .shelf.spines .rc.script.open,#spRecent .shelf.spines .rc.script:focus-visible{width:96px}
+#spRecent .shelf.spines .rc.note:hover,#spRecent .shelf.spines .rc.note.open,#spRecent .shelf.spines .rc.note:focus-visible{width:92px;padding-left:12px;
+  background:linear-gradient(225deg,var(--shelf,var(--bg)) 0 10px,var(--line) 10px 11px,var(--paper) 11px)}
+#spRecent .shelf.spines .rc.binder:hover,#spRecent .shelf.spines .rc.binder.open,#spRecent .shelf.spines .rc.binder:focus-visible{background:var(--paper);border-color:var(--line)}
+#spRecent .shelf.spines .rc:is(:hover,.open,:focus-visible) b{writing-mode:horizontal-tb;transform:none;white-space:normal;font-size:13px;
+  display:-webkit-box;-webkit-line-clamp:4;color:var(--fg)}
+#spRecent .shelf.spines .rc:is(:hover,.open,:focus-visible) em,#spRecent .shelf.spines .rc:is(:hover,.open,:focus-visible) .spine{display:block}
+#spRecent .shelf.spines .rc.note:is(:hover,.open,:focus-visible) .spine{display:none}
+
+/* Outline tab (notes): headings sized by level, in the reading font rather than Courier */
+#list .sb.ol{font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:7px;padding-bottom:7px}
+#list .sb.ol.h1{font-weight:700;font-size:15px}
+#list .sb.ol.h2{font-weight:600}
+#list .sb.ol.h4,#list .sb.ol.h5,#list .sb.ol.h6{font-size:13px;color:var(--mute)}
+
+/* Characters tab: right-click a name to find and replace it */
+.chh b.rn,.alts .rn.alt{cursor:context-menu}

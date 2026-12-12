@@ -8,6 +8,24 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.27.0] - 2026-12-12
+### Added
+- Right-click a character's name in the Characters tab (or one of its merged spellings) for Find and replace: the search panel
+  opens with the name, whole words only and any capitalization, with the replace box ready to type in. Replace all renames the
+  character everywhere in the screenplay (cues, dialogue, action), and merged names follow the new spelling.
+- Find and replace has a "keep capitalization" option: Replace and Replace all write the new text the way each match was
+  written (ROY becomes DREW, Roy becomes Drew, roy becomes drew). It's on when you come from the Characters tab, and a checkbox
+  in the panel turns it on or off for any search.
+
+## [0.26.1] - 2026-12-12
+### Changed
+- With more than five things On Your Shelf, they stand spine-out: narrow spines with the name running up them, Binders in the
+  accent colour. Pointing at a spine opens it out into its full cover; on a touch screen the first tap opens it out and a second
+  tap opens it.
+- The splash screen buttons read New Screenplay and Open Screenplay, matching Open Binder and Create Binder.
+- The Outline tab (for notes) follows the note's Markdown headings as you type, sized and indented by level, without the
+  emphasis markers.
+
 ## [0.26.0] - 2026-12-12
 ### Added
 - The title page, formatted as it prints, on a page of its own above the script: title, subtitle, credit, author and source in

@@ -19,11 +19,13 @@ export function setFound(list){
 
 // The Shelf as HTML: a row of covers standing side by side on a grey shelf, scrolled sideways when they don't all fit.
 // Binders look like binders (a coloured spine with rings), loose screenplays like a script with brass brads, notes like a page
-// with a folded corner. The full path is the tooltip.
+// with a folded corner. The full path is the tooltip. With more than five things on the Shelf they stand spine-out instead (the
+// name running up the spine, as on a real shelf), and a spine opens out into its cover when pointed at or tapped.
+export const SPINES_FROM=5;         // more than this many: spines
 export function shelfHtml(list){
   // An empty shelf still shows itself, with a nudge, so the splash screen doesn't look broken on a first launch
   if(!list.length)return '<h3>On Your Shelf</h3><div class="shelf empty"><p class="dusty">Looking a little dusty...<br>Start writing to add some Binders to your Shelf!</p></div>';
-  return '<h3>On Your Shelf</h3><div class="shelf"><div class="row">'+list.map(p=>{
+  return '<h3>On Your Shelf</h3><div class="shelf'+(list.length>SPINES_FROM?' spines':'')+'"><div class="row">'+list.map(p=>{
     const s=isScriptPath(p),kind=s?(/\.fountain$/i.test(p)?'script':'note'):'binder';
     return '<button class="rc '+kind+(s?' loose':'')+'" data-p="'+esc(p)+'" title="'+esc(p)+'"><i class="spine"></i><b>'+esc(s?base(p).replace(SCRIPTX,''):base(p))+'</b><em>'+({binder:'Binder',script:'Screenplay',note:'Note'})[kind]+'</em></button>';
   }).join('')+'</div></div>';

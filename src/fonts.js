@@ -25,7 +25,10 @@ const saveIndex=dir=>writeText(join(dir,'fonts.json'),JSON.stringify(fonts,null,
 // source says where the font came from, so a shared pack can point to it instead of copying the file:
 // {type:'fontsource',id} | {type:'google',family} | {type:'file'} (installed by hand)
 export async function installBytes(dir,family,bytes,ext='woff2',source={type:'file'}){
-  const file=family.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')+'.'+ext;
+  // The extension can come from a shared pack or a download address, so it may only be a font type: anything else (like
+  // "ttf/../../somewhere") could otherwise write outside the fonts folder.
+  ext=String(ext||'').toLowerCase();if(!/^(woff2?|ttf|otf)$/.test(ext))ext='ttf';
+  const file=(family.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'font')+'.'+ext;
   await ensureDir(join(dir,'fonts'));
   await writeBytes(join(join(dir,'fonts'),file),bytes);
   await register(family,bytes);
@@ -35,7 +38,7 @@ export async function installBytes(dir,family,bytes,ext='woff2',source={type:'fi
 }
 export async function removeFont(dir,family){
   const i=fonts.findIndex(f=>f.family===family);if(i<0)return;
-  try{await removePath(join(join(dir,'fonts'),fonts[i].file),false)}catch(e){}
+  await removePath(join(join(dir,'fonts'),fonts[i].file));      // to the Trash; if that fails the font stays installed
   const old=faces.get(family);if(old){document.fonts.delete(old);faces.delete(family)}
   fonts.splice(i,1);await saveIndex(dir);
 }

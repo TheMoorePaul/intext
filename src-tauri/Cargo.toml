@@ -1,6 +1,6 @@
 [package]
 name = "intext"
-version = "0.23.2"
+version = "0.23.3"
 edition = "2021"
 license = "MIT"
 
@@ -23,6 +23,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 # remembers which folders the user granted access to, so binders reopen after a restart
 tauri-plugin-persisted-scope = "2"
+# moves files to the Trash / Recycle Bin instead of deleting them (move_to_trash in src/lib.rs); MIT / Apache-2.0
+trash = "5"
 
 # Desktop only: in-app updates (download, verify the signature, install) and the restart afterwards
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -30,6 +32,10 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 # remembers where the window was (position, size, maximized, full screen) and puts it back at the next launch
 tauri-plugin-window-state = "2"
+
+# Windows only: the Share panel for Email PDF (share_file in src/lib.rs). Pinned so the WinRT API it uses stays as written.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.58.0", features = ["implement", "Foundation", "Foundation_Collections", "Storage", "ApplicationModel_DataTransfer", "Win32_Foundation", "Win32_UI_Shell"] }
 
 # macOS only: talking to AppKit to set the Dock icon (set_dock_icon in src/lib.rs)
 [target.'cfg(target_os = "macos")'.dependencies]

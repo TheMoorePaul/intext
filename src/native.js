@@ -28,6 +28,12 @@ export async function saveAs({name,label,ext},data){
   return path;
 }
 
+// Ask where a file should go, without writing it yet (the PDF dialog's "Change…"). Returns the path, or null.
+export async function pickSavePath({name,label,ext}){
+  const {save}=await import('@tauri-apps/plugin-dialog');
+  return (await save({defaultPath:name,filters:[{name:label,extensions:[ext]}]}))||null;
+}
+
 // Overwrite a file we already know the path of (plain Save)
 export async function writeText(path,text){
   const {writeTextFile}=await import('@tauri-apps/plugin-fs');
@@ -82,10 +88,15 @@ export async function readTree(root,rel=''){
   }
   return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
 }
-export async function removePath(path,recursive){
-  const {remove}=await import('@tauri-apps/plugin-fs');
-  await remove(path,{recursive:!!recursive});
+// InText never deletes a file for good: everything it removes goes to the Trash (macOS, Linux) or the Recycle Bin (Windows), where
+// it can be restored. move_to_trash (src-tauri/src/lib.rs) does it, and only for paths inside a binder or InText's own folders.
+// If the system can't take it, the error is passed on and the file stays where it is: there is no permanent fallback.
+export async function removePath(path){
+  const {invoke}=await import('@tauri-apps/api/core');
+  await invoke('move_to_trash',{path});
 }
+// What the system calls it, for messages
+export const trashName=typeof navigator!=='undefined'&&/Win/.test(navigator.platform||navigator.userAgent||'')?'Recycle Bin':'Trash';
 export async function copyFile(from,to){
   const {copyFile}=await import('@tauri-apps/plugin-fs');
   await copyFile(from,to);

@@ -124,6 +124,8 @@
       <label><input type="checkbox" id="oNums"><span>Include scene numbers<small>Printed in both margins. A number typed as #12A# at the end of a scene heading is used as written.</small></span></label>
       <label><input type="checkbox" id="oSplit"><span>Break lines across pages<small>Off keeps each paragraph and speech whole, moving it to the next page instead.</small></span></label>
     </div>
+    <!-- Where the PDF goes: next to the script in its binder, unless the writer picks somewhere else (remembered per script) -->
+    <div class="saveto" id="pdfTo" hidden><span>Save to</span><code id="pdfWhere"></code><button id="pdfWhereBtn" type="button">Change…</button></div>
     <div id="pdfPrev" class="prev"></div>
     <div class="dbtns"><button id="pdfX">Cancel</button><button id="pdfGo" class="pri">Export…</button></div>
   </div>

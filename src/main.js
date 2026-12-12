@@ -4,7 +4,7 @@ import {pageCount} from './parser.js';
 import {flag} from './tools.js';
 import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages} from './editor.js';
 import {isNight,guessLocation} from './sun.js';
-import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
+import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml} from './shelf.js';
@@ -469,7 +469,7 @@ async function saveStyles(){
   if(!native||!filePath||mdMode)return;
   var marks=getFontMarks(view),p=styleFile(fileRel);
   if(marks.length){await ensureDir(bpath('styles'));await writeJson(p,{fonts:marks})}
-  else if(await exists(p))await removePath(p,false);
+  else if(await exists(p))await writeJson(p,{fonts:[]});     // emptied, not removed: nothing is deleted behind the writer's back
 }
 async function loadStyles(){
   var d=native&&filePath&&!mdMode?await readJson(styleFile(fileRel),null):null;
@@ -747,9 +747,13 @@ async function moveFileAcross(srcB,rel,dest,destDir){
     }
   }
   await writeText(join(ddir,nm),text);
+  // the original goes to the Trash / Recycle Bin (not deleted): if anything went wrong with the copy, it can be restored
   if(srcB===binder&&rel===fileRel){clearTimeout(saveT);clearTimeout(renameT);dirty=false}   // autosave mustn't recreate the original
   try{if(await exists(c.styleOf(rel)))await removePath(c.styleOf(rel),false)}catch(err){}
-  await removePath(src,false);
+  // A loose screenplay can live anywhere (the Desktop, say), and InText only sends its own folders' files to the Trash. Then the
+  // original simply stays where it was: the copy in the binder is the one InText uses from now on.
+  try{await removePath(src,false)}
+  catch(err){if(!(loose&&srcB===binder))throw err;toast('Copied into the binder. The original is still at '+src+'; remove it yourself if you like.',8000)}
   return nrel;
 }
 // Inside a binder that isn't open: a plain rename, carrying the styling files along
@@ -961,13 +965,15 @@ async function moveItem(rel,destDir,isDir){
   await movePath(rel,nrel,isDir);
 }
 async function deleteItem(rel,isDir){
-  var ok=await ask({title:'Delete “'+baseName(rel)+'”?',message:(isDir?'The folder and everything in it will be deleted. ':'')+'This can’t be undone. Backups in .binder are kept.',ok:'Delete',danger:true});
+  // Always asked first, and never permanent: it goes to the Trash / Recycle Bin, where it can be restored
+  var ok=await ask({title:'Move “'+baseName(rel)+'” to the '+trashName+'?',message:(isDir?'The folder and everything in it go to the '+trashName+'. ':'')+'You can restore it from there. Backups in .binder are kept.',ok:'Move to '+trashName,danger:true});
   if(!ok)return;
   var gone=isDir?flatRels(tree).filter(function(r){return r.indexOf(rel+'/')===0}):[rel];
   var wasOpen=fileRel&&(fileRel===rel||fileRel.indexOf(rel+'/')===0);
   if(wasOpen){clearTimeout(saveT);clearTimeout(renameT);dirty=false;fileRel=filePath=null}    // so autosave can't bring it back
-  await removePath(absPath(rel),isDir);
-  for(var i=0;i<gone.length;i++){try{if(await exists(styleFile(gone[i])))await removePath(styleFile(gone[i]),false)}catch(e){}}
+  await removePath(absPath(rel));
+  // Its styling file stays in .binder: restored from the Trash, the script gets its fonts back. (Opening the binder later sets
+  // styling of scripts that are gone aside in .binder/repaired, so nothing piles up.)
   tree=await scanTree();
   if(wasOpen&&loose){showSplash();return}                       // nothing left to show: back to the Shelf
   if(wasOpen){var all=flatRels(tree);if(all.length)await openScript(all[0]);else await newScriptIn('')}
@@ -1305,7 +1311,12 @@ $('fres').addEventListener('click',function(e){
   else if(b.dataset.g)doInstall(b,installGoogle,b.dataset.g);
 });
 $('finst').addEventListener('click',function(e){
-  var b=e.target.closest('button');if(b&&b.dataset.rm)removeFont(fontDir(),b.dataset.rm).then(renderFontList).catch(failed);
+  var b=e.target.closest('button');
+  if(b&&b.dataset.rm){
+    var fam=b.dataset.rm;
+    ask({title:'Remove the font “'+fam+'”?',message:'Its file goes to the '+trashName+'. Text styled with it falls back to the default font.',ok:'Move to '+trashName,danger:true})
+      .then(function(ok){if(ok)return removeFont(fontDir(),fam).then(renderFontList)}).catch(failed);
+  }
 });
 // Manual install: any .ttf / .otf / .woff / .woff2 file
 $('ffile').onclick=async function(){
@@ -1455,12 +1466,44 @@ function renderPrev(){
 }
 // The page options plus the picture data prepared for this export
 function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo})}
+// ---- where a PDF is saved ----
+// By default next to the script, inside its binder ("Act 1/Sunset Nights.pdf"). "Change…" picks any other place; that choice is
+// remembered for this script (the exact file the system's save dialog gave permission to write).
+function pdfKey(){return 'fountain:pdfpath:'+(binder||'')+':'+(fileRel||'')}
+function pdfDefault(){return absPath((dirOf(fileRel||'')?dirOf(fileRel)+'/':'')+(cleanName(scriptBase())||'Screenplay')+'.pdf')}
+function pdfTarget(){return store(pdfKey())||pdfDefault()}
+function showPdfTarget(){
+  if(!native||!binder||!fileRel){$('pdfTo').hidden=true;return}
+  var p=pdfTarget(),inside=binder&&p.indexOf(binder)===0;
+  $('pdfTo').hidden=false;
+  $('pdfWhere').textContent=inside?(loose?baseName(p):p.slice(binder.length+1)):p;   // inside the binder: shown relative to it
+  $('pdfWhere').title=p;
+}
+$('pdfWhereBtn').onclick=function(){
+  pickSavePath({name:baseName(pdfTarget()),label:'PDF',ext:'pdf'}).then(function(p){
+    if(!p)return;
+    if(p===pdfDefault())store(pdfKey(),'');else store(pdfKey(),p);
+    showPdfTarget();
+  }).catch(failed);
+};
+// Write the PDF where it belongs. If that place can't be written (moved, or access was lost), ask where instead.
+async function writePdf(bytes){
+  var p=pdfTarget();
+  try{await writeBytes(p,bytes);return p}
+  catch(e){
+    var alt=await saveAs({name:baseName(p),label:'PDF',ext:'pdf'},bytes);
+    if(alt){store(pdfKey(),alt);showPdfTarget()}
+    return alt;
+  }
+}
+
 // mode: 'save' (Export to PDF) or 'email' (Email PDF: the same dialog and options, then a new email with the PDF attached)
 var pdfMode='save';
 async function openPdfDialog(mode){
   if(mdMode){toast('PDF export is for screenplays. Use Carbon Copy to save a note.',3500);return}
   pdfMode=mode==='email'?'email':'save';
-  $('pdfH').textContent=pdfMode==='email'?'Email PDF':'Export to PDF';$('pdfGo').textContent=pdfMode==='email'?'Email…':'Export…';
+  $('pdfH').textContent=pdfMode==='email'?'Email PDF':'Export to PDF';$('pdfGo').textContent=pdfMode==='email'?'Email':'Export';
+  showPdfTarget();
   await loadPdf();pdfImgInfo=await pdfImages();
   $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
   $('pdfd').hidden=false;renderPrev();
@@ -1478,8 +1521,9 @@ async function exportPdf(){
   pdfImgInfo=await pdfImages();
   var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=scriptBase()+'.pdf';
   if(!native){save(name,bytes,'application/pdf');return true}
-  var p=await saveAs({name:name,label:'PDF',ext:'pdf'},bytes);
-  if(p)toast('Exported '+baseName(p));
+  // no binder open (shouldn't happen in the desktop app): ask where
+  var p=binder&&fileRel?await writePdf(bytes):await saveAs({name:name,label:'PDF',ext:'pdf'},bytes);
+  if(p)toast('Saved '+(binder&&p.indexOf(binder)===0&&!loose?p.slice(binder.length+1):p),4000);
   return !!p;
 }
 $('pdfGo').onclick=function(){(pdfMode==='email'?emailPdf():exportPdf()).then(function(ok){if(ok)closePdfDialog()}).catch(failed)};
@@ -1504,13 +1548,13 @@ async function emailPdf(){
     location.href='mailto:?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.body+'\n\n(Attach '+name+', just downloaded.)');
     toast('The PDF was downloaded. Attach it to the new email.',6000);return true;
   }
-  var dir=join(await cachePath(),'email');await ensureDir(dir);
-  var p=join(dir,name);await writeBytes(p,bytes);
+  // the PDF is saved like an export (next to the script, or where the writer chose), and attached from there
+  var p=await writePdf(bytes);if(!p)return false;name=baseName(p);
   try{
     var how=await (await import('@tauri-apps/api/core')).invoke('email_file',{path:p,subject:m.subject,body:m.body});
     // "manual": the email app can't take attachments from other apps (Windows Mail, the new Outlook), so a new email opened and
     // the PDF is shown selected in a folder window, to drag in
-    toast(how==='manual'?'A new email opened. Drag '+name+' from the folder window into it to attach it.':'Opening a new email with '+name+' attached…',how==='manual'?9000:3500);
+    toast(how==='shared'?'Pick your email app in the Share panel: it opens a new email with '+name+' attached.':how==='manual'?'A new email opened. Drag '+name+' from the folder window into it to attach it.':'Opening a new email with '+name+' attached…',how==='attached'?3500:9000);
     return true;
   }catch(e){
     var go=await ask({title:'Couldn’t start an email with the PDF',message:String((e&&e.message)||e)+'\n\nSave the PDF instead, so you can attach it yourself?',ok:'Save PDF…'});

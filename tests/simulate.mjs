@@ -132,6 +132,8 @@ const first=Buffer.from(bytes).toString('latin1');ok(/SUNSET NIGHTS/.test(first)
 // ============ 6. Binder, in a sandbox ============
 section('Binder: autosave, backups, file manager, conflicts (real main.js code, temporary folder)');
 const docs=fs.mkdtempSync(path.join(os.tmpdir(),'intext-docs-'));
+// the stand-in Trash: removePath moves things here, like the real move_to_trash command
+const trashDir=fs.mkdtempSync(path.join(os.tmpdir(),'intext-trash-')),trashed=[];
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'intext-binder-')),cfg=fs.mkdtempSync(path.join(os.tmpdir(),'intext-cfg-'));
 fs.writeFileSync(path.join(tmp,'SunsetNights.fountain'),fixture);
 const src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
@@ -146,7 +148,7 @@ const el=id=>els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',hidden:f
 const nfs={
   join:(a,b)=>path.join(a,b),baseName:p=>path.basename(p),
   exists:async p=>fs.existsSync(p),readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
-  ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),renameFile:async(a,b)=>fs.renameSync(a,b),removePath:async(p,r)=>fs.rmSync(p,{recursive:!!r,force:true}),copyFile:async(a,b)=>fs.copyFileSync(a,b),
+  ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),renameFile:async(a,b)=>fs.renameSync(a,b),removePath:async p=>{trashed.push(p);fs.mkdirSync(trashDir,{recursive:true});fs.renameSync(p,path.join(trashDir,trashed.length+' '+path.basename(p)))},trashName:'Trash',copyFile:async(a,b)=>fs.copyFileSync(a,b),
   readJson:async(p,fb)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return fb}},writeJson:async(p,o)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(o,null,2))},
   readBytes:async p=>new Uint8Array(fs.readFileSync(p)),writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
   appConfigPath:async()=>cfg,documentPath:async()=>docs,
@@ -493,7 +495,7 @@ section('Binders found on this computer, and the All binders view');
   const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
   ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
   const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
   // the app's view of the shelf and the All binders view
   const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
   fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');
@@ -619,6 +621,23 @@ section('Force flags in the editor context menu');
   ok(fi.map(x=>x.label).join('|')==='Scene heading|Character|Action|Transition|Centered|Lyric|Dual dialogue|Section|Synopsis|Page break|Note'&&fi[0].hint==='.'&&fi[4].hint==='> <','all eleven force flags, each with its character as a hint');
   ok((await call("forceItems({number:1,text:'.THE ROOF'})"))[0].label==='✓ Scene heading'&&(await call("forceItems({number:1,text:'> THE END <'})"))[4].label==='✓ Centered'&&!(await call("forceItems({number:1,text:'> THE END <'})"))[3].label.startsWith('✓'),'flags the line already has are ticked (centred text is not a transition)');
   ok((await call("forceItems({number:1,text:'...and then'})"))[0].label==='Scene heading','an ellipsis is not a forced scene heading');
+}
+
+
+section('Deleting goes to the Trash, and always asks');
+{
+  fs.writeFileSync(path.join(tmp,'Doomed.fountain'),'INT. X - DAY\n');fs.mkdirSync(path.join(tmp,'Old drafts'));fs.writeFileSync(path.join(tmp,'Old drafts','A.fountain'),'a\n');
+  await call('refreshScripts()');
+  const asked=[];const realAsk=ctx.ask;ctx.ask=async o=>{asked.push(o);return answers.length?answers.shift():null};
+  answers.length=0;answers.push(false);await call('deleteItem("Doomed.fountain",false)');
+  ok(has('Doomed.fountain')&&/Move “Doomed\.fountain” to the Trash\?/.test(asked[0].title)&&asked[0].ok==='Move to Trash','deleting asks first, and saying no keeps the file');
+  answers.length=0;answers.push(true);trashed.length=0;await call('deleteItem("Doomed.fountain",false)');
+  ok(!has('Doomed.fountain')&&trashed.length===1&&fs.readdirSync(trashDir).some(n=>n.endsWith('Doomed.fountain')),'yes moves it to the Trash, where it still exists');
+  answers.length=0;answers.push(true);await call('deleteItem("Old drafts",true)');
+  ok(!has('Old drafts')&&fs.readdirSync(trashDir).some(n=>n.endsWith('Old drafts'))&&/everything in it go to the Trash/.test(asked[asked.length-1].message),'a folder goes to the Trash whole');
+  ctx.ask=realAsk;
+  const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),nat=fs.readFileSync(path.join(root,'src/native.js'),'utf8');
+  ok(/fn move_to_trash/.test(rs)&&/InText only moves its own files to the Trash/.test(rs)&&!/plugin-fs'\);\s*await remove\(/.test(nat)&&!/\bremove\(path/.test(nat),'the app has no permanent delete left: removing goes through move_to_trash, which only accepts InText’s own files');
 }
 
 section('Characters tab logic on the real script');

@@ -8,6 +8,28 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.23.3] - 2026-12-12
+### Security
+- A font file name taken from a shared InText Pack could carry a path ("ttf/../../…") and be written outside the binder's fonts
+  folder. Font file extensions are now limited to woff, woff2, ttf and otf.
+- The page could write to the folder where the app keeps its own permission list and window state (on macOS and Windows that is
+  the same folder as the app's settings). File access there is now limited to the central `.binder` and dictionary, and those
+  two state files are explicitly off limits.
+- The permission to delete files permanently is removed from the app; only the guarded move-to-Trash command remains.
+- Email PDF only attaches InText's own files (the native command checks), never an arbitrary path.
+- A Content Security Policy for release builds: only InText's own scripts run, and network access is limited to the font services.
+### Changed
+- Nothing is ever deleted for good: deleting a script or folder, removing a font, and the originals left behind by a move between
+  binders all go to the Trash (macOS, Linux) or Recycle Bin (Windows), where they can be restored. Deleting asks first ("Move to
+  Trash"), and so does removing a font. If the system can't take a file, it stays where it is. An emptied styling file is now
+  written empty instead of removed. The native command that does this only accepts files inside a binder or InText's own folders.
+- Export to PDF and Email PDF save the PDF next to the script in its binder by default ("Save to" in the dialog shows where);
+  Change… picks another place, remembered for that script. Exporting again replaces that PDF. Email PDF attaches the saved file.
+### Fixed
+- Email PDF on Windows attaches the PDF with the new Outlook and the Mail app too: when the default email app isn't one that takes
+  attachments directly (classic Outlook, Thunderbird, eM Client ...), the Windows Share panel opens with the PDF, and choosing the
+  email app there starts a message with it attached. A new email plus the file shown in Explorer remains the last resort.
+
 ## [0.23.2] - 2026-12-12
 ### Added
 - The window opens where it was last closed: same position on screen, same size, maximized or full screen (Tauri's

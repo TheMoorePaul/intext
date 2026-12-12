@@ -42,7 +42,9 @@ fn set_dock_icon(_png: Vec<u8>) -> Result<(), String> {
 // save the PDF instead.
 #[tauri::command]
 async fn email_file(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
-    compose(app, path, subject, body)
+    // Only a file of InText's own may be attached (the PDF it just saved): never anything else on the computer
+    let p = ours(&app, &path).ok_or_else(|| "InText only attaches its own files.".to_string())?;
+    compose(app, p.to_string_lossy().to_string(), subject, body)
 }
 
 #[cfg(target_os = "macos")]
@@ -85,18 +87,18 @@ fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -
     use tauri::Manager;
     const NO_WINDOW: u32 = 0x0800_0000; // CREATE_NO_WINDOW: no console flashes for the helper commands
 
-    // 1. A desktop mail app that speaks Simple MAPI (classic Outlook, Thunderbird, eM Client ...) registers itself as the default
-    //    under Software\Clients\Mail. Only then is MAPI tried: without one, Windows answers MAPI with a hidden "no email program"
-    //    message and nothing visible happens. (The Mail app and the new Outlook don't take MAPI attachments.)
-    let reg = |hive: &str| -> String {
-        std::process::Command::new("reg").args(["query", &format!("{hive}\\Software\\Clients\\Mail"), "/ve"]).creation_flags(NO_WINDOW)
-            .output().ok().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
-    };
-    let client = [reg("HKCU"), reg("HKLM")].into_iter()
-        .filter_map(|out| out.lines().find(|l| l.contains("REG_SZ")).map(|l| l.split("REG_SZ").nth(1).unwrap_or("").trim().to_string()))
-        .find(|v| !v.is_empty())
-        .unwrap_or_default();
-    if !client.is_empty() && !client.eq_ignore_ascii_case("Hotmail") {
+    // Which app opens email links for this user (the choice in Settings > Default apps), e.g. "Outlook.URL.mailto.15" for classic
+    // Outlook, "Thunderbird.Url.mailto", or the new Outlook's / Mail app's own id.
+    let prog = std::process::Command::new("reg")
+        .args(["query", "HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\mailto\\UserChoice", "/v", "ProgId"])
+        .creation_flags(NO_WINDOW).output().ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+        .lines().find(|l| l.contains("REG_SZ")).map(|l| l.split("REG_SZ").nth(1).unwrap_or("").trim().to_lowercase()).unwrap_or_default();
+    let parent = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as usize).unwrap_or(0);
+
+    // 1. Desktop mail apps that take attachments through Simple MAPI: hand the PDF straight to a new message.
+    let mapi_app = ["outlook.url", "thunderbird", "em client", "emclient", "mailbird", "postbox", "seamonkey"].iter().any(|k| prog.contains(k));
+    if mapi_app {
         #[repr(C)]
         struct MapiFileDescW { reserved: u32, flags: u32, position: u32, path_name: *const u16, file_name: *const u16, file_type: *mut c_void }
         #[repr(C)]
@@ -112,8 +114,7 @@ fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -
             fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
         }
         let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
-        // The compose window belongs in front of InText, so it is given InText's window as its parent
-        let parent = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as usize).unwrap_or(0);
+        // The compose window belongs in front of InText, so it is given InText's window as its parent (see `parent` above)
         let (tx, rx) = std::sync::mpsc::channel::<u32>();
         let (p2, s2, b2) = (path.clone(), subject.clone(), body.clone());
         // MAPISendMail waits until the compose window is closed, so it runs on its own thread: a quick failure is reported,
@@ -138,11 +139,17 @@ fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -
         match rx.recv_timeout(std::time::Duration::from_secs(5)) {
             Ok(0) | Ok(1) => return Ok("attached".into()),       // sent / closed by the writer (MAPI_USER_ABORT)
             Err(_) => return Ok("attached".into()),              // still open: the compose window is up
-            Ok(_) => {}                                           // MAPI refused: fall through to the manual way
+            Ok(_) => {}                                           // MAPI refused: try the Share panel
         }
     }
 
-    // 2. Otherwise: a new email in the default mail app (mailto: carries the subject and the note, not the file), and an Explorer
+    // 2. Everything else (the new Outlook, the Mail app, Gmail in a browser ...): the Windows Share panel with the PDF in it. Picking
+    //    Outlook or Mail there opens a new message with the file attached.
+    if share_file(&app, parent, &path, &subject).is_ok() {
+        return Ok("shared".into());
+    }
+
+    // 3. Last resort: a new email in the default mail app (mailto: carries the subject and the note, not the file), and an Explorer
     //    window with the PDF selected, ready to drag into it.
     let enc = |s: &str| -> String {
         s.bytes().map(|b| match b {
@@ -161,6 +168,61 @@ fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -
     }
 }
 
+// The Windows Share panel (the same one File Explorer's Share button opens), holding one file. It must be shown from the window's own
+// thread, so it is set up there; the file is looked up first, on this worker thread, because that is an async Windows call.
+#[cfg(target_os = "windows")]
+fn share_file(app: &tauri::AppHandle, parent: usize, path: &str, title: &str) -> Result<(), String> {
+    use windows::core::{factory, Interface, HSTRING};
+    use windows::ApplicationModel::DataTransfer::{DataRequestedEventArgs, DataTransferManager};
+    use windows::Foundation::Collections::IIterable;
+    use windows::Foundation::TypedEventHandler;
+    use windows::Storage::{IStorageItem, StorageFile};
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::Shell::IDataTransferManagerInterop;
+    if parent == 0 {
+        return Err("no window".into());
+    }
+    let item: IStorageItem = StorageFile::GetFileFromPathAsync(&HSTRING::from(path))
+        .and_then(|op| op.get())
+        .and_then(|f| f.cast::<IStorageItem>())
+        .map_err(|e| e.to_string())?;
+    let (title, path) = (title.to_string(), path.to_string());
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    app.run_on_main_thread(move || {
+        let run = || -> windows::core::Result<()> {
+            let hwnd = HWND(parent as *mut std::ffi::c_void);
+            let interop = factory::<DataTransferManager, IDataTransferManagerInterop>()?;
+            let manager: DataTransferManager = unsafe { interop.GetForWindow(hwnd)? };
+            let name = std::path::Path::new(&path).file_name().and_then(|n| n.to_str()).unwrap_or("Screenplay.pdf").to_string();
+            // One handler at a time: the one from the previous share would otherwise hand over the earlier PDF as well
+            static LAST: std::sync::Mutex<Option<windows::Foundation::EventRegistrationToken>> = std::sync::Mutex::new(None);
+            if let Some(old) = LAST.lock().ok().and_then(|mut l| l.take()) {
+                let _ = manager.RemoveDataRequested(old);
+            }
+            // Windows asks for the content when the panel opens; the handler gives it the title and the file
+            let token = manager.DataRequested(&TypedEventHandler::new(
+                move |_: &Option<DataTransferManager>, args: &Option<DataRequestedEventArgs>| {
+                    if let Some(args) = args {
+                        let data = args.Request()?.Data()?;
+                        data.Properties()?.SetTitle(&HSTRING::from(title.as_str()))?;
+                        data.Properties()?.SetDescription(&HSTRING::from(name.as_str()))?;
+                        let items = IIterable::<IStorageItem>::try_from(vec![Some(item.clone())])?;
+                        data.SetStorageItemsReadOnly(&items)?;
+                    }
+                    Ok(())
+                },
+            ))?;
+            if let Ok(mut l) = LAST.lock() {
+                *l = Some(token);
+            }
+            unsafe { interop.ShowShareUIForWindow(hwnd) }
+        };
+        let _ = tx.send(run().map_err(|e| e.to_string()));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())?
+}
+
 #[cfg(target_os = "linux")]
 fn compose(_app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
     match std::process::Command::new("xdg-email").args(["--subject", &subject, "--body", &body, "--attach", &path]).status() {
@@ -173,6 +235,42 @@ fn compose(_app: tauri::AppHandle, path: String, subject: String, body: String) 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn compose(_app: tauri::AppHandle, _path: String, _subject: String, _body: String) -> Result<String, String> {
     Err("Emailing files isn't supported here.".into())
+}
+
+// Is this path one of InText's to manage? Something inside a binder (a folder above it holds .binder, or the .intext of an earlier
+// version) but not the binder folder itself, or inside Documents/InText or the app's own folders. Returns the real path (links
+// resolved, so a shortcut can't point it elsewhere), or None. Native commands that act on a path the page gives them check it.
+fn ours(app: &tauri::AppHandle, path: &str) -> Option<std::path::PathBuf> {
+    use tauri::Manager;
+    let p = std::fs::canonicalize(path).ok()?;
+    let under = |root: Option<std::path::PathBuf>| root.and_then(|r| std::fs::canonicalize(r).ok()).map_or(false, |r| p.starts_with(&r) && p != r);
+    let paths = app.path();
+    let in_app_folders = under(paths.document_dir().ok().map(|d| d.join("InText"))) || under(paths.app_config_dir().ok().map(|d| d.join(".binder")));
+    let in_binder = p.ancestors().skip(1).any(|a| a.join(".binder").is_dir() || a.join(".intext").is_dir());
+    (in_app_folders || in_binder).then_some(p)
+}
+
+// ---- Moving files to the Trash / Recycle Bin ----
+// The only way InText removes a file or folder: it is never deleted for good, only moved to the system's Trash (macOS, Linux) or
+// Recycle Bin (Windows), where it can be restored. As a safeguard the command only accepts paths that are InText's to manage:
+// something inside a binder (a folder holding a .binder folder) but not the binder itself, or inside Documents/InText or the
+// app's own data folders. Anything else is refused, whatever the page asks for.
+#[tauri::command]
+async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let p = ours(&app, &path).ok_or_else(|| "InText only moves its own files to the Trash.".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        #[allow(unused_mut)]
+        let mut ctx = trash::TrashContext::default();
+        // macOS: the system file manager API, so no "InText wants to control Finder" permission prompt
+        #[cfg(target_os = "macos")]
+        {
+            use trash::macos::{DeleteMethod, TrashContextExtMacos};
+            ctx.set_delete_method(DeleteMethod::NsFileManager);
+        }
+        ctx.delete(&p).map_err(|e| format!("Couldn't move it to the Trash: {e}. Nothing was deleted."))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // ---- Finding binders on this computer ----
@@ -266,7 +364,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file])
+        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash])
         .run(tauri::generate_context!())
         .expect("error while running InText");
 }

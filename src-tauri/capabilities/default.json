@@ -26,7 +26,6 @@
     "fs:allow-exists",
     "fs:allow-stat",
     "fs:allow-rename",
-    "fs:allow-remove",
     "fs:allow-copy-file",
     {
       "identifier": "fs:scope",
@@ -35,19 +34,33 @@
           "path": "$APPCONFIG"
         },
         {
-          "path": "$APPCONFIG/**"
+          "path": "$APPCONFIG/dictionary.json"
+        },
+        {
+          "path": "$APPCONFIG/.binder"
+        },
+        {
+          "path": "$APPCONFIG/.binder/**"
         },
         {
           "path": "$DOCUMENT/InText"
         },
         {
           "path": "$DOCUMENT/InText/**"
+        }
+      ],
+      "deny": [
+        {
+          "path": "$APPDATA/.persisted-scope"
         },
         {
-          "path": "$APPCACHE"
+          "path": "$APPDATA/**/.persisted-scope"
         },
         {
-          "path": "$APPCACHE/**"
+          "path": "$APPCONFIG/.window-state*"
+        },
+        {
+          "path": "$APPDATA/.window-state*"
         }
       ]
     },

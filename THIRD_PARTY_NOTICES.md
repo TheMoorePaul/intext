@@ -26,7 +26,8 @@ Notes on the two that aren't plain MIT:
 
 ## Compiled into the desktop app (Rust)
 
-tauri, tauri-build, tauri-plugin-dialog, tauri-plugin-fs, tauri-plugin-persisted-scope, serde and serde_json are all
+tauri, tauri-build, tauri-plugin-dialog, tauri-plugin-fs, tauri-plugin-persisted-scope, tauri-plugin-updater, tauri-plugin-process,
+tauri-plugin-window-state, serde, serde_json, trash (moving files to the Trash) and windows (the Windows Share panel) are all
 **MIT OR Apache-2.0**, as are nearly all of the crates they pull in. To produce a full list for a release build, run
 [cargo-about](https://github.com/EmbarkStudios/cargo-about) in `src-tauri` (`cargo install cargo-about`, then
 `cargo about generate about.hbs > ../public/rust-licenses.html`), and ship the result next to `third-party-licenses.txt`.

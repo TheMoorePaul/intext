@@ -8,6 +8,15 @@ export const isNative=()=>typeof window!=='undefined'&&'__TAURI_INTERNALS__' in 
 
 export const baseName=p=>String(p).split(/[\\/]/).pop();
 
+// Android: the phone's shared storage (what a file manager calls "Internal storage"), where Binders live so other apps (a sync app,
+// a file manager) can see them. Reading and writing there needs "All files access", which the app asks for on first launch
+// (see scripts/android-patch.mjs). The system folder picker returns content:// addresses the file functions can't use as paths,
+// so on Android choosing a folder goes through InText's own folder browser instead (main.js sets it with setFolderBrowser).
+export const isAndroid=()=>typeof navigator!=='undefined'&&/Android/.test(navigator.userAgent||'');
+export const ANDROID_STORAGE='/storage/emulated/0';
+let folderBrowser=null;
+export const setFolderBrowser=fn=>{folderBrowser=fn};
+
 // Ask for a file and return {file, path}. Wrapping the bytes in a File lets the existing importer (which expects a
 // browser File) handle native and browser files through the same code. No type filter: any file stays selectable.
 // filters (optional): [{name,extensions}] so the dialog shows only those kinds of file, e.g. fonts.
@@ -53,6 +62,7 @@ export function join(dir,name){
 // Pick a folder. recursive:true grants access to everything inside it; the persisted-scope plugin (see lib.rs) remembers
 // that grant, so a recent binder can be reopened after a restart without asking again.
 export async function pickFolder(){
+  if(isAndroid()&&folderBrowser)return folderBrowser();
   const {open}=await import('@tauri-apps/plugin-dialog');
   const p=await open({directory:true,multiple:false,recursive:true});
   return p||null;
@@ -130,6 +140,7 @@ export async function cachePath(){
 
 // The user's Documents folder (new loose screenplays go in Documents/InText)
 export async function documentPath(){
+  if(isAndroid())return ANDROID_STORAGE+'/Documents';         // the shared Documents folder, not the app's private one
   const {documentDir}=await import('@tauri-apps/api/path');
   return documentDir();
 }

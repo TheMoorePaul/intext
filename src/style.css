@@ -695,3 +695,15 @@ body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((10
   font:13px system-ui,sans-serif;color:var(--accent);background:var(--paper)}
 .tagb:hover{border-color:var(--accent)}
 .tagb i{font-style:normal;font-size:11px;color:var(--mute)}
+
+/* --- Android folder browser --- */
+.fbbar{display:flex;align-items:center;gap:8px;padding:2px 18px 8px}
+.fbbar button{width:34px;height:30px;border:1px solid var(--line);border-radius:var(--r);font-size:16px}
+.fbbar button:disabled{opacity:.4}
+.fbbar code{flex:1;min-width:0;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.fblist{margin:0 18px;border:1px solid var(--line);border-radius:var(--r);max-height:55vh;overflow:auto;min-height:120px}
+.fbrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:12px;border-bottom:1px solid var(--line);font-size:15px}
+.fbrow:last-child{border-bottom:0}
+.fbb{font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:999px;background:var(--accent);color:var(--paper)}
+.fbmsg{padding:16px;color:var(--mute);font-size:14px;line-height:1.45}
+.dbtns .grow{flex:1}

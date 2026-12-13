@@ -139,6 +139,13 @@
   <div id="cmpOut" class="cmpout" tabindex="0"></div>
   <div class="dbtns"><button id="cmpRestore">Restore this backup…</button><button id="cmpX" class="pri">Done</button></div>
 </div></div>
+<!-- Android: choosing a folder (main.js browseFolder), since the system picker doesn't give folder paths -->
+<div id="fbd" class="modal" hidden><div class="dlg sm" role="dialog" aria-label="Choose a folder">
+  <h2>Choose a folder</h2>
+  <div class="fbbar"><button id="fbUp" aria-label="Up one folder">↑</button><code id="fbPath"></code></div>
+  <div id="fbList" class="fblist"></div>
+  <div class="dbtns"><button id="fbNew">New folder</button><span class="grow"></span><button id="fbX">Cancel</button><button id="fbUse" class="pri">Use this folder</button></div>
+</div></div>
 <div id="pdfd" class="modal" hidden>
   <div class="dlg" role="dialog" aria-label="Export to PDF">
     <h2 id="pdfH">Export to PDF</h2>

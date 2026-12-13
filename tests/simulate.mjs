@@ -698,8 +698,12 @@ section('Android');
   ok(/cfg\(not\(any\(target_os = "android", target_os = "ios"\)\)\)'\.dependencies\][\s\S]*trash = "5"/.test(cargo),'the desktop Trash crate is left out of phone builds');
   const desk=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/desktop.json'),'utf8')),def=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/default.json'),'utf8'));
   ok(desk.platforms.join()==='macOS,windows,linux'&&desk.permissions.includes('updater:default')&&!def.permissions.includes('updater:default'),'updates and window memory are desktop-only permissions');
+  const mobcap=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/mobile.json'),'utf8')),patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8');
+  ok(mobcap.platforms.includes('android')&&JSON.stringify(mobcap).includes('/storage/emulated/0/**')&&/MANAGE_EXTERNAL_STORAGE/.test(patch)&&/askedStorage/.test(patch),'Android: Binders can live in shared storage; All files access is asked for once, on the first launch');
+  const nat=fs.readFileSync(path.join(root,'src/native.js'),'utf8'),mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(isAndroid\(\)&&folderBrowser\)return folderBrowser\(\)/.test(nat)&&/setFolderBrowser\(browseFolder\)/.test(mjs)&&/ANDROID_STORAGE\+'\/Documents'/.test(nat),'on Android, choosing a folder uses InText\'s own folder browser, starting in the shared Documents folder');
   const wf=fs.readFileSync(path.join(root,'.github/workflows/android.yml'),'utf8');
-  ok(/branches: \[android\]/.test(wf)&&/tauri android build --debug --apk/.test(wf)&&[...wf.matchAll(/uses:\s*([^\s#]+)/g)].every(m=>/@[0-9a-f]{40}$/.test(m[1])),'the Android workflow builds a test APK from the android branch, with pinned actions');
+  ok(/branches: \[android\]/.test(wf)&&/tauri android build --debug --apk/.test(wf)&&/android-patch\.mjs/.test(wf)&&[...wf.matchAll(/uses:\s*([^\s#]+)/g)].every(m=>/@[0-9a-f]{40}$/.test(m[1])),'the Android workflow builds a test APK from the android branch, with pinned actions');
 }
 
 section('Release workflow');

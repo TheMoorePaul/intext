@@ -1,0 +1,30 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "Android (and later iOS): the phone's shared storage, where Binders live, so they can be read and written once All files access is on.",
+  "platforms": [
+    "android",
+    "iOS"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        {
+          "path": "/storage/emulated/0"
+        },
+        {
+          "path": "/storage/emulated/0/**"
+        }
+      ],
+      "deny": [
+        {
+          "path": "/storage/emulated/0/Android/**"
+        }
+      ]
+    }
+  ]
+}

@@ -62,6 +62,8 @@ jobs:
           npx tauri android init --ci
           # the app icon, in every size Android asks for, from the same drawing as the desktop icon
           npx tauri icon public/favicon.svg
+          # storage access, so Binders can live in the phone's shared storage (see the script)
+          node scripts/android-patch.mjs
 
       - name: Build the APK
         run: npx tauri android build --debug --apk --target aarch64 --ci

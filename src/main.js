@@ -8,7 +8,7 @@ import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight,guessLocation} from './sun.js';
-import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
+import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml} from './shelf.js';
@@ -1868,6 +1868,45 @@ async function toggleFull(force){
   else if(document.fullscreenElement&&force!==true)await document.exitFullscreen();
 }
 document.addEventListener('fullscreenchange',function(){setFullUi(!!document.fullscreenElement)});
+
+/* --- Choosing a folder on Android --- */
+// Android's own folder picker hands back content:// addresses, not folder paths, and every Binder feature works on paths. So on
+// Android "Open Binder" and "Create Binder" use this small folder browser instead: the phone's shared storage, folder by folder,
+// with Binders marked, a New folder button, and "Use this folder". It needs All files access (asked for on the first launch);
+// without it the browser says how to turn it on.
+var fbState=null;
+function browseFolder(){
+  return new Promise(function(done){fbState={done:done,path:ANDROID_STORAGE+'/Documents'};$('fbd').hidden=false;fbShow().catch(failed)});
+}
+async function fbShow(){
+  var p=fbState.path,list=$('fbList');
+  $('fbPath').textContent=p.replace(ANDROID_STORAGE,'Internal storage');
+  $('fbUp').disabled=p===ANDROID_STORAGE;
+  var entries;
+  try{entries=await listDir(p)}
+  catch(e){
+    list.innerHTML='<div class="fbmsg">InText can’t see the folders here yet. Turn on <b>All files access</b> for InText (Settings > Apps > InText > Permissions, or Settings > Security & privacy > All files access), then come back.</div>';
+    $('fbUse').disabled=true;return;
+  }
+  $('fbUse').disabled=false;
+  var dirs=entries.filter(function(e){return e.dir&&e.name[0]!=='.'&&!(p===ANDROID_STORAGE&&e.name==='Android')}).sort(function(a,b){return a.name.localeCompare(b.name)});
+  var marks=await Promise.all(dirs.map(function(d){return exists(join(join(p,d.name),'.binder')).catch(function(){return false})}));
+  var here=await exists(join(p,'.binder')).catch(function(){return false});
+  $('fbUse').textContent=here?'Open this Binder':'Use this folder';
+  list.innerHTML=dirs.length?dirs.map(function(d,i){return '<button class="fbrow" data-n="'+esc(d.name)+'">'+(marks[i]?'<span class="fbb">Binder</span>':'')+esc(d.name)+'</button>'}).join(''):'<div class="fbmsg">No folders here.</div>';
+}
+function fbClose(v){$('fbd').hidden=true;var d=fbState&&fbState.done;fbState=null;if(d)d(v)}
+$('fbList').addEventListener('click',function(e){var b=e.target.closest('.fbrow');if(!b||!fbState)return;fbState.path=join(fbState.path,b.dataset.n);fbShow().catch(failed)});
+$('fbUp').onclick=function(){if(!fbState)return;fbState.path=fbState.path.replace(/\/[^\/]+$/,'')||ANDROID_STORAGE;fbShow().catch(failed)};
+$('fbNew').onclick=async function(){
+  if(!fbState)return;
+  var n=await ask({title:'New folder',message:'In '+fbState.path.replace(ANDROID_STORAGE,'Internal storage'),input:true,ok:'Create'});
+  n=cleanName(n||'');if(!n)return;
+  try{await ensureDir(join(fbState.path,n));fbState.path=join(fbState.path,n);await fbShow()}catch(err){failed(err)}
+};
+$('fbUse').onclick=function(){if(fbState)fbClose(fbState.path)};
+$('fbX').onclick=function(){fbClose(null)};
+if(isAndroid())setFolderBrowser(browseFolder);
 
 /* --- The window frame (desktop app) --- */
 // Windows and Linux: the window has no system frame; the header is the title bar and these are its buttons.

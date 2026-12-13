@@ -255,6 +255,9 @@ fn ours(app: &tauri::AppHandle, path: &str) -> Option<std::path::PathBuf> {
     let under = |root: Option<std::path::PathBuf>| root.and_then(|r| std::fs::canonicalize(r).ok()).map_or(false, |r| p.starts_with(&r) && p != r);
     let paths = app.path();
     let in_app_folders = under(paths.document_dir().ok().map(|d| d.join("InText"))) || under(paths.app_config_dir().ok().map(|d| d.join(".binder")));
+    // Android: loose screenplays live in the shared Documents/InText folder (see ANDROID_STORAGE in src/native.js)
+    #[cfg(target_os = "android")]
+    let in_app_folders = in_app_folders || under(Some(std::path::PathBuf::from("/storage/emulated/0/Documents/InText")));
     let in_binder = p.ancestors().skip(1).any(|a| a.join(".binder").is_dir() || a.join(".intext").is_dir());
     (in_app_folders || in_binder).then_some(p)
 }
@@ -329,8 +332,18 @@ async fn find_binders(app: tauri::AppHandle) -> Result<Vec<String>, String> {
         const SKIP: &[&str] = &[
             "node_modules", "Library", "AppData", "Application Data", "$Recycle.Bin", "System Volume Information",
             "target", "dist", "build", "__pycache__", "venv", "Pictures", "Music", "Movies", "Videos", "snap",
+            // Android's shared storage: other apps' data, and the camera roll
+            "Android", "DCIM",
         ];
         let mut roots = vec![home.clone()];
+        // Android: Binders live in the phone's shared storage (readable once All files access is on), not in the app's own folder
+        #[cfg(target_os = "android")]
+        {
+            let shared = std::path::PathBuf::from("/storage/emulated/0");
+            if shared.is_dir() {
+                roots.push(shared);
+            }
+        }
         let icloud = home.join("Library/Mobile Documents/com~apple~CloudDocs");
         if icloud.is_dir() {
             roots.push(icloud);

@@ -41,7 +41,7 @@ export function unzipSync(b){const buf=Buffer.from(b),out={};let p=buf.length-22
     const lnl=buf.readUInt16LE(lo+26),lel=buf.readUInt16LE(lo+28);out[name]=new Uint8Array(buf.subarray(lo+30+lnl+lel,lo+30+lnl+lel+sz));q+=46+nl+el+cl}return out}
 `);
 const M=n=>import(pathToFileURL(path.join(work,'src',n+'.js')).href);
-const [meta,parser,pdf,pack,tools,spell,sun,imp,mdm,em,shelfM,keysM]=await Promise.all(['meta','parser','pdf','pack','tools','spell','sun','import','markdown','emphasis','shelf','keys'].map(M));
+const [meta,parser,pdf,pack,tools,spell,sun,imp,mdm,em,shelfM,keysM,diffM]=await Promise.all(['meta','parser','pdf','pack','tools','spell','sun','import','markdown','emphasis','shelf','keys','diff'].map(M));
 
 // ---- tiny test runner ----
 let fails=0,passes=0;
@@ -178,6 +178,7 @@ const ctx=vm.createContext(Object.assign({
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
   isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
+  diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
   importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
   Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
@@ -202,6 +203,12 @@ ok(ls('.binder/backups').length===1,'a backup of the script as opened was taken 
 // -- autosave
 docText+='\nMASON\nOne more line, added in the editor.\n';await call('sync();queueSave()');await call('flush()');
 let onDisk=readB('SunsetNights.fountain');
+{
+  await call('openCompare()');
+  ok(!el('cmpd').hidden&&/One more line, added in the editor\./.test(el('cmpOut').innerHTML)&&/class="cmpl add"/.test(el('cmpOut').innerHTML)&&/\+\d+ lines/.test(el('cmpStat').textContent),'Compare with a backup shows the line added since the backup ('+el('cmpStat').textContent+')');
+  ok(/cmpskip/.test(el('cmpOut').innerHTML),'and folds the long unchanged stretches away');
+  await call('closeCompare()');
+}
 const diff=onDisk.split('\n').filter((l,i,a)=>!fixture.split('\n').includes(l));
 ok(onDisk.startsWith('Title:\n    **SUNSET NIGHTS**\nCredit: Written by\nAuthor: Paul Moore\nDraft date: ')&&/Contact:\n    paul@thepaulmoore.com\n    \(703\) 474-4144\n\n>1 BAD HEIST</.test(onDisk),'autosave rewrote the file with the title page layout intact');
 const d=new Date();ok(onDisk.includes('Draft date: '+(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()),'Draft date set to today, still in M/D/YYYY ('+onDisk.match(/Draft date: (.*)/)[1]+')');
@@ -681,6 +688,39 @@ section('Text sizes in the PDF');
   const many=Array.from({length:60},(_,k)=>'Line '+k+'.').join('\n\n'),mi=parser.parse(many.split('\n'));
   const sz={};mi.forEach((x,k)=>{if(x.type==='action')sz[k]=2});
   ok(pdf.sceneLengths(mi,{sizes:sz}).pages>pdf.sceneLengths(mi,{}).pages*1.4,'and the page count follows (so the warning is true)');
+}
+
+section('Release workflow');
+{
+  const wf=fs.readFileSync(path.join(root,'.github/workflows/release.yml'),'utf8');
+  const uses=[...wf.matchAll(/uses:\s*([^\s#]+)/g)].map(m=>m[1]);
+  ok(uses.length>=5&&uses.every(u=>/@[0-9a-f]{40}$/.test(u)),'every action is pinned to an exact commit ('+uses.length+' uses)');
+  ok(/uploadUpdaterJson: false/.test(wf)&&/\n  feed:\n    needs: build/.test(wf)&&/scripts\/updater-feed\.mjs/.test(wf),'builds upload only their own files; one feed job writes latest.json after all of them');
+  const feed=fs.readFileSync(path.join(root,'scripts/updater-feed.mjs'),'utf8');
+  ok(['darwin-aarch64','darwin-x86_64','windows-x86_64','linux-x86_64'].every(k=>feed.includes("'"+k+"'")),'the feed covers all four platforms');
+}
+
+section('Tags in notes');
+{
+  const lines=['# Plan','','Ideas for #act2 and #Maya, see #act2 again.','- a #to-do item','#rewrite at the start','Issue #12 and #2024 aren\'t tags; neither is a#b or https://x.com/#frag','```','#notatag in code','```'];
+  const items=mdm.mdBlocks(lines),tags=mdm.mdTags(lines,items);
+  ok(tags.map(t=>t.tag+':'+t.n).join(' ')==='#act2:2 #Maya:1 #rewrite:1 #to-do:1','#tags are found (with counts) in text and lists, not in headings, code, numbers, the middle of a word or a URL');
+  const r=mdm.mdInline('see #act2 now');
+  ok(r.some(x=>x.cls==='t'&&x.from===4&&x.to===9),'a tag is styled as one in the editor');
+  ok(items[0].type==='h'&&items[4].type!=='h','"# Plan" is still a heading; "#rewrite" (no space) is a tag, not a heading');
+}
+
+section('Comparing versions');
+{
+  const d=await M('diff');
+  const a='A\nB\nC\nD'.split('\n'),b='A\nX\nC\nD\nE'.split('\n'),o=d.diffLines(a,b);
+  ok(o.map(x=>x.t+x.text).join(' ')==='=A -B +X =C =D +E','lines kept, removed and added');
+  let fine=true;for(let t=0;t<200;t++){const r=()=>Array.from({length:Math.random()*25|0},()=>'abc'[Math.random()*3|0]);const x=r(),y=r(),q=d.diffLines(x,y);if(q.filter(z=>z.t!=='+').map(z=>z.text).join('')!==x.join('')||q.filter(z=>z.t!=='-').map(z=>z.text).join('')!==y.join(''))fine=false}
+  ok(fine,'on random texts, the diff always rebuilds both versions exactly');
+  ok(JSON.stringify(d.wordDiff('Maya wipes the counter.','Maya scrubs the counter.'))==='[{"t":"=","text":"Maya "},{"t":"-","text":"wipes"},{"t":"+","text":"scrubs"},{"t":"=","text":" the counter."}]','inside an edited line, just the changed word is marked');
+  const big=Array.from({length:8000},(_,i)=>'line '+i),big2=big.map((l,i)=>i%400===0?'changed':l),t0=Date.now(),st=d.stats(d.diffLines(big,big2));
+  ok(st.add===20&&st.del===20&&Date.now()-t0<1000,'a few edits in a long screenplay are found quickly ('+(Date.now()-t0)+' ms)');
+  ok(+d.backupTime('Act 1 - Diner 2026-12-12 14-30-05.fountain','Act 1 - Diner','.fountain')===+new Date(2026,11,12,14,30,5)&&d.backupTime('Act 1 - Diner.fountain','Act 1 - Diner','.fountain')===null,'the time of a backup is read from its file name');
 }
 
 section('Collapsing scenes');

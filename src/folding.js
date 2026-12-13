@@ -2,7 +2,7 @@
 // scene heading or # section, so a collapsed scene shows just its heading and a "⋯" you can click to open it again. A small ▾/▸
 // beside each heading (in the left margin, hidden in Focus mode) does the same. Folding only hides lines on screen: the file, the
 // PDF and the sidebar's counts are unchanged.
-import {ViewPlugin,Decoration,WidgetType} from '@codemirror/view';
+import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {foldService,codeFolding,foldEffect,unfoldEffect,foldedRanges,foldAll,unfoldAll} from '@codemirror/language';
 import {sceneSpan} from './scenes.js';
 
@@ -19,7 +19,7 @@ class Toggle extends WidgetType{
   ignoreEvent(){return false}     // the editor passes the click to the handler below, which takes it
 }
 
-export function sceneFolding(getItems){
+export function sceneFolding(getItems,onFold){
   const range=(state,lineFrom)=>{const n=state.doc.lineAt(lineFrom).number-1;return sceneSpan(getItems(state),state.doc,n)};
   const toggles=ViewPlugin.fromClass(class{
     constructor(v){this.deco=this.build(v)}
@@ -48,7 +48,9 @@ export function sceneFolding(getItems){
     codeFolding({placeholderDOM(view,onclick){
       const s=document.createElement('span');s.className='sfoldph';s.textContent='⋯';s.title='Collapsed scene: click to expand';s.onclick=onclick;return s;
     }}),
-    toggles
+    toggles,
+    // tell the app when scenes are collapsed or expanded, so it can remember them (see collapsedScenes)
+    EditorView.updateListener.of(u=>{if(onFold&&u.transactions.some(t=>t.effects.some(e=>e.is(foldEffect)||e.is(unfoldEffect))))onFold()})
   ];
 }
 
@@ -64,4 +66,24 @@ export function toggleScene(v,getItems){
   return i>=0&&toggleAt(v,v.state.doc.line(i+1).from);
 }
 export const collapseAll=v=>foldAll(v),expandAll=v=>unfoldAll(v);
+
+// Which scenes are collapsed, by heading text: ["INT. DINER - NIGHT", "INT. DINER - NIGHT#2", ...] (#2 = the second scene with
+// that same heading). Headings, not positions, so the list still fits after the screenplay is edited, here or elsewhere.
+export function collapsedScenes(state,getItems){
+  const items=getItems(state),seen={},key={},out=[];
+  items.forEach((it,i)=>{if(it.type!=='scene')return;const t=it.text.trim();seen[t]=(seen[t]||0)+1;key[i]=seen[t]>1?t+'#'+seen[t]:t});
+  foldedRanges(state).between(0,state.doc.length,(from)=>{const i=state.doc.lineAt(from).number-1;if(key[i])out.push(key[i])});
+  return out;
+}
+// Collapse those scenes again (when the screenplay is opened). Headings that no longer exist are skipped.
+export function collapseScenes(v,getItems,list){
+  if(!list||!list.length)return;
+  const want=new Set(list),items=getItems(v.state),seen={},effects=[];
+  items.forEach((it,i)=>{
+    if(it.type!=='scene')return;const t=it.text.trim();seen[t]=(seen[t]||0)+1;
+    if(!want.has(seen[t]>1?t+'#'+seen[t]:t))return;
+    const r=sceneSpan(items,v.state.doc,i);if(r)effects.push(foldEffect.of(r));
+  });
+  if(effects.length)v.dispatch({effects});
+}
 export {foldedRanges};

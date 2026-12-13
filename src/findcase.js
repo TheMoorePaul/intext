@@ -5,7 +5,7 @@
 //    capitalization, keep capitalization on. After Replace all, onRenamed(old, new) lets the app move merged names along.
 import {ViewPlugin,EditorView} from '@codemirror/view';
 import {StateField,StateEffect,EditorState,Transaction} from '@codemirror/state';
-import {openSearchPanel,setSearchQuery,SearchQuery,searchPanelOpen,getSearchQuery} from '@codemirror/search';
+import {openSearchPanel,setSearchQuery,SearchQuery,searchPanelOpen,getSearchQuery,findNext} from '@codemirror/search';
 import {matchCase} from './matchcase.js';
 
 const setFind=StateEffect.define();            // {keepCase, name}
@@ -60,6 +60,13 @@ export const findExtras=onRenamed=>[findField,keepCaseFilter,checkbox,
     if(!f.name||!onRenamed)return;
     for(const tr of u.transactions)if(tr.isUserEvent('input.replace.all')){onRenamed(f.name,getSearchQuery(u.state).replace);break}
   })];
+
+// Open Find and replace for some text (a #tag from the Outline tab or a Ctrl/Cmd+click), any capitalization
+export function findText(view,text,{wholeWord=false}={}){
+  openSearchPanel(view);
+  view.dispatch({effects:[setSearchQuery.of(new SearchQuery({search:text,caseSensitive:false,wholeWord})),setFind.of({keepCase:false,name:null})]});
+  findNext(view);
+}
 
 // Open Find and replace for a character's name, with the replace box ready to type in
 export function findCharacter(view,name){

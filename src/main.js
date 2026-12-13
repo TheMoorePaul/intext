@@ -2,9 +2,11 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll} from './editor.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
+import {mdTags} from './markdown.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
+import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight,guessLocation} from './sun.js';
 import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -87,6 +89,9 @@ function renderDrawer(){
       var text=(it.raw||'').replace(/[*_`]+/g,'').trim();       // the heading's words, without emphasis markers
       return '<button class="sb ol h'+it.lvl+'" data-i="'+i+'" style="padding-left:'+(10+(it.lvl-1)*14)+'px"><span>'+esc(text||'(empty heading)')+'</span></button>';
     }).join('')||'<div class="empty">No headings yet. Start a line with # and a space to make one.</div>';
+    // #tags used in the note, most used first: click one to find it in the note
+    var tags=mdTags(view.state.doc.toString().split('\n'),items);
+    if(tags.length)h+='<div class="ol-tags"><h4>Tags</h4>'+tags.map(function(t){return '<button class="tagb" data-tag="'+esc(t.tag)+'">'+esc(t.tag)+(t.n>1?'<i>'+t.n+'</i>':'')+'</button>'}).join('')+'</div>';
   }else if(tab==='s'){
     // Lengths come from the same page layout as the PDF (sceneInfo, worked out after a pause in typing). Until it is ready,
     // or right after an edit moved things, a scene without a known length simply shows none.
@@ -136,6 +141,7 @@ window.addEventListener('intext:shelf',function(){if(tab==='f'&&treeView==='all'
 $('bScenes').onclick=function(){updateStats(true);merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
 $('sh').onclick=function(){body.classList.remove('open')};
 $('list').addEventListener('click',function(e){
+  var tg=e.target.closest&&e.target.closest('.tagb');if(tg){findTag(view,tg.dataset.tag);return}
   var b=e.target.closest('button');
   if(treeClick(e))return;                                  // Binder tab rows and buttons
   if(b&&b.dataset.ms){merging=true;sel=[];renderDrawer();return}
@@ -199,7 +205,8 @@ $('menu').addEventListener('click',function(e){
   else if(a==='keys')openKeys();
   else if(a==='full')toggleFull().catch(failed);
   else if(a==='open')openDoc().catch(failed);
-  else if(a==='find')openFind(view);                       // also Ctrl/Cmd+F, from the editor's own keymap
+  else if(a==='find')openFind(view);
+  else if(a==='compare')openCompare().catch(failed);                       // also Ctrl/Cmd+F, from the editor's own keymap
   else if(a==='binder')flush().then(showSplash).catch(failed);
   else if(a==='carbon')carbonCopy().catch(failed);
   else if(a==='pdf')openPdfDialog().catch(failed);
@@ -669,6 +676,7 @@ function setScript(rel,text,auto){
   resetDoc(view,s.body,note?'md':'fountain');applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
   loadImages().then(refreshImagesUi).catch(function(){});
   loadStyles().catch(function(){});backup().catch(function(){});
+  restoreFolds();
 }
 async function openScript(rel){
   await flush();
@@ -1621,6 +1629,78 @@ async function pdfImages(){
   return out;
 }
 
+/* --- collapsed scenes, remembered --- */
+// Which scenes are collapsed is kept per screenplay on this device (by heading, see folding.js), so a screenplay opens the way it
+// was left. It's a view setting, like the window size, so it isn't written into the Binder.
+function foldKey(){return 'fountain:folds:'+(filePath||'browser')}
+var foldSaveT;
+function saveFolds(){clearTimeout(foldSaveT);foldSaveT=setTimeout(function(){try{var l=getCollapsed(view);if(l.length)store(foldKey(),JSON.stringify(l));else localStorage.removeItem(foldKey())}catch(e){}},400)}
+function restoreFolds(){
+  var l=null;try{l=JSON.parse(store(foldKey())||'null')}catch(e){}
+  if(Array.isArray(l)&&l.length)setTimeout(function(){setCollapsed(view,l)},0);   // after the new text is in the editor
+}
+
+/* --- Compare with a backup --- */
+// The open screenplay or note against one of its backups (the timecoded copies in .binder/backups): removed lines in red, added
+// lines in green, with the words that changed inside a line marked, and long unchanged stretches folded away. "Restore this backup"
+// puts the backup's text back, after first saving a backup of what's there now, so nothing can be lost by restoring.
+var cmpList=[];
+function backupBase(){return fileRel.replace(SCRIPTX,'').replace(/\//g,' - ')}
+async function listBackups(){
+  var dir=bpath('backups'),base=backupBase(),ext=extOf(fileRel),out=[];
+  for(var e of await listDir(dir)){if(e.dir)continue;var t=backupTime(e.name,base,ext);if(t)out.push({name:e.name,time:t})}
+  return out.sort(function(a,b){return b.time-a.time});
+}
+function whenText(d){
+  var now=new Date(),same=d.toDateString()===now.toDateString(),y=new Date(now-864e5).toDateString()===d.toDateString();
+  var hm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  return same?'Today, '+hm:y?'Yesterday, '+hm:d.toLocaleDateString([], {month:'short',day:'numeric',year:d.getFullYear()===now.getFullYear()?undefined:'numeric'})+', '+hm;
+}
+async function openCompare(){
+  if(!native||!binder||!filePath){toast('Backups are kept for screenplays and notes saved on this computer.',4000);return}
+  await flush();cmpList=await listBackups();
+  if(!cmpList.length){toast('No backups of this '+(mdMode?'note':'screenplay')+' yet. InText makes one about every 15 minutes while you write.',5000);return}
+  $('cmpSel').innerHTML=cmpList.map(function(b,i){return '<option value="'+i+'">'+esc(whenText(b.time))+'</option>'}).join('');
+  $('cmpd').hidden=false;await showCompare(0);
+}
+async function showCompare(i){
+  var b=cmpList[i];if(!b)return;
+  var old=(await readText(join(bpath('backups'),b.name))).replace(/\r\n/g,'\n'),now=composeText().replace(/\r\n/g,'\n');
+  var ops=diffLines(old.split('\n'),now.split('\n')),st=diffStats(ops);
+  $('cmpStat').textContent=!st.add&&!st.del?'No changes since then':(st.del?'−'+st.del+' ':'')+(st.add?'+'+st.add:'')+' lines';
+  if(!st.add&&!st.del){$('cmpOut').innerHTML='<div class="cmpsame">This '+(mdMode?'note':'screenplay')+' is the same as that backup.</div>';return}
+  var h=hunks(ops,3),html=[];
+  // a removed line right before an added one is shown as one edited line: the changed words are marked in each
+  for(var k=0;k<h.length;k++){
+    var o=h[k];
+    if(o.t==='skip'){html.push('<div class="cmpskip">⋯ '+o.n+' unchanged line'+(o.n===1?'':'s')+'</div>');continue}
+    if(o.t==='-'&&h[k+1]&&h[k+1].t==='+'){
+      var w=wordDiff(o.text,h[k+1].text);
+      html.push('<div class="cmpl del"><i>−</i><span>'+w.filter(function(x){return x.t!=='+'}).map(function(x){return x.t==='-'?'<mark>'+esc(x.text)+'</mark>':esc(x.text)}).join('')+'</span></div>');
+      html.push('<div class="cmpl add"><i>+</i><span>'+w.filter(function(x){return x.t!=='-'}).map(function(x){return x.t==='+'?'<mark>'+esc(x.text)+'</mark>':esc(x.text)}).join('')+'</span></div>');
+      k++;continue;
+    }
+    html.push('<div class="cmpl'+(o.t==='-'?' del':o.t==='+'?' add':'')+'"><i>'+(o.t==='-'?'−':o.t==='+'?'+':'')+'</i><span>'+(esc(o.text)||'&nbsp;')+'</span></div>');
+  }
+  $('cmpOut').innerHTML=html.join('');$('cmpOut').scrollTop=0;
+}
+$('cmpSel').onchange=function(){showCompare(+this.value).catch(failed)};
+function closeCompare(){$('cmpd').hidden=true;$('cmpOut').innerHTML='';view.focus()}
+$('cmpX').onclick=closeCompare;
+$('cmpd').addEventListener('click',function(e){if(e.target===this)closeCompare()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('cmpd').hidden)closeCompare()});
+$('cmpRestore').onclick=async function(){
+  var b=cmpList[+$('cmpSel').value];if(!b)return;
+  if(!await ask({title:'Restore the backup from '+whenText(b.time)+'?',message:'The '+(mdMode?'note':'screenplay')+' goes back to that version. What’s there now is saved as a backup first, so you can come back to it here.',ok:'Restore'}))return;
+  try{
+    lastBackup=null;await backup();                              // what's there now, kept
+    var text=await readText(join(bpath('backups'),b.name));
+    if(mdMode)view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text.replace(/\r\n/g,'\n')}});
+    else{var s=splitMeta(text.replace(/\r\n/g,'\n'));meta=liftSubtitle(s.meta);metaBlocks=s.blocks;setMetaInputs();view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}})}
+    queueSave();closeCompare();toast('Restored the backup from '+whenText(b.time)+'. Undo, or Compare with a backup, brings the newer text back.',5000);
+  }catch(err){failed(err)}
+};
+
 /* --- PDF export dialog --- */
 var pdfOpts={contd:false,sceneNums:false,split:true};     // (CONT'D) off by default; lines may break across pages by default
 try{Object.assign(pdfOpts,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}
@@ -2017,6 +2097,7 @@ view=createEditor(ed,{
   },
   onCaret:function(){centerCaret(false)},
   onRenamed:function(a,b){charRenamed(a,b)},
+  onFold:function(){saveFolds()},
   onFocus:function(){body.classList.add('typing')},
   onBlur:function(){setTimeout(function(){if(!view.hasFocus)body.classList.remove('typing')},150)}
 });

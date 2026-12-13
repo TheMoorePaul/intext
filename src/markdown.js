@@ -34,8 +34,24 @@ export function mdBlocks(lines){
 }
 
 // Inline level: ranges of one line that are syntax or styled. Returns [{from,to,cls}] sorted, never overlapping.
-// cls: m = a marker character (grey), b = bold text, i = italic text, c = code, a = link text, u = link address / bare URL.
+// cls: m = a marker character (grey), b = bold text, i = italic text, c = code, a = link text, u = link address / bare URL,
+// t = a #tag.
 // Characters are claimed in order of precedence (code first, because nothing inside `code` is formatting), so nothing overlaps.
+// A #tag: a # straight before a word (no space, which is what makes "# Heading" a heading instead), at the start of a line or
+// after a space or an opening bracket. It needs a letter somewhere, so "#1" or "#2024" stay plain text. Tags are searchable: they
+// are listed in the Outline tab, and Ctrl/Cmd+click on one finds it in the note.
+export const TAG=/(^|[\s(\[])(#[\p{L}\p{N}_][\p{L}\p{N}_\-\/]*)/gu;
+const hasLetter=t=>/\p{L}/u.test(t);
+// Every tag in a note, with how often it's used: [{tag, n}], most used first (then alphabetical)
+export function mdTags(lines,items){
+  const count=new Map();
+  lines.forEach((l,i)=>{
+    const it=items&&items[i];if(it&&!/^(p|li|q)$/.test(it.type))return;     // not in headings, code or front matter
+    TAG.lastIndex=0;let m;
+    while((m=TAG.exec(l))){if(!hasLetter(m[2]))continue;const k=m[2].toLowerCase(),e=count.get(k);if(e)e.n++;else count.set(k,{tag:m[2],n:1})}
+  });
+  return [...count.values()].sort((a,b)=>b.n-a.n||a.tag.localeCompare(b.tag));
+}
 export function mdInline(text){
   const taken=new Array(text.length).fill(false),out=[];
   const claim=(from,to,cls)=>{
@@ -75,6 +91,9 @@ export function mdInline(text){
   // bare URLs
   const url=/\bhttps?:\/\/[^\s<>)]+/g;
   while((m=url.exec(text)))claim(m.index,m.index+m[0].length,'u');
+  // #tags (see TAG)
+  TAG.lastIndex=0;
+  while((m=TAG.exec(text))){if(!hasLetter(m[2]))continue;const a=m.index+m[1].length;claim(a,a+m[2].length,'t')}
   // Markers were pushed on top of the range they belong to. Cut styled ranges around them so the result has no overlaps.
   return flatten(out);
 }

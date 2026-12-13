@@ -37,6 +37,7 @@
   <button data-m="newnote" id="mNote" hidden>New note</button>
   <button data-m="open">Open…</button>
   <button data-m="find">Find and replace…</button>
+  <button data-m="compare">Compare with a backup…</button>
   <button data-m="binder" id="mNb" hidden>Change Binder…</button>
   <button data-m="tobinder" id="mMove" hidden>Move to Binder…</button>
   <button data-m="keys">Keyboard shortcuts…</button>
@@ -130,6 +131,13 @@
   </div>
 </div>
 <!-- Export dialog: options on top, a live page preview below -->
+<!-- Compare with a backup: what changed between this screenplay (or note) and one of its backups (diff.js) -->
+<div id="cmpd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Compare with a backup">
+  <h2>Compare with a backup</h2>
+  <div class="cmpbar"><label for="cmpSel">Backup</label><select id="cmpSel"></select><span id="cmpStat" class="cmpstat"></span></div>
+  <div id="cmpOut" class="cmpout" tabindex="0"></div>
+  <div class="dbtns"><button id="cmpRestore">Restore this backup…</button><button id="cmpX" class="pri">Done</button></div>
+</div></div>
 <div id="pdfd" class="modal" hidden>
   <div class="dlg" role="dialog" aria-label="Export to PDF">
     <h2 id="pdfH">Export to PDF</h2>

@@ -1,11 +1,17 @@
 # Build and publish InText when a version tag is pushed (git push origin v0.19.0; scripts/release.mjs prints the commands).
 #
 #   1. test        runs the simulation suite once; nothing is built if it fails
-#   2. build       one job per platform: macOS (Apple silicon and Intel), Windows, Linux. tauri-action builds the installers,
-#                  signs the update bundles with TAURI_SIGNING_PRIVATE_KEY, and uploads everything, plus latest.json (the feed
-#                  the in-app updater reads), to a DRAFT GitHub release named after the tag
-#   3. you         check the draft and press Publish. Only then does .../releases/latest/download/latest.json point to it, so
+#   2. build       one job per platform: macOS (Apple silicon and Intel), Windows, Linux, at the same time. tauri-action builds
+#                  the installers, signs the update bundles with TAURI_SIGNING_PRIVATE_KEY, and uploads them with their
+#                  signatures to a DRAFT GitHub release named after the version. Each job uploads only its own files, so they
+#                  never collide.
+#   3. feed        after every build has finished, writes latest.json (the feed the in-app updater reads) in one go
+#                  (scripts/updater-feed.mjs). Builds used to add themselves to it one by one and sometimes clashed.
+#   4. you         check the draft and press Publish. Only then does .../releases/latest/download/latest.json point to it, so
 #                  installed apps never see a half-finished release.
+#
+# Third-party actions are pinned to an exact commit (the comment says which release it is), so a changed or hijacked tag can't
+# change what runs here with the signing key. To update one, look up the new release's commit and change both.
 #
 # Secrets (Settings > Secrets and variables > Actions): TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 # Optional, for builds the operating systems trust without warnings: the Apple signing / notarisation secrets and a Windows
@@ -29,7 +35,7 @@ jobs:
       - name: Check out
         shell: bash
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
         with: { node-version: 22 }
       - name: Tag matches the app version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -68,14 +74,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
         with: { node-version: 22 }   # add "cache: npm" once package-lock.json is committed
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1   # the stable branch, December 2026
         with:
+          toolchain: stable
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2.9.3
         with: { workspaces: './src-tauri -> target' }
 
       - run: npm ci || npm install
@@ -91,7 +98,7 @@ jobs:
             echo 'NOTES_END'
           } >> "$GITHUB_OUTPUT"
 
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f   # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -102,10 +109,31 @@ jobs:
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
-          includeUpdaterJson: ${{ env.SIGN_UPDATES == 'true' }}
-          # Windows updates use the same installer people download (the -setup.exe), so an update replaces the installed app
-          # instead of adding a second copy, and the installer reopens InText when it finishes
-          updaterJsonPreferNsis: true
+          # latest.json is written once, by the feed job below, after all four builds (not by each build: they used to clash).
+          # The signatures (.sig) are uploaded here; the feed is made from them.
+          uploadUpdaterJson: false
+          uploadUpdaterSignatures: true
+          retryAttempts: 2
           # tauri.updater.conf.json turns on the signed update bundles (only when the key is there, see SIGN_UPDATES), so
           # local `tauri build` and key-less runs work without the private key
           args: ${{ matrix.args }} ${{ env.SIGN_UPDATES == 'true' && '--config src-tauri/tauri.updater.conf.json' || '' }}
+
+  feed:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out
+        shell: bash
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with: { node-version: 22 }
+      # Windows updates use the same installer people download (the -setup.exe), so an update replaces the installed app instead
+      # of adding a second copy, and the installer reopens InText when it finishes. Without the signing key there are no signed
+      # update bundles, so there is no feed to write.
+      - name: Write latest.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then echo "No signing key: no update feed"; exit 0; fi
+          node scripts/updater-feed.mjs "$(node -p "require('./package.json').version")"

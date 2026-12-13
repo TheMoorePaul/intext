@@ -209,7 +209,16 @@ a shortcut in Keyboard shortcuts.
 
 Appearance > Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
 appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Appearance also has
-Collapse all scenes and Expand all scenes, for seeing the shape of the whole screenplay at once.
+Collapse all scenes and Expand all scenes, for seeing the shape of the whole screenplay at once. Collapsed scenes stay collapsed
+the next time you open the screenplay (on that device).
+
+**Compare with a backup…** (in the menu) shows what changed between the screenplay or note and any of its backups: removed lines
+in red, added lines in green, the changed words marked inside a line, and unchanged stretches folded away. Restore this backup puts
+that version back, after saving what's there now as a backup of its own.
+
+In notes, a `#word` with no space after the # is a **tag** (`# Word`, with the space, is a heading). Tags are tinted in the text,
+listed with their counts at the bottom of the Outline tab, and searchable: click one in the Outline tab, or Ctrl/Cmd+click it in the
+text, to find it in the note.
 
 The Characters tab lists everyone who speaks, with the scenes they're in. Right-click a name for Find and replace: it opens with
 that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in
@@ -305,8 +314,10 @@ Every update is signed, and the app only installs files whose signature matches 
 1. Add a `## [x.y.z] - date` entry to `CHANGELOG.md`. It becomes the release notes on GitHub and in the in-app update dialog.
 2. `npm run release -- x.y.z` sets the version in all three files and prints the git commands. Pushing the `vx.y.z` tag kicks off
    `.github/workflows/release.yml`.
-3. The workflow tests the code, builds macOS (Apple silicon and Intel), Windows and Linux, signs the update bundles and creates a
-   **draft** release with the installers and `latest.json`. Look it over and press Publish.
+3. The workflow tests the code, builds macOS (Apple silicon and Intel), Windows and Linux side by side, signs the update bundles
+   and uploads them to a **draft** release. Once all four are done, one last step writes `latest.json` (the update feed) from their
+   signatures, so builds never trip over each other. Look it over and press Publish. The actions it uses are pinned to exact
+   commits, so nothing changes under it without an edit to the workflow.
 
 **In the app**: about 8 seconds after launch (and every 6 hours after that) InText checks for the latest published release. If there's
 a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and restarts. "Later" waits until the

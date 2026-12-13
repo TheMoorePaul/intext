@@ -11,8 +11,8 @@ import {mdBlocks,mdInline,mdSkip} from './markdown.js';
 import {scan,rich} from './emphasis.js';
 import {scriptWords,suggest} from './complete.js';
 import {marginNotes} from './margins.js';
-import {findExtras} from './findcase.js';
-import {sceneFolding,toggleScene as toggleSceneIn,collapseAll,expandAll} from './folding.js';
+import {findExtras,findText} from './findcase.js';
+import {sceneFolding,toggleScene as toggleSceneIn,collapseAll,expandAll,collapsedScenes,collapseScenes} from './folding.js';
 export {findCharacter} from './findcase.js';
 export {addComment} from './margins.js';
 
@@ -206,7 +206,14 @@ const emCache=new Map();
 const emMark=st=>{if(!emCache.has(st))emCache.set(st,Decoration.mark({class:((st&1?' em-b':'')+(st&2?' em-i':'')+(st&4?' em-u':'')).trim()}));return emCache.get(st)};
 
 // Styling for Markdown mode: a class per line (md-h1, md-q ...) and a mark per inline piece (bold, italic, code, link, grey syntax).
-const mdMarks={m:Decoration.mark({class:'md-m'}),b:Decoration.mark({class:'md-b'}),i:Decoration.mark({class:'md-i'}),c:Decoration.mark({class:'md-c'}),a:Decoration.mark({class:'md-a'}),u:Decoration.mark({class:'md-u'})};
+const mdMarks={t:Decoration.mark({class:'md-tag'}),m:Decoration.mark({class:'md-m'}),b:Decoration.mark({class:'md-b'}),i:Decoration.mark({class:'md-i'}),c:Decoration.mark({class:'md-c'}),a:Decoration.mark({class:'md-a'}),u:Decoration.mark({class:'md-u'})};
+// Ctrl/Cmd+click on a #tag finds it in the note (Find and replace, whole words); a plain click just places the caret, for editing
+const tagClick=EditorView.domEventHandlers({mousedown(e,v){
+  if(!(e.metaKey||e.ctrlKey))return false;
+  const t=e.target.closest&&e.target.closest('.md-tag');if(!t)return false;
+  e.preventDefault();findText(v,t.textContent,{wholeWord:true});return true;
+}});
+export const findTag=(v,tag)=>findText(v,tag,{wholeWord:true});
 const mdFormat=ViewPlugin.fromClass(class{
   constructor(v){this.deco=this.build(v)}
   update(u){if(u.docChanged||u.viewportChanged)this.deco=this.build(u.view)}
@@ -321,6 +328,7 @@ export const openFind=v=>openSearchPanel(v);
 // Collapsing scenes (folding.js): the scene the caret is in, or every scene at once
 export const toggleScene=v=>toggleSceneIn(v,getItems);
 export {collapseAll,expandAll};
+export const getCollapsed=v=>v.md?[]:collapsedScenes(v.state,getItems),setCollapsed=(v,list)=>{if(!v.md)collapseScenes(v,getItems,list)};
 
 // ---------- Completing names and places ----------
 // While typing a character cue or a scene heading, InText offers the names and locations the script already uses. It stays quiet
@@ -373,7 +381,7 @@ export function reloadKeys(v){v.dispatch({effects:keysComp.reconfigure(writerKey
 
 // Everything that makes up an editor state. A fresh state per script means opening another script starts with a clean
 // undo history, so Undo can never reach back into a different script. mode: 'fountain' (screenplays) or 'md' (Markdown notes).
-function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed},mode='fountain'){
+function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode='fountain'){
   const md=mode==='md';
   return EditorState.create({doc,extensions:[
     md?mdModel:model,history(),
@@ -382,7 +390,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed},mode='founta
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),
-    EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,sizeField,spellPlugin,sceneFolding(getItems)]),
+    EditorView.lineWrapping,...(md?[mdFormat,mdSpell,tagClick]:[format,fontField,sizeField,spellPlugin,sceneFolding(getItems,onFold)]),
     marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.

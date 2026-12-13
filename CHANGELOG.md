@@ -8,6 +8,21 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.30.0] - 2026-12-12
+### Added
+- Compare with a backup… (menu): what changed between the open screenplay or note and any of its backups. Removed lines in red,
+  added lines in green, the changed words marked inside an edited line, unchanged stretches folded away, and a count of lines
+  added and removed. Restore this backup puts that version back (title page included), after saving what's there now as a
+  backup first, so you can always come back.
+- Tags in notes: `#word` with no space after the # is a tag (with the space it's still a heading). Tags are tinted in the text,
+  listed with their counts at the bottom of the Outline tab, and searchable: click one there, or Ctrl/Cmd+click it in the text,
+  to find it in the note. Numbers (#12), words with a # inside them, and URLs aren't tags.
+### Changed
+- Collapsed scenes are remembered per screenplay on this device, so a screenplay opens the way you left it.
+- Releases: the four platform builds upload only their own files, and one step after them writes the update feed (latest.json),
+  so builds no longer clash over it. The GitHub Actions are updated (setup-node 7, tauri-action 1, rust-cache 2.9) and pinned to
+  exact commits; this also clears the "Node.js 20 is deprecated" warning.
+
 ## [0.29.0] - 2026-12-12
 ### Added
 - Scene numbers in the editor: Appearance > Scene numbers shows each scene heading's number in both margins, as the PDF prints

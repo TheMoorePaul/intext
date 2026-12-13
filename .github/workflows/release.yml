@@ -1,4 +1,7 @@
-# Build and publish InText when a version tag is pushed (git push origin v0.19.0; scripts/release.mjs prints the commands).
+# Build InText for release, started by hand (Actions > Release > Run workflow, on main) after `npm run release -- x.y.z`.
+#
+# Not on tag pushes: publishing a release on GitHub creates its tag, and a tag trigger would then start a second build of the
+# same version and leave an extra, empty draft behind (that's where the duplicate drafts came from, up to 0.34.0).
 #
 #   1. test        runs the simulation suite, then the real editor in Chrome (tests/editor.mjs); nothing is built if either fails
 #   2. build       one job per platform: macOS (Apple silicon and Intel), Windows, Linux, at the same time. tauri-action builds
@@ -19,8 +22,6 @@
 name: Release
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:

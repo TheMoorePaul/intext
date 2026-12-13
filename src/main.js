@@ -13,7 +13,8 @@ import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSy
 import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
-import {shelfHtml} from './shelf.js';
+import {shelfHtml,wireShelf} from './shelf.js';
+import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {ensureEngine,isMisspelled,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
@@ -859,32 +860,8 @@ async function openBinder(path){
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
 }
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
-$('spRecent').addEventListener('click',function(e){
-  if(shelfDragged){shelfDragged=false;return}                // the end of a drag along the shelf isn't a click on a cover
-  var b=e.target.closest('.rc');if(!b)return;
-  // Spines open out on hover with a mouse. On a touch screen there is no hover, so the first tap opens the spine into its cover
-  // and a second tap opens it.
-  if(b.closest('.spines')&&shelfTouch&&!b.classList.contains('open')){
-    $('spRecent').querySelectorAll('.rc.open').forEach(function(x){x.classList.remove('open')});
-    b.classList.add('open');b.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;
-  }
-  (SCRIPTX.test(b.dataset.p)?openPath(b.dataset.p):openBinder(b.dataset.p))});
-var shelfTouch=false;
-$('spRecent').addEventListener('pointerdown',function(e){shelfTouch=e.pointerType!=='mouse'},true);
-// The Shelf scrolls sideways: trackpad swipes and touch work by themselves; a mouse wheel scrolls it too, and with a mouse you can
-// grab the shelf and drag it along.
-var shelfDragged=false;
-$('spRecent').addEventListener('wheel',function(e){
-  var s=e.target.closest('.shelf');if(!s||s.scrollWidth<=s.clientWidth||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
-  e.preventDefault();s.scrollLeft+=e.deltaY;
-},{passive:false});
-$('spRecent').addEventListener('pointerdown',function(e){
-  var s=e.target.closest('.shelf');if(!s||e.pointerType!=='mouse'||e.button!==0)return;
-  var x0=e.clientX,l0=s.scrollLeft;shelfDragged=false;
-  function move(ev){var dx=ev.clientX-x0;if(Math.abs(dx)>5){shelfDragged=true;s.classList.add('dragging')}if(shelfDragged)s.scrollLeft=l0-dx}
-  function up(){document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);s.classList.remove('dragging');setTimeout(function(){shelfDragged=false},0)}
-  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);
-});
+// Pick a cover to open it (shelf.js handles scrolling, dragging and spines on a touch screen)
+wireShelf($('spRecent'),function(p){(SCRIPTX.test(p)?openPath(p):openBinder(p)).catch(failed)});
 $('spNewS').onclick=function(){newLooseScreenplay().catch(failed)};
 $('spUpd').onclick=function(){checkForUpdate(true)};
 $('spOpenS').onclick=function(){openScreenplayDialog().catch(failed)};
@@ -1054,11 +1031,11 @@ async function moveToBinder(rel,dest){
   if(!loose&&dest===binder)throw new Error('It is already in this Binder');
   return moveAcross(binder,rel,false,dest,'');
 }
-// Pick the destination: binders on the Shelf, or any folder (which becomes a binder).
+// Pick the destination in the Move to Binder panel (movepanel.js): the other Binders on the Shelf, drawn as on the splash screen,
+// or any folder (which becomes a Binder).
 async function moveToBinderAsk(rel){
   var others=shelfBinders().filter(function(p){return loose||p!==binder});
-  var dest=await ask({title:'Move “'+baseName(rel)+'” to Binder…',message:'It moves with its styling, pictures and fonts.',
-    choices:others.map(function(p){return {label:baseName(p)+' — '+p,value:p}}).concat([{label:'Choose a folder…',value:'?'}])});
+  var dest=await chooseBinder(baseName(rel),others);
   if(dest===null||dest===undefined)return;
   if(dest==='?'){dest=await pickFolder();if(!dest)return}
   return moveToBinder(rel,dest);
@@ -1890,7 +1867,12 @@ try{Object.assign(pdfOpts,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}
 function renderPrev(){
   var box=$('pdfPrev');
   if(!pdfMod)return;                                        // the dialog loads the PDF writer before the first preview
-  box.style.setProperty('--s',Math.max(.2,Math.min(1,(box.clientWidth-16)/pdfMod.PAGE.W)));
+  // Fit the page to the preview, less its own padding (it sits beside the options, or under them on a narrow screen), and no
+  // bigger than 90% of real size.
+  // When there's room, a whole page fits in view top to bottom too; on a short or stacked layout, width alone decides.
+  var cs=getComputedStyle(box),padW=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+4,padH=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom)+4;
+  var byW=(box.clientWidth-padW)/pdfMod.PAGE.W,byH=(box.clientHeight-padH)/pdfMod.PAGE.H;
+  box.style.setProperty('--s',Math.max(.2,Math.min(.9,byW,byH>=.45?byH:byW)));
   box.innerHTML=pdfMod.renderPages(pdfItems(),runOpts()).map(function(ops){
     return '<div class="pgw"><div class="pg">'+ops.map(function(o){
       var q=pdfMod.opPos(o);
@@ -2189,11 +2171,12 @@ async function checkForUpdate(manual){
 }
 
 /* --- Choosing a version (⋯ → Check for updates…) ---
-   Every published release that can be installed (it has an update feed, from 0.30.0 on), newest first. The newest is chosen
+   Every published release from UPD_OLDEST on, newest first. Older ones are left out: they can't choose a version themselves,
+   so going back to one would leave the writer with only "update to the newest" until the next release. The newest is chosen
    by default; any other can be picked, older ones included, for example to go back if a new version misbehaves. The list
    comes from GitHub's public release list; the install itself is done by the app (install_version in lib.rs), which only
    accepts InText's own signed builds. */
-var updReleases=[];
+var updReleases=[],UPD_OLDEST='0.33.0';
 function semverCmp(a,b){var x=a.split('.').map(Number),y=b.split('.').map(Number);for(var i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0}
 async function openUpdates(){
   $('updNow').textContent='You have InText '+__APP_VERSION__+'. Looking for versions…';
@@ -2204,7 +2187,7 @@ async function openUpdates(){
   catch(e){$('updNow').textContent='Couldn’t reach GitHub to see the versions (are you online?).';return}
   if(!r.ok){$('updNow').textContent='GitHub didn’t answer ('+r.status+'). Try again in a little while.';return}
   updReleases=(await r.json()).filter(function(x){
-    return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&(x.assets||[]).some(function(a){return a.name==='latest.json'});
+    return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&semverCmp(x.tag_name.slice(1),UPD_OLDEST)>=0&&(x.assets||[]).some(function(a){return a.name==='latest.json'});
   }).map(function(x){return {v:x.tag_name.slice(1),date:x.published_at,notes:x.body||''}}).sort(function(a,b){return semverCmp(b.v,a.v)});
   if(!updReleases.length){$('updNow').textContent='You have InText '+__APP_VERSION__+'. No published versions were found.';return}
   var latest=updReleases[0].v,cmp=semverCmp(latest,__APP_VERSION__);

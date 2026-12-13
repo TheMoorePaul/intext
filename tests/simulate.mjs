@@ -176,6 +176,7 @@ const ctx=vm.createContext(Object.assign({
   KEY:'k',TKEY:'t',mobile:false,items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
+  wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);return answers.length?answers.shift():null},
   isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
@@ -512,7 +513,8 @@ section('Shelf, loose screenplays and the central .binder');
   ctx.pickFile=async()=>({file:new File([jpg],'Car.jpg'),path:'x'});
   await call('insertImage('+docText.length+')');await call('sync();queueSave()');await call('flush()');
   ok(fs.existsSync(path.join(cfg,'.binder/images/Car.jpg')),'(a picture added to the loose screenplay lives in the central .binder)');
-  answers.length=0;answers.push(tmp);await call("moveToBinderAsk('Loose Ends.fountain')");await sleep(60);
+  answers.length=0;asked.length=0;answers.push(tmp);await call("moveToBinderAsk('Loose Ends.fountain')");await sleep(60);
+  ok(asked.some(x=>/^move:Loose Ends\.fountain:\d+$/.test(x)),'Move to Binder asks in its own panel, with the Binders on the Shelf');
   ok(has('Loose Ends.fountain')&&!fs.existsSync(lp2),'moving a loose screenplay into a binder puts it there and removes the original');
   ok(has('.binder/images/Car.jpg')&&JSON.parse(readB('.binder/images.json'))['Car.jpg']&&has('.binder/styles/Loose Ends.fountain.json'),'its picture, picture size and styling come with it');
   ok(C('loose')===false&&C('binder')===tmp&&C('fileRel')==='Loose Ends.fountain','the open screenplay follows it into the binder');
@@ -556,6 +558,10 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(removed.length===3&&!left.includes(bare)&&!left.includes(gone)&&!left.includes(lgone),'a folder without .binder, a deleted folder and a deleted screenplay are removed');
   ok(left.includes(locked),'an entry that cannot be checked (no access) is kept, not removed');
   ok(/On Your Shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
+  {const mv=shelfM.shelfHtml([],{empty:'No other Binders on your Shelf yet.'}),mvs=fs.readFileSync(new URL('../src/movepanel.js',import.meta.url),'utf8'),html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+   ok(/<h3>On Your Shelf<\/h3><div class="shelf empty"><p class="dusty">No other Binders/.test(mv)&&/class="srow"/.test(shelfM.shelfHtml(left)),'the Move to Binder panel draws the same shelf, with its own empty message');
+   ok(/wireShelf\(\$\('movShelf'\),pick,\{select:true\}\)/.test(mvs)&&/id="movGo" class="pri" disabled/.test(html)&&/id="movF">Choose a folder…/.test(html),'in the panel a click only chooses a Binder; Move (off until one is chosen) does the moving, and any folder can still be chosen');
+   ok(typeof shelfM.wireShelf==='function'&&!/shelfDragged/.test(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8')),'both shelves scroll, drag and open spines the same way (one function in shelf.js)');}
   const five=['/a','/b','/c','/d','/e'],six=five.concat('/f');
   ok(!/class="shelf spines"/.test(shelfM.shelfHtml(five))&&/class="shelf spines"/.test(shelfM.shelfHtml(six)),'up to five things stand as covers; from six on they stand spine-out');
   ok(/On Your Shelf<\/h3><div class="shelf empty"><p class="dusty">Looking a little dusty\.\.\.<br>Start writing to add some Binders to your Shelf!<\/p>/.test(shelfM.shelfHtml([])),'an empty shelf says it is looking a little dusty');
@@ -1004,6 +1010,8 @@ console.log('\nLocation');
   ok(/"connect-src":\s*"[^"]*https:\/\/geocoding-api\.open-meteo\.com/.test(conf)&&fs.existsSync(path.join(root,'src-tauri/Info.plist'))&&/NSLocationWhenInUseUsageDescription/.test(fs.readFileSync(path.join(root,'src-tauri/Info.plist'),'utf8')),'the app may reach the place search, and macOS is told why InText would ask for your location');
 }
 
+ok(/UPD_OLDEST='0\.33\.0'/.test(fs.readFileSync(path.join(root,'src/main.js'),'utf8'))&&/semverCmp\(x\.tag_name\.slice\(1\),UPD_OLDEST\)>=0/.test(fs.readFileSync(path.join(root,'src/main.js'),'utf8')),'Check for updates… lists versions from 0.33.0 on');
+ok(!/\n  push:\n    tags:/.test(fs.readFileSync(path.join(root,'.github/workflows/release.yml'),'utf8')),'releases are built only when started by hand: publishing (which creates the tag) doesn\'t start another build');
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

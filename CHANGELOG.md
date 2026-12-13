@@ -8,6 +8,19 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.34.1] - 2026-12-13
+### Changed
+- Export to PDF and Email PDF are laid out like the other panels: the options down the left, the preview beside them, big
+  enough to show a whole page at once. On narrow screens the options sit above the preview.
+- Move to Binder… shows the other Binders on your Shelf the way the start screen does, as covers (or spines, when there are
+  more than five). Choose one, then Move; double-clicking a cover is the shortcut. Choose a folder… is still there for any other folder.
+  On a phone, Move takes a full row above Choose a folder… and Cancel, and a long Binder name ends in “…” rather than wrapping.
+- Panels stay clear of camera cutouts and the system bars, in landscape too.
+- Check for updates… lists versions from 0.33.0 on. Earlier ones can't choose a version themselves, so going back to one would
+  leave you with only "update to the newest".
+### Fixed
+- Publishing a release no longer starts a second build of the same version (which left an extra, empty draft behind).
+
 ## [0.34.0] - 2026-12-13
 ### Added
 - Check for updates… lists every published version, newest first and chosen by default. Pick any of them, older ones too (to go

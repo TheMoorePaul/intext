@@ -132,6 +132,15 @@
   </div>
   <div class="dbtns"><button id="updX">Cancel</button><button id="updGo" class="pri">Install</button></div>
 </div></div>
+<!-- Move to Binder: the other Binders on your Shelf, drawn as on the splash screen (movepanel.js). Choose one, then Move. -->
+<div id="movd" class="modal" hidden><div class="dlg panel mvp" role="dialog" aria-labelledby="movH" tabindex="-1">
+  <h2 id="movH">Move to Binder</h2>
+  <div class="pbody">
+    <p id="movM" class="hint"></p>
+    <div id="movShelf"></div>
+  </div>
+  <div class="dbtns"><button id="movF">Choose a folder…</button><span class="grow"></span><button id="movX">Cancel</button><button id="movGo" class="pri" disabled>Move</button></div>
+</div></div>
 <!-- Export: every way a screenplay leaves InText. Choosing one closes the panel and starts it. -->
 <div id="expd" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="expH">
   <h2 id="expH">Export</h2>
@@ -194,8 +203,12 @@
   <div class="dbtns"><button id="fbNew">New folder</button><span class="grow"></span><button id="fbX">Cancel</button><button id="fbUse" class="pri">Use this folder</button></div>
 </div></div>
 <div id="pdfd" class="modal" hidden>
-  <div class="dlg" role="dialog" aria-label="Export to PDF">
+  <!-- Laid out like the other panels: the options down the left, the pages they produce on the right (stacked on narrow screens) -->
+  <div class="dlg panel pdfp" role="dialog" aria-labelledby="pdfH">
     <h2 id="pdfH">Export to PDF</h2>
+    <div class="pdfbody">
+    <div class="pside">
+    <div class="lbl">Options</div>
     <div class="opts">
       <label><input type="checkbox" id="oContd"><span>(CONT’D)<small>Marks a character who speaks again after action, and a speech that continues on the next page.</small></span></label>
       <label><input type="checkbox" id="oNums"><span>Include scene numbers<small>Printed in both margins. A number typed as #12A# at the end of a scene heading is used as written.</small></span></label>
@@ -203,8 +216,10 @@
     </div>
     <!-- Where the PDF goes: next to the script in its binder, unless the writer picks somewhere else (remembered per script) -->
     <div class="saveto" id="pdfTo" hidden><span>Save to</span><code id="pdfWhere"></code><button id="pdfWhereBtn" type="button">Change…</button></div>
-    <div id="pdfPrev" class="prev"></div>
     <p id="pdfFontNote" class="askm" hidden></p>
+    </div>
+    <div id="pdfPrev" class="prev" aria-label="Preview of the pages"></div>
+    </div>
     <div class="dbtns"><button id="pdfX">Cancel</button><button id="pdfGo" class="pri">Export…</button></div>
   </div>
 </div>

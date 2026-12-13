@@ -612,7 +612,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .fr.cur .ficon{color:var(--fg)}
 .fr.cur .ficon.script{color:var(--accent)}
 
-/* --- The Shelf on the splash screen: covers standing side by side on a grey shelf, scrolling sideways --- */
+/* --- The Shelf (the splash screen, and the Move to Binder panel): covers standing side by side on a grey shelf, scrolling sideways --- */
 .shelf{--shelf:color-mix(in srgb,var(--bg) 90%,#000);background:var(--shelf);border-radius:var(--r);padding:14px 12px 0;
   overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scroll-padding:12px;overscroll-behavior-x:contain;
   box-shadow:inset 0 -6px 0 color-mix(in srgb,var(--shelf) 80%,#000);cursor:grab;scrollbar-width:thin}
@@ -621,50 +621,50 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 :root[data-theme="dark"] .shelf{--shelf:color-mix(in srgb,var(--bg) 88%,#fff)}
 .shelf.dragging{cursor:grabbing;scroll-snap-type:none}
 .shelf.dragging .rc{pointer-events:none}
-.shelf .row{display:flex;align-items:flex-end;gap:10px;width:max-content;padding-bottom:6px}
+.shelf .srow{display:flex;align-items:flex-end;gap:10px;width:max-content;padding-bottom:6px}
 /* one cover */
-#spRecent .rc{position:relative;flex:none;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;
+.shelf .rc{position:relative;flex:none;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;
   width:104px;height:134px;padding:12px 10px 9px 22px;text-align:left;background:var(--paper);border:1px solid var(--line);
   border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px #0002;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
-#spRecent .rc:hover,#spRecent .rc:focus-visible{transform:translateY(-4px);box-shadow:0 6px 12px #0003}
-#spRecent .rc b{font-style:normal;color:var(--fg);font-size:13px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-#spRecent .rc em{font-style:normal;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.shelf .rc:hover,.shelf .rc:focus-visible{transform:translateY(-4px);box-shadow:0 6px 12px #0003}
+.shelf .rc b{font-style:normal;color:var(--fg);font-size:13px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.shelf .rc em{font-style:normal;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 /* Binder: a coloured spine down the left with two rings */
-#spRecent .rc .spine{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:2px 0 0 2px}
-#spRecent .rc.binder .spine{background:var(--accent);
+.shelf .rc .spine{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:2px 0 0 2px}
+.shelf .rc.binder .spine{background:var(--accent);
   background-image:radial-gradient(circle at 50% 30%,var(--paper) 0 2px,transparent 2.5px),radial-gradient(circle at 50% 70%,var(--paper) 0 2px,transparent 2.5px)}
 /* Loose screenplay: a script with brass brads (top and bottom holes, as in a three-hole punched script with two brads) */
-#spRecent .rc.script{height:126px;width:96px}
-#spRecent .rc.script .spine{background:radial-gradient(circle at 50% 14%,#c9a646 0 2.5px,transparent 3px),radial-gradient(circle at 50% 86%,#c9a646 0 2.5px,transparent 3px)}
+.shelf .rc.script{height:126px;width:96px}
+.shelf .rc.script .spine{background:radial-gradient(circle at 50% 14%,#c9a646 0 2.5px,transparent 3px),radial-gradient(circle at 50% 86%,#c9a646 0 2.5px,transparent 3px)}
 /* Note: a page with a folded corner */
-#spRecent .rc.note{height:118px;width:92px;padding-left:12px;
+.shelf .rc.note{height:118px;width:92px;padding-left:12px;
   background:linear-gradient(225deg,var(--shelf,var(--bg)) 0 10px,var(--line) 10px 11px,var(--paper) 11px)}
-#spRecent .rc.note .spine{display:none}
+.shelf .rc.note .spine{display:none}
 /* nothing on the shelf yet */
 .shelf.empty{cursor:default;padding:0}
 .shelf .dusty{margin:0;padding:26px 12px 30px;text-align:center;font-size:13px;line-height:1.5;color:var(--mute)}
 /* More than five on the Shelf: spines. Narrow, the name running up the spine (bottom to top, as on most shelves), the type label
    hidden. Binders get a spine in the accent colour. Pointing at a spine (or tapping it, on a touch screen) opens it out into its
    cover; the covers beside it move over to make room. */
-.shelf.spines .row{gap:6px}
-#spRecent .shelf.spines .rc{width:36px;padding:10px 0;align-items:center;justify-content:flex-start;
+.shelf.spines .srow{gap:6px}
+.shelf.spines .rc{width:36px;padding:10px 0;align-items:center;justify-content:flex-start;
   transition:width .2s ease,transform .15s ease,box-shadow .15s ease,background-color .2s ease}
-#spRecent .shelf.spines .rc b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;display:block;white-space:nowrap;
+.shelf.spines .rc b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;display:block;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;max-height:100%;-webkit-line-clamp:unset}
-#spRecent .shelf.spines .rc em,#spRecent .shelf.spines .rc .spine{display:none}
-#spRecent .shelf.spines .rc.binder{background:var(--accent);border-color:transparent}
-#spRecent .shelf.spines .rc.binder b{color:var(--paper)}
-#spRecent .shelf.spines .rc.note{background:var(--paper)}
+.shelf.spines .rc em,.shelf.spines .rc .spine{display:none}
+.shelf.spines .rc.binder{background:var(--accent);border-color:transparent}
+.shelf.spines .rc.binder b{color:var(--paper)}
+.shelf.spines .rc.note{background:var(--paper)}
 /* opened out: back to the full cover */
-#spRecent .shelf.spines .rc:hover,#spRecent .shelf.spines .rc.open,#spRecent .shelf.spines .rc:focus-visible{width:104px;padding:12px 10px 9px 22px;align-items:stretch;justify-content:space-between}
-#spRecent .shelf.spines .rc.script:hover,#spRecent .shelf.spines .rc.script.open,#spRecent .shelf.spines .rc.script:focus-visible{width:96px}
-#spRecent .shelf.spines .rc.note:hover,#spRecent .shelf.spines .rc.note.open,#spRecent .shelf.spines .rc.note:focus-visible{width:92px;padding-left:12px;
+.shelf.spines .rc:hover,.shelf.spines .rc.open,.shelf.spines .rc:focus-visible{width:104px;padding:12px 10px 9px 22px;align-items:stretch;justify-content:space-between}
+.shelf.spines .rc.script:hover,.shelf.spines .rc.script.open,.shelf.spines .rc.script:focus-visible{width:96px}
+.shelf.spines .rc.note:hover,.shelf.spines .rc.note.open,.shelf.spines .rc.note:focus-visible{width:92px;padding-left:12px;
   background:linear-gradient(225deg,var(--shelf,var(--bg)) 0 10px,var(--line) 10px 11px,var(--paper) 11px)}
-#spRecent .shelf.spines .rc.binder:hover,#spRecent .shelf.spines .rc.binder.open,#spRecent .shelf.spines .rc.binder:focus-visible{background:var(--paper);border-color:var(--line)}
-#spRecent .shelf.spines .rc:is(:hover,.open,:focus-visible) b{writing-mode:horizontal-tb;transform:none;white-space:normal;font-size:13px;
+.shelf.spines .rc.binder:hover,.shelf.spines .rc.binder.open,.shelf.spines .rc.binder:focus-visible{background:var(--paper);border-color:var(--line)}
+.shelf.spines .rc:is(:hover,.open,:focus-visible) b{writing-mode:horizontal-tb;transform:none;white-space:normal;font-size:13px;
   display:-webkit-box;-webkit-line-clamp:4;color:var(--fg)}
-#spRecent .shelf.spines .rc:is(:hover,.open,:focus-visible) em,#spRecent .shelf.spines .rc:is(:hover,.open,:focus-visible) .spine{display:block}
-#spRecent .shelf.spines .rc.note:is(:hover,.open,:focus-visible) .spine{display:none}
+.shelf.spines .rc:is(:hover,.open,:focus-visible) em,.shelf.spines .rc:is(:hover,.open,:focus-visible) .spine{display:block}
+.shelf.spines .rc.note:is(:hover,.open,:focus-visible) .spine{display:none}
 
 /* Outline tab (notes): headings sized by level, in the reading font rather than Courier */
 #list .sb.ol{font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:7px;padding-bottom:7px}
@@ -833,3 +833,47 @@ body.md-mode #stDraft{display:none!important}
 
 /* No collapsing scenes on phones and tablets: the arrows only show on hover anyway, and the menu items are hidden (main.js) */
 .mobile .sfold{display:none}
+
+/* ---- Export to PDF / Email PDF: the options beside the preview ----
+   Two columns: the options on the left (scrolling on their own if they don't fit), the pages on the right, larger than before
+   because they now get the dialog's full height. Under about 760px wide the options go back above the preview. */
+.dlg.pdfp{width:min(960px,100%);height:min(760px,100%)}
+.pdfbody{flex:1;min-height:0;display:grid;grid-template-columns:300px 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pside{overflow-y:auto;padding:4px 18px 12px;border-right:1px solid var(--line)}
+.pside .lbl{padding:12px 0 4px}
+.pside .opts{padding:2px 0 10px}
+.pside .saveto{flex-wrap:wrap;margin:6px 0 10px}
+.pside #pdfFontNote{margin:6px 0 0}
+.pdfbody .prev{min-height:0;padding:16px 12px}
+@media (max-width:760px){
+  .dlg.pdfp{height:100%}
+  .pdfbody{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .pside{border-right:0;border-bottom:1px solid var(--line);max-height:42vh}
+}
+
+/* ---- Move to Binder: the same shelf as the splash screen, inside a panel ---- */
+.dlg.mvp{width:min(620px,100%)}
+#movM{margin:4px 0 0;color:var(--mute)}
+#movShelf{margin:14px 0 8px}
+#movShelf h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+/* the chosen cover: lifted, as when pointed at, with an accent outline so it reads as chosen once the pointer leaves */
+.shelf .rc.sel,.shelf .rc.sel:hover{transform:translateY(-4px);box-shadow:0 6px 12px #0003;outline:2px solid var(--accent);outline-offset:2px}
+/* a little headroom inside the shelf, so the lifted cover and its outline aren't cut off at the top */
+#movShelf .shelf{padding-top:18px}
+/* A button that can't be used yet (Move before a Binder is chosen, Install on your own version) looks it */
+.dbtns button:disabled{opacity:.45;cursor:default}
+.dlg.mvp:focus{outline:none}
+/* Phones: the three buttons don't fit side by side without wrapping their words. Move (the one that matters) takes a full row
+   on top; Choose a folder… and Cancel share the row under it. Labels never break mid-name: a long Binder name ends in "…". */
+#movd .dbtns button{white-space:nowrap;flex:none}
+#movd .dbtns #movGo{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* only Move gives way, ending in … */
+@media (max-width:520px){
+  #movd .dbtns{flex-wrap:wrap}
+  #movd .dbtns .grow{display:none}
+  #movd .dbtns #movGo{order:-1;flex:1 1 100%}
+  #movd .dbtns :is(#movF,#movX){flex:1 1 auto}
+}
+/* no grey-blue flash over a cover when it's tapped: the cover lifting is the feedback */
+.shelf .rc{-webkit-tap-highlight-color:transparent}
+/* Keep every panel clear of a camera cutout and the system bars (landscape phones have them on the sides) */
+.modal{padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}

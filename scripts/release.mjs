@@ -3,7 +3,7 @@
 // 2. writes the version into package.json, src-tauri/tauri.conf.json and src-tauri/Cargo.toml (they must always match: the
 //    updater compares the app's own version with the newest release), and InText's own entry in the two lock files, which the
 //    builds check against (npm ci, cargo --locked)
-// 3. prints the git commands that publish it. Pushing the v0.19.0 tag starts .github/workflows/release.yml.
+// 3. prints what to do next: commit, push, then start .github/workflows/release.yml by hand (no tag: publishing makes it).
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 
 const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'),f=p=>path.join(root,p);
@@ -36,7 +36,8 @@ if(/OWNER\/REPO|PASTE_YOUR/.test(JSON.stringify(conf.plugins&&conf.plugins.updat
   console.warn('\nNote: the updater is not set up yet (npm run updater:setup). The release will build, but installed apps won\'t find it.');
 console.log('\nVersion set to '+v+' in package.json, tauri.conf.json and Cargo.toml. To publish:\n');
 console.log('  git commit -am "Release v'+v+'"');
-console.log('  git tag v'+v);
-console.log('  git push && git push origin v'+v+'\n');
-console.log('GitHub Actions then builds macOS, Windows and Linux and makes a DRAFT release. Check it, then press Publish:');
+console.log('  git push');
+console.log('  then GitHub > Actions > Release > Run workflow (on main)\n');
+console.log('That builds macOS, Windows and Linux and makes a DRAFT release. Check it, then press Publish (which also creates');
+console.log('the v'+v+' tag; don\'t push the tag yourself, or the release builds twice).');
 console.log('installed copies of InText see the update from that moment.');

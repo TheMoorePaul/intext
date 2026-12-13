@@ -873,6 +873,20 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   const o=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',probe],{env:{...process.env,TZ:tz}}).toString());
   ok(o.ok,tz.padEnd(22)+' ('+o.lat+', '+o.lon+')');
 }
+// --- Export to Final Draft (FDX) ---
+console.log('\nFinal Draft export');
+{
+  const {fountainToFdx,runs}=await import(pathToFileURL(path.join(root,'src/fdx.js')).href);
+  const x=fountainToFdx('Title: Night Shift\nCredit: Written by\nAuthor: Paul\n\nINT. DINER - NIGHT #4A#\n\nRain on the *glass* & a **neon** sign [[note]].\n\nMAYA\n(quietly)\nStill open?\n\nSAM ^\nNo.\n\n===\n\n> THE END <\n\nCUT TO:\n');
+  ok(/<Paragraph Type="Scene Heading" Number="4A"><Text>INT\. DINER - NIGHT<\/Text>/.test(x),'scene headings keep their scene number as Final Draft\'s Number');
+  ok(/<Text Style="Italic">glass<\/Text><Text> &amp; a <\/Text><Text Style="Bold">neon<\/Text>/.test(x)&&!/note/.test(x),'emphasis becomes styled text, & is escaped, [[comments]] are left out');
+  ok((x.match(/<DualDialogue>/g)||[]).length===1&&/<DualDialogue>[\s\S]*MAYA[\s\S]*SAM[\s\S]*<\/DualDialogue>/.test(x),'dual dialogue: both speakers in one DualDialogue');
+  ok(/StartsNewPage="Yes"/.test(x)&&/Type="Action"[^>]*Alignment="Center"><Text>THE END/.test(x)&&/Type="Transition"><Text>CUT TO:/.test(x),'page breaks, centred text and transitions');
+  ok(/<TitlePage>[\s\S]*NIGHT SHIFT[\s\S]*Written by[\s\S]*Paul/.test(x),'the title page goes into Final Draft\'s TitlePage');
+  ok(JSON.stringify(runs('a *b \\* c* d * e'))===JSON.stringify([{text:'a ',style:''},{text:'b * c',style:'Italic'},{text:' d * e',style:''}]),'a lone * stays a character, \\* is literal');
+  const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/data-m="fdx"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/a==='fdx'\)exportFdx\(\)/.test(mjs)&&/uniqueIn\(dir,name,'\.fdx'\)/.test(mjs),'Export > Export to Final Draft (FDX)…: a save dialog on desktop, next to the screenplay on phones (never over another file)');
+}
 console.log('\n'+passes+' passed, '+fails+' failed');
 console.log('(temp folders: '+tmp+')');
 process.exit(fails?1:0);

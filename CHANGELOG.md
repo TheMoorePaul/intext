@@ -8,6 +8,16 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.31.0] - 2026-12-12
+### Added
+- Export > Export to Final Draft (FDX)…: the screenplay as a `.fdx` file for Final Draft and the apps that read it (Fade In,
+  Highland, WriterDuet ...). Every screenplay element carries over, with scene numbers, dual dialogue, forced page breaks, bold /
+  italic / underline and the title page. Sections, synopses, comments, boneyard text, pictures, custom fonts and text sizes stay
+  behind, since Final Draft has nowhere to put them.
+### Fixed
+- Opening a Final Draft file: dual dialogue is read the way Final Draft stores it (it was missed before), and scene numbers and
+  forced page breaks are kept.
+
 ## [0.30.0] - 2026-12-12
 ### Added
 - Compare with a backup… (menu): what changed between the open screenplay or note and any of its backups. Removed lines in red,

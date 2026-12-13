@@ -26,6 +26,7 @@ var pdfMod=null;
 function loadPdf(){return pdfMod?Promise.resolve(pdfMod):import('./pdf.js').then(function(m){return pdfMod=m})}
 function importFile(f){return import('./import.js').then(function(m){return m.importFile(f)})}
 function buildPack(o){return import('./pack.js').then(function(m){return m.buildPack(o)})}
+function toFdx(t){return import('./fdx.js').then(function(m){return m.fountainToFdx(t)})}
 
 var $=function(i){return document.getElementById(i)};
 var body=document.body,root=document.documentElement,ed=$('ed');
@@ -209,6 +210,7 @@ $('menu').addEventListener('click',function(e){
   else if(a==='compare')openCompare().catch(failed);                       // also Ctrl/Cmd+F, from the editor's own keymap
   else if(a==='binder')flush().then(showSplash).catch(failed);
   else if(a==='carbon')carbonCopy().catch(failed);
+  else if(a==='fdx')exportFdx().catch(failed);
   else if(a==='pdf')openPdfDialog().catch(failed);
   else if(a==='mailpdf')openPdfDialog('email').catch(failed);
   else if(a==='fonts')openFonts();
@@ -1207,6 +1209,21 @@ async function carbonCopy(){
   if(!native){save(name,text,'text/plain');return}
   var p=await saveAs({name:name,label:mdMode?'Markdown':'Fountain',ext:ext},text);
   if(p)toast('Carbon copy saved: '+baseName(p));
+}
+// Export to Final Draft (FDX): the screenplay as a .fdx file for Final Draft and the apps that read it (see fdx.js for what
+// carries over). It's a copy for sending on, like a PDF: the open screenplay stays the .fountain file.
+async function exportFdx(){
+  if(mdMode){toast('Final Draft export is for screenplays. Use Carbon Copy to save a note.',3500);return}
+  var xml=await toFdx(composeText()),name=cleanName(scriptBase())||'Screenplay';
+  if(!native){save(name+'.fdx',xml,'application/xml');return}
+  // Phones and tablets: the system's save screen hands back an address the file functions can't write to, so the file goes
+  // next to the screenplay instead (or in Documents/InText for a new one), as "Name.fdx", "Name 2.fdx" ... never over another file.
+  if(root.classList.contains('mobile')){
+    var dir=binder?absPath(dirOf(fileRel||'')):await looseHome(),nm=await uniqueIn(dir,name,'.fdx');
+    await writeText(join(dir,nm),xml);toast('Saved '+nm+' next to the screenplay',4000);return;
+  }
+  var p=await saveAs({name:name+'.fdx',label:'Final Draft',ext:'fdx'},xml);
+  if(p)toast('Saved '+baseName(p),4000);
 }
 function copyText(){
   var txt=composeText();

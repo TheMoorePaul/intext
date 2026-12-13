@@ -690,6 +690,18 @@ section('Text sizes in the PDF');
   ok(pdf.sceneLengths(mi,{sizes:sz}).pages>pdf.sceneLengths(mi,{}).pages*1.4,'and the page count follows (so the warning is true)');
 }
 
+section('Android');
+{
+  const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),cargo=fs.readFileSync(path.join(root,'src-tauri/Cargo.toml'),'utf8');
+  const mob=rs.slice(rs.indexOf('#[cfg(mobile)]'),rs.indexOf('// ---- Finding binders'));
+  ok(/fn move_to_trash/.test(mob)&&/std::fs::rename/.test(mob)&&!/remove_file|remove_dir/.test(mob)&&/join\("trash"\)/.test(mob),'on a phone, removing moves into the Binder\'s own trash folder; nothing is deleted');
+  ok(/cfg\(not\(any\(target_os = "android", target_os = "ios"\)\)\)'\.dependencies\][\s\S]*trash = "5"/.test(cargo),'the desktop Trash crate is left out of phone builds');
+  const desk=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/desktop.json'),'utf8')),def=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/default.json'),'utf8'));
+  ok(desk.platforms.join()==='macOS,windows,linux'&&desk.permissions.includes('updater:default')&&!def.permissions.includes('updater:default'),'updates and window memory are desktop-only permissions');
+  const wf=fs.readFileSync(path.join(root,'.github/workflows/android.yml'),'utf8');
+  ok(/branches: \[android\]/.test(wf)&&/tauri android build --debug --apk/.test(wf)&&[...wf.matchAll(/uses:\s*([^\s#]+)/g)].every(m=>/@[0-9a-f]{40}$/.test(m[1])),'the Android workflow builds a test APK from the android branch, with pinned actions');
+}
+
 section('Release workflow');
 {
   const wf=fs.readFileSync(path.join(root,'.github/workflows/release.yml'),'utf8');

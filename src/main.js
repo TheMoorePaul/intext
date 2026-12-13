@@ -1872,7 +1872,8 @@ document.addEventListener('fullscreenchange',function(){setFullUi(!!document.ful
 /* --- The window frame (desktop app) --- */
 // Windows and Linux: the window has no system frame; the header is the title bar and these are its buttons.
 // macOS keeps its own traffic lights, drawn over the header (see tauri.macos.conf.json).
-if(native){
+var mobile=root.classList.contains('mobile');      // the Android (later iOS) app: no window frame, no in-app updates
+if(native&&!mobile){
   appWindow().then(function(w){
     var sync=function(){Promise.all([w.isMaximized(),w.isFullscreen()]).then(function(r){root.classList.toggle('maxed',r[0]);setFullUi(r[1])}).catch(function(){})};
     w.onResized(sync);sync();                                  // also catches full screen left with the system's own controls
@@ -1893,6 +1894,7 @@ var updBusy=false,updLater=false;
 // Release notes come from CHANGELOG.md: drop the Markdown headings, keep the bullet points, and keep it short for the dialog.
 function notesText(s){s=(s||'').replace(/^#+\s*/gm,'').replace(/`/g,'').trim();return s.length>700?s.slice(0,700).replace(/\s+\S*$/,'')+' …':s}
 async function checkForUpdate(manual){
+  if(mobile)return;                                         // phone apps are updated by installing the new version
   if(!native||updBusy)return;
   if(!manual&&updLater)return;                              // "Later" means not again this session (Check for updates… still works)
   updBusy=true;
@@ -2111,7 +2113,8 @@ window.addEventListener('resize',updateSbw);updateSbw();
 setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
 if(!native){loadDicts();warmSpell()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
-  $('tabF').hidden=false;$('mNb').hidden=false;$('mNote').hidden=false;$('mMove').hidden=false;$('mUpd').hidden=false;showSplash();
+  $('tabF').hidden=false;$('mNb').hidden=false;$('mNote').hidden=false;$('mMove').hidden=false;$('mUpd').hidden=mobile;showSplash();
+  if(mobile){$('spUpd').hidden=true;var fb=document.querySelector('#menu [data-m="full"]');if(fb)fb.hidden=true}
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
   // Back from an update: reopen the binder (or loose screenplay) that was open, instead of stopping at the splash screen
   var resume=null;try{resume=JSON.parse(store('fountain:resume')||'null')}catch(e){}

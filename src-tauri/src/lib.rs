@@ -264,6 +264,7 @@ fn ours(app: &tauri::AppHandle, path: &str) -> Option<std::path::PathBuf> {
 // Recycle Bin (Windows), where it can be restored. As a safeguard the command only accepts paths that are InText's to manage:
 // something inside a binder (a folder holding a .binder folder) but not the binder itself, or inside Documents/InText or the
 // app's own data folders. Anything else is refused, whatever the page asks for.
+#[cfg(desktop)]
 #[tauri::command]
 async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String> {
     let p = ours(&app, &path).ok_or_else(|| "InText only moves its own files to the Trash.".to_string())?;
@@ -282,6 +283,33 @@ async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String
     .map_err(|e| e.to_string())?
 }
 
+// Phones (Android, iOS) have no system-wide Trash an app can use, so InText keeps its own: the file or folder is moved, never
+// deleted, into a "trash" folder inside the Binder's .binder folder (or the central .binder for loose files), under a name that
+// starts with the time it was moved, so nothing there is ever overwritten. Restoring is moving it back out.
+#[cfg(mobile)]
+#[tauri::command]
+async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    use tauri::Manager;
+    let p = ours(&app, &path).ok_or_else(|| "InText only moves its own files to the Trash.".to_string())?;
+    let central = app.path().app_config_dir().map_err(|e| e.to_string())?.join(".binder");
+    tauri::async_runtime::spawn_blocking(move || {
+        let binder = p.ancestors().skip(1).find(|a| a.join(".binder").is_dir()).map(|a| a.join(".binder")).unwrap_or(central);
+        let dir = binder.join("trash");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make the trash folder: {e}. Nothing was deleted."))?;
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "item".into());
+        let mut dest = dir.join(format!("{secs} {name}"));
+        let mut k = 1;
+        while dest.exists() {
+            k += 1;
+            dest = dir.join(format!("{secs}-{k} {name}"));
+        }
+        std::fs::rename(&p, &dest).map_err(|e| format!("Couldn't move it to the trash: {e}. Nothing was deleted."))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // ---- Finding binders on this computer ----
 // Called at every launch (in the background, after the splash is showing). Walks the user's home folder, plus iCloud Drive on
 // macOS, and returns every folder that holds a .binder folder (or the .intext folder of an earlier version). Each one found is
@@ -294,7 +322,8 @@ async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String
 #[tauri::command]
 async fn find_binders(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     use tauri::Manager;
-    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    // On a phone there is no home folder in the desktop sense; the app's Documents folder is where its Binders are
+    let home = app.path().home_dir().or_else(|_| app.path().document_dir()).map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         use std::time::{Duration, Instant};
         const SKIP: &[&str] = &[

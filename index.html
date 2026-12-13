@@ -7,9 +7,10 @@
 <title>InText</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <!-- Linked here instead of imported from JS so the browser has the styles before first paint (no flash of unstyled page). -->
-<!-- Platform classes, set before the first paint: native (desktop app), mac (keeps the system traffic lights over the header),
+<!-- Platform classes, set before the first paint: native (the app, not a browser), mobile (the Android/iOS app: no window frame,
+     no in-app updates, those come from the app store or a new APK), mac (keeps the system traffic lights over the header),
      frameless (Windows/Linux: InText draws its own title bar and window buttons) -->
-<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');c.add(/Mac/.test(navigator.platform||navigator.userAgent)?'mac':'frameless')}})(document.documentElement.classList)</script>
+<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');var u=navigator.userAgent||'';c.add(/Android|iPhone|iPad/.test(u)?'mobile':/Mac/.test(navigator.platform||u)?'mac':'frameless')}})(document.documentElement.classList)</script>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>

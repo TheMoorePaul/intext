@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the main window may do",
+  "description": "What the main window may do (every platform; the desktop-only extras are in desktop.json)",
   "windows": [
     "main"
   ],
@@ -63,9 +63,6 @@
           "path": "$APPDATA/.window-state*"
         }
       ]
-    },
-    "updater:default",
-    "process:allow-restart",
-    "window-state:default"
+    }
   ]
 }

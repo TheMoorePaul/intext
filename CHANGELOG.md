@@ -8,6 +8,12 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.31.1] - 2026-12-12
+### Fixed
+- The window opens where you left it again (same screen, position and size, maximized or full screen), after an update too. The
+  part of InText that remembers it was switched on a moment after the window was made, so it never saw the window and never saved
+  its place. The first launch of this version still opens in the default spot; from then on it's remembered.
+
 ## [0.31.0] - 2026-12-12
 ### Added
 - Export > Export to Final Draft (FDX)…: the screenplay as a `.fdx` file for Final Draft and the apps that read it (Fade In,

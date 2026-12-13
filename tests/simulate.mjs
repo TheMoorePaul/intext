@@ -873,6 +873,11 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   const o=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',probe],{env:{...process.env,TZ:tz}}).toString());
   ok(o.ok,tz.padEnd(22)+' ('+o.lat+', '+o.lon+')');
 }
+// --- The window's place is remembered (the window-state plugin must exist before the window does) ---
+{
+  const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),run=rs.slice(rs.indexOf('pub fn run'));
+  ok(/#\[cfg\(desktop\)\]\s*let builder = builder\.plugin\(tauri_plugin_window_state/.test(run)&&run.indexOf('tauri_plugin_window_state')<run.indexOf('.setup('),'the window-state plugin is registered before .setup, so it sees the window being created');
+}
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

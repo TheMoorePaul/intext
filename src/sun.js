@@ -1,7 +1,7 @@
 // Sunrise and sunset, so the "Sunrise/sunset" theme can switch to dark at dusk and light at dawn.
 //
-// No location permission is requested: the position is estimated from the time zone alone (see guessLocation), which is
-// accurate enough for choosing a theme (sunrise/sunset move ~1 minute for every ~0.25 degree of longitude).
+// Where you are comes from src/location.js: your system's location, a city you typed, or (the default) an estimate from the time
+// zone alone (guessLocation, below), which is close enough for a theme (sunrise/sunset move ~1 minute per ~0.25° of longitude).
 // The maths is the NOAA solar-position approximation, good to a few minutes.
 
 const RAD=Math.PI/180;

@@ -277,6 +277,61 @@ answers.push('mine');await call('flush()');ok(fs.readFileSync(p,'utf8').includes
 // own writes are never mistaken for outside changes
 const before=toasts.length;await call('checkExternal()');ok(toasts.length===before,'our own save does not trigger "changed outside"');
 
+// -- never losing the last few seconds (the journal) and failed saves
+{
+  const sp=path.join(tmp,'Archive/SunsetNights.fountain');
+  docText+='\nTYPED JUST BEFORE A CRASH.\n';await call('sync();queueSave();journal()');
+  const jk='fountain:unsaved:'+sp,j=JSON.parse(C('store')(jk)||'null');
+  ok(j&&j.t.includes('TYPED JUST BEFORE A CRASH.'),'unsaved changes are kept in the journal until the file is saved');
+  await call('clearTimeout(saveT);dirty=false');                                   // "crash": the save never happens
+  answers.push('restore');await call("setScript('Archive/SunsetNights.fountain',"+JSON.stringify(fs.readFileSync(sp,'utf8'))+",false)");await sleep(30);
+  ok(asked.includes('Unsaved changes found')&&docText.includes('TYPED JUST BEFORE A CRASH.')&&C('dirty')===true,'reopening the file offers them back, and Restore puts them in the editor');
+  await call('flush()');ok(fs.readFileSync(sp,'utf8').includes('TYPED JUST BEFORE A CRASH.')&&!C('store')(jk),'once saved, the journal is cleared');
+  // a save that fails: said once, retried, the journal keeps the text; when it works again, "Saved"
+  const realWrite=ctx.writeText;ctx.writeText=async()=>{throw new Error('No space left on device')};
+  docText+='\nWRITTEN ON A FULL DISK.\n';await call('sync();queueSave()');
+  await call('flush().catch(saveFailedNow)');
+  ok(toasts.some(t=>/Couldn’t save: No space left on device/.test(t))&&JSON.parse(C('store')(jk)).t.includes('FULL DISK')&&C('dirty')===true,'a failed save says so, keeps the text in the journal and stays unsaved');
+  ctx.writeText=realWrite;await call('clearTimeout(retryT);flush()');
+  ok(toasts[toasts.length-1]==='Saved'&&fs.readFileSync(sp,'utf8').includes('FULL DISK')&&!C('store')(jk),'when saving works again it says Saved and clears the journal');
+  // "keep the file as it is": the unsaved text goes to Backups instead
+  docText+='\nNOT WANTED.\n';await call('sync();queueSave();journal();clearTimeout(saveT);dirty=false');
+  const nb=ls('.binder/backups').length;answers.push('keep');await call("setScript('Archive/SunsetNights.fountain',"+JSON.stringify(fs.readFileSync(sp,'utf8'))+",false)");await sleep(40);
+  ok(!docText.includes('NOT WANTED.')&&ls('.binder/backups').some(f=>/unsaved/.test(f))&&!C('store')(jk),'"Keep the file as it is" leaves the file alone and keeps the unsaved text in Backups');
+}
+// -- sync conflict copies
+fs.writeFileSync(path.join(tmp,"SunsetNights (Pat's conflicted copy 2026-12-13).fountain"),'x');
+ok(C('CONFLICT').test("SunsetNights (Pat's conflicted copy 2026-12-13).fountain")&&C('CONFLICT').test('a.sync-conflict-20261213-101010-ABC.fountain')&&!C('CONFLICT').test('Untitled 2.fountain'),'sync services\' conflict copies are recognised');
+ok(/class="cfl"/.test(C("treeHtml([{name:\"SunsetNights (Pat's conflicted copy 2026-12-13).fountain\",rel:'c.fountain'}],0)")),'and marked ! in the Binder tab');
+fs.unlinkSync(path.join(tmp,"SunsetNights (Pat's conflicted copy 2026-12-13).fountain"));
+
+ok(/const tmp=path\.slice\(0,cut\)\+'\.'\+path\.slice\(cut\)\+'\.saving';\s*await writeTextFile\(tmp,text\);\s*await rename\(tmp,path\);/.test(fs.readFileSync(path.join(root,'src/native.js'),'utf8')),'saves go to a hidden .saving file first, which then replaces the real file in one step');
+ok(fs.existsSync(path.join(root,'docs/FILE-FORMAT.md'))&&/"version": 1/.test(fs.readFileSync(path.join(root,'docs/FILE-FORMAT.md'),'utf8'))&&C('BINDER_FORMAT')===1,'the Binder format is documented, and the code and the documentation agree on its number');
+// -- the Binder format: a Binder from a newer InText, and fields this version doesn't know
+{
+  const nb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-newer-'));
+  fs.mkdirSync(path.join(nb,'.binder/styles'),{recursive:true});
+  fs.writeFileSync(path.join(nb,'A.fountain'),'INT. ROOM - DAY\n\nHello.\n');
+  fs.writeFileSync(path.join(nb,'.binder/binder.json'),JSON.stringify({app:'InText',version:2,created:'2027-01-01'}));
+  fs.writeFileSync(path.join(nb,'.binder/dictionary.json'),'{"future":"shape"}');               // valid for a newer InText, odd for this one
+  fs.writeFileSync(path.join(nb,'.binder/styles/A.fountain.json'),JSON.stringify({fonts:[],sizes:[],colours:[{from:0,to:3,c:'red'}]}));
+  answers.push(null);await call('openBinder('+JSON.stringify(nb)+')');await sleep(30);
+  ok(asked.includes('This Binder is from a newer InText')&&C('binder')===tmp,'a Binder from a newer InText asks first; saying no leaves the open Binder as it was');
+  answers.push(true);await call('openBinder('+JSON.stringify(nb)+')');await sleep(60);
+  ok(C('binder')===nb&&fs.readFileSync(path.join(nb,'.binder/dictionary.json'),'utf8')==='{"future":"shape"}'&&!fs.existsSync(path.join(nb,'.binder/repaired')),'opening it anyway leaves its .binder alone (nothing "repaired")');
+  await call("applyFont(view,0,3,'Special Elite')");await call('queueSave()');await call('flush()');
+  const st=JSON.parse(fs.readFileSync(path.join(nb,'.binder/styles/A.fountain.json'),'utf8'));
+  ok(st.fonts.length===1&&Array.isArray(st.colours)&&st.colours[0].c==='red','saving styling keeps fields a newer InText wrote');
+  ok(JSON.parse(fs.readFileSync(path.join(nb,'.binder/binder.json'),'utf8')).version===2,'and the Binder keeps its newer format number');
+  // the upgrade path: pretend this InText knows format 3, with a migration from 2 to 3
+  await call("BINDER_FORMAT=3;MIGRATIONS[2]=async function(d){await writeJson(join(d,'upgraded.json'),{ok:true})}");
+  await call('openBinder('+JSON.stringify(nb)+')');await sleep(60);
+  ok(fs.existsSync(path.join(nb,'.binder/upgraded.json'))&&JSON.parse(fs.readFileSync(path.join(nb,'.binder/binder.json'),'utf8')).version===3&&fs.readdirSync(path.join(nb,'.binder')).some(f=>/^migrated /.test(f)),'an older Binder is upgraded on opening, with its old files copied aside first');
+  await call("BINDER_FORMAT=1;MIGRATIONS={}");
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(60);
+  ok(C('binder')===tmp&&C('binderNewer')===false,'back in a format-1 Binder, everything works as before');
+}
+
 // -- Windows line endings
 fs.writeFileSync(path.join(tmp,'Win.fountain'),fixture.replace(/\n/g,'\r\n'));
 await call("openScript('Win.fountain')");await sleep(20);docText+='\nx\n';await call('sync();queueSave()');await call('flush()');
@@ -515,7 +570,7 @@ section('Binders found on this computer, and the All binders view');
   const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
   ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
   const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, report_problem)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
   // the app's view of the shelf and the All binders view
   const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
   fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');
@@ -899,6 +954,28 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   ok(/- run: npm ci\n/.test(y)&&!/npm ci \|\| npm install/.test(y)&&/cargo fetch --locked/.test(y),'builds install exactly the locked library versions ('+wf+')');
   ok(lock.version===pkg.version&&cl.includes('name = "intext"\nversion = "'+pkg.version+'"')&&Object.keys(pkg.dependencies||{}).every(d=>lock.packages['node_modules/'+d]),'the lock files match package.json and the app version');
 }
+// --- Location: looking up a place typed by hand ---
+console.log('\nLocation');
+{
+  const L=await import(pathToFileURL(path.join(root,'src/location.js')).href);
+  const places=[{name:'Portland',admin1:'Oregon',country:'United States',country_code:'US',latitude:45.5234,longitude:-122.6762,population:632309},
+    {name:'Portland',admin1:'Maine',country:'United States',country_code:'US',latitude:43.6615,longitude:-70.2553,population:66881},
+    {name:'Portland',admin1:'Victoria',country:'Australia',country_code:'AU',latitude:-38.3433,longitude:141.6044,population:10900}];
+  let asked='';const get=async u=>{asked=u;return {ok:true,json:async()=>({results:places})}};
+  let r=await L.lookUp('Portland','','',get);
+  ok(r.lat===45.5&&r.lon===-122.7&&r.label==='Portland, Oregon, United States'&&/name=Portland/.test(asked)&&!/Oregon|Maine/.test(asked),'Manual: with only a city, the biggest place of that name wins; only the city name is sent');
+  r=await L.lookUp('Portland','ME','USA',get);ok(r.label==='Portland, Maine, United States','a state (even abbreviated) and a country pick the right one');
+  r=await L.lookUp('Portland','','Australia',get);ok(r.lat===-38.3&&r.label.endsWith('Australia'),'a country alone picks the one in that country');
+  let err='';try{await L.lookUp('Portland','','France',get)}catch(e){err=e.message}ok(/no “Portland” found in France/.test(err),'a place not in that country says so');
+  err='';try{await L.lookUp('Portland','','',async()=>{throw new Error('offline')})}catch(e){err=e.message}ok(/couldn’t be reached/.test(err),'offline says so');
+  const mem=new Map();globalThis.localStorage={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v))};
+  ok(L.locSetting().mode==='tz'&&Number.isFinite(L.currentLocation().lat),'the default is the time zone, and needs nothing');
+  L.saveLocSetting({mode:'manual',lat:45.5,lon:-122.7,label:'Portland, Oregon, United States'});
+  ok(L.currentLocation().lat===45.5&&/Portland, Oregon, United States \(45\.5° N, 122\.7° W\)/.test(L.describe(L.locSetting())),'a saved place is used, and described with its coordinates');
+  const conf=fs.readFileSync(path.join(root,'src-tauri/tauri.conf.json'),'utf8');
+  ok(/"connect-src":\s*"[^"]*https:\/\/geocoding-api\.open-meteo\.com/.test(conf)&&fs.existsSync(path.join(root,'src-tauri/Info.plist'))&&/NSLocationWhenInUseUsageDescription/.test(fs.readFileSync(path.join(root,'src-tauri/Info.plist'),'utf8')),'the app may reach the place search, and macOS is told why InText would ask for your location');
+}
+
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

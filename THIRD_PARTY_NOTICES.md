@@ -42,6 +42,11 @@ Fonts a user installs from Fontsource or Google Fonts are downloaded on their ma
 never part of InText's distribution. An InText Pack refers to them by name instead of copying them, unless the user ticks the
 option to include font files they installed by hand (the dialog asks them to check that the font's license allows it).
 
+## Online services
+
+- **Open-Meteo geocoding** (https://open-meteo.com), used only when you choose Location → Manual: the city name you type is looked
+  up once to find its coordinates. Free, no account or key. Place data from GeoNames (https://www.geonames.org), CC BY 4.0.
+
 ## Not covered by any license here
 
 The screenplay the test suite runs against (`tests/fixtures/SunsetNights.fountain`, by Paul Moore) is kept out of the repository

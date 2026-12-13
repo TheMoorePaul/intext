@@ -1,0 +1,103 @@
+# InText's files
+
+This page says exactly what InText writes to your computer, and what it promises about those files from version 1.0 on. Anything
+written by an InText 1.x opens in every later 1.x. If that ever has to change, the change and how to carry your files across will be
+listed here first.
+
+## The short version
+
+- **Your screenplays and notes are ordinary text files.** A screenplay is a `.fountain` file, a note is `.md`, `.markdown` or
+  `.txt`. Any text editor or Fountain app can open them, today and in thirty years. InText never puts its own settings inside them.
+- **A Binder is just a folder** of those files, in any sub-folders you like. InText keeps its extras in a hidden `.binder` folder
+  inside it. Delete `.binder` and you lose only the extras (fonts, text sizes, backups ...), never a word of your writing.
+- **Nothing is deleted behind your back.** Anything InText removes goes to your computer's Trash / Recycle Bin, after asking you.
+  Files InText finds damaged are moved aside into `.binder/repaired`, not deleted.
+
+## Screenplays (`.fountain`)
+
+- Plain [Fountain](https://fountain.io/syntax) text, UTF-8. Line endings are kept as the file has them (Windows `CRLF` stays `CRLF`).
+- The title page is the standard Fountain block at the top (`Title:`, `Credit:`, `Author:`, `Contact:` ...). InText keeps the layout
+  you wrote it in: the order of the keys, indented multi-line values, `**bold**` around the title.
+- InText adds one key you may not have written yourself: `Subtitle:`, if you fill in a subtitle.
+- **The one thing InText changes on its own:** each save sets `Draft date:` to today, written the way the file already writes dates
+  (`12/13/2026` stays in that style, `December 13, 2026` in that one).
+- InText-only things are written as standard Fountain, so other apps simply show them as notes:
+  - pictures: `[[image: name]]`, where `name` is a file in `.binder/images`;
+  - comments: `[[like this]]`, shown in the margin.
+- A new screenplay InText made itself is renamed after its title while you write it ("Untitled" → "Night Shift"), but never over an
+  existing file, and never a file you named yourself.
+
+## Notes (`.md`, `.markdown`, `.txt`)
+
+Plain text, saved exactly as written. `#tags` in notes are just text.
+
+## The `.binder` folder
+
+One per Binder, at `<your Binder>/.binder`. Screenplays that aren't in any Binder ("loose" ones) share a central one in InText's
+settings folder:
+
+| System | Central `.binder` |
+| --- | --- |
+| macOS | `~/Library/Application Support/app.intext.writer/.binder` |
+| Windows | `%APPDATA%\app.intext.writer\.binder` |
+| Linux | `~/.config/app.intext.writer/.binder` |
+
+Everything in it:
+
+| Item | What's in it |
+| --- | --- |
+| `binder.json` | `{"app": "InText", "version": 1, "created": "<date>"}`. `version` is the **Binder format** (see below), not the app's version. |
+| `binder.md` | A short note explaining the folder, for anyone who finds it. |
+| `backups/` | Timecoded copies of your screenplays and notes: one when a file opens, then every 15 minutes while it changes, and one before any restore. Named `<file> <date> <time>.<ext>` (`Archive - Draft 2026-12-13 14-05-00.fountain` for `Archive/Draft.fountain`). Never pruned. |
+| `styles/` | One JSON file per screenplay, named after its path in the Binder (`Archive__Draft.fountain.json`): `{"fonts": [{"from", "to", "font", "text"}], "sizes": [{"from", "to", "size", "text"}]}`. `from`/`to` are character positions in the script; `text` is the text they covered, so InText can find it again if the file was edited elsewhere. `size` is a multiple of the page's text size (0.25 to 4). |
+| `fonts/`, `fonts.json` | Font files installed for this Binder, and the list: `[{"family", "file", "source", "pdfFile"?}]`. `source` is `{"type": "fontsource", "id"}`, `{"type": "google", "family"}` or `{"type": "file"}`. `pdfFile` is a TTF copy of a WOFF2 font, for the PDF. |
+| `images/`, `images.json` | Pictures used with `[[image: name]]`, and `{"<name>": {"width": <inches, 0.5–6.5>, "px": [w, h]}}`. |
+| `dictionary.json` | Words the spell checker accepts in this Binder: `["word", ...]`. |
+| `repaired/` | Damaged items the health check set aside (see below). Only there if something was ever repaired. |
+| `migrated <date>/` | Copies of the old files, made before a format upgrade. Only there after an upgrade. |
+| `trash/` | Phones and tablets only, where there's no system Trash: files you removed, renamed `<time> <name>`. |
+
+Older InText versions called this folder `.intext`; it is renamed to `.binder` the first time a newer version opens the Binder.
+
+### The health check
+
+Every time a Binder opens, InText checks `.binder` for the damage that sync conflicts, crashes or hand edits cause: unreadable JSON, a
+file where a folder belongs (or the reverse), entries of the wrong shape, fonts whose file is gone, styling for screenplays that no
+longer exist. Anything damaged is moved into `.binder/repaired` (never deleted) and replaced with a clean version, keeping whatever
+could be salvaged. You get a message saying what was fixed.
+
+## The Binder format, and the promise
+
+`binder.json`'s `version` numbers the layout of the `.binder` folder. It is **1** today.
+
+- **Adding** something (a new file, a new field) keeps the number. Older InText versions leave things they don't understand alone:
+  they don't delete unknown files, and when they rewrite a file they keep fields they don't use.
+- **Changing or removing** something bumps the number. A newer InText opening an older Binder upgrades it on the spot, after copying
+  the old files into `.binder/migrated <date>/`.
+- **An older InText opening a newer Binder** says so and asks before opening it. If you go ahead, your screenplays and notes work as
+  usual, and InText doesn't run its health check on the newer `.binder` (it can't tell new from damaged), so nothing is lost.
+
+## What stays on this computer only
+
+A few things are settings of the app on one computer, not part of a Binder, so they don't travel with it:
+
+- the Shelf (recent and found Binders), which screenplay was open last, which folders are open in the Binder tab;
+- merged character names (Characters tab), collapsed scenes, the PDF settings and where the last PDF went;
+- theme, accent colour, scene numbers on or off, the title page on or off, keyboard shortcuts;
+- your Location setting (⋯ → Location…), with the place it found, rounded to about 10 km;
+- the safety copy of unsaved changes (below).
+
+## Getting your work back
+
+InText saves about a second after you stop typing. Things that can still go wrong, and what happens:
+
+| What happened | What InText does | What you do |
+| --- | --- | --- |
+| The app crashed, the computer lost power, or you quit in the second before a save | Unsaved changes are also kept in InText's own storage until the file is saved. Next time you open that file, InText offers them back. | Choose **Restore my unsaved changes**, or **Keep the file as it is** (the unsaved text then goes to Backups). |
+| A save was interrupted halfway | Saves are written to a hidden `.<name>.saving` file first, which then replaces the real file in one step. The real file is never half-written. | Nothing. |
+| The disk is full, the folder went away (an unplugged drive), or there's no permission | InText says it couldn't save, keeps a copy of the text, and tries again every 15 seconds. Closing the window asks first. | Free some space or reconnect the drive; InText says **Saved** when it works again. |
+| Someone else (or a sync service) changed the file while you had unsaved edits | InText asks: keep yours, use theirs, or keep both (yours is saved as a separate copy). | Choose. |
+| Someone else changed it while you had nothing unsaved | InText loads their version and says so. | Nothing; Backups has the earlier one. |
+| A sync service made a "conflicted copy" | It's marked **!** in the Binder tab, and InText mentions it when the Binder opens. | Open both, take what you need, remove the copy. |
+| You want an earlier version | | ⋯ → **Compare with a backup**: pick a time, see what changed, **Restore** (the current text is backed up first). Or open `.binder/backups` in your file manager. |
+| A file was removed | It went to the Trash / Recycle Bin. | Put it back from there. |

@@ -1,6 +1,6 @@
 # Build and publish InText when a version tag is pushed (git push origin v0.19.0; scripts/release.mjs prints the commands).
 #
-#   1. test        runs the simulation suite once; nothing is built if it fails
+#   1. test        runs the simulation suite, then the real editor in Chrome (tests/editor.mjs); nothing is built if either fails
 #   2. build       one job per platform: macOS (Apple silicon and Intel), Windows, Linux, at the same time. tauri-action builds
 #                  the installers, signs the update bundles with TAURI_SIGNING_PRIVATE_KEY, and uploads them with their
 #                  signatures to a DRAFT GitHub release named after the version. Each job uploads only its own files, so they
@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - name: Tag matches the app version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -45,6 +45,11 @@ jobs:
           grep -q "\"version\": \"$v\"" src-tauri/tauri.conf.json || { echo "tauri.conf.json is not at $v"; exit 1; }
           grep -q "^version = \"$v\"" src-tauri/Cargo.toml || { echo "Cargo.toml is not at $v"; exit 1; }
       - run: node tests/simulate.mjs
+      # The real editor in a real browser (tests/editor.mjs): typing, Enter, dual dialogue, Focus mode, Undo, find and replace,
+      # saving and reopening, PDF and Final Draft export. The runner's own Google Chrome runs it; nothing extra is installed.
+      - run: npm ci
+      - run: npm run build
+      - run: node tests/editor.mjs
 
   build:
     needs: test

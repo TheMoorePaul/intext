@@ -1,7 +1,8 @@
 /* :root holds the whole look: --r is the single corner radius (change it to make the UI rounder or squarer); */
 /* the colours below are the light theme, with dark variants right after. --logo is the brand teal of the icon and the wordmark's */
 /* slash; --accent is the same teal made darker (light theme) or lighter (dark theme) so text in it stays readable. */
-:root{--r:3px;--bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#7b8190;--line:#e2e5ec;--accent:#008474;--logo:#2aa996;
+/* Light theme text colours meet WCAG AA (4.5:1) on both the page and the panels: --mute is 4.9:1, --accent 4.8:1 */
+:root{--r:3px;--bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#666c7b;--line:#e2e5ec;--accent:#007b6b;--logo:#2aa996;
   --mono:"Courier Prime","Courier New",Courier,monospace;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#42bba7;color-scheme:dark}}
@@ -11,7 +12,7 @@
 @media (prefers-color-scheme:dark){:root.tinted:not([data-theme="light"]){--bg:color-mix(in srgb,var(--tint) 8%,#101318);--paper:color-mix(in srgb,var(--tint) 6%,#171b22);--line:color-mix(in srgb,var(--tint) 12%,#262c37)}}
 :root.tinted[data-theme="dark"]{--bg:color-mix(in srgb,var(--tint) 8%,#101318);--paper:color-mix(in srgb,var(--tint) 6%,#171b22);--line:color-mix(in srgb,var(--tint) 12%,#262c37)}
 @supports (color:oklch(from red l c h)){
-  :root.tinted{--accent:oklch(from var(--tint) clamp(.38,l,.55) c h)}
+  :root.tinted{--accent:oklch(from var(--tint) clamp(.38,l,.52) c h)}   /* .52 at most: dark enough for 4.5:1 on the light page in any hue */
   @media (prefers-color-scheme:dark){:root.tinted:not([data-theme="light"]){--accent:oklch(from var(--tint) clamp(.72,l,.86) c h)}}
   :root.tinted[data-theme="dark"]{--accent:oklch(from var(--tint) clamp(.72,l,.86) c h)}
 }
@@ -28,6 +29,10 @@ header{flex:none;border-bottom:1px solid var(--line);position:relative;z-index:6
 .ib:hover,.ib:active{background:var(--line);color:var(--fg)}
 .ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 .logo{display:block;flex:none;height:13px;width:54.3px;margin-left:6px;overflow:visible}
+/* the wordmark is a button (back to the start screen): no button look, just the logo, slightly dimmed on hover */
+.home{flex:none;display:flex;align-items:center;padding:6px 2px;background:none;border:0;color:inherit;cursor:pointer;border-radius:var(--r)}
+.home:hover .logo{opacity:.75}
+.home:disabled{cursor:default}.home:disabled:hover .logo{opacity:1}
 .logo.big{height:46px;width:192.3px;margin:0}
 .logo .lt{fill:currentColor}
 .logo .sl{fill:var(--logo)}
@@ -282,6 +287,8 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 .fr .tg{width:16px;color:var(--mute)}
 .fr .mo{padding:0 8px;color:var(--mute);opacity:.7}
 .fr .mo:hover{opacity:1}
+/* a sync service's conflict copy: a small ! after the name (the tooltip says what to do) */
+.fr .cfl{flex:none;margin-left:6px;padding:0 5px;border-radius:var(--r);background:var(--accent);color:var(--paper);font:700 11px/16px system-ui,sans-serif}
 #list .hint{display:flex;align-items:center;gap:6px;border-radius:var(--r)}
 #list .hint b{flex:1;font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list .mi{padding:3px 8px;border:1px solid var(--line);border-radius:var(--r);font-size:12px;color:var(--fg)}
@@ -702,3 +709,16 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
   font:13px system-ui,sans-serif;color:var(--accent);background:var(--paper)}
 .tagb:hover{border-color:var(--accent)}
 .tagb i{font-style:normal;font-size:11px;color:var(--mute)}
+
+/* Location dialog: the three fields for a place typed by hand */
+.locf{display:grid;gap:8px;padding:0 18px 4px}
+.locf label{display:grid;gap:3px;font-size:12px;color:var(--mute)}
+.locf .ain{width:100%;margin:0;box-sizing:border-box;font-size:14px}
+
+/* ---- Accessibility ----
+   Rows in the sidebar can be reached with Tab (src/a11y.js): show where the keyboard is, the same way buttons do */
+#list [tabindex]:focus-visible,#ctx button:focus-visible,#menu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* "Reduce motion" in the system's accessibility settings: no sliding, fading or gliding anywhere */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}

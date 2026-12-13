@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the macOS app's own Info.plist by Tauri. macOS only lets an app ask for your location if it says why, here; the
+     question is only asked if you choose Location → Automatic in InText. -->
+<plist version="1.0">
+<dict>
+  <key>NSLocationUsageDescription</key>
+  <string>InText uses your location only to know when the sun sets and rises where you are, for the Daylight theme. It stays on this Mac.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>InText uses your location only to know when the sun sets and rises where you are, for the Daylight theme. It stays on this Mac.</string>
+</dict>
+</plist>

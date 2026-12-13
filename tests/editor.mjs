@@ -1,0 +1,193 @@
+// Tests of the real editor: InText as built (npx vite build → dist/), running in a real Chrome, driven with real key presses.
+// tests/simulate.mjs checks the logic around the editor; this checks what you actually do in it: typing, Enter, dual dialogue,
+// Focus mode, Undo, find and replace, saving and reopening, PDF and Final Draft export.
+//
+//   npx vite build && node tests/editor.mjs [dist folder]        (CHROME=/path/to/chrome if it isn't found by itself)
+//
+// No test libraries: it talks to Chrome over the DevTools Protocol with Node's own http and WebSocket, so the project's locked
+// dependencies don't change. It runs the app as a plain web page (the browser version of InText), which is the same editor code.
+import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
+import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
+
+const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
+const dist=path.resolve(process.argv[2]||path.join(root,'dist'));
+let passes=0,fails=0;
+const ok=(c,m)=>{if(c){passes++;console.log('  ok   '+m)}else{fails++;console.log('  FAIL '+m)}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ---- a static server for dist/ ----
+const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.json':'application/json','.aff':'text/plain','.dic':'text/plain'};
+const server=http.createServer((q,r)=>{
+  const u=decodeURIComponent(q.url.split('?')[0]),f=path.join(dist,u==='/'?'index.html':u);
+  if(!f.startsWith(dist)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return}
+  r.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const site='http://127.0.0.1:'+server.address().port+'/';
+
+// ---- Chrome ----
+const chrome=process.env.CHROME||['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser','/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>fs.existsSync(p));
+if(!chrome){console.error('No Chrome found: set CHROME=/path/to/chrome');process.exit(1)}
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'intext-chrome-')),downloads=fs.mkdtempSync(path.join(os.tmpdir(),'intext-dl-'));
+const proc=spawn(chrome,['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--window-size=1200,900',
+  '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+let port=null;
+for(let i=0;i<100&&!port;i++){await sleep(100);try{port=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]}catch(e){}}
+if(!port){console.error('Chrome did not start');proc.kill();process.exit(1)}
+const target=await (await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT'})).json();
+const ws=new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});
+let seq=0;const pending=new Map(),problems=[];
+ws.onmessage=e=>{
+  const m=JSON.parse(e.data);
+  if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.j(new Error(m.error.message)):p.r(m.result)}
+  else if(m.method==='Runtime.exceptionThrown')problems.push('exception: '+(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text));
+  else if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')problems.push('console.error: '+m.params.args.map(a=>a.value??a.description).join(' '));
+};
+const send=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,{r,j});ws.send(JSON.stringify({id,method,params}))});
+const js=async expr=>{const r=await send('Runtime.evaluate',{expression:expr,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
+
+// ---- input, the way a person makes it ----
+const KEYS={Enter:[13,'Enter','\r'],Backspace:[8,'Backspace'],Escape:[27,'Escape'],ArrowUp:[38,'ArrowUp'],ArrowDown:[40,'ArrowDown'],Home:[36,'Home'],End:[35,'End'],a:[65,'KeyA','a'],z:[90,'KeyZ','z'],f:[70,'KeyF','f'],Tab:[9,'Tab'],F10:[121,'F10'],ArrowRight:[39,'ArrowRight'],' ':[32,'Space',' ']};
+const MOD={Alt:1,Control:2,Meta:4,Shift:8};
+async function key(name,mods=[]){
+  const [code,c,text]=KEYS[name],m=mods.reduce((s,x)=>s|MOD[x],0);
+  const base={key:name,code:c,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code,modifiers:m};
+  await send('Input.dispatchKeyEvent',Object.assign({type:text&&!m?'keyDown':'rawKeyDown'},base,text&&!m?{text,unmodifiedText:text}:{}));
+  await send('Input.dispatchKeyEvent',Object.assign({type:'keyUp'},base));
+  await sleep(40);
+}
+const type=async t=>{await send('Input.insertText',{text:t});await sleep(40)};
+async function click(sel){
+  const b=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+Math.min(r.width/2,40),y:r.top+r.height/2}})()`);
+  if(!b)throw new Error('nothing to click: '+sel);
+  for(const t of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type:t,x:b.x,y:b.y,button:'left',clickCount:1});
+  await sleep(80);
+}
+const menu=async m=>{await js(`document.querySelector('[data-m="${m}"]').click()`);await sleep(250)};
+// What the editor holds, and the line the caret is on (read from the page, as a person would see it)
+const saved=()=>js(`localStorage.getItem('fountain:doc')`);
+const caretLine=()=>js(`(()=>{const s=getSelection(),n=s.anchorNode,l=n&&(n.nodeType==3?n.parentElement:n).closest('.cm-line');return l?l.textContent.replace(/^[▾▸]/,''):null})()`);
+const body=t=>t.replace(/^(?:[^\n]+:[^\n]*\n(?:[ \t]+[^\n]*\n)*)+\n/,'');     // the script without the title page block
+
+await send('Runtime.enable');await send('Page.enable');
+// A headless browser has no mouse, so it reports a coarse pointer, and InText's desktop-only touches (smart Enter, the typewriter
+// scroll in Focus mode) look for a fine one. Answer as a desktop with a mouse would, before the page's own code runs.
+await send('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{const mm=window.matchMedia.bind(window);window.matchMedia=q=>/pointer:\\s*fine|hover:\\s*hover/.test(q)?{matches:true,media:q,onchange:null,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}:mm(q)})()`});
+await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads});
+const load=async()=>{await send('Page.navigate',{url:site});for(let i=0;i<100;i++){await sleep(100);if(await js(`!!document.querySelector('.cm-content')&&document.documentElement.classList.contains('ready')||!!document.querySelector('.ready .cm-content')||!!document.querySelector('.cm-content')`))break}await sleep(500)};
+
+try{
+  console.log('\nThe editor in a real browser ('+path.basename(chrome)+')');
+  await load();
+  ok(await js(`!!document.querySelector('.cm-content')`)&&!problems.length,'InText starts with no errors'+(problems.length?' ('+problems.join('; ')+')':''));
+
+  // -- typing and Enter
+  await click('.cm-content');await key('a',['Control']);await key('Backspace');
+  await type('INT. DINER - NIGHT');await key('Enter');
+  await type('Maya wipes the counter.');await key('Enter');
+  await type('MAYA');await key('Escape');await key('Enter');
+  await type('(quietly)');await key('Enter');
+  await type("We're closed.");await key('Enter');
+  await type('SAM ^');await key('Escape');await key('Enter');
+  await type('The sign says open.');await key('Enter');
+  await type('She flips the sign.');
+  await sleep(700);
+  const t1=body(await saved()||'');if(process.env.DEBUG)console.log(JSON.stringify(t1));
+  ok(t1.startsWith('INT. DINER - NIGHT\nMaya wipes the counter.\n\nMAYA\n(quietly)\nWe\'re closed.\n\nSAM ^\nThe sign says open.\n\nShe flips the sign.'),
+    'Enter: one line break after a scene heading, a character or a parenthetical; a blank line after action and dialogue'+(t1.startsWith('INT. DINER - NIGHT\nMaya')?'':' (got '+JSON.stringify(t1.slice(0,200))+')'));
+  ok(await js(`!!document.querySelector('.dual-grp')`),'the dual-dialogue pair is drawn as two columns when the caret is elsewhere');
+
+  // -- the arrow keys step into dual dialogue
+  await key('ArrowUp');ok(await caretLine()==='',  'Up from the last line goes to the blank line');
+  await key('ArrowUp');ok(await caretLine()==='The sign says open.'&&!(await js(`!!document.querySelector('.dual-grp')`)),'Up again steps into the pair (its last line) and opens it for editing');
+  await key('Home',['Control']);await key('ArrowDown');await key('ArrowDown');await key('ArrowDown');
+  ok(await caretLine()==='MAYA','Down from above steps onto the pair\'s first line');
+
+  // -- Undo
+  await key('End',['Control']);await type(' XYZZY');await sleep(500);
+  ok((await saved()).includes('XYZZY'),'typed text is saved');
+  await key('z',['Control']);await sleep(600);
+  ok(!(await saved()).includes('XYZZY'),'Undo takes it back');
+
+  // -- saving and reopening, and Focus mode on a freshly opened script
+  await load();
+  ok(body(await saved()).startsWith('INT. DINER - NIGHT\nMaya wipes')&&(await js(`document.querySelector('.cm-content').textContent`)).includes('Maya wipes the counter.'),'reopening shows the saved script');
+  await menu('focus');await sleep(400);
+  ok(await js(`document.body.classList.contains('focus')`)&&await caretLine()==='She flips the sign.','Focus mode on a freshly opened script puts the caret on its last line');
+  ok(await js(`getComputedStyle(document.querySelector('.dual-grp')).opacity`)==='0.3','Focus mode dims the dual-dialogue columns like other lines');
+  await menu('focus');
+
+  // -- find and replace (the panel's own fields and buttons)
+  await click('.cm-content');await key('f',['Control']);await sleep(200);
+  ok(await js(`!!document.querySelector('.cm-search')`),'Ctrl+F opens find and replace');
+  await js(`(()=>{const s=document.querySelector('.cm-search input[name=search]'),r=document.querySelector('.cm-search input[name=replace]');
+    const set=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};set(s,'counter');set(r,'bar top')})()`);
+  await click('.cm-search button[name=replaceAll]');await key('Escape');await sleep(600);
+  ok((await saved()).includes('Maya wipes the bar top.'),'Replace all replaces the text');
+
+  // -- exports
+  await menu('pdf');await sleep(1500);
+  ok(await js(`!document.getElementById('pdfd').hidden&&document.querySelectorAll('#pdfPrev .pg').length>0`),'Export to PDF opens with a preview of the pages');
+  await key('Escape');await sleep(200);
+  await menu('fdx');let fdx=null;
+  for(let i=0;i<40&&!fdx;i++){await sleep(100);const f=fs.readdirSync(downloads).find(n=>/\.fdx$/.test(n));if(f)fdx=fs.readFileSync(path.join(downloads,f),'utf8')}
+  ok(fdx&&/<FinalDraft[^>]*DocumentType="Script"/.test(fdx)&&/<DualDialogue>/.test(fdx)&&/Type="Scene Heading"><Text>INT\. DINER - NIGHT/.test(fdx),'Export to Final Draft downloads a .fdx with the scene and the dual dialogue');
+
+  // -- with the keyboard only, and what a screen reader is told
+  console.log('\nKeyboard and screen readers');
+  const focused=()=>js(`(()=>{const e=document.activeElement;return e?(e.id||e.dataset.m||e.dataset.t||e.className||e.tagName):null})()`);
+  ok(await js(`[...document.querySelectorAll('button,input:not([type=file]),textarea,select')].filter(e=>e.offsetParent!==null).every(e=>(e.getAttribute('aria-label')||e.textContent||e.title||(e.labels&&e.labels.length)||e.getAttribute('aria-labelledby')||'').toString().trim())`),
+    'every visible control has a name a screen reader can read out');
+  await js(`document.getElementById('bMenu').focus()`);await key('Enter');await sleep(150);
+  ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('menu').contains(document.activeElement)&&document.getElementById('bMenu').getAttribute('aria-expanded')==='true'`),'⋯ opens its menu from the keyboard, with focus on the first item');
+  const f1=await focused();await key('ArrowDown');ok(await focused()!==f1,'the arrow keys move through the menu');
+  await key('Escape');await sleep(150);ok(await js(`document.getElementById('menu').hidden`)&&await focused()==='bMenu','Escape closes it and puts focus back on ⋯');
+  await menu('keys');await sleep(300);
+  ok(await js(`document.getElementById('keysd').contains(document.activeElement)`),'a dialog takes the focus when it opens');
+  for(let i=0;i<60;i++)await key('Tab');
+  ok(await js(`document.getElementById('keysd').contains(document.activeElement)`),'Tab stays inside the open dialog');
+  await key('Escape');await sleep(200);ok(await js(`document.getElementById('keysd').hidden`)&&await focused()==='bMenu','Escape closes the dialog and focus goes back to where it was');
+  await click('.cm-content');await key('F10',['Shift']);await sleep(200);
+  ok(await js(`!document.getElementById('ctx').hidden&&document.activeElement.getAttribute('role')==='menuitem'`),'Shift+F10 opens the right-click menu at the caret, with focus on its first item');
+  await key('Escape');await sleep(150);ok(await js(`document.getElementById('ctx').hidden&&document.activeElement.classList.contains('cm-content')`),'Escape closes it and returns to the text');
+  await js(`document.getElementById('bScenes').focus()`);await key('Enter');await sleep(400);
+  ok(await js(`document.activeElement.getAttribute('role')==='tab'&&document.activeElement.getAttribute('aria-selected')==='true'`),'the sidebar opens from the keyboard onto its selected tab');
+  const rows=await js(`document.querySelectorAll('#list [role=button][tabindex="0"]').length`);
+  ok(rows>0,'every scene in the sidebar can be reached with Tab ('+rows+')');
+  await key('ArrowRight');await sleep(200);ok(await js(`document.activeElement.dataset.t==='c'&&document.activeElement.getAttribute('aria-selected')==='true'`),'Left and Right move between the sidebar tabs');
+  await key('Escape');await sleep(200);ok(await js(`!document.body.classList.contains('open')`)&&await focused()==='bScenes','Escape closes the sidebar and returns to its button');
+  ok(await js(`document.getElementById('toast').getAttribute('role')==='status'`),'messages are announced (the message area is a status region)');
+
+  // -- the menu, the wordmark, and Location
+  ok(await js(`!document.querySelector('[data-m="newnote"]')&&!document.querySelector('[data-m="binder"]')&&!!document.querySelector('[data-m="new"]')`),'the menu has no New note or Change Binder (the browser version keeps New screenplay: it has no Binder tab)');
+  ok(await js(`document.getElementById('bHome').disabled`),'the wordmark is a button back to the start screen in the app, and does nothing in the browser (which has none)');
+  await js(`window.fetch=async u=>({ok:true,json:async()=>({results:[{name:'Portland',admin1:'Maine',country:'United States',country_code:'US',latitude:43.66,longitude:-70.26,population:66881},{name:'Portland',admin1:'Oregon',country:'United States',country_code:'US',latitude:45.52,longitude:-122.68,population:632309}]})});
+    navigator.geolocation.getCurrentPosition=(ok,no)=>setTimeout(()=>ok({coords:{latitude:51.5072,longitude:-0.1276}}),10)`);
+  await menu('location');await sleep(200);
+  ok(await js(`!document.getElementById('locd').hidden&&document.querySelector('#locd input[value=tz]').checked&&document.getElementById('locd').contains(document.activeElement)`),'⋯ → Location… opens with Time zone chosen (the default)');
+  await js(`document.querySelector('#locd input[value=manual]').click()`);await sleep(100);
+  ok(await js(`!document.getElementById('locF').hidden`),'Manual shows city, state or province, and country');
+  await js(`locCity.value='Portland';locRegion.value='ME';locCountry.value='USA'`);await click('#locGo');await sleep(400);
+  ok(await js(`document.getElementById('locd').hidden&&JSON.parse(localStorage.getItem('fountain:location')).label==='Portland, Maine, United States'&&document.getElementById('locS').textContent==='Manual'`),'Manual looks the place up and saves it (Portland, ME → Maine)');
+  await menu('location');await js(`document.querySelector('#locd input[value=auto]').click()`);await click('#locGo');await sleep(400);
+  ok(await js(`(()=>{const s=JSON.parse(localStorage.getItem('fountain:location'));return s.mode==='auto'&&s.lat===51.5&&s.lon===-0.1&&document.getElementById('locS').textContent==='Automatic'})()`),'Automatic asks the system and keeps the answer, rounded to about 10 km');
+  await js(`navigator.geolocation.getCurrentPosition=(ok,no)=>setTimeout(()=>no({code:1}),10)`);
+  await menu('location');await js(`document.querySelector('#locd input[value=auto]').click()`);await click('#locGo');await sleep(300);
+  ok(await js(`!document.getElementById('locd').hidden&&/turned down/.test(document.getElementById('locNow').textContent)`),'if permission is turned down, the dialog stays open and says so');
+  await js(`document.querySelector('#locd input[value=tz]').click()`);await click('#locGo');await sleep(200);
+  ok(await js(`JSON.parse(localStorage.getItem('fountain:location')).mode==='tz'&&document.getElementById('locS').textContent==='Time zone'`),'Time zone goes back to the estimate');
+
+  // -- Report a problem (the browser version opens GitHub's form in a new tab; the address is checked, nothing is opened)
+  await js(`window.__opened=null;window.open=(u)=>{window.__opened=u;return null}`);
+  await menu('report');
+  const rep=await js(`window.__opened`)||'';
+  ok(rep.startsWith('https://github.com/TheMoorePaul/intext/issues/new?')&&decodeURIComponent(rep).includes('**What happened?**')&&/InText \d+\.\d+\.\d+ · \w+ · web browser/.test(decodeURIComponent(rep)),'Report a problem opens a new GitHub issue with a short form and InText\'s version and system filled in');
+
+  ok(!problems.length,'no errors in the page along the way'+(problems.length?': '+problems.join('; '):''));
+}catch(e){fails++;console.log('  FAIL '+(e&&e.stack||e))}
+finally{try{ws.close()}catch(e){};proc.kill();server.close();try{fs.rmSync(profile,{recursive:true,force:true})}catch(e){}}
+
+console.log('\n'+passes+' passed, '+fails+' failed');
+process.exit(fails?1:0);

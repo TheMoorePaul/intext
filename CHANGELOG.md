@@ -8,6 +8,32 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.32.0] - 2026-12-13
+### Added
+- Your work survives a crash: unsaved changes are kept until the file is saved, and if InText closes before it can save, the next
+  time you open that file it offers them back (or keeps them in Backups).
+- Saves can't leave a half-written file: each save goes to a hidden copy first, which then replaces the file in one step.
+- A save that fails (a full disk, an unplugged drive) says so once, keeps your text safe and tries again every 15 seconds. Closing
+  the window while changes can't be saved asks first.
+- Sync services' "conflicted copy" files are marked ! in the Binder tab and mentioned when the Binder opens.
+- docs/FILE-FORMAT.md: every file InText writes, what's in it, the promise about them from 1.0 on, and how to get work back.
+- Binders carry a format number. A newer InText upgrades older Binders (copying the old files aside first); an older InText asks
+  before opening a newer Binder and then leaves its settings alone. Fields a newer version added are kept when styling is saved.
+- Keyboard and screen-reader support: arrow keys in menus, the right-click menu from the keyboard (Menu key or Shift+F10), focus
+  kept inside dialogs and handed back when they close, a keyboard-friendly sidebar (Tab to every scene, character and file;
+  ←/→ between tabs; Escape closes), real tabs and menus for screen readers, messages read out as they appear, and "Reduce motion"
+  turns off animations.
+- ⋯ → Location…: where you are, for the Daylight theme's sunset and sunrise. Time zone (the default, as before), Automatic (your
+  system's location, after asking) or Manual (type your city, state or province, and country; looked up once with Open-Meteo).
+- The InText wordmark in the header goes back to the start screen.
+- ⋯ → Report a problem…: a new GitHub issue with a short form, InText's version, your system and recent error messages.
+- Tests of the real editor in Chrome (typing, Enter, dual dialogue, Focus mode, find and replace, exports, keyboard use) on every push.
+### Changed
+- The ⋯ menu is shorter: New screenplay, New note and Change Binder are gone from the app (the Binder tab has + Screenplay
+  and + Note, and the wordmark goes back to the start screen). The browser version keeps New screenplay.
+- Light theme: grey text and the accent colour are a little darker, to meet WCAG AA contrast (4.5:1). Custom accent colours are
+  kept just as dark.
+
 ## [0.31.3] - 2026-12-13
 ### Changed
 - Turning on Focus mode before you've clicked or typed anywhere in the file puts the caret at the end of the script's last

@@ -1,0 +1,27 @@
+# Tests on every push to any branch (and by hand from the Actions tab), so a problem shows up the day it's made instead of at
+# release time. The same two suites run again before every release (release.yml).
+#   tests/simulate.mjs  the logic: parsing, saving, Binders, recovery, exports ...
+#   tests/editor.mjs    the real editor in the runner's Google Chrome: typing, Enter, dual dialogue, Focus mode, find, exports ...
+name: Tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read            # reads the code; it can't push, tag or release anything
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      # A plain git clone (actions/checkout can't fetch this repository's SHA-256 history yet; see release.yml)
+      - name: Check out
+        shell: bash
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: node tests/simulate.mjs
+      - run: npm ci
+      - run: npm run build
+      - run: node tests/editor.mjs

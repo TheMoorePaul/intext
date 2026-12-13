@@ -98,7 +98,9 @@ workspace. Nothing magic, nothing proprietary:
         binder.json                 format version
         binder.md                   a short note explaining what this folder is (written once, never overwritten)
 
-Delete `.binder` and you still have every screenplay and note, untouched. That's on purpose.
+Delete `.binder` and you still have every screenplay and note, untouched. That's on purpose. Every file InText writes, what's in it,
+what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
+[docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
 - The Binder tab in the sidebar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
@@ -247,6 +249,35 @@ Runs the parser, title page, Tab cycling (yes, it's tested, I take my promises s
 rename/move/delete, conflicts, packs, dictionaries) against `tests/fixtures/SunsetNights.fountain` in a temporary folder. Only the
 browser and Tauri are stood in for.
 
+    npm run build && npm run test:editor     # node tests/editor.mjs
+
+Opens the built app in a real Chrome and uses it the way you would, with real key presses: typing and Enter, dual dialogue and the
+arrow keys, Focus mode, Undo, find and replace, saving and reopening, PDF and Final Draft export, and getting around with the
+keyboard alone (menus, dialogs, the sidebar). Both suites run on every push (the Tests workflow) and again before every release.
+
+## Accessibility
+
+Everything works from the keyboard: ⋯ and the right-click menu (the Menu key or Shift+F10 opens it at the caret) move with the arrow
+keys, dialogs keep the focus inside until they close and then hand it back, and every scene, character and file in the sidebar can
+be reached with Tab and opened with Enter (←/→ switch the sidebar's tabs). Screen readers get names for every button, real tabs and
+menus, and messages read out as they appear. The light theme's text colours meet WCAG AA contrast, and "Reduce motion" in your
+system settings turns off InText's animations.
+
+## Location
+
+The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ → Location… offers three
+ways: **Time zone** (the default: a typical spot in your time zone, worked out on your computer, nothing asked or sent), **Automatic**
+(your system's location service, after asking your permission) and **Manual** (type your city, state or province, and country;
+InText looks it up once with the free Open-Meteo place search, sending only the city's name). Whatever you choose stays on your
+computer, rounded to about 10 km.
+
+The InText wordmark in the header takes you back to the start screen, with your Shelf of Binders and screenplays.
+
+## Report a problem
+
+⋯ → Report a problem… opens a new GitHub issue in your browser with a short form and the details that help: InText's version, your
+system, and the last few error messages (paths shortened so your user name isn't in them). Nothing is sent until you submit it.
+
 ## Window, full screen and Focus mode
 
 - On Windows and Linux the window has no system frame (`decorations: false`): the header is the title bar and InText draws the window
@@ -344,5 +375,53 @@ Open Font License 1.1) and the English spelling dictionary keep their own licens
 lists them and what each one asks for. `npm run build` writes the full license texts of the bundled packages to
 `public/third-party-licenses.txt` so they ship with the app. The screenplay the tests run against isn't in the repository and isn't
 covered.
+
+
+## Credits, and how to support them
+
+InText is a thin layer on top of other people's generous work. Everything below is free to use; where the people behind it accept
+money, the last column says where. If InText is useful to you, they deserve it more than InText does.
+
+**In the app**
+
+| What | Used for | License | Support it |
+| --- | --- | --- | --- |
+| [CodeMirror 6](https://codemirror.net) (state, view, commands, language, search, autocomplete) and [Lezer](https://lezer.codemirror.net), with Marijn Haverbeke's small helpers style-mod, w3c-keyname, crelt and find-cluster-break | the editor itself | MIT | [marijnhaverbeke.nl/fund](https://marijnhaverbeke.nl/fund) (GitHub Sponsors, Patreon, card or PayPal) |
+| [Tauri](https://tauri.app) 2, with its plugins (dialog, fs, persisted-scope, updater, process, window-state) and the [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) libraries under it | the desktop and phone app around the editor | MIT or Apache-2.0 | [Open Collective](https://opencollective.com/tauri) or [GitHub Sponsors](https://github.com/sponsors/tauri-apps) |
+| [Courier Prime](https://quoteunquoteapps.com/courierprime), designed by Alan Dague-Greene for John August and Quote-Unquote Apps, packaged by [Fontsource](https://fontsource.org) | the screenplay typeface | SIL Open Font License 1.1 | free, no donation page; Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito) |
+| [nspell](https://github.com/wooorm/nspell) and [dictionary-en](https://github.com/wooorm/dictionaries), by Titus Wormer | spell checking | MIT (the dictionary files themselves: MIT and BSD, from SCOWL) | [GitHub Sponsors (wooorm)](https://github.com/sponsors/wooorm) |
+| [SCOWL](http://wordlist.aspell.net) word lists, by Kevin Atkinson and contributors (the data inside dictionary-en) | the English word list | SCOWL terms (MIT-like, keep the notice) | no donation page found |
+| [fflate](https://github.com/101arrowz/fflate), by Arjun Barrett | InText Packs, zipped imports | MIT | no donation page found |
+| [serde](https://serde.rs) and serde_json, by David Tolnay and others | reading the app's settings and passing messages, inside Tauri | MIT or Apache-2.0 | [GitHub Sponsors (dtolnay)](https://github.com/sponsors/dtolnay) |
+| [trash](https://github.com/Byron/trash-rs), by Artur Kovacs and Sebastian Thiel | sending removed files to the Trash / Recycle Bin | MIT | [GitHub Sponsors (Byron)](https://github.com/sponsors/Byron) |
+| [windows](https://github.com/microsoft/windows-rs) (Microsoft) and [objc](https://github.com/SSheldon/rust-objc) (Steven Sheldon) | the Windows Share panel; the macOS Dock icon | MIT or Apache-2.0; MIT | no donation page found |
+
+**Online services InText can reach** (only when you use the feature)
+
+| What | Used for | Terms | Support it |
+| --- | --- | --- | --- |
+| [Open-Meteo](https://open-meteo.com) geocoding, by Patrick Zippenfenig | Location → Manual: finding the city you typed | free for non-commercial use | [GitHub Sponsors (open-meteo)](https://github.com/sponsors/open-meteo), or a paid API plan |
+| [GeoNames](https://www.geonames.org), founded by Marc Wick (the place data behind Open-Meteo's search) | the same | CC BY 4.0 | [geonames.org/donations](https://www.geonames.org/donations.html) |
+| [Fontsource](https://fontsource.org) and the [jsDelivr](https://www.jsdelivr.com) CDN | Fonts… → finding and installing open-licensed fonts | each font's own license | Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito); jsDelivr: [GitHub Sponsors](https://github.com/sponsors/jsdelivr) or [Open Collective](https://opencollective.com/jsdelivr) |
+| [Google Fonts](https://fonts.google.com) | Fonts… → installing a Google font by name | each font's own license | no donation page |
+| GitHub (Releases, Issues) | updates, Report a problem | GitHub's terms | — |
+
+**Building it** (not shipped in the app)
+
+| What | Used for | License | Support it |
+| --- | --- | --- | --- |
+| [Vite](https://vite.dev) and the [Tauri CLI](https://tauri.app) | building the app | MIT; MIT or Apache-2.0 | Vite: [Open Collective](https://opencollective.com/vite) or [GitHub Sponsors](https://github.com/sponsors/vitejs); Tauri: as above |
+| [tauri-action](https://github.com/tauri-apps/tauri-action) | release builds on GitHub | MIT | Tauri, as above |
+| [rust-toolchain](https://github.com/dtolnay/rust-toolchain), by David Tolnay, and [rust-cache](https://github.com/Swatinem/rust-cache), by Arpad Borsos | installing and caching Rust in the builds | MIT or Apache-2.0; LGPL-3.0 | [GitHub Sponsors (dtolnay)](https://github.com/sponsors/dtolnay); [GitHub Sponsors (Swatinem)](https://github.com/sponsors/Swatinem) |
+| GitHub's own actions (setup-node, setup-java, upload-artifact) | the builds | MIT | — |
+
+**Ideas and methods**
+
+- [Fountain](https://fountain.io), the plain-text screenplay format, created by John August and Stu Maschwitz.
+- Sunrise and sunset (the Daylight theme) use the NOAA solar-position approximation.
+- Compare with a backup uses Eugene Myers's diff algorithm (1986), written for InText.
+
+The full license texts of everything bundled into the app ship with it (`third-party-licenses.txt`); `THIRD_PARTY_NOTICES.md`
+says what each license asks for.
 
 Now go write something. I'm going to try to.

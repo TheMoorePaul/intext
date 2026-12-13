@@ -1,7 +1,7 @@
 {
   "name": "intext",
   "private": true,
-  "version": "0.31.3",
+  "version": "0.32.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "node tests/simulate.mjs",
+    "test:editor": "node tests/editor.mjs",
     "licenses": "node scripts/licenses.mjs",
     "release": "node scripts/release.mjs",
     "updater:setup": "node scripts/updater-setup.mjs"

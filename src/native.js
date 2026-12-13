@@ -36,9 +36,16 @@ export async function pickSavePath({name,label,ext}){
 }
 
 // Overwrite a file we already know the path of (plain Save)
+// Saving never leaves a half-written file. The text is written to a hidden ".Name.fountain.saving" next to the real file, which
+// then takes the real file's place in one step (a rename). If the app or the computer stops mid-write (a crash, a dead battery, a
+// full disk), the old file is still whole. If the swap itself fails, the ".saving" file is left where it is: it holds the newest
+// text, and the next save reuses it. (Every InText file goes through here: screenplays, notes, and the files in .binder.)
 export async function writeText(path,text){
-  const {writeTextFile}=await import('@tauri-apps/plugin-fs');
-  await writeTextFile(path,text);
+  const {writeTextFile,rename}=await import('@tauri-apps/plugin-fs');
+  const cut=Math.max(path.lastIndexOf('/'),path.lastIndexOf('\\'))+1;
+  const tmp=path.slice(0,cut)+'.'+path.slice(cut)+'.saving';
+  await writeTextFile(tmp,text);
+  await rename(tmp,path);
 }
 
 // ---- Binder (folder) access ----------------------------------------------------------------------------------

@@ -386,6 +386,38 @@ fn refresh_icon_after_update(app: &tauri::App) {
     });
 }
 
+// Report a problem: opens a new GitHub issue for InText in the default web browser, with the title and text filled in. The address
+// is built here, from a fixed start, so the page can only ever open InText's own "new issue" form, never another address.
+#[tauri::command]
+fn report_problem(title: String, body: String) -> Result<(), String> {
+    // percent-encoding by hand (letters, digits and - _ . ~ stay as they are), so no extra library is needed
+    let enc = |s: &str| -> String {
+        s.bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+                _ => format!("%{:02X}", b),
+            })
+            .collect()
+    };
+    // GitHub refuses very long addresses; the text is a short form plus a few lines of details, far below this
+    let body: String = body.chars().take(6000).collect();
+    let url = format!(
+        "https://github.com/TheMoorePaul/intext/issues/new?title={}&body={}",
+        enc(&title.chars().take(200).collect::<String>()),
+        enc(&body)
+    );
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(&url).spawn();
+    // rundll32's URL handler, rather than "cmd /c start", so the & in the address isn't read as a command separator
+    #[cfg(target_os = "windows")]
+    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    #[cfg(target_os = "linux")]
+    let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    #[cfg(mobile)]
+    let r: std::io::Result<()> = Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "not on phones"));
+    r.map(|_| ()).map_err(|e| format!("Couldn't open the web browser: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -411,7 +443,7 @@ pub fn run() {
             refresh_icon_after_update(_app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash])
+        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, report_problem])
         .run(tauri::generate_context!())
         .expect("error while running InText");
 }

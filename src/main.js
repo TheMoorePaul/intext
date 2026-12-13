@@ -1,3 +1,4 @@
+import {initA11y} from './a11y.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
@@ -7,7 +8,8 @@ import {mdTags} from './markdown.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
-import {isNight,guessLocation} from './sun.js';
+import {isNight} from './sun.js';
+import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
 import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
@@ -139,6 +141,9 @@ function renderDrawer(){
   $('mgo').disabled=sel.length<2;
 }
 window.addEventListener('intext:shelf',function(){if(tab==='f'&&treeView==='all'&&body.classList.contains('open'))renderDrawer()});   // the binder search finished
+// The wordmark in the header goes back to the start screen (the Shelf), after saving. The browser version has no start screen.
+$('bHome').onclick=function(){if(native)flush().then(showSplash).catch(failed)};
+if(!native){$('bHome').disabled=true;$('bHome').removeAttribute('title');$('bHome').setAttribute('aria-label','InText')}
 $('bScenes').onclick=function(){updateStats(true);merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
 $('sh').onclick=function(){body.classList.remove('open')};
 $('list').addEventListener('click',function(e){
@@ -169,7 +174,10 @@ $('mgo').onclick=function(){
 };
 
 /* ---------- Menu ---------- */
-function toast(t,ms){var el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(function(){el.classList.remove('on')},ms||1600)}
+// A new message replaces the one showing, and gets its own full time on screen (an older message's timer can't cut it short)
+var toastT,recentProblems=[];       // the last few error messages, for Report a problem
+function toast(t,ms){
+  if(/couldn’t|could not|can’t|failed|error|not available/i.test(t)){recentProblems.push(new Date().toTimeString().slice(0,5)+' '+t);if(recentProblems.length>5)recentProblems.shift()}var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('on')},ms||1600)}
 // Closing also resets the two-step 'New script' confirmation so a stale tap can't wipe the script.
 function closeMenu(){$('menu').hidden=true;$('cp').hidden=true;closeSubs();confirmNew=false;document.querySelector('[data-m="new"]').textContent='New screenplay'}
 function closeSubs(){
@@ -190,7 +198,6 @@ $('menu').addEventListener('click',function(e){
   if(a==='color'){$('cp').hidden=!$('cp').hidden;return}
   if(a==='update'){closeMenu();checkForUpdate(true);return}
   if(a==='tobinder'){closeMenu();if(fileRel)moveToBinderAsk(fileRel).catch(failed);return}
-  if(a==='newnote'){closeMenu();if(loose){toast('Notes live in a Binder. Open or create one first.',3500);return}newNoteIn(fileRel?dirOf(fileRel):'').catch(failed);return}
   if(a==='new'){
     if(native){closeMenu();(loose?newLooseScreenplay():newScriptIn(fileRel?dirOf(fileRel):'')).catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
     else if(!confirmNew){confirmNew=true;b.textContent='Tap again to clear everything'}   // a browser has no binder: clearing is destructive
@@ -208,9 +215,10 @@ $('menu').addEventListener('click',function(e){
   else if(a==='open')openDoc().catch(failed);
   else if(a==='find')openFind(view);
   else if(a==='compare')openCompare().catch(failed);                       // also Ctrl/Cmd+F, from the editor's own keymap
-  else if(a==='binder')flush().then(showSplash).catch(failed);
+  else if(a==='location')openLocation();
   else if(a==='carbon')carbonCopy().catch(failed);
   else if(a==='fdx')exportFdx().catch(failed);
+  else if(a==='report')reportProblem().catch(failed);
   else if(a==='pdf')openPdfDialog().catch(failed);
   else if(a==='mailpdf')openPdfDialog('email').catch(failed);
   else if(a==='fonts')openFonts();
@@ -466,8 +474,50 @@ async function uniqueRel(dir,base,ext){
 // Browser: keep it in localStorage. Either way the Draft date is stamped at the moment of saving.
 function queueSave(){
   dirty=true;clearTimeout(saveT);
-  if(native)saveT=setTimeout(function(){flush().catch(function(e){toast('Autosave failed: '+((e&&e.message)||e),6000)})},800);
+  if(native){
+    clearTimeout(journalT);journalT=setTimeout(journal,400);
+    saveT=setTimeout(function(){flush().catch(saveFailedNow)},800);
+  }
   else saveT=setTimeout(function(){if(!mdMode)stampDraft();store(KEY,composeText());store(KEY+':mode',mdMode?'md':'fountain')},400);
+}
+/* --- never losing the last few seconds ---
+   The journal: while there are unsaved changes, a copy of the whole text sits in the app's own storage (localStorage), keyed by
+   the file's path, and is cleared once the file is saved. If InText is closed or killed before it could save (a crash, a power
+   cut, a full disk), the next time that file opens InText finds the copy and offers it back. */
+var journalT,retryT,saveFailed=false;
+function journalKey(p){return 'fountain:unsaved:'+(p||filePath)}
+function journal(){if(native&&filePath&&dirty)store(journalKey(),JSON.stringify({t:composeText(),at:Date.now()}))}
+function clearJournal(p){if(store(journalKey(p)))store(journalKey(p),'')}
+// A save that fails (full disk, the folder went away, no permission) is said once, clearly, and tried again every 15 seconds; the
+// journal keeps the text meanwhile. When a save works again, it says so.
+function saveFailedNow(e){
+  journal();
+  if(!saveFailed)toast('Couldn’t save: '+((e&&e.message)||e)+'. InText keeps a copy of your text and keeps trying.',15000);
+  saveFailed=true;
+  clearTimeout(retryT);retryT=setTimeout(function(){flush().catch(saveFailedNow)},15000);
+}
+function savedOk(){clearTimeout(retryT);if(saveFailed){saveFailed=false;toast('Saved',2500)}}
+// Opening a file: is there a journal copy from a session that ended before it could save?
+async function checkUnsaved(p,disk){
+  var j=null;try{j=JSON.parse(store(journalKey(p))||'null')}catch(e){}
+  if(!j||typeof j.t!=='string')return;
+  var norm=function(s){return s.replace(/\r\n?/g,'\n')};
+  if(norm(j.t)===norm(disk)){clearJournal(p);return}
+  var name=baseName(p),when=new Date(j.at||Date.now()).toLocaleString();
+  var c=await ask({title:'Unsaved changes found',message:'InText closed before it could save your last changes to “'+name+'” ('+when+'). What would you like to do?',choices:[
+    {label:'Restore my unsaved changes',value:'restore'},
+    {label:'Keep the file as it is (the unsaved text is kept in Backups)',value:'keep'}]});
+  if(p!==filePath)return;                                      // another file was opened meanwhile: ask again next time
+  if(c==='restore'){
+    var s=isNoteName(fileRel)?{meta:{},blocks:[],body:norm(j.t)}:splitMeta(norm(j.t));
+    if(!mdMode){meta=liftSubtitle(s.meta);metaBlocks=s.blocks;setMetaInputs()}
+    view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}});    // one change, so Undo takes it back
+    queueSave();toast('Restored your unsaved changes',3000);
+  }else if(c==='keep'){
+    var dir=bpath('backups');await ensureDir(dir);
+    await writeText(join(dir,fileRel.replace(SCRIPTX,'').replace(/\//g,' - ')+' unsaved '+stamp()+extOf(fileRel)),j.t);
+    clearJournal(p);toast('Kept the unsaved text in Backups (Compare with a backup can show it)',4000);
+  }
 }
 async function flush(){
   clearTimeout(saveT);
@@ -486,7 +536,9 @@ async function flush(){
     if(fileEol!=='\n')text=text.replace(/\n/g,fileEol);
     await writeText(filePath,text);diskText=text;
     if(!mdMode)await saveStyles();
-  }catch(e){dirty=true;throw e}finally{ioBusy=false}
+    if(!dirty)clearJournal();                               // saved, and nothing new typed during the write
+    savedOk();
+  }catch(e){dirty=true;journal();throw e}finally{ioBusy=false}
   if(!mdMode)showDraft();
 }
 // The file changed on disk while we hold unsaved edits. Three ways out; cancelling keeps the edits and asks again at the next save.
@@ -508,6 +560,7 @@ async function resolveConflict(disk){
 }
 // Show the on-disk text in the editor, keeping the caret where it was.
 function reloadFrom(disk){
+  clearJournal();                                           // the version on disk was chosen (or nothing was unsaved)
   var pos=view.state.selection.main.head,moved=caretMoved;
   setScript(fileRel,disk,autoNamed);
   view.dispatch({selection:{anchor:Math.min(pos,view.state.doc.length)}});caretMoved=moved;   // a reload isn't you moving the caret
@@ -550,11 +603,14 @@ async function backup(){
 async function saveStyles(){
   if(!native||!filePath||mdMode)return;
   var marks=getFontMarks(view),sz=getSizeMarks(view),p=styleFile(fileRel);
-  if(marks.length||sz.length){await ensureDir(bpath('styles'));await writeJson(p,{fonts:marks,sizes:sz})}
-  else if(await exists(p))await writeJson(p,{fonts:[],sizes:[]});     // emptied, not removed: nothing is deleted behind the writer's back
+  // anything else in the file (written by a newer InText) is written back untouched
+  if(marks.length||sz.length){await ensureDir(bpath('styles'));await writeJson(p,Object.assign({},styleExtra,{fonts:marks,sizes:sz}))}
+  else if(await exists(p))await writeJson(p,Object.assign({},styleExtra,{fonts:[],sizes:[]}));     // emptied, not removed: nothing is deleted behind the writer's back
 }
+var styleExtra={};       // fields in the open file's styles that this version doesn't use (kept as they are)
 async function loadStyles(){
   var d=native&&filePath&&!mdMode?await readJson(styleFile(fileRel),null):null;
+  styleExtra={};if(d&&typeof d==='object'&&!Array.isArray(d))Object.keys(d).forEach(function(k){if(k!=='fonts'&&k!=='sizes')styleExtra[k]=d[k]});
   setFontMarks(view,d&&d.fonts);setSizeMarks(view,d&&d.sizes);
 }
 
@@ -584,6 +640,29 @@ var BINDER_README=['# .binder','',
 '| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
 '| `dictionary.json` | The Binder’s dictionary: words the spell checker should accept in this Binder. |',
 '| `binder.json` | Basic information about the Binder. |',''].join('\n');
+// ---- The Binder format (docs/FILE-FORMAT.md) ----
+// binder.json's "version" is the version of the .binder folder's layout, not of the app. Adding something new (a new file, a new
+// field) keeps the number, and older InText leaves what it doesn't know alone. Changing or removing something bumps it: then
+// MIGRATIONS[n] turns a format-n .binder into format n+1 when a newer InText opens it, after copying the old files aside.
+var BINDER_FORMAT=1;
+var MIGRATIONS={};                // none yet: format 1 is the first
+var binderNewer=false;            // the open Binder comes from a newer InText: its .binder isn't "repaired" (see repairBinder)
+// Returns false if the writer chose not to open a Binder from a newer InText. ask=false for the central .binder (InText's own).
+async function checkFormat(d,askFirst){
+  var info=await readJson(join(d,'binder.json'),null),v=info&&Number.isInteger(info.version)&&info.version>0?info.version:1;
+  binderNewer=v>BINDER_FORMAT;
+  if(binderNewer){
+    if(!askFirst)return true;
+    return !!(await ask({title:'This Binder is from a newer InText',message:'It was set up by a newer version of InText (Binder format '+v+'; this version understands format '+BINDER_FORMAT+'). Your screenplays and notes open as usual and InText leaves the newer settings in its .binder folder alone, but some of them may not show. Update InText (⋯ → Check for updates) to see everything.',ok:'Open it'}));
+  }
+  if(v<BINDER_FORMAT){
+    var keep=join(d,'migrated '+stamp());await ensureDir(keep);
+    for(var f of ['binder.json','fonts.json','images.json','dictionary.json'])if(await pathKind(join(d,f))==='file')await copyFile(join(d,f),join(keep,f));
+    for(var n=v;n<BINDER_FORMAT;n++)if(MIGRATIONS[n])await MIGRATIONS[n](d);
+    await writeJson(join(d,'binder.json'),Object.assign({},info||{},{app:'InText',version:BINDER_FORMAT}));
+  }
+  return true;
+}
 // base: a binder folder (default: the open one). Loose screenplays use the central .binder, which has no earlier .intext to migrate.
 async function initBinderDir(base){
   var d=base?join(base,'.binder'):bpath(),old=base?join(base,'.intext'):loose?null:absPath('.intext');
@@ -594,7 +673,7 @@ async function initBinderDir(base){
   await ensureDir(d);
   // Missing folders are made here; one that exists as a FILE is left for the health check (repairBinder) to set aside
   for(var sub of ['backups','fonts','styles','images'])if(!(await pathKind(join(d,sub))))await ensureDir(join(d,sub));
-  if(!(await exists(join(d,'binder.json'))))await writeJson(join(d,'binder.json'),{app:'InText',version:1,created:new Date().toISOString()});
+  if(!(await exists(join(d,'binder.json'))))await writeJson(join(d,'binder.json'),{app:'InText',version:BINDER_FORMAT,created:new Date().toISOString()});
   if(!(await exists(join(d,'binder.md'))))await writeText(join(d,'binder.md'),BINDER_README);
 }
 // ---- .binder health check, run every time a binder opens ----
@@ -604,6 +683,8 @@ async function initBinderDir(base){
 // a clean version, salvaging what can be salvaged. Returns a short description of each fix (empty when all is well).
 // scripts: the binder's scripts (relative paths), to spot leftover styling; null skips that check (the central .binder).
 async function repairBinder(d,scripts){
+  // A .binder from a newer InText may hold things this version doesn't understand; "repairing" them could damage them
+  if(binderNewer)return [];
   var fixed=[],rep=join(d,'repaired');
   var setAside=async function(p,why){await ensureDir(rep);await renameFile(p,join(rep,baseName(p)+' '+stamp()));fixed.push(why)};
   var isObj=function(v){return v&&typeof v==='object'&&!Array.isArray(v)};
@@ -679,6 +760,7 @@ function setScript(rel,text,auto){
   loadImages().then(refreshImagesUi).catch(function(){});
   loadStyles().catch(function(){});backup().catch(function(){});
   restoreFolds();
+  if(native)checkUnsaved(filePath,text).catch(function(){});
 }
 async function openScript(rel){
   await flush();
@@ -714,6 +796,7 @@ async function openBinder(path){
   try{
     await flush();
     var t=await readTree(path);                             // fails here if the folder is gone or access was lost
+    if(!(await checkFormat(join(path,'.binder'),true)))return;     // from a newer InText, and the writer chose not to open it
     binder=path;loose=false;addRecent(path);tree=t;
     try{expanded=JSON.parse(store(EXP+path)||'{}')}catch(e){expanded={}}
     await initBinderDir();
@@ -728,6 +811,9 @@ async function openBinder(path){
     $('splash').classList.add('closed');
     warmSpell();
     if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
+    // Copies a sync service made when two versions clashed: say so, once per Binder opening (they're marked ! in the Binder tab)
+    var clash=all.filter(function(r){return CONFLICT.test(baseName(r))});
+    if(clash.length&&!fixed.length)toast('Your sync service left '+(clash.length>1?clash.length+' conflict copies':'a conflict copy')+' in this Binder (marked ! in the Binder tab): '+clash.map(baseName).join(', ')+'. Open and compare, then keep what you need.',10000);
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
 }
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
@@ -773,6 +859,7 @@ async function looseHome(){var d=join(await documentPath(),'InText');await ensur
 async function useCentral(){
   centralBinder=centralBinder||join(await appConfigPath(),'.binder');
   await initBinderDir();
+  await checkFormat(bpath(),false);
   var fixed=await repairBinder(bpath(),null);
   if(fixed.length)toast('Repaired InText’s central .binder folder: '+fixed.join('; ')+'.',8000);await loadDicts();await loadFonts(bpath());await loadImages();
 }
@@ -940,6 +1027,9 @@ async function moveToBinderAsk(rel){
 // icon's shape), a page with a folded corner for a note. Drawn in currentColor, so they follow the theme.
 var ICON_SCRIPT='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5h11v7h-11z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2.3 6.3 2 3.4l11-1.6.4 2.9z" fill="currentColor"/><path d="M5 2.9 6.9 5.2M8.6 2.4l1.9 2.3" style="stroke:var(--paper)" stroke-width="1.1"/></svg>';
 var ICON_NOTE='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M5.5 8h5M5.5 10.5h5" stroke="currentColor" stroke-width="1.1"/></svg>';
+// Names sync services give the copy they make when two versions clash: Dropbox and Nextcloud ("conflicted copy"), Syncthing
+// (".sync-conflict-"), Resilio and others ("(conflict)", ".conflict")
+var CONFLICT=/conflicted copy|\.sync-conflict-\d|\(conflict(ed)?\)|\.conflict\b/i;
 function fileIcon(name){var n=isNoteName(name);return '<span class="ficon '+(n?'note':'script')+'" title="'+(n?'Note':'Screenplay')+'">'+(n?ICON_NOTE:ICON_SCRIPT)+'</span>'}
 function treeHtml(nodes,depth){
   return nodes.map(function(n){
@@ -950,7 +1040,8 @@ function treeHtml(nodes,depth){
       return '<div class="fr dir'+(open?' open':'')+'"'+a+' data-dir="1" style="'+pad+'"><span class="tg">▸</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
         +'<div class="kids'+(open?' open':'')+'"><div class="ki">'+treeHtml(n.children,depth+1)+'</div></div>';
     }
-    return '<div class="fr'+(n.rel===fileRel?' cur':'')+'"'+a+' style="'+pad+'"><span class="tg"></span>'+fileIcon(n.name)+'<span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span><button class="mo" aria-label="Actions">⋯</button></div>';
+    var cf=CONFLICT.test(n.name)?'<span class="cfl" title="A sync service made this copy when two versions clashed. Open it and compare, then keep what you need.">!</span>':'';
+    return '<div class="fr'+(n.rel===fileRel?' cur':'')+(cf?' conflict':'')+'"'+a+' style="'+pad+'"><span class="tg"></span>'+fileIcon(n.name)+'<span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span>'+cf+'<button class="mo" aria-label="Actions for '+esc(n.name)+'">⋯</button></div>';
   }).join('');
 }
 function saveExpanded(){store(EXP+binder,JSON.stringify(expanded))}
@@ -1210,6 +1301,24 @@ async function carbonCopy(){
   var p=await saveAs({name:name,label:mdMode?'Markdown':'Fountain',ext:ext},text);
   if(p)toast('Carbon copy saved: '+baseName(p));
 }
+// Report a problem: a new GitHub issue with a short form to fill in and the details that help (InText's version, the system, the
+// last few error messages). Nothing is sent by itself: the form opens in the web browser, where you read it, add to it and submit
+// it (a free GitHub account is needed). Paths in messages are shortened so your name in them (/Users/you/...) isn't shared.
+function problemReport(){
+  var ua=navigator.userAgent,os=/Mac/.test(ua)?'macOS':/Windows/.test(ua)?'Windows':/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iOS':/Linux/.test(ua)?'Linux':'unknown';
+  var tidy=function(s){return s.replace(/(\/Users\/|\/home\/|[A-Z]:\\Users\\)[^\/\\]+/g,'~')};
+  return ['**What happened?**','','','**What did you expect to happen?**','','','**Steps to make it happen again** (if you know them)','1. ','',
+    '---','InText '+__APP_VERSION__+' · '+os+' · '+(native?(root.classList.contains('mobile')?'app (phone/tablet)':'desktop app'):'web browser'),
+    recentProblems.length?'Recent messages:\n'+recentProblems.map(function(m){return '- '+tidy(m)}).join('\n'):'No recent error messages.'].join('\n');
+}
+async function reportProblem(){
+  var body=problemReport(),title='';
+  if(native&&!root.classList.contains('mobile')){await (await import('@tauri-apps/api/core')).invoke('report_problem',{title:title,body:body});toast('Opened a new problem report in your web browser',4000);return}
+  if(!native){window.open('https://github.com/TheMoorePaul/intext/issues/new?title=&body='+encodeURIComponent(body),'_blank','noopener');return}
+  // phones and tablets: no browser to hand it to from here, so the details go to the clipboard
+  try{await navigator.clipboard.writeText(body)}catch(e){}
+  toast('Copied the details. Report the problem at github.com/TheMoorePaul/intext/issues and paste them in.',8000);
+}
 // Export to Final Draft (FDX): the screenplay as a .fdx file for Final Draft and the apps that read it (see fdx.js for what
 // carries over). It's a copy for sending on, like a PDF: the open screenplay stays the .fountain file.
 async function exportFdx(){
@@ -1443,7 +1552,15 @@ function editorMenu(pos){
     {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
   return items;
 }
+// The right-click menu from the keyboard (the Menu key, or Shift+F10): it opens at the caret, for the line the caret is on
+ed.addEventListener('keydown',function(e){
+  if(!(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))||!view.hasFocus)return;
+  e.preventDefault();e.stopPropagation();
+  var head=view.state.selection.main.head,c=view.coordsAtPos(head);
+  showCtx(c?c.left:100,c?c.bottom+4:100,editorMenu(head));
+},true);
 ed.addEventListener('contextmenu',function(e){
+  if(e.button!==2&&e.clientX===0&&e.clientY===0)return;      // a keyboard-made one with no position: handled just above
   var wrap=e.target.closest&&e.target.closest('.img-wrap');
   if(wrap){e.preventDefault();showCtx(e.clientX,e.clientY,imageMenu(wrap.dataset.name,view.posAtDOM(wrap)));return}
   var pos=view.posAtCoords({x:e.clientX,y:e.clientY});
@@ -1844,12 +1961,12 @@ async function emailPdf(){
 /* --- themes --- */
 // System follows the OS and is the default. Light and Dark are fixed. Daylight is light until sunset and dark until sunrise, using the
 // sun times for where the time zone says you are (see sun.js).
-var THEMES=['system','light','dark','daylight'],loc=guessLocation();
+var THEMES=['system','light','dark','daylight'];
 function themeMode(){var t=store(TKEY);if(t==='sun')t='daylight';return THEMES.indexOf(t)>-1?t:'system'}   // an earlier version stored Daylight as 'sun'
 function applyTheme(){
   var mode=themeMode();
   if(mode==='system')delete root.dataset.theme;                            // no attribute: the stylesheet follows prefers-color-scheme
-  else if(mode==='daylight')root.dataset.theme=isNight(new Date(),loc.lat,loc.lon)?'dark':'light';
+  else if(mode==='daylight'){var loc=currentLocation();root.dataset.theme=isNight(new Date(),loc.lat,loc.lon)?'dark':'light'}
   else root.dataset.theme=mode;
   $('themes').style.setProperty('--i',THEMES.indexOf(mode));
   updateIcon();                                             // light or dark icon to match                // slides the highlight (see .themes::before in the CSS)
@@ -1858,12 +1975,45 @@ function applyTheme(){
 function setTheme(mode){store(TKEY,mode);applyTheme()}
 setInterval(function(){if(themeMode()==='daylight')applyTheme()},60000);   // check every minute so the switch happens on time
 
+/* --- Location (src/location.js): ⋯ → Location… --- */
+function showLocState(){$('locS').textContent=LOC_MODES[locSetting().mode]}
+function locChoice(){var r=document.querySelector('#locd input[name=locm]:checked');return r?r.value:'tz'}
+function locFields(){$('locF').hidden=locChoice()!=='manual'}
+function openLocation(){
+  var s=locSetting();
+  document.querySelectorAll('#locd input[name=locm]').forEach(function(r){r.checked=r.value===s.mode});
+  $('locCity').value=s.city||'';$('locRegion').value=s.region||'';$('locCountry').value=s.country||'';
+  locFields();$('locNow').textContent=describeLoc(s);$('locGo').disabled=false;
+  $('locd').hidden=false;
+}
+document.querySelectorAll('#locd input[name=locm]').forEach(function(r){r.addEventListener('change',function(){locFields();$('locNow').textContent='';if(locChoice()==='manual')$('locCity').focus()})});
+$('locX').onclick=function(){$('locd').hidden=true};
+$('locd').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='radio'){e.preventDefault();$('locGo').click()}});
+// Save: Automatic and Manual find the place first, and the dialog stays open (saying what went wrong) if they can't
+$('locGo').onclick=async function(){
+  var m=locChoice(),go=$('locGo'),now=$('locNow'),s;
+  go.disabled=true;now.textContent=m==='auto'?'Asking your system where you are…':m==='manual'?'Looking the place up…':'';
+  try{
+    if(m==='auto')s=Object.assign({mode:'auto',label:'your location'},await fromSystem());
+    else if(m==='manual'){var c=$('locCity').value,r=$('locRegion').value,k=$('locCountry').value;s=Object.assign({mode:'manual',city:c.trim(),region:r.trim(),country:k.trim()},await lookUp(c,r,k))}
+    else s={mode:'tz'};
+  }catch(e){now.textContent='Couldn’t: '+((e&&e.message)||e)+'.';go.disabled=false;return}
+  saveLocSetting(s);showLocState();applyTheme();
+  $('locd').hidden=true;go.disabled=false;
+  toast(describeLoc(s),4000);
+};
+// Automatic: refresh the position quietly at start-up, in case you've moved (the last one is kept if the system doesn't answer)
+showLocState();
+if(locSetting().mode==='auto')fromSystem().then(function(p){var s=locSetting();if(s.mode==='auto'){saveLocSetting(Object.assign(s,p));applyTheme()}}).catch(function(){});
+
 /* --- Focus mode: typewriter scrolling (desktop) --- */
 // With a mouse or trackpad, Focus mode keeps the line you are writing just below the middle of the window, like a typewriter:
 // the page moves, your eyes don't. (On touch screens the on-screen keyboard owns the bottom half, so it stays off there.)
 var caretMoved=false;                                        // has the caret been placed (or anything typed) since this file opened?
 var FOCUS_AT=.54;                                            // 54% down the writing area: "just below the centre"
 function typewriter(){return body.classList.contains('focus')&&window.matchMedia&&matchMedia('(pointer: fine)').matches}
+// "Reduce motion" in the system's accessibility settings: scroll in one step instead of gliding
+function calm(){return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}
 function centerCaret(smooth){
   if(!view||!typewriter())return;
   // requestMeasure reads the caret's position after CodeMirror has laid the change out, then scrolls, without forcing extra layouts
@@ -1872,7 +2022,7 @@ function centerCaret(smooth){
     var sc=$('sc'),r=sc.getBoundingClientRect(),d=(c.top+c.bottom)/2-(r.top+sc.clientHeight*FOCUS_AT);
     if(Math.abs(d)<2)return;
     // a line or two (typing, arrow keys) moves at once; a jump (a click far away, turning Focus mode on) glides
-    sc.scrollTo({top:sc.scrollTop+d,behavior:smooth||Math.abs(d)>sc.clientHeight/3?'smooth':'auto'});
+    sc.scrollTo({top:sc.scrollTop+d,behavior:!calm()&&(smooth||Math.abs(d)>sc.clientHeight/3)?'smooth':'auto'});
   }});
 }
 
@@ -1895,7 +2045,15 @@ if(native){
     var sync=function(){Promise.all([w.isMaximized(),w.isFullscreen()]).then(function(r){root.classList.toggle('maxed',r[0]);setFullUi(r[1])}).catch(function(){})};
     w.onResized(sync);sync();                                  // also catches full screen left with the system's own controls
     // Whichever way the window is closed, the last keystrokes are written first
-    w.onCloseRequested(function(){return flush().catch(function(){})});
+    // Whichever way the window is closed, the last keystrokes are written first. If that fails (a full disk, say), InText says so
+    // and lets you choose: stay open, or close anyway (the journal keeps the text and offers it back next time).
+    w.onCloseRequested(async function(e){
+      journal();
+      try{await flush()}catch(err){
+        var go=await ask({title:'Your latest changes couldn’t be saved',message:((err&&err.message)||err)+'\n\nIf you close anyway, InText keeps a copy and offers it back the next time you open this '+(mdMode?'note':'screenplay')+'.',ok:'Close anyway'});
+        if(!go)e.preventDefault();
+      }
+    });
     $('winCtl').addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
       if(b.dataset.w==='min')w.minimize();else if(b.dataset.w==='max')w.toggleMaximize();else w.close();
@@ -2132,6 +2290,7 @@ view=createEditor(ed,{
 applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
 $('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);
 initUi();
+initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the sidebar
 // The Draft date box sits to the left of the page's scrollbar, whatever its width (about 15px for classic scrollbars, 0 for overlay ones)
 function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}
 if(window.ResizeObserver){var ro=new ResizeObserver(updateSbw);ro.observe($('sc'));ro.observe(ed)}
@@ -2139,7 +2298,7 @@ window.addEventListener('resize',updateSbw);updateSbw();
 setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
 if(!native){loadDicts();warmSpell()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
-  $('tabF').hidden=false;$('mNb').hidden=false;$('mNote').hidden=false;$('mMove').hidden=false;$('mUpd').hidden=false;showSplash();
+  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=false;showSplash();
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
   // Back from an update: reopen the binder (or loose screenplay) that was open, instead of stopping at the splash screen
   var resume=null;try{resume=JSON.parse(store('fountain:resume')||'null')}catch(e){}

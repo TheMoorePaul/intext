@@ -8,6 +8,14 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.28.0] - 2026-12-12
+### Added
+- Text size for selected text: right-click > Text size (Smaller 75%, Small 90%, Default, Large 125%, Larger 150%, Largest 200%),
+  for the selection or, with nothing selected, the line. Sizes are relative to the page, so they scale with it, and they are
+  saved with the fonts in the Binder's `.binder/styles` file for the screenplay; the `.fountain` file is untouched. On screen
+  only: the PDF stays standard 12 pt Courier. Larger text and Smaller text are in Keyboard shortcuts (no shortcut by default).
+  Shared packs carry the sizes too, and the Binder health check validates them.
+
 ## [0.27.0] - 2026-12-12
 ### Added
 - Right-click a character's name in the Characters tab (or one of its merged spellings) for Find and replace: the search panel

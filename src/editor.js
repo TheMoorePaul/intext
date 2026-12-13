@@ -251,50 +251,60 @@ const spellFor=(checked,skip)=>ViewPlugin.fromClass(class{
 },{decorations:v=>v.deco});
 const spellPlugin=spellFor(t=>CHECKED.test(t),null),mdSpell=spellFor(t=>/^(p|q|li|h)$/.test(t),mdSkip);
 
-// ---------- Custom fonts on words and lines ----------
-// A set of marks that moves with the text as you edit. They are saved outside the .fountain file (see main.js).
-const setFonts=StateEffect.define();                 // {from,to,font} (font null = clear) or {all:[...]} to replace everything
-const fontMark=f=>Decoration.mark({attributes:{style:"font-family:'"+f.replace(/['"\\]/g,'')+"',var(--mono)"},font:f});
-const listMarks=set=>{const r=[];set.between(0,1e9,(from,to,d)=>{r.push({from,to,font:d.spec.font})});return r};
-const toSet=ms=>Decoration.set(ms.filter(m=>m.to>m.from).map(m=>fontMark(m.font).range(m.from,m.to)),true);
-
-const fontField=StateField.define({
-  create:()=>Decoration.none,
-  update(v,tr){
-    v=v.map(tr.changes);
-    for(const e of tr.effects)if(e.is(setFonts)){
-      const {from,to,font,all}=e.value;
-      if(all){v=toSet(all);continue}
-      const out=[];
-      // Trim marks that overlap the new range rather than deleting them, so a font on a whole line survives a different font on one word.
-      listMarks(v).forEach(m=>{
-        if(m.to<=from||m.from>=to){out.push(m);return}
-        if(m.from<from)out.push({from:m.from,to:from,font:m.font});
-        if(m.to>to)out.push({from:to,to:m.to,font:m.font});
-      });
-      if(font)out.push({from,to,font});
-      v=toSet(out);
+// ---------- Custom fonts and text sizes on words and lines ----------
+// Sets of marks that move with the text as you edit: one for fonts, one for text sizes. They are saved outside the .fountain file
+// (the Binder's .binder/styles folder, see main.js), so the screenplay itself stays plain Fountain.
+// Both work the same way, so one factory makes each: `key` is the mark's value (a font family, or a size as a multiple of the page's
+// text size, e.g. 1.5), `style` turns it into CSS.
+function markSet(key,style){
+  const set=StateEffect.define();                 // {from,to,[key]} (value null = clear) or {all:[...]} to replace everything
+  const mark=val=>Decoration.mark({attributes:{style:style(val)},[key]:val});
+  const list=deco=>{const r=[];deco.between(0,1e9,(from,to,d)=>{r.push({from,to,[key]:d.spec[key]})});return r};
+  const toSet=ms=>Decoration.set(ms.filter(m=>m.to>m.from).map(m=>mark(m[key]).range(m.from,m.to)),true);
+  const field=StateField.define({
+    create:()=>Decoration.none,
+    update(v,tr){
+      v=v.map(tr.changes);
+      for(const e of tr.effects)if(e.is(set)){
+        const {from,to,all}=e.value,val=e.value[key];
+        if(all){v=toSet(all);continue}
+        const out=[];
+        // Trim marks that overlap the new range rather than deleting them, so a font (or size) on a whole line survives a
+        // different one on a single word.
+        list(v).forEach(m=>{
+          if(m.to<=from||m.from>=to){out.push(m);return}
+          if(m.from<from)out.push({from:m.from,to:from,[key]:m[key]});
+          if(m.to>to)out.push({from:to,to:m.to,[key]:m[key]});
+        });
+        if(val)out.push({from,to,[key]:val});
+        v=toSet(out);
+      }
+      return v;
+    },
+    provide:f=>EditorView.decorations.from(f)
+  });
+  const apply=(v,from,to,val)=>v.dispatch({effects:set.of({from,to,[key]:val})});
+  // Marks plus a snapshot of the text each covers, so they can be re-attached if the file was edited elsewhere in between.
+  const get=v=>list(v.state.field(field,false)||Decoration.none).map(m=>({...m,text:v.state.doc.sliceString(m.from,m.to)}));
+  const put=(v,saved)=>{
+    const s=v.state.doc.toString(),ok=[];
+    for(const m of saved||[]){
+      if(s.slice(m.from,m.to)===m.text){ok.push(m);continue}
+      if(m.text.length<3)continue;                                            // too short to find again reliably
+      let best=-1,i=-1;
+      while((i=s.indexOf(m.text,i+1))>-1)if(best<0||Math.abs(i-m.from)<Math.abs(best-m.from))best=i;   // nearest occurrence
+      if(best>-1)ok.push({...m,from:best,to:best+m.text.length});
     }
-    return v;
-  },
-  provide:f=>EditorView.decorations.from(f)
-});
-export const applyFont=(v,from,to,font)=>v.dispatch({effects:setFonts.of({from,to,font})});
-// Marks plus a snapshot of the text each covers, so they can be re-attached if the file was edited elsewhere in between.
-export function getFontMarks(v){
-  return listMarks(v.state.field(fontField,false)||Decoration.none).map(m=>({...m,text:v.state.doc.sliceString(m.from,m.to)}));
+    v.dispatch({effects:set.of({all:ok})});
+  };
+  return {field,apply,get,put};
 }
-export function setFontMarks(v,saved){
-  const s=v.state.doc.toString(),ok=[];
-  for(const m of saved||[]){
-    if(s.slice(m.from,m.to)===m.text){ok.push(m);continue}
-    if(m.text.length<3)continue;                                            // too short to find again reliably
-    let best=-1,i=-1;
-    while((i=s.indexOf(m.text,i+1))>-1)if(best<0||Math.abs(i-m.from)<Math.abs(best-m.from))best=i;   // nearest occurrence
-    if(best>-1)ok.push({...m,from:best,to:best+m.text.length});
-  }
-  v.dispatch({effects:setFonts.of({all:ok})});
-}
+const fonts=markSet('font',f=>"font-family:'"+String(f).replace(/['"\\]/g,'')+"',var(--mono)");
+// Sizes are relative (em), so they scale with the page as the window or the zoom changes; the line grows to fit.
+const sizes=markSet('size',z=>'font-size:'+Math.min(4,Math.max(.25,+z||1))+'em');
+const fontField=fonts.field,sizeField=sizes.field;
+export const applyFont=fonts.apply,getFontMarks=fonts.get,setFontMarks=fonts.put;
+export const applySize=sizes.apply,getSizeMarks=sizes.get,setSizeMarks=sizes.put;
 
 // ---------- Find and replace ----------
 // CodeMirror's own search panel (Ctrl/Cmd+F, and Ctrl/Cmd+Alt+F or the menu for replace), shown at the top of the page.
@@ -360,7 +370,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed},mode='founta
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),
-    EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,spellPlugin]),
+    EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,sizeField,spellPlugin]),
     marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.

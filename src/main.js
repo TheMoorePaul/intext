@@ -2,7 +2,7 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter} from './editor.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter} from './editor.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {isNight,guessLocation} from './sun.js';
@@ -527,16 +527,18 @@ async function backup(){
   lastBackup=t;
 }
 
-/* --- font marks: saved next to the script, not in it --- */
+/* --- font and text size marks: saved next to the script, not in it --- */
+// One small file per screenplay in the Binder's .binder/styles folder: {fonts:[{from,to,font,text}], sizes:[{from,to,size,text}]}.
+// The .fountain file never holds any of it, so it reads the same in any other Fountain app.
 async function saveStyles(){
   if(!native||!filePath||mdMode)return;
-  var marks=getFontMarks(view),p=styleFile(fileRel);
-  if(marks.length){await ensureDir(bpath('styles'));await writeJson(p,{fonts:marks})}
-  else if(await exists(p))await writeJson(p,{fonts:[]});     // emptied, not removed: nothing is deleted behind the writer's back
+  var marks=getFontMarks(view),sz=getSizeMarks(view),p=styleFile(fileRel);
+  if(marks.length||sz.length){await ensureDir(bpath('styles'));await writeJson(p,{fonts:marks,sizes:sz})}
+  else if(await exists(p))await writeJson(p,{fonts:[],sizes:[]});     // emptied, not removed: nothing is deleted behind the writer's back
 }
 async function loadStyles(){
   var d=native&&filePath&&!mdMode?await readJson(styleFile(fileRel),null):null;
-  setFontMarks(view,d&&d.fonts);
+  setFontMarks(view,d&&d.fonts);setSizeMarks(view,d&&d.sizes);
 }
 
 /* --- the binder --- */
@@ -561,7 +563,7 @@ var BINDER_README=['# .binder','',
 '| Item | What it configures |','| --- | --- |',
 '| `backups/` | Timecoded copies of your screenplays and notes, made about every 15 minutes while you write. |',
 '| `fonts/`, `fonts.json` | Custom fonts installed for this Binder, and the list of them. |',
-'| `styles/` | Which words and lines of each screenplay or note use which font. One file per screenplay or note. |',
+'| `styles/` | Which words and lines of each screenplay use which font and which text size. One file per screenplay or note. |',
 '| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
 '| `dictionary.json` | The Binder’s dictionary: words the spell checker should accept in this Binder. |',
 '| `binder.json` | Basic information about the Binder. |',''].join('\n');
@@ -631,15 +633,20 @@ async function repairBinder(d,scripts){
     });
     return o;
   });
-  // styling: one readable {fonts:[...]} per script that still exists
+  // styling: one readable {fonts:[...], sizes:[...]} per script that still exists
   var keys=scripts?scripts.map(function(r){return r.replace(/\//g,'__')+'.json'}):null;
   for(var e of await listDir(join(d,'styles'))){
     var p=join(join(d,'styles'),e.name);
     if(e.dir||!/\.json$/i.test(e.name)){continue}
     if(keys&&keys.indexOf(e.name)<0){await setAside(p,'styling for a screenplay or note that no longer exists ('+e.name.replace(/__/g,'/').replace(/\.json$/,'')+')');continue}
     var v=null;try{v=JSON.parse(await readText(p))}catch(err){await setAside(p,'unreadable styling ('+e.name+')');continue}
-    var marks=(isObj(v)&&Array.isArray(v.fonts)?v.fonts:[]).filter(function(m){return isObj(m)&&Number.isInteger(m.from)&&Number.isInteger(m.to)&&m.from>=0&&m.to>m.from&&typeof m.font==='string'&&m.font});
-    if(!isObj(v)||!Array.isArray(v.fonts)||marks.length!==v.fonts.length){await writeJson(p,{fonts:marks});fixed.push('invalid styling entries ('+e.name+')')}
+    var span=function(m){return isObj(m)&&Number.isInteger(m.from)&&Number.isInteger(m.to)&&m.from>=0&&m.to>m.from};
+    var marks=(isObj(v)&&Array.isArray(v.fonts)?v.fonts:[]).filter(function(m){return span(m)&&typeof m.font==='string'&&m.font});
+    // sizes are optional (files from before text sizes have none); a size is a multiple of the page's text size, 0.25 to 4
+    var sizes=(isObj(v)&&Array.isArray(v.sizes)?v.sizes:[]).filter(function(m){return span(m)&&typeof m.size==='number'&&isFinite(m.size)&&m.size>=.25&&m.size<=4});
+    if(!isObj(v)||!Array.isArray(v.fonts)||marks.length!==v.fonts.length||(v.sizes!==undefined&&(!Array.isArray(v.sizes)||sizes.length!==v.sizes.length))){
+      await writeJson(p,{fonts:marks,sizes:sizes});fixed.push('invalid styling entries ('+e.name+')');
+    }
   }
   return fixed;
 }
@@ -1219,7 +1226,7 @@ async function sharePack(){
   }
   stampDraft();
   var pics=await packImages();
-  var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.intextpack';
+  var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,sizes:native&&filePath?getSizeMarks(view):[],dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.intextpack';
   if(!native){save(name,bytes,'application/zip');return true}
   var p=await saveAs({name:name,label:'InText Pack',ext:'intextpack'},bytes);
   if(p)toast('Pack saved: '+baseName(p));
@@ -1259,8 +1266,8 @@ async function applyPack(p,rel){
     if(nm!==im.name)renames[im.name]=nm;
   }
   if((man.images||[]).length)await saveImages();
-  var marks=(man.styles&&man.styles.fonts)||[];
-  if(marks.length){await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:marks})}
+  var marks=(man.styles&&man.styles.fonts)||[],szs=(man.styles&&Array.isArray(man.styles.sizes)&&man.styles.sizes)||[];
+  if(marks.length||szs.length){await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:marks,sizes:szs})}
   // The dictionary is the recipient's own setting, so ask before changing it.
   var theirs=(man.dictionary||[]).filter(function(w){return !inDict('binder',w)});
   if(theirs.length&&await ask({title:'Add '+theirs.length+' dictionary '+(theirs.length===1?'word':'words')+'?',message:'The sender’s Binder dictionary has words yours doesn’t. Add them to this Binder’s dictionary so they aren’t underlined?',ok:'Add words'})){
@@ -1310,6 +1317,26 @@ function dropFromDict(which,w){dictGone[which].add(w.toLowerCase());removeWord(w
 
 /* --- editor context menu: spelling, fonts, clipboard --- */
 function applyFontTo(from,to,font){applyFont(view,from,to,font);queueSave()}   // queueSave: the font marks are saved with the script
+
+// Text size, as a multiple of the page's text size, so it scales with the page. On screen only, like fonts: the PDF stays standard
+// 12 pt Courier (a screenplay's page count depends on it).
+var SIZES=[[.75,'Smaller (75%)'],[.9,'Small (90%)'],[1,'Default size'],[1.25,'Large (125%)'],[1.5,'Larger (150%)'],[2,'Largest (200%)']];
+function sizeAt(pos){var m=getSizeMarks(view).find(function(x){return x.from<=pos&&x.to>pos});return m?m.size:1}
+function applySizeTo(from,to,size){applySize(view,from,to,size===1?null:size);queueSave()}
+function sizeItems(r){
+  var now=sizeAt(r.from);
+  return SIZES.map(function(s){return {label:(s[0]===now?'✓ ':'')+s[1],run:function(){applySizeTo(r.from,r.to,s[0])}}});
+}
+// Larger text / Smaller text (no shortcut by default; give them one in Keyboard shortcuts): one step through the sizes above,
+// for the selection, or the current line when nothing is selected
+function stepSize(dir){
+  if(mdMode||!native||!binder)return;
+  var sel=view.state.selection.main,line=view.state.doc.lineAt(sel.head),r=sel.empty?{from:line.from,to:line.to}:{from:sel.from,to:sel.to};
+  if(r.to<=r.from)return;
+  var vals=SIZES.map(function(s){return s[0]}),i=vals.indexOf(sizeAt(r.from));if(i<0)i=2;
+  var n=vals[Math.max(0,Math.min(vals.length-1,i+dir))];applySizeTo(r.from,r.to,n);
+  toast(SIZES[vals.indexOf(n)][1],1500);
+}
 function fontItems(r){
   var out=[{label:'Default font',run:function(){applyFontTo(r.from,r.to,null)}}];
   if(!fonts.length)out.push({label:'No fonts installed yet',disabled:true});
@@ -1360,7 +1387,7 @@ function editorMenu(pos){
   if(native&&binder&&!mdMode){
     // One entry: the highlighted selection if there is one, otherwise the whole line
     var tgt=!sel.empty?{from:sel.from,to:sel.to}:{from:line.from,to:line.to};
-    items.push({label:'Change font…',sub:fontItems(tgt)},{sep:1});
+    items.push({label:'Change font…',sub:fontItems(tgt)},{label:'Text size',sub:sizeItems(tgt)},{sep:1});
   }
   if(!mdMode)items.push({label:'Force element',sub:forceItems(line)});
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
@@ -1907,6 +1934,8 @@ document.addEventListener('keydown',function(e){
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
+  else if(matches(e,'sizeUp')){e.preventDefault();stepSize(1)}
+  else if(matches(e,'sizeDown')){e.preventDefault();stepSize(-1)}
   // outside the editor (a card, the title page ...) find still opens the search panel
   else if(matches(e,'find')&&!view.hasFocus&&!(e.target.closest&&e.target.closest('input,textarea,[contenteditable]'))){e.preventDefault();openFind(view)}
 });

@@ -6,7 +6,9 @@
 
 Writing software designed by humans for humans, written by robots.
 
-Look, I have a job, I have a life, and I have a stack of half-finished scripts. The sum total of my nightly free time after I've done everything that needs doing is probably somewhere between thirty and ninety minutes, and I probably only have about ten to thirty minutes of energy left before I collapse and turn on The Office or something. So, when the choice is use that time fighting my screenwriting software because something is out of sync or misformatted or whatever, and I love Obsidian, but it's way too easy to get distracted with all the little bits and pieces. Also, I really don't want wake up tomorrow and find out whatever I'm using has decided to switch to a monthly service, and suddenly I'm mass-exporting my screenplays to PDFs and figuring out if it's going to be easier to use some other software's import tool or just retype it myself.
+Look. I'm in my thirties. I have a job, a stack of half-finished scripts, and about ninety minutes a night before my brain turns to
+soup. I don't want to spend those ninety minutes fighting my software, and I definitely don't want to wake up one morning to an email
+that says my screenwriting app is "evolving into a subscription platform" and my drafts now live on someone else's server.
 
 So I followed in the footsteps of every Hollywood great, abandoned every ethical fiber I had and told Claude to make InText. It's a
 Fountain screenwriting editor. Your screenplays and notes are plain text files on your own computer. If InText vanishes tomorrow, your work doesn't.
@@ -92,7 +94,7 @@ workspace. Nothing magic, nothing proprietary:
       .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
         backups/                    timecoded copies, every 15 minutes if the file changed
         fonts/ + fonts.json         custom fonts installed for this Binder
-        styles/                     which words/lines use which font, one small file per screenplay or note
+        styles/                     which words/lines use which font and text size, one small file per screenplay or note
         images/ + images.json       pictures used in screenplays, and how wide each one is shown
         dictionary.json             this Binder's spelling dictionary
         binder.json                 format version
@@ -167,7 +169,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 **InText Pack** (Export > Share as InText Pack…) is a single `.intextpack` file, which is really just a zip:
 
     Sunset Nights.fountain   the screenplay exactly as it is on disk: any app (or anyone who unzips it) still gets a plain Fountain file
-    intext.json              fonts used (by source), the styled ranges, the Binder dictionary words
+    intext.json              fonts used (by source), the styled ranges (fonts and text sizes), the Binder dictionary words
     fonts/                   font files, only if you tick "Include font files installed from files"
 
 - Fonts travel as **references**: a Fontsource id or a Google Fonts family. The other person's InText downloads them from the
@@ -199,6 +201,11 @@ hides it if you'd rather not scroll past it, and Focus mode hides it anyway.
 Enter leaves a blank line between elements, except where the next element follows directly: after a scene heading, a character
 cue and a parenthetical, Enter makes a single line break, and so it does when it splits a line in two. Shift+Enter is always a
 single line break.
+
+Right-click a word, a selection or a line for **Change font…** and **Text size** (75% to 200%). Both are saved in the Binder's
+`.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.
+They are on-screen only: the PDF is always standard 12 pt Courier, since a screenplay's page count depends on it. Larger text and
+Smaller text can also be given a shortcut in Keyboard shortcuts.
 
 The Characters tab lists everyone who speaks, with the scenes they're in. Right-click a name for Find and replace: it opens with
 that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in

@@ -158,7 +158,7 @@ const nfs={
     return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name))},
 };
 const answers=[],asked=[],toasts=[],saved=[];
-let docText='',marks=[],fontsInstalled=[];
+let docText='',marks=[],sizeMarks=[],fontsInstalled=[];
 let edMode='fountain';
 const lineAtP=pos=>{let from=0;for(const t of docText.split('\n')){if(pos<=from+t.length)return {from,to:from+t.length,text:t};from+=t.length+1}return {from,to:docText.length,text:''}};
 const view={state:{doc:{toString:()=>docText,get length(){return docText.length},lineAt:lineAtP},selection:{main:{head:0}}},focus(){},posAtDOM:()=>0,
@@ -179,7 +179,7 @@ const ctx=vm.createContext(Object.assign({
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
-  Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
+  Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
   tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
   navigator:{platform:'Linux',userAgent:''},guessLocation:sun.guessLocation,shelfHtml:shelfM.shelfHtml,loadPdf:async()=>pdf,updateStats(){},pageCount:parser.pageCount,
 },nfs,fontStubs));
@@ -234,6 +234,15 @@ answers.push('Drafts');await call("newFolder('')");ok(has('Drafts')&&fs.statSync
 await call("openScript('SunsetNights.fountain')");await sleep(30);
 await call("applyFont(view,0,5,'Special Elite')");await call('queueSave()');await call('flush()');
 ok(has('.binder/styles/SunsetNights.fountain.json'),'font styling saved next to the script, not in it');
+{
+  const before=readB('SunsetNights.fountain');
+  await call("applySizeTo(10,25,1.5)");await call('flush()');
+  const st=JSON.parse(readB('.binder/styles/SunsetNights.fountain.json'));
+  ok(Array.isArray(st.sizes)&&st.sizes.length===1&&st.sizes[0].size===1.5&&st.sizes[0].from===10&&st.fonts.length===1,'a text size is saved in the same .binder/styles file as the fonts');
+  ok(readB('SunsetNights.fountain')===before,'the .fountain file itself is unchanged by a text size');
+  await call("applySizeTo(10,25,1)");await call('flush()');
+  ok(JSON.parse(readB('.binder/styles/SunsetNights.fountain.json')).sizes.length===0,'Default size removes it again');
+}
 await call("moveItem('SunsetNights.fountain','Drafts')");
 ok(!has('SunsetNights.fountain')&&has('Drafts/SunsetNights.fountain')&&C('fileRel')==='Drafts/SunsetNights.fountain','moving a script into a folder works and the open script follows it');
 ok(has('.binder/styles/Drafts__SunsetNights.fountain.json')&&!has('.binder/styles/SunsetNights.fountain.json'),'its font styling moved with it');

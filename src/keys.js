@@ -16,6 +16,8 @@ export const ACTIONS=[
   {id:'findPrev',label:'Find previous',def:'Mod-Shift-g'},
   {id:'fullscreen',label:'Full screen',def:isMac?'Ctrl-Mod-f':'F11'},
   {id:'focus',label:'Focus mode',def:''},
+  {id:'sizeUp',label:'Larger text',def:'',where:'screenplays'},
+  {id:'sizeDown',label:'Smaller text',def:'',where:'screenplays'},
   {id:'nextEl',label:'Next element type',def:'Tab',where:'screenplays'},
   {id:'prevEl',label:'Previous element type',def:'Shift-Tab',where:'screenplays'},
   {id:'para',label:'New paragraph (with a blank line)',def:'Enter',where:'screenplays'},

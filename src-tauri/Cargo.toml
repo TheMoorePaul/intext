@@ -1,6 +1,6 @@
 [package]
 name = "intext"
-version = "0.33.0"
+version = "0.34.0"
 edition = "2021"
 license = "MIT"
 
@@ -23,11 +23,11 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 # remembers which folders the user granted access to, so binders reopen after a restart
 tauri-plugin-persisted-scope = "2"
-# moves files to the Trash / Recycle Bin instead of deleting them (move_to_trash in src/lib.rs); MIT / Apache-2.0
-trash = "5"
-
 # Desktop only: in-app updates (download, verify the signature, install) and the restart afterwards
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# moves files to the Trash / Recycle Bin instead of deleting them (move_to_trash in src/lib.rs); MIT / Apache-2.0.
+# Phones have no system Trash, so there InText keeps its own (see move_to_trash).
+trash = "5"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 # remembers where the window was (position, size, maximized, full screen) and puts it back at the next launch

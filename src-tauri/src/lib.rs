@@ -255,6 +255,9 @@ fn ours(app: &tauri::AppHandle, path: &str) -> Option<std::path::PathBuf> {
     let under = |root: Option<std::path::PathBuf>| root.and_then(|r| std::fs::canonicalize(r).ok()).map_or(false, |r| p.starts_with(&r) && p != r);
     let paths = app.path();
     let in_app_folders = under(paths.document_dir().ok().map(|d| d.join("InText"))) || under(paths.app_config_dir().ok().map(|d| d.join(".binder")));
+    // Android: loose screenplays live in the shared Documents/InText folder (see ANDROID_STORAGE in src/native.js)
+    #[cfg(target_os = "android")]
+    let in_app_folders = in_app_folders || under(Some(std::path::PathBuf::from("/storage/emulated/0/Documents/InText")));
     let in_binder = p.ancestors().skip(1).any(|a| a.join(".binder").is_dir() || a.join(".intext").is_dir());
     (in_app_folders || in_binder).then_some(p)
 }
@@ -264,6 +267,7 @@ fn ours(app: &tauri::AppHandle, path: &str) -> Option<std::path::PathBuf> {
 // Recycle Bin (Windows), where it can be restored. As a safeguard the command only accepts paths that are InText's to manage:
 // something inside a binder (a folder holding a .binder folder) but not the binder itself, or inside Documents/InText or the
 // app's own data folders. Anything else is refused, whatever the page asks for.
+#[cfg(desktop)]
 #[tauri::command]
 async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String> {
     let p = ours(&app, &path).ok_or_else(|| "InText only moves its own files to the Trash.".to_string())?;
@@ -282,6 +286,33 @@ async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String
     .map_err(|e| e.to_string())?
 }
 
+// Phones (Android, iOS) have no system-wide Trash an app can use, so InText keeps its own: the file or folder is moved, never
+// deleted, into a "trash" folder inside the Binder's .binder folder (or the central .binder for loose files), under a name that
+// starts with the time it was moved, so nothing there is ever overwritten. Restoring is moving it back out.
+#[cfg(mobile)]
+#[tauri::command]
+async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    use tauri::Manager;
+    let p = ours(&app, &path).ok_or_else(|| "InText only moves its own files to the Trash.".to_string())?;
+    let central = app.path().app_config_dir().map_err(|e| e.to_string())?.join(".binder");
+    tauri::async_runtime::spawn_blocking(move || {
+        let binder = p.ancestors().skip(1).find(|a| a.join(".binder").is_dir()).map(|a| a.join(".binder")).unwrap_or(central);
+        let dir = binder.join("trash");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make the trash folder: {e}. Nothing was deleted."))?;
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "item".into());
+        let mut dest = dir.join(format!("{secs} {name}"));
+        let mut k = 1;
+        while dest.exists() {
+            k += 1;
+            dest = dir.join(format!("{secs}-{k} {name}"));
+        }
+        std::fs::rename(&p, &dest).map_err(|e| format!("Couldn't move it to the trash: {e}. Nothing was deleted."))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // ---- Finding binders on this computer ----
 // Called at every launch (in the background, after the splash is showing). Walks the user's home folder, plus iCloud Drive on
 // macOS, and returns every folder that holds a .binder folder (or the .intext folder of an earlier version). Each one found is
@@ -294,14 +325,25 @@ async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String
 #[tauri::command]
 async fn find_binders(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     use tauri::Manager;
-    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    // On a phone there is no home folder in the desktop sense; the app's Documents folder is where its Binders are
+    let home = app.path().home_dir().or_else(|_| app.path().document_dir()).map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
         use std::time::{Duration, Instant};
         const SKIP: &[&str] = &[
             "node_modules", "Library", "AppData", "Application Data", "$Recycle.Bin", "System Volume Information",
             "target", "dist", "build", "__pycache__", "venv", "Pictures", "Music", "Movies", "Videos", "snap",
+            // Android's shared storage: other apps' data, and the camera roll
+            "Android", "DCIM",
         ];
         let mut roots = vec![home.clone()];
+        // Android: Binders live in the phone's shared storage (readable once All files access is on), not in the app's own folder
+        #[cfg(target_os = "android")]
+        {
+            let shared = std::path::PathBuf::from("/storage/emulated/0");
+            if shared.is_dir() {
+                roots.push(shared);
+            }
+        }
         let icloud = home.join("Library/Mobile Documents/com~apple~CloudDocs");
         if icloud.is_dir() {
             roots.push(icloud);
@@ -386,6 +428,42 @@ fn refresh_icon_after_update(app: &tauri::App) {
     });
 }
 
+// Install a chosen version (Check for updates… lists every published release; the newest is the default). The updater normally
+// only reads the newest release's feed and only moves forward; here it reads the chosen release's own latest.json and accepts
+// any version other than the one running, so older versions can be chosen too. Every update is still checked against InText's
+// signing key (tauri.conf.json), so only InText's own signed builds can be installed. The address is built here from the
+// version number alone, which must look like 1.2.3, so the page can't point the updater anywhere else.
+#[tauri::command]
+async fn install_version(app: tauri::AppHandle, version: String) -> Result<(), String> {
+    let ok = version.split('.').count() == 3 && version.split('.').all(|p| !p.is_empty() && p.len() <= 4 && p.chars().all(|c| c.is_ascii_digit()));
+    if !ok {
+        return Err("that isn't a version number".into());
+    }
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_updater::UpdaterExt;
+        let url: tauri::Url = format!("https://github.com/TheMoorePaul/intext/releases/download/v{version}/latest.json")
+            .parse()
+            .map_err(|e| format!("{e}"))?;
+        let updater = app
+            .updater_builder()
+            .endpoints(vec![url])
+            .map_err(|e| e.to_string())?
+            .version_comparator(|current, release| release.version != current)
+            .build()
+            .map_err(|e| e.to_string())?;
+        match updater.check().await.map_err(|e| e.to_string())? {
+            Some(update) => update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string()),
+            None => Err("that's the version you have".into()),
+        }
+    }
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Err("on phones and tablets, updates come with the app".into())
+    }
+}
+
 // Report a problem: opens a new GitHub issue for InText in the default web browser, with the title and text filled in. The address
 // is built here, from a fixed start, so the page can only ever open InText's own "new issue" form, never another address.
 #[tauri::command]
@@ -443,7 +521,7 @@ pub fn run() {
             refresh_icon_after_update(_app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, report_problem])
+        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, report_problem, install_version])
         .run(tauri::generate_context!())
         .expect("error while running InText");
 }

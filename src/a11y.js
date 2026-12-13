@@ -13,7 +13,7 @@ const shown=el=>!!el&&!el.hidden&&el.getClientRects().length>0&&getComputedStyle
 const items=box=>[...box.querySelectorAll(FOCUSABLE)].filter(shown);
 
 // Which button closes each dialog when Escape is pressed (the others close on Escape by themselves)
-const CLOSE={packd:'packX',fontd:'fclose',lookd:'lookX',expd:'expX'};
+const CLOSE={packd:'packX',fontd:'fclose',lookd:'lookX',expd:'expX',updd:'updX'};
 
 export function initA11y({editor}){
   // ---- dialogs ----

@@ -173,7 +173,7 @@ const fontStubs={
 const ctx=vm.createContext(Object.assign({
   console,setTimeout,clearTimeout,Date,JSON,Promise,Object,Array,Set,Map,String,Math,Error,RegExp,Uint8Array,File,
   $:el,ed:el('ed'),body:{classList:mkcl()},root:{classList:mkcl(),dataset:{}},document:{querySelectorAll:()=>[],querySelector:q=>el('q:'+q),addEventListener(){},hidden:false,createElement:tag=>tag==='canvas'?{getContext:()=>({measureText:s=>({width:6*String(s).length})})}:el('tmp'+Math.random())},window:{addEventListener(){}},getComputedStyle:()=>({fontWeight:'400',fontSize:'12px',fontFamily:'x'}),
-  KEY:'k',TKEY:'t',items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
+  KEY:'k',TKEY:'t',mobile:false,items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
   isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
@@ -572,7 +572,7 @@ section('Binders found on this computer, and the All binders view');
   const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
   ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
   const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, report_problem)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, report_problem)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
   // the app's view of the shelf and the All binders view
   const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
   fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');
@@ -745,6 +745,32 @@ section('Text sizes in the PDF');
   const many=Array.from({length:60},(_,k)=>'Line '+k+'.').join('\n\n'),mi=parser.parse(many.split('\n'));
   const sz={};mi.forEach((x,k)=>{if(x.type==='action')sz[k]=2});
   ok(pdf.sceneLengths(mi,{sizes:sz}).pages>pdf.sceneLengths(mi,{}).pages*1.4,'and the page count follows (so the warning is true)');
+}
+
+section('Android');
+{
+  const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),cargo=fs.readFileSync(path.join(root,'src-tauri/Cargo.toml'),'utf8');
+  const mob=rs.slice(rs.indexOf('#[cfg(mobile)]'),rs.indexOf('// ---- Finding binders'));
+  ok(/fn move_to_trash/.test(mob)&&/std::fs::rename/.test(mob)&&!/remove_file|remove_dir/.test(mob)&&/join\("trash"\)/.test(mob),'on a phone, removing moves into the Binder\'s own trash folder; nothing is deleted');
+  ok(/cfg\(not\(any\(target_os = "android", target_os = "ios"\)\)\)'\.dependencies\][\s\S]*trash = "5"/.test(cargo),'the desktop Trash crate is left out of phone builds');
+  const desk=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/desktop.json'),'utf8')),def=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/default.json'),'utf8'));
+  ok(desk.platforms.join()==='macOS,windows,linux'&&desk.permissions.includes('updater:default')&&!def.permissions.includes('updater:default'),'updates and window memory are desktop-only permissions');
+  const mobcap=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/mobile.json'),'utf8')),patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8');
+  ok(mobcap.platforms.includes('android')&&JSON.stringify(mobcap).includes('/storage/emulated/0/**')&&/MANAGE_EXTERNAL_STORAGE/.test(patch)&&/askedStorage/.test(patch),'Android: Binders can live in shared storage; All files access is asked for once, on the first launch');
+  const deny=JSON.stringify(mobcap.permissions[0].deny);
+  ok(['Android','DCIM','Pictures','Movies','Music'].every(f=>deny.includes('/storage/emulated/0/'+f+'/**'))&&/allowBackup="false"/.test(patch),'Android: app data and media folders are off limits, and private data isn\'t backed up off the phone');
+  const nat=fs.readFileSync(path.join(root,'src/native.js'),'utf8'),mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  {
+    const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),edj=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
+    ok(/setOnApplyWindowInsetsListener/.test(patch)&&/displayCutout\(\)/.test(patch)&&/Type\.ime\(\)/.test(patch)&&/html\.android\{--sat:0px;--sab:0px\}/.test(css),'Android: the screen is padded clear of the status bar, notch, navigation buttons and keyboard (and the page doesn\'t pad twice)');
+    ok(/@media \(orientation:landscape\)\{\s*\.mobile #sc\{padding:0/.test(css)&&/max-width:753px\)\{[^}]*\}\s*\/\*[^*]*\*\/\s*#sc\{padding:0/.test(css.replace(/\/\*[^]*?\*\//g,m=>m.includes('No page edges')?'/* x */':m)),'Phones, and tablets held sideways: no page margins or edges');
+    ok(/#draft\{display:none!important\}/.test(css)&&/id="stDraft"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/max-height:220px\)\{\s*\.mobile header\{display:none\}/.test(css)&&/\.cflag::after\{content:"";position:absolute;inset:-14px/.test(css)&&/\.sn-on #ed \.cm-line\.scene\[data-sn\]::before\{position:static/.test(css),'Phones: the draft date moves to the sidebar, scene numbers sit in front of the heading, the header gives way to the keyboard sideways, comment flags are easy to tap');
+    ok(/if\(!mobile\)items\.push\(\{label:'Collapse or expand scene'/.test(mjs)&&/\.mobile \.sfold\{display:none\}/.test(css)&&/if\(mobile\)return;\s+\/\/ no collapsing/.test(mjs)&&/\['foldall','unfoldall','full'\].forEach[^\n]*#lookd/.test(mjs)&&/if\(mobile\)return items;/.test(mjs),'Phones and tablets: no collapsing scenes, and no Cut/Copy/Paste duplicating Android\'s text toolbar');
+    ok(!/fine\(\)\?newlines/.test(edj)&&/bind\('para',v=>newlines\(enterBreaks/.test(edj),'Enter follows the screenplay rules on touch screens too');
+  }
+  ok(/if\(isAndroid\(\)&&folderBrowser\)return folderBrowser\(\)/.test(nat)&&/setFolderBrowser\(browseFolder\)/.test(mjs)&&/ANDROID_STORAGE\+'\/Documents'/.test(nat),'on Android, choosing a folder uses InText\'s own folder browser, starting in the shared Documents folder');
+  const wf=fs.readFileSync(path.join(root,'.github/workflows/android.yml'),'utf8');
+  ok(/branches: \[main\]/.test(wf)&&/tauri android build --debug --apk/.test(wf)&&/android-patch\.mjs/.test(wf)&&[...wf.matchAll(/uses:\s*([^\s#]+)/g)].every(m=>/@[0-9a-f]{40}$/.test(m[1])),'the Android workflow builds a test APK from the android branch, with pinned actions');
 }
 
 section('Release workflow');
@@ -978,11 +1004,6 @@ console.log('\nLocation');
   ok(/"connect-src":\s*"[^"]*https:\/\/geocoding-api\.open-meteo\.com/.test(conf)&&fs.existsSync(path.join(root,'src-tauri/Info.plist'))&&/NSLocationWhenInUseUsageDescription/.test(fs.readFileSync(path.join(root,'src-tauri/Info.plist'),'utf8')),'the app may reach the place search, and macOS is told why InText would ask for your location');
 }
 
-// --- Release builds share one draft ---
-if(fs.existsSync(path.join(root,'.github/workflows/release.yml'))){
-  const y=fs.readFileSync(path.join(root,'.github/workflows/release.yml'),'utf8');
-  ok(/\n  draft:\n[\s\S]*draft-release\.mjs/.test(y)&&/needs: \[test, draft\]/.test(y)&&/releaseId: \$\{\{ needs\.draft\.outputs\.id \}\}/.test(y)&&!/releaseDraft: true/.test(y)&&/RELEASE_ID: \$\{\{ needs\.draft\.outputs\.id \}\}/.test(y),'one draft release is made before the builds, and all four upload to it (no more split drafts)');
-}
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

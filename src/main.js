@@ -10,7 +10,7 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName} from './native.js';
+import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml} from './shelf.js';
@@ -277,6 +277,7 @@ function themeIsDark(){return root.dataset.theme?root.dataset.theme==='dark':!!(
 function updateIcon(){
   clearTimeout(iconT);
   iconT=setTimeout(function(){                                 // typing a hex code changes the accent on every key; wait for a pause
+    paintSystemBars();
     var dark=themeIsDark(),acc=tint?readableOnWhite(tint,dark):BRAND,key=acc+(dark?':dark':'');
     if(key===iconShown)return;
     var first=!iconShown;iconShown=key;
@@ -291,6 +292,19 @@ function updateIcon(){
       }else await (await appWindow()).setIcon(png);
     }).catch(function(){});
   },300);
+}
+// Android: the strips behind the status bar, around a camera notch and behind the navigation buttons take the page's background
+// colour, with dark or light system icons to match. InText's own screen sits between them (scripts/android-patch.mjs keeps it clear
+// of them); InTextBars is the small bridge MainActivity adds, and it can only set those colours.
+function paintSystemBars(){
+  if(!window.InTextBars)return;
+  try{
+    // the background can be a color-mix() (a tinted theme), so let a 1-pixel canvas turn it into plain red, green and blue
+    var c=document.createElement('canvas');c.width=c.height=1;var x=c.getContext('2d');
+    x.fillStyle=getComputedStyle(document.body).backgroundColor;x.fillRect(0,0,1,1);
+    var d=x.getImageData(0,0,1,1).data,hex='#'+[d[0],d[1],d[2]].map(function(n){return(n<16?'0':'')+n.toString(16)}).join('');
+    window.InTextBars.set(hex,themeIsDark());
+  }catch(e){}
 }
 // the System theme follows the OS, so the icon has to as well
 if(window.matchMedia){var darkQ=matchMedia('(prefers-color-scheme: dark)');if(darkQ.addEventListener)darkQ.addEventListener('change',updateIcon)}
@@ -457,7 +471,8 @@ $('tpF').addEventListener('input',function(e){
   if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
 });
 function stampDraft(){mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}   // today, written the way the file already writes dates
-function showDraft(){$('draft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
+// the corner box over the page, and the same line under the sidebar stats (used instead on phones, where the box would cover the text)
+function showDraft(){$('draft').textContent=$('stDraft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
 // The same text used for PDFs, with the draft date brought up to today
 function pdfItems(){stampDraft();var it=items.slice();it.meta=lowerMeta();return it}
 
@@ -1569,13 +1584,16 @@ function editorMenu(pos){
     items.push({label:'Change font…',sub:fontItems(tgt)},{label:'Text size',sub:sizeItems(tgt)},{sep:1});
   }
   if(!mdMode){
-    // collapse or expand the scene this line belongs to (the ▾/▸ beside its heading does the same)
-    items.push({label:'Collapse or expand scene',run:function(){view.dispatch({selection:{anchor:pos}});toggleScene(view)}});
+    // collapse or expand the scene this line belongs to (the ▾/▸ beside its heading does the same). Not on phones and tablets:
+    // there's little to gain on a small screen, and the arrows need a mouse to show.
+    if(!mobile)items.push({label:'Collapse or expand scene',run:function(){view.dispatch({selection:{anchor:pos}});toggleScene(view)}});
     items.push({label:'Force element',sub:forceItems(line)});
   }
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
-  items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}},{sep:1});
-  items.push({label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
+  items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}});
+  // Cut, Copy and Paste are on the phone's own text toolbar, which appears with a long press anyway
+  if(mobile)return items;
+  items.push({sep:1},{label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
     {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
   return items;
 }
@@ -1592,7 +1610,9 @@ ed.addEventListener('contextmenu',function(e){
   if(wrap){e.preventDefault();showCtx(e.clientX,e.clientY,imageMenu(wrap.dataset.name,view.posAtDOM(wrap)));return}
   var pos=view.posAtCoords({x:e.clientX,y:e.clientY});
   if(pos==null)return;
-  e.preventDefault();showCtx(e.clientX,e.clientY,editorMenu(pos));
+  // On a phone the long press also selects a word and shows Android's text toolbar just above it, so InText's menu opens a
+  // little below the finger instead of on top of that toolbar
+  e.preventDefault();showCtx(e.clientX,e.clientY+(mobile?28:0),editorMenu(pos));
 });
 
 /* --- fonts dialog --- */
@@ -1797,6 +1817,7 @@ function foldKey(){return 'fountain:folds:'+(filePath||'browser')}
 var foldSaveT;
 function saveFolds(){clearTimeout(foldSaveT);foldSaveT=setTimeout(function(){try{var l=getCollapsed(view);if(l.length)store(foldKey(),JSON.stringify(l));else localStorage.removeItem(foldKey())}catch(e){}},400)}
 function restoreFolds(){
+  if(mobile)return;                                         // no collapsing on phones and tablets (see editorMenu)
   var l=null;try{l=JSON.parse(store(foldKey())||'null')}catch(e){}
   if(Array.isArray(l)&&l.length)setTimeout(function(){setCollapsed(view,l)},0);   // after the new text is in the editor
 }
@@ -2061,10 +2082,51 @@ async function toggleFull(force){
 }
 document.addEventListener('fullscreenchange',function(){setFullUi(!!document.fullscreenElement)});
 
+/* --- Choosing a folder on Android --- */
+// Android's own folder picker hands back content:// addresses, not folder paths, and every Binder feature works on paths. So on
+// Android "Open Binder" and "Create Binder" use this small folder browser instead: the phone's shared storage, folder by folder,
+// with Binders marked, a New folder button, and "Use this folder". It needs All files access (asked for on the first launch);
+// without it the browser says how to turn it on.
+var fbState=null,FB_HIDE=['Android','DCIM','Pictures','Movies','Music','Ringtones','Alarms','Notifications','Podcasts','Audiobooks','Recordings'];
+function browseFolder(){
+  return new Promise(function(done){fbState={done:done,path:ANDROID_STORAGE+'/Documents'};$('fbd').hidden=false;fbShow().catch(failed)});
+}
+async function fbShow(){
+  var p=fbState.path,list=$('fbList');
+  $('fbPath').textContent=p.replace(ANDROID_STORAGE,'Internal storage');
+  $('fbUp').disabled=p===ANDROID_STORAGE;
+  var entries;
+  try{entries=await listDir(p)}
+  catch(e){
+    list.innerHTML='<div class="fbmsg">InText can’t see the folders here yet. Turn on <b>All files access</b> for InText (Settings > Apps > InText > Permissions, or Settings > Security & privacy > All files access), then come back.</div>';
+    $('fbUse').disabled=true;return;
+  }
+  $('fbUse').disabled=false;
+  // the system's app data and the media folders are off limits (src-tauri/capabilities/mobile.json), so they aren't offered
+  var dirs=entries.filter(function(e){return e.dir&&e.name[0]!=='.'&&!(p===ANDROID_STORAGE&&FB_HIDE.indexOf(e.name)>-1)}).sort(function(a,b){return a.name.localeCompare(b.name)});
+  var marks=await Promise.all(dirs.map(function(d){return exists(join(join(p,d.name),'.binder')).catch(function(){return false})}));
+  var here=await exists(join(p,'.binder')).catch(function(){return false});
+  $('fbUse').textContent=here?'Open this Binder':'Use this folder';
+  list.innerHTML=dirs.length?dirs.map(function(d,i){return '<button class="fbrow" data-n="'+esc(d.name)+'">'+(marks[i]?'<span class="fbb">Binder</span>':'')+esc(d.name)+'</button>'}).join(''):'<div class="fbmsg">No folders here.</div>';
+}
+function fbClose(v){$('fbd').hidden=true;var d=fbState&&fbState.done;fbState=null;if(d)d(v)}
+$('fbList').addEventListener('click',function(e){var b=e.target.closest('.fbrow');if(!b||!fbState)return;fbState.path=join(fbState.path,b.dataset.n);fbShow().catch(failed)});
+$('fbUp').onclick=function(){if(!fbState)return;fbState.path=fbState.path.replace(/\/[^\/]+$/,'')||ANDROID_STORAGE;fbShow().catch(failed)};
+$('fbNew').onclick=async function(){
+  if(!fbState)return;
+  var n=await ask({title:'New folder',message:'In '+fbState.path.replace(ANDROID_STORAGE,'Internal storage'),input:true,ok:'Create'});
+  n=cleanName(n||'');if(!n)return;
+  try{await ensureDir(join(fbState.path,n));fbState.path=join(fbState.path,n);await fbShow()}catch(err){failed(err)}
+};
+$('fbUse').onclick=function(){if(fbState)fbClose(fbState.path)};
+$('fbX').onclick=function(){fbClose(null)};
+if(isAndroid())setFolderBrowser(browseFolder);
+
 /* --- The window frame (desktop app) --- */
 // Windows and Linux: the window has no system frame; the header is the title bar and these are its buttons.
 // macOS keeps its own traffic lights, drawn over the header (see tauri.macos.conf.json).
-if(native){
+var mobile=root.classList.contains('mobile');      // the Android (later iOS) app: no window frame, no in-app updates
+if(native&&!mobile){
   appWindow().then(function(w){
     var sync=function(){Promise.all([w.isMaximized(),w.isFullscreen()]).then(function(r){root.classList.toggle('maxed',r[0]);setFullUi(r[1])}).catch(function(){})};
     w.onResized(sync);sync();                                  // also catches full screen left with the system's own controls
@@ -2093,7 +2155,9 @@ var updBusy=false,updLater=false;
 // Release notes come from CHANGELOG.md: drop the Markdown headings, keep the bullet points, and keep it short for the dialog.
 function notesText(s){s=(s||'').replace(/^#+\s*/gm,'').replace(/`/g,'').trim();return s.length>700?s.slice(0,700).replace(/\s+\S*$/,'')+' …':s}
 async function checkForUpdate(manual){
+  if(mobile)return;                                         // phone apps are updated by installing the new version
   if(!native||updBusy)return;
+  if(manual){openUpdates().catch(failed);return}            // Check for updates…: the list of versions to choose from
   if(!manual&&updLater)return;                              // "Later" means not again this session (Check for updates… still works)
   updBusy=true;
   try{
@@ -2123,6 +2187,58 @@ async function checkForUpdate(manual){
     if(manual)toast(/release JSON|404/i.test(msg)?'No published release found on GitHub yet, so there’s nothing to update to.':'Couldn’t check for updates: '+msg,6000);
   }finally{updBusy=false}
 }
+
+/* --- Choosing a version (⋯ → Check for updates…) ---
+   Every published release that can be installed (it has an update feed, from 0.30.0 on), newest first. The newest is chosen
+   by default; any other can be picked, older ones included, for example to go back if a new version misbehaves. The list
+   comes from GitHub's public release list; the install itself is done by the app (install_version in lib.rs), which only
+   accepts InText's own signed builds. */
+var updReleases=[];
+function semverCmp(a,b){var x=a.split('.').map(Number),y=b.split('.').map(Number);for(var i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0}
+async function openUpdates(){
+  $('updNow').textContent='You have InText '+__APP_VERSION__+'. Looking for versions…';
+  $('updList').innerHTML='';$('updNotes').textContent='';$('updGo').disabled=true;$('updGo').textContent='Install';
+  $('updd').hidden=false;
+  var r;
+  try{r=await fetch('https://api.github.com/repos/TheMoorePaul/intext/releases?per_page=50',{headers:{Accept:'application/vnd.github+json'}})}
+  catch(e){$('updNow').textContent='Couldn’t reach GitHub to see the versions (are you online?).';return}
+  if(!r.ok){$('updNow').textContent='GitHub didn’t answer ('+r.status+'). Try again in a little while.';return}
+  updReleases=(await r.json()).filter(function(x){
+    return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&(x.assets||[]).some(function(a){return a.name==='latest.json'});
+  }).map(function(x){return {v:x.tag_name.slice(1),date:x.published_at,notes:x.body||''}}).sort(function(a,b){return semverCmp(b.v,a.v)});
+  if(!updReleases.length){$('updNow').textContent='You have InText '+__APP_VERSION__+'. No published versions were found.';return}
+  var latest=updReleases[0].v,cmp=semverCmp(latest,__APP_VERSION__);
+  $('updNow').textContent='You have InText '+__APP_VERSION__+'. '+(cmp>0?'InText '+latest+' is the newest.':'That’s the newest version.')+' You can also go back to an earlier one.';
+  $('updList').innerHTML=updReleases.map(function(x,i){
+    var d=x.date?new Date(x.date).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'',tags=[];
+    if(i===0)tags.push('newest');if(x.v===__APP_VERSION__)tags.push('yours');
+    return '<label class="upd-row"><input type="radio" name="updv" value="'+esc(x.v)+'"'+(i===0?' checked':'')+'><span><b>'+esc(x.v)+'</b>'+(tags.length?' <em>'+tags.join(' · ')+'</em>':'')+'<small>'+esc(d)+'</small></span></label>';
+  }).join('');
+  showUpdChoice();
+}
+function updChoice(){var r=document.querySelector('#updList input:checked');return r?r.value:null}
+function showUpdChoice(){
+  var v=updChoice(),x=updReleases.filter(function(r){return r.v===v})[0];if(!x)return;
+  var c=semverCmp(v,__APP_VERSION__),go=$('updGo');
+  go.disabled=c===0;go.textContent=c===0?'This is your version':c>0?'Update to '+v:'Go back to '+v;
+  $('updNotes').textContent=(c<0?'Going back: an earlier version may not have features you use now, and settings it doesn’t know are left as they are. Your screenplays and notes are plain text, so every version opens them.\n\n':'')+notesText(x.notes);
+}
+$('updList').addEventListener('change',showUpdChoice);
+$('updX').onclick=function(){$('updd').hidden=true};
+$('updGo').onclick=async function(){
+  var v=updChoice();if(!v||v===__APP_VERSION__)return;
+  $('updGo').disabled=true;$('updd').hidden=true;updBusy=true;
+  try{
+    await flush();                                           // nothing typed is lost to the restart
+    store('fountain:resume',JSON.stringify({b:loose?null:binder,p:loose?filePath:null,v:v}));
+    try{var ws=await import('@tauri-apps/plugin-window-state');await ws.saveWindowState(ws.StateFlags.ALL)}catch(e){}
+    toast('Downloading InText '+v+'…',600000);
+    await (await import('@tauri-apps/api/core')).invoke('install_version',{version:v});
+    toast('Installing InText '+v+'…',120000);
+    await (await import('@tauri-apps/plugin-process')).relaunch();       // (Windows: the installer has closed InText and reopens it)
+  }catch(e){toast('Couldn’t install InText '+v+': '+((e&&e.message)||e),8000)}
+  finally{updBusy=false}
+};
 
 // Jump to a scene: move the caret to the start of line i and scroll it to the top with a little headroom.
 function goto(i){
@@ -2234,7 +2350,8 @@ function charRenamed(old,nw){
 // cancels. Keys already used by another action move to the new one, and that action shows "None" so nothing is silently doubled.
 var recording=null;
 function renderKeys(note){
-  $('klist').innerHTML=ACTIONS.map(function(a){
+  // collapsing scenes isn't offered on phones and tablets, so neither are its shortcuts
+  $('klist').innerHTML=ACTIONS.filter(function(a){return !(mobile&&/^(foldScene|foldAll|unfoldAll)$/.test(a.id))}).map(function(a){
     var k=getKey(a.id),rec=recording===a.id;
     return '<div class="krow"><span>'+esc(a.label)+(a.where?'<small>'+esc(a.where==='screenplays'?'Screenplays only':a.where)+'</small>':'')+'</span>'
       +'<button class="kkey'+(rec?' rec':'')+'" data-k="'+a.id+'">'+(rec?'Press keys…':k?esc(keyText(k)):'<em>None</em>')+'</button>'
@@ -2282,9 +2399,9 @@ document.addEventListener('keydown',function(e){
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
-  else if(!mdMode&&matches(e,'foldScene')){e.preventDefault();toggleScene(view)}
-  else if(!mdMode&&matches(e,'foldAll')){e.preventDefault();collapseAll(view)}
-  else if(!mdMode&&matches(e,'unfoldAll')){e.preventDefault();expandAll(view)}
+  else if(!mdMode&&!mobile&&matches(e,'foldScene')){e.preventDefault();toggleScene(view)}
+  else if(!mdMode&&!mobile&&matches(e,'foldAll')){e.preventDefault();collapseAll(view)}
+  else if(!mdMode&&!mobile&&matches(e,'unfoldAll')){e.preventDefault();expandAll(view)}
   else if(matches(e,'sizeUp')){e.preventDefault();stepSize(1)}
   else if(matches(e,'sizeDown')){e.preventDefault();stepSize(-1)}
   // outside the editor (a card, the title page ...) find still opens the search panel
@@ -2322,14 +2439,16 @@ window.addEventListener('resize',updateSbw);updateSbw();
 setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
 if(!native){loadDicts();warmSpell()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
-  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=false;showSplash();
+  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=mobile;showSplash();
+  // phones and tablets: no scene collapsing and no full screen, so Appearance → View offers neither (Focus mode stays)
+  if(mobile){$('spUpd').hidden=true;['foldall','unfoldall','full'].forEach(function(m){var b=document.querySelector('#lookd [data-m="'+m+'"]');if(b)b.hidden=true})}
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
   // Back from an update: reopen the binder (or loose screenplay) that was open, instead of stopping at the splash screen
   var resume=null;try{resume=JSON.parse(store('fountain:resume')||'null')}catch(e){}
   if(resume){
     store('fountain:resume','');
     (resume.b?openBinder(resume.b):resume.p?openPath(resume.p):Promise.resolve()).then(function(){
-      if(resume.v===__APP_VERSION__)toast('Updated to InText '+__APP_VERSION__);
+      if(resume.v===__APP_VERSION__)toast('Now on InText '+__APP_VERSION__);
     }).catch(function(){});
   }
   setInterval(function(){checkForUpdate(false)},6*60*60*1000);               // and every 6 hours for long sessions

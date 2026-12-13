@@ -8,6 +8,18 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.34.0] - 2026-12-13
+### Added
+- Check for updates… lists every published version, newest first and chosen by default. Pick any of them, older ones too (to go
+  back if a new version misbehaves). Each one is still checked against InText's signing key before it installs.
+- Phones and tablets: the Android app now builds from the same code as the desktop app (it was on its own branch). Test builds
+  come from every change to the app; see ANDROID.md.
+### Changed
+- Narrow windows (under about 750 px wide), as on phones: the text runs edge to edge with no page edges, the draft date moves
+  under the sidebar stats, scene numbers sit in front of the heading, and the title page takes half a screen instead of a whole one.
+- On touch screens Enter follows the same screenplay rules as with a keyboard and mouse.
+- Behind the scenes: the app's permissions are split into a desktop part and a phone part (desktop permissions are unchanged).
+
 ## [0.33.0] - 2026-12-13
 ### Changed
 - Appearance and Export are panels now, instead of submenus inside ⋯. **Appearance** has three tabs: Theme (theme, accent color,

@@ -7,9 +7,10 @@
 <title>InText</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <!-- Linked here instead of imported from JS so the browser has the styles before first paint (no flash of unstyled page). -->
-<!-- Platform classes, set before the first paint: native (desktop app), mac (keeps the system traffic lights over the header),
+<!-- Platform classes, set before the first paint: native (the app, not a browser), android (the activity keeps the page clear of the system bars), mobile (the Android/iOS app: no window frame,
+     no in-app updates, those come from the app store or a new APK), mac (keeps the system traffic lights over the header),
      frameless (Windows/Linux: InText draws its own title bar and window buttons) -->
-<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');c.add(/Mac/.test(navigator.platform||navigator.userAgent)?'mac':'frameless')}})(document.documentElement.classList)</script>
+<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');var u=navigator.userAgent||'';if(/Android/.test(u))c.add('android');c.add(/Android|iPhone|iPad/.test(u)?'mobile':/Mac/.test(navigator.platform||u)?'mac':'frameless')}})(document.documentElement.classList)</script>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -32,6 +33,7 @@
 <div id="sh"></div>
 <aside id="panel"><div class="tabs"><button class="on" data-t="s">Scenes</button><button data-t="c">Characters</button><button data-t="f" id="tabF" hidden>Binder</button></div><div id="list"></div>
 <div id="stats"><div><b id="stPages">1</b><span id="stPagesL">pages</span><small id="stPdf"></small></div><div><b id="stScenes">0</b><span>scenes</span></div><div><b id="stRun">–</b><span>run time</span></div><div><b id="stTime">0:00</b><span>writing time</span></div></div>
+<div id="stDraft"></div>
 <div id="mbar" hidden><span id="mtxt"></span><button id="mx">Cancel</button><button id="mgo" disabled>Merge</button></div></aside>
 <div id="menu" hidden>
   <!-- The browser version has no Binders, so starting over is here; the app does it from the Binder tab (+ Screenplay, + Note) -->
@@ -120,6 +122,16 @@
   </div>
   <div class="dbtns"><button id="lookX" class="pri">Done</button></div>
 </div></div>
+<!-- Updates: every published version, newest first and chosen by default; any of them can be installed (src/main.js) -->
+<div id="updd" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="updH">
+  <h2 id="updH">Update InText</h2>
+  <p id="updNow" class="hint upd-now"></p>
+  <div class="pbody">
+    <div id="updList" class="upd-list" role="radiogroup" aria-labelledby="updH"></div>
+    <div id="updNotes" class="upd-notes" aria-live="polite"></div>
+  </div>
+  <div class="dbtns"><button id="updX">Cancel</button><button id="updGo" class="pri">Install</button></div>
+</div></div>
 <!-- Export: every way a screenplay leaves InText. Choosing one closes the panel and starts it. -->
 <div id="expd" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="expH">
   <h2 id="expH">Export</h2>
@@ -173,6 +185,13 @@
   <div class="cmpbar"><label for="cmpSel">Backup</label><select id="cmpSel"></select><span id="cmpStat" class="cmpstat"></span></div>
   <div id="cmpOut" class="cmpout" tabindex="0"></div>
   <div class="dbtns"><button id="cmpRestore">Restore this backup…</button><button id="cmpX" class="pri">Done</button></div>
+</div></div>
+<!-- Android: choosing a folder (main.js browseFolder), since the system picker doesn't give folder paths -->
+<div id="fbd" class="modal" hidden><div class="dlg sm" role="dialog" aria-label="Choose a folder">
+  <h2>Choose a folder</h2>
+  <div class="fbbar"><button id="fbUp" aria-label="Up one folder">↑</button><code id="fbPath"></code></div>
+  <div id="fbList" class="fblist"></div>
+  <div class="dbtns"><button id="fbNew">New folder</button><span class="grow"></span><button id="fbX">Cancel</button><button id="fbUse" class="pri">Use this folder</button></div>
 </div></div>
 <div id="pdfd" class="modal" hidden>
   <div class="dlg" role="dialog" aria-label="Export to PDF">

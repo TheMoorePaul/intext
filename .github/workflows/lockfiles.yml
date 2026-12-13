@@ -1,5 +1,5 @@
 # Lock files: records the exact version of every library InText is built from (package-lock.json for the JavaScript side,
-# src-tauri/Cargo.lock for the Rust side), for both the main branch (desktop) and the android branch.
+# src-tauri/Cargo.lock for the Rust side), for the main branch (desktop and Android build from it).
 #
 # Run by hand only (Actions > Lock files > Run workflow). It installs nothing into the app and builds nothing: it only works out
 # today's versions and offers the two files per branch as a download ("lockfiles"), to be checked and committed. Once they're
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          for b in main android; do
+          for b in main; do
             git clone --depth 1 --branch "$b" "https://github.com/$GITHUB_REPOSITORY.git" "src-$b"
             # --package-lock-only: write package-lock.json without downloading packages or running their install scripts
             ( cd "src-$b" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund )

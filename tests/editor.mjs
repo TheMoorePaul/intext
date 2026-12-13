@@ -31,10 +31,11 @@ const chrome=process.env.CHROME||['/usr/bin/google-chrome','/usr/bin/chromium','
 if(!chrome){console.error('No Chrome found: set CHROME=/path/to/chrome');process.exit(1)}
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'intext-chrome-')),downloads=fs.mkdtempSync(path.join(os.tmpdir(),'intext-dl-'));
 const proc=spawn(chrome,['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--window-size=1200,900',
-  '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-let port=null;
-for(let i=0;i<100&&!port;i++){await sleep(100);try{port=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]}catch(e){}}
-if(!port){console.error('Chrome did not start');proc.kill();process.exit(1)}
+  '--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+let port=null,chromeErr='';proc.stderr.on('data',d=>{chromeErr+=d});
+// A cold start on a busy build machine can take a while: wait up to 60 seconds
+for(let i=0;i<600&&!port;i++){await sleep(100);try{port=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]}catch(e){}}
+if(!port){console.error('Chrome did not start within 60 seconds.\n'+chromeErr.slice(-2000));proc.kill();process.exit(1)}
 const target=await (await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT'})).json();
 const ws=new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});

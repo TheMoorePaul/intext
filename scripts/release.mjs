@@ -1,7 +1,8 @@
 // Prepare a release: npm run release -- 0.19.0
 // 1. checks the version is newer than the current one and that CHANGELOG.md has a "## [0.19.0]" entry (the release notes)
 // 2. writes the version into package.json, src-tauri/tauri.conf.json and src-tauri/Cargo.toml (they must always match: the
-//    updater compares the app's own version with the newest release)
+//    updater compares the app's own version with the newest release), and InText's own entry in the two lock files, which the
+//    builds check against (npm ci, cargo --locked)
 // 3. prints the git commands that publish it. Pushing the v0.19.0 tag starts .github/workflows/release.yml.
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 
@@ -21,6 +22,15 @@ const conf=JSON.parse(fs.readFileSync(f('src-tauri/tauri.conf.json'),'utf8'));co
 fs.writeFileSync(f('src-tauri/tauri.conf.json'),JSON.stringify(conf,null,2)+'\n');
 const cargo=fs.readFileSync(f('src-tauri/Cargo.toml'),'utf8').replace(/^version = ".*?"/m,'version = "'+v+'"');
 fs.writeFileSync(f('src-tauri/Cargo.toml'),cargo);
+// The lock files list InText itself too; only that entry changes, never a library's version
+if(fs.existsSync(f('package-lock.json'))){
+  const lock=JSON.parse(fs.readFileSync(f('package-lock.json'),'utf8'));lock.version=v;if(lock.packages&&lock.packages[''])lock.packages[''].version=v;
+  fs.writeFileSync(f('package-lock.json'),JSON.stringify(lock,null,2)+'\n');
+}
+if(fs.existsSync(f('src-tauri/Cargo.lock'))){
+  const cl=fs.readFileSync(f('src-tauri/Cargo.lock'),'utf8').replace(/(\[\[package\]\]\nname = "intext"\nversion = )".*?"/,'$1"'+v+'"');
+  fs.writeFileSync(f('src-tauri/Cargo.lock'),cl);
+}
 
 if(/OWNER\/REPO|PASTE_YOUR/.test(JSON.stringify(conf.plugins&&conf.plugins.updater)))
   console.warn('\nNote: the updater is not set up yet (npm run updater:setup). The release will build, but installed apps won\'t find it.');

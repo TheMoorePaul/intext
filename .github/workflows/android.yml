@@ -55,7 +55,11 @@ jobs:
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2.9.3
         with: { workspaces: './src-tauri -> target' }
 
-      - run: npm ci || npm install
+      # Exactly the library versions in the lock files: npm ci and cargo --locked stop with an error instead of quietly taking
+      # something newer (see .github/workflows/lockfiles.yml on main to update them)
+      - run: npm ci
+      - name: Rust crates exactly as locked
+        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
 
       # The same signing key for every test build, so a new APK installs over the last one (Android refuses an update signed with
       # a different key, and a fresh runner would make a new debug key each time). Only when the ANDROID_TEST_KEYSTORE secret is

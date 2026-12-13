@@ -2,7 +2,7 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter} from './editor.js';
+import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll} from './editor.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {isNight,guessLocation} from './sun.js';
@@ -193,6 +193,9 @@ $('menu').addEventListener('click',function(e){
   closeMenu();
   if(a==='focus')toggleFocus();
   else if(a==='tpage')setShowTp(!showTp);
+  else if(a==='snums')setSceneNums(!sceneNums);
+  else if(a==='foldall'){if(!mdMode){collapseAll(view);view.focus()}}
+  else if(a==='unfoldall'){if(!mdMode){expandAll(view);view.focus()}}
   else if(a==='keys')openKeys();
   else if(a==='full')toggleFull().catch(failed);
   else if(a==='open')openDoc().catch(failed);
@@ -360,6 +363,10 @@ function renderTitlePage(){
   el.innerHTML='<div class="tp-mid">'+mid+'</div><div class="tp-foot"><div class="tp-l">'+left+'</div><div class="tp-r">'+right+'</div></div>';
   el.hidden=!showTp||mdMode;
 }
+// Scene numbers in the editor's margins (Appearance > Scene numbers), as the PDF prints them when its option is on. The numbers
+// are always on the scene heading lines (editor.js); this class shows them. Remembered on this device.
+var sceneNums=store('fountain:scenenums')==='on';
+function setSceneNums(on){sceneNums=on;store('fountain:scenenums',on?'on':'off');body.classList.toggle('sn-on',on);$('snS').textContent=on?'On':'Off'}
 function setShowTp(on){
   showTp=on;store('fountain:titlepage',on?'on':'off');$('tpgS').textContent=on?'On':'Off';renderTitlePage();
   window.dispatchEvent(new Event('resize'));               // the script moved: the margin comments re-measure
@@ -1400,7 +1407,11 @@ function editorMenu(pos){
     var tgt=!sel.empty?{from:sel.from,to:sel.to}:{from:line.from,to:line.to};
     items.push({label:'Change font…',sub:fontItems(tgt)},{label:'Text size',sub:sizeItems(tgt)},{sep:1});
   }
-  if(!mdMode)items.push({label:'Force element',sub:forceItems(line)});
+  if(!mdMode){
+    // collapse or expand the scene this line belongs to (the ▾/▸ beside its heading does the same)
+    items.push({label:'Collapse or expand scene',run:function(){view.dispatch({selection:{anchor:pos}});toggleScene(view)}});
+    items.push({label:'Force element',sub:forceItems(line)});
+  }
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
   items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}},{sep:1});
   items.push({label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
@@ -1981,6 +1992,9 @@ document.addEventListener('keydown',function(e){
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
+  else if(!mdMode&&matches(e,'foldScene')){e.preventDefault();toggleScene(view)}
+  else if(!mdMode&&matches(e,'foldAll')){e.preventDefault();collapseAll(view)}
+  else if(!mdMode&&matches(e,'unfoldAll')){e.preventDefault();expandAll(view)}
   else if(matches(e,'sizeUp')){e.preventDefault();stepSize(1)}
   else if(matches(e,'sizeDown')){e.preventDefault();stepSize(-1)}
   // outside the editor (a card, the title page ...) find still opens the search panel
@@ -2007,7 +2021,7 @@ view=createEditor(ed,{
   onBlur:function(){setTimeout(function(){if(!view.hasFocus)body.classList.remove('typing')},150)}
 });
 applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
-$('tpgS').textContent=showTp?'On':'Off';
+$('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);
 initUi();
 // The Draft date box sits to the left of the page's scrollbar, whatever its width (about 15px for classic scrollbars, 0 for overlay ones)
 function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}

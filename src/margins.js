@@ -11,6 +11,7 @@
 import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {StateField,StateEffect} from '@codemirror/state';
 import {findComments,stack,commentEdit,hideRange,OPEN} from './comments.js';
+import {foldedRanges} from '@codemirror/language';
 
 const MIN_W=120,MAX_W=230,PAD=14;   // card width limits, space from the window and page edges
 
@@ -147,7 +148,9 @@ export function marginNotes(md){
         const b=v.lineBlockAt(pos),line=v.state.doc.lineAt(pos);
         return {x:content.left+Math.min(60,pos-line.from)*cw,y:top0+b.bottom-2};
       };
-      const notes=this.list.map((n,k)=>{const a=at(n.hide.from);return {k,side:a.x<mid?'l':'r',text:n.text,from:n.from,ax:toX(a.x),ay:toY(a.y)}});
+      // comments inside a collapsed scene get no card until the scene is expanded again
+      const shut=foldedRanges(v.state),inFold=p=>{let on=false;shut.between(p,p,(a,b)=>{if(p>a&&p<b)on=true});return on};
+      const notes=this.list.map((n,k)=>{if(inFold(n.hide.from))return null;const a=at(n.hide.from);return {k,side:a.x<mid?'l':'r',text:n.text,from:n.from,ax:toX(a.x),ay:toY(a.y)}}).filter(Boolean);
       return {w,left,right,notes,height:host.scrollHeight};
     }
     // Write phase: one card per comment (reused between redraws), then a second pass places them once their heights are known.

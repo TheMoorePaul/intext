@@ -207,6 +207,10 @@ text sizes print at their size. The first time you change a size, InText warns t
 sidebar's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
 a shortcut in Keyboard shortcuts.
 
+Appearance > Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
+appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Appearance also has
+Collapse all scenes and Expand all scenes, for seeing the shape of the whole screenplay at once.
+
 The Characters tab lists everyone who speaks, with the scenes they're in. Right-click a name for Find and replace: it opens with
 that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in
 cues, Roy becomes Drew in action). Names spelled two ways can be merged into one character, and the merged spellings work the

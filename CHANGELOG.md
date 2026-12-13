@@ -8,6 +8,16 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.29.0] - 2026-12-12
+### Added
+- Scene numbers in the editor: Appearance > Scene numbers shows each scene heading's number in both margins, as the PDF prints
+  them (a number fixed with #12A# at the end of a heading is used as is). Remembered on this device.
+- Collapse and expand scenes: a ▾ beside each scene heading (it appears when you point at the heading) folds the scene down to its
+  heading, with a ⋯ to click to open it again; a collapsed scene shows ▸. Also: right-click > Collapse or expand scene,
+  Appearance > Collapse all scenes / Expand all scenes, and three actions in Keyboard shortcuts (no keys by default). Folding only
+  hides lines on screen; the file, the PDF and the sidebar are unchanged. Comments inside a collapsed scene get no margin card
+  until it's expanded. The ▾/▸ are hidden in Focus mode.
+
 ## [0.28.1] - 2026-12-12
 ### Added
 - Custom fonts print in the PDF: each font used is embedded (TrueType, OpenType and WOFF files), and a line in a custom font is

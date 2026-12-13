@@ -683,6 +683,19 @@ section('Text sizes in the PDF');
   ok(pdf.sceneLengths(mi,{sizes:sz}).pages>pdf.sceneLengths(mi,{}).pages*1.4,'and the page count follows (so the warning is true)');
 }
 
+section('Collapsing scenes');
+{
+  const sc=await M('scenes');
+  const src='INT. A - DAY\n\nAlpha waits.\n\nMAYA\nHi.\n\n\nEXT. B - NIGHT\n\n# Act Two\n\nINT. C - DAY\n\nCharlie.',L=src.split('\n'),it=parser.parse(L);
+  const st=[];let o=0;L.forEach(l=>{st.push(o);o+=l.length+1});const doc={line:n=>({from:st[n-1],to:st[n-1]+L[n-1].length,text:L[n-1]})};
+  const a=sc.sceneSpan(it,doc,0);
+  ok(a&&src.slice(a.from,a.to)==='\n\nAlpha waits.\n\nMAYA\nHi.','a scene folds from the end of its heading to its last line, leaving the blank lines before the next heading');
+  ok(sc.sceneSpan(it,doc,L.indexOf('EXT. B - NIGHT'))===null,'a scene with nothing under it has nothing to fold (and stops at a # section)');
+  const c=sc.sceneSpan(it,doc,L.indexOf('INT. C - DAY'));ok(c&&src.slice(c.from,c.to)==='\n\nCharlie.','the last scene folds to the end of the screenplay');
+  const ed=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
+  ok(/'data-sn':sn\[i\]/.test(ed)&&/#\(\[\^#\\s\]\+\)#/.test(ed),'scene headings carry their number (or the #12A# a heading fixes) for the margin numbers');
+}
+
 section('Custom fonts in the PDF');
 {
   const pf=await M('pdffont');

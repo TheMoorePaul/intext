@@ -52,3 +52,12 @@ export function moveScene(items,doc,from,to,after){
   if(hi===doc.length&&lo>0){let s=lo;while(s>0&&doc.sliceString(s-1,s)==='\n')s--;cut={from:Math.min(lo,s+1),to:hi}}
   return [cut,{from:p,insert:text}];
 }
+
+// The fold range of the scene whose heading is item i: {from,to}, or null for a scene with nothing under it
+export function sceneSpan(items,doc,i){   // (used by folding.js; doc is a CodeMirror Text)
+  if(!items[i]||items[i].type!=='scene')return null;
+  let j=i+1;while(j<items.length&&items[j].type!=='scene'&&items[j].type!=='sec')j++;
+  let last=j-1;while(last>i&&!doc.line(last+1).text.trim())last--;          // leave the blank lines before the next heading showing
+  if(last<=i)return null;
+  return {from:doc.line(i+1).to,to:doc.line(last+1).to};
+}

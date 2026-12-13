@@ -16,7 +16,7 @@ export default {
   // Without this Vite finds them later, re-bundles, and reloads the whole page in the middle of start-up (a long splash screen).
   optimizeDeps: {
     include: ['nspell', 'fflate', '@tauri-apps/plugin-dialog', '@tauri-apps/plugin-fs', '@tauri-apps/api/path', '@tauri-apps/api/window', '@tauri-apps/api/core', '@tauri-apps/plugin-updater', '@tauri-apps/plugin-process', '@tauri-apps/plugin-window-state',
-              '@codemirror/state', '@codemirror/view', '@codemirror/commands', '@codemirror/search', '@codemirror/autocomplete']
+              '@codemirror/state', '@codemirror/view', '@codemirror/commands', '@codemirror/search', '@codemirror/autocomplete', '@codemirror/language']
   },
   build: {
     // The web views InText runs in: WebView2 (Chromium) on Windows, the system WebKit elsewhere (Safari 15 or newer on every macOS
@@ -26,7 +26,7 @@ export default {
     minify: process.env.TAURI_ENV_DEBUG ? false : 'esbuild',
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
     // CodeMirror is the bulk of the app and rarely changes: in its own file, it stays cached between app updates in a browser
-    rollupOptions: { output: { manualChunks: { codemirror: ['@codemirror/state', '@codemirror/view', '@codemirror/commands', '@codemirror/search', '@codemirror/autocomplete'] } } },
+    rollupOptions: { output: { manualChunks: { codemirror: ['@codemirror/state', '@codemirror/view', '@codemirror/commands', '@codemirror/search', '@codemirror/autocomplete', '@codemirror/language'] } } },
     reportCompressedSize: false
   },
   // Keep the Rust compiler's messages visible in the same terminal

@@ -12,6 +12,7 @@ import {scan,rich} from './emphasis.js';
 import {scriptWords,suggest} from './complete.js';
 import {marginNotes} from './margins.js';
 import {findExtras} from './findcase.js';
+import {sceneFolding,toggleScene as toggleSceneIn,collapseAll,expandAll} from './folding.js';
 export {findCharacter} from './findcase.js';
 export {addComment} from './margins.js';
 
@@ -156,11 +157,12 @@ const format=ViewPlugin.fromClass(class{
   // should skip over invisible characters, but not over a whole bold word.
   build(v){
     const s=v.state,all=[],hid=[],cur=v.hasFocus?s.doc.lineAt(s.selection.main.head).number-1:-1;
-    const items=s.field(model).items;
+    const items=s.field(model).items,sn=sceneNumbers(items);
     eachVisibleLine(v,i=>{
       const it=items[i];if(!it)return;
       const l=s.doc.line(i+1),act=i===cur;
-      all.push(Decoration.line({class:it.type+(it.dual?' dual':'')+(it.f?' f':'')+(act?' cur':'')}).range(l.from));
+      // scene headings carry their number, shown in the margins when Appearance > Scene numbers is on (CSS: .sn-on)
+      all.push(Decoration.line({class:it.type+(it.dual?' dual':'')+(it.f?' f':'')+(act?' cur':''),attributes:it.type==='scene'?{'data-sn':sn[i]}:undefined}).range(l.from));
       const [p,q]=marks(it,l.text),d=act?grey:hide;
       const add=(a,b)=>{if(b<=a)return;all.push(d.range(a,b));if(!act)hid.push(hide.range(a,b))};
       add(l.from,l.from+p);add(l.to-q,l.to);
@@ -180,6 +182,13 @@ const format=ViewPlugin.fromClass(class{
   }
 // Atomic ranges make the caret skip over hidden markers instead of stopping on invisible characters.
 },{decorations:v=>v.deco,provide:p=>EditorView.atomicRanges.of(v=>(v.plugin(p)||{}).atomic||Decoration.none)});
+// Every scene heading's number, as the PDF prints it: counted in order, unless the heading fixes its own with #12A# at the end
+// (then that is its number, and counting carries on from the count, as in the PDF). {item index: number}
+function sceneNumbers(items){
+  const out={};let n=0;
+  items.forEach((it,i)=>{if(it.type!=='scene')return;n++;const m=it.text.match(/\s+#([^#\s]+)#\s*$/);out[i]=m?m[1]:String(n)});
+  return out;
+}
 // Lines whose emphasis is styled (not notes, boneyard or synopses, which aren't printed)
 const EMPH=/^(action|dia|par|lyric|center|tr|char|scene|sec)$/;
 // Call fn(line index) once for every line in the visible ranges, in order. (Ranges can share a line, around a widget.)
@@ -309,6 +318,9 @@ export const applySize=sizes.apply,getSizeMarks=sizes.get,setSizeMarks=sizes.put
 // ---------- Find and replace ----------
 // CodeMirror's own search panel (Ctrl/Cmd+F, and Ctrl/Cmd+Alt+F or the menu for replace), shown at the top of the page.
 export const openFind=v=>openSearchPanel(v);
+// Collapsing scenes (folding.js): the scene the caret is in, or every scene at once
+export const toggleScene=v=>toggleSceneIn(v,getItems);
+export {collapseAll,expandAll};
 
 // ---------- Completing names and places ----------
 // While typing a character cue or a scene heading, InText offers the names and locations the script already uses. It stays quiet
@@ -370,7 +382,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed},mode='founta
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),
-    EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,sizeField,spellPlugin]),
+    EditorView.lineWrapping,...(md?[mdFormat,mdSpell]:[format,fontField,sizeField,spellPlugin,sceneFolding(getItems)]),
     marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.

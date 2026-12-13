@@ -26,6 +26,7 @@ var pdfMod=null;
 function loadPdf(){return pdfMod?Promise.resolve(pdfMod):import('./pdf.js').then(function(m){return pdfMod=m})}
 function importFile(f){return import('./import.js').then(function(m){return m.importFile(f)})}
 function buildPack(o){return import('./pack.js').then(function(m){return m.buildPack(o)})}
+function toFdx(t){return import('./fdx.js').then(function(m){return m.fountainToFdx(t)})}
 
 var $=function(i){return document.getElementById(i)};
 var body=document.body,root=document.documentElement,ed=$('ed');
@@ -209,6 +210,7 @@ $('menu').addEventListener('click',function(e){
   else if(a==='compare')openCompare().catch(failed);                       // also Ctrl/Cmd+F, from the editor's own keymap
   else if(a==='binder')flush().then(showSplash).catch(failed);
   else if(a==='carbon')carbonCopy().catch(failed);
+  else if(a==='fdx')exportFdx().catch(failed);
   else if(a==='pdf')openPdfDialog().catch(failed);
   else if(a==='mailpdf')openPdfDialog('email').catch(failed);
   else if(a==='fonts')openFonts();
@@ -240,6 +242,7 @@ function themeIsDark(){return root.dataset.theme?root.dataset.theme==='dark':!!(
 function updateIcon(){
   clearTimeout(iconT);
   iconT=setTimeout(function(){                                 // typing a hex code changes the accent on every key; wait for a pause
+    paintSystemBars();
     var dark=themeIsDark(),acc=tint?readableOnWhite(tint,dark):BRAND,key=acc+(dark?':dark':'');
     if(key===iconShown)return;
     var first=!iconShown;iconShown=key;
@@ -254,6 +257,19 @@ function updateIcon(){
       }else await (await appWindow()).setIcon(png);
     }).catch(function(){});
   },300);
+}
+// Android: the strips behind the status bar, around a camera notch and behind the navigation buttons take the page's background
+// colour, with dark or light system icons to match. InText's own screen sits between them (scripts/android-patch.mjs keeps it clear
+// of them); InTextBars is the small bridge MainActivity adds, and it can only set those colours.
+function paintSystemBars(){
+  if(!window.InTextBars)return;
+  try{
+    // the background can be a color-mix() (a tinted theme), so let a 1-pixel canvas turn it into plain red, green and blue
+    var c=document.createElement('canvas');c.width=c.height=1;var x=c.getContext('2d');
+    x.fillStyle=getComputedStyle(document.body).backgroundColor;x.fillRect(0,0,1,1);
+    var d=x.getImageData(0,0,1,1).data,hex='#'+[d[0],d[1],d[2]].map(function(n){return(n<16?'0':'')+n.toString(16)}).join('');
+    window.InTextBars.set(hex,themeIsDark());
+  }catch(e){}
 }
 // the System theme follows the OS, so the icon has to as well
 if(window.matchMedia){var darkQ=matchMedia('(prefers-color-scheme: dark)');if(darkQ.addEventListener)darkQ.addEventListener('change',updateIcon)}
@@ -420,7 +436,8 @@ $('tpF').addEventListener('input',function(e){
   if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
 });
 function stampDraft(){mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}   // today, written the way the file already writes dates
-function showDraft(){$('draft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
+// the corner box over the page, and the same line under the sidebar stats (used instead on phones, where the box would cover the text)
+function showDraft(){$('draft').textContent=$('stDraft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
 // The same text used for PDFs, with the draft date brought up to today
 function pdfItems(){stampDraft();var it=items.slice();it.meta=lowerMeta();return it}
 
@@ -506,9 +523,9 @@ async function resolveConflict(disk){
 }
 // Show the on-disk text in the editor, keeping the caret where it was.
 function reloadFrom(disk){
-  var pos=view.state.selection.main.head;
+  var pos=view.state.selection.main.head,moved=caretMoved;
   setScript(fileRel,disk,autoNamed);
-  view.dispatch({selection:{anchor:Math.min(pos,view.state.doc.length)}});
+  view.dispatch({selection:{anchor:Math.min(pos,view.state.doc.length)}});caretMoved=moved;   // a reload isn't you moving the caret
 }
 // Run when the window regains focus and every few seconds: pick up changes made outside InText (a collaborator's sync, another editor).
 // With unsaved edits nothing happens here; flush() notices the difference at the next save and asks.
@@ -673,7 +690,7 @@ function setScript(rel,text,auto){
   var note=isNoteName(rel);closeTitlePanel();
   // A note is just text: no title page to split off and nothing hidden from the editor.
   var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;
-  resetDoc(view,s.body,note?'md':'fountain');applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
+  resetDoc(view,s.body,note?'md':'fountain');caretMoved=false;applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
   loadImages().then(refreshImagesUi).catch(function(){});
   loadStyles().catch(function(){});backup().catch(function(){});
   restoreFolds();
@@ -1183,10 +1200,10 @@ async function loadFile(f){
     }else{
       var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
       if(asNote!==mdMode){                                           // the other editor variant: a fresh state (no Undo across the switch)
-        resetDoc(view,s.body,asNote?'md':'fountain');applyMode(asNote);sync(view.state);queueSave();
+        resetDoc(view,s.body,asNote?'md':'fountain');caretMoved=false;applyMode(asNote);sync(view.state);queueSave();
         toast('Opened '+f.name+(r.pack?'. (Fonts and styling from the pack need the desktop app.)':''),3500);
       }else{
-        view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body},selection:{anchor:0},scrollIntoView:true});
+        view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body},selection:{anchor:0},scrollIntoView:true});caretMoved=false;
         toast('Opened '+f.name+'. Undo restores your previous text.'+(r.pack?' (Fonts and styling from the pack need the desktop app.)':''),3500);
       }
       aliases={};saveAl();
@@ -1207,6 +1224,21 @@ async function carbonCopy(){
   if(!native){save(name,text,'text/plain');return}
   var p=await saveAs({name:name,label:mdMode?'Markdown':'Fountain',ext:ext},text);
   if(p)toast('Carbon copy saved: '+baseName(p));
+}
+// Export to Final Draft (FDX): the screenplay as a .fdx file for Final Draft and the apps that read it (see fdx.js for what
+// carries over). It's a copy for sending on, like a PDF: the open screenplay stays the .fountain file.
+async function exportFdx(){
+  if(mdMode){toast('Final Draft export is for screenplays. Use Carbon Copy to save a note.',3500);return}
+  var xml=await toFdx(composeText()),name=cleanName(scriptBase())||'Screenplay';
+  if(!native){save(name+'.fdx',xml,'application/xml');return}
+  // Phones and tablets: the system's save screen hands back an address the file functions can't write to, so the file goes
+  // next to the screenplay instead (or in Documents/InText for a new one), as "Name.fdx", "Name 2.fdx" ... never over another file.
+  if(root.classList.contains('mobile')){
+    var dir=binder?absPath(dirOf(fileRel||'')):await looseHome(),nm=await uniqueIn(dir,name,'.fdx');
+    await writeText(join(dir,nm),xml);toast('Saved '+nm+' next to the screenplay',4000);return;
+  }
+  var p=await saveAs({name:name+'.fdx',label:'Final Draft',ext:'fdx'},xml);
+  if(p)toast('Saved '+baseName(p),4000);
 }
 function copyText(){
   var txt=composeText();
@@ -1416,13 +1448,16 @@ function editorMenu(pos){
     items.push({label:'Change font…',sub:fontItems(tgt)},{label:'Text size',sub:sizeItems(tgt)},{sep:1});
   }
   if(!mdMode){
-    // collapse or expand the scene this line belongs to (the ▾/▸ beside its heading does the same)
-    items.push({label:'Collapse or expand scene',run:function(){view.dispatch({selection:{anchor:pos}});toggleScene(view)}});
+    // collapse or expand the scene this line belongs to (the ▾/▸ beside its heading does the same). Not on phones and tablets:
+    // there's little to gain on a small screen, and the arrows need a mouse to show.
+    if(!mobile)items.push({label:'Collapse or expand scene',run:function(){view.dispatch({selection:{anchor:pos}});toggleScene(view)}});
     items.push({label:'Force element',sub:forceItems(line)});
   }
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
-  items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}},{sep:1});
-  items.push({label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
+  items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}});
+  // Cut, Copy and Paste are on the phone's own text toolbar, which appears with a long press anyway
+  if(mobile)return items;
+  items.push({sep:1},{label:'Cut',run:function(){view.focus();document.execCommand('cut')}},{label:'Copy',run:function(){view.focus();document.execCommand('copy')}},
     {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
   return items;
 }
@@ -1431,7 +1466,9 @@ ed.addEventListener('contextmenu',function(e){
   if(wrap){e.preventDefault();showCtx(e.clientX,e.clientY,imageMenu(wrap.dataset.name,view.posAtDOM(wrap)));return}
   var pos=view.posAtCoords({x:e.clientX,y:e.clientY});
   if(pos==null)return;
-  e.preventDefault();showCtx(e.clientX,e.clientY,editorMenu(pos));
+  // On a phone the long press also selects a word and shows Android's text toolbar just above it, so InText's menu opens a
+  // little below the finger instead of on top of that toolbar
+  e.preventDefault();showCtx(e.clientX,e.clientY+(mobile?28:0),editorMenu(pos));
 });
 
 /* --- fonts dialog --- */
@@ -1636,6 +1673,7 @@ function foldKey(){return 'fountain:folds:'+(filePath||'browser')}
 var foldSaveT;
 function saveFolds(){clearTimeout(foldSaveT);foldSaveT=setTimeout(function(){try{var l=getCollapsed(view);if(l.length)store(foldKey(),JSON.stringify(l));else localStorage.removeItem(foldKey())}catch(e){}},400)}
 function restoreFolds(){
+  if(mobile)return;                                         // no collapsing on phones and tablets (see editorMenu)
   var l=null;try{l=JSON.parse(store(foldKey())||'null')}catch(e){}
   if(Array.isArray(l)&&l.length)setTimeout(function(){setCollapsed(view,l)},0);   // after the new text is in the editor
 }
@@ -1844,6 +1882,7 @@ setInterval(function(){if(themeMode()==='daylight')applyTheme()},60000);   // ch
 /* --- Focus mode: typewriter scrolling (desktop) --- */
 // With a mouse or trackpad, Focus mode keeps the line you are writing just below the middle of the window, like a typewriter:
 // the page moves, your eyes don't. (On touch screens the on-screen keyboard owns the bottom half, so it stays off there.)
+var caretMoved=false;                                        // has the caret been placed (or anything typed) since this file opened?
 var FOCUS_AT=.54;                                            // 54% down the writing area: "just below the centre"
 function typewriter(){return body.classList.contains('focus')&&window.matchMedia&&matchMedia('(pointer: fine)').matches}
 function centerCaret(smooth){
@@ -2045,7 +2084,17 @@ $('list').addEventListener('drop',function(e){
   toast('Scene moved. Undo puts it back.');
 });
 
-function toggleFocus(){var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';if(on)centerCaret(true)}
+// Turning Focus mode on before you've put the caret anywhere in this file (it opened, and you went straight to Focus mode): start
+// at the end of the script's last line, where you most likely carry on writing, instead of at the very top.
+function toggleFocus(){
+  var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';
+  if(on&&!caretMoved){
+    var doc=view.state.doc,n=doc.lines;
+    while(n>1&&!doc.line(n).text.trim())n--;                 // the last line with writing on it, not the blank lines after it
+    view.dispatch({selection:{anchor:doc.line(n).to}});view.focus();
+  }
+  if(on)centerCaret(true);
+}
 
 /* --- Finding a character (Characters tab > right-click) --- */
 // Right-click a name in the Characters tab: Find and replace opens with that name (whole words, any capitalization, keep
@@ -2066,7 +2115,8 @@ function charRenamed(old,nw){
 // cancels. Keys already used by another action move to the new one, and that action shows "None" so nothing is silently doubled.
 var recording=null;
 function renderKeys(note){
-  $('klist').innerHTML=ACTIONS.map(function(a){
+  // collapsing scenes isn't offered on phones and tablets, so neither are its shortcuts
+  $('klist').innerHTML=ACTIONS.filter(function(a){return !(mobile&&/^(foldScene|foldAll|unfoldAll)$/.test(a.id))}).map(function(a){
     var k=getKey(a.id),rec=recording===a.id;
     return '<div class="krow"><span>'+esc(a.label)+(a.where?'<small>'+esc(a.where==='screenplays'?'Screenplays only':a.where)+'</small>':'')+'</span>'
       +'<button class="kkey'+(rec?' rec':'')+'" data-k="'+a.id+'">'+(rec?'Press keys…':k?esc(keyText(k)):'<em>None</em>')+'</button>'
@@ -2114,9 +2164,9 @@ document.addEventListener('keydown',function(e){
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
-  else if(!mdMode&&matches(e,'foldScene')){e.preventDefault();toggleScene(view)}
-  else if(!mdMode&&matches(e,'foldAll')){e.preventDefault();collapseAll(view)}
-  else if(!mdMode&&matches(e,'unfoldAll')){e.preventDefault();expandAll(view)}
+  else if(!mdMode&&!mobile&&matches(e,'foldScene')){e.preventDefault();toggleScene(view)}
+  else if(!mdMode&&!mobile&&matches(e,'foldAll')){e.preventDefault();collapseAll(view)}
+  else if(!mdMode&&!mobile&&matches(e,'unfoldAll')){e.preventDefault();expandAll(view)}
   else if(matches(e,'sizeUp')){e.preventDefault();stepSize(1)}
   else if(matches(e,'sizeDown')){e.preventDefault();stepSize(-1)}
   // outside the editor (a card, the title page ...) find still opens the search panel
@@ -2137,7 +2187,7 @@ view=createEditor(ed,{
     sync(state);queueSave();
     if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
   },
-  onCaret:function(){centerCaret(false)},
+  onCaret:function(){caretMoved=true;centerCaret(false)},
   onRenamed:function(a,b){charRenamed(a,b)},
   onFold:function(){saveFolds()},
   onFocus:function(){body.classList.add('typing')},
@@ -2154,7 +2204,7 @@ setInterval(showDraft,60000);                                              // th
 if(!native){loadDicts();warmSpell()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
   $('tabF').hidden=false;$('mNb').hidden=false;$('mNote').hidden=false;$('mMove').hidden=false;$('mUpd').hidden=mobile;showSplash();
-  if(mobile){$('spUpd').hidden=true;var fb=document.querySelector('#menu [data-m="full"]');if(fb)fb.hidden=true}
+  if(mobile){$('spUpd').hidden=true;['foldall','unfoldall'].forEach(function(m){var b=document.querySelector('#menu [data-m="'+m+'"]');if(b)b.hidden=true});var fb=document.querySelector('#menu [data-m="full"]');if(fb)fb.hidden=true}
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
   // Back from an update: reopen the binder (or loose screenplay) that was open, instead of stopping at the splash screen
   var resume=null;try{resume=JSON.parse(store('fountain:resume')||'null')}catch(e){}

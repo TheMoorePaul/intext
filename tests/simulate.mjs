@@ -173,7 +173,7 @@ const fontStubs={
 const ctx=vm.createContext(Object.assign({
   console,setTimeout,clearTimeout,Date,JSON,Promise,Object,Array,Set,Map,String,Math,Error,RegExp,Uint8Array,File,
   $:el,ed:el('ed'),body:{classList:mkcl()},root:{classList:mkcl(),dataset:{}},document:{querySelectorAll:()=>[],querySelector:q=>el('q:'+q),addEventListener(){},hidden:false,createElement:tag=>tag==='canvas'?{getContext:()=>({measureText:s=>({width:6*String(s).length})})}:el('tmp'+Math.random())},window:{addEventListener(){}},getComputedStyle:()=>({fontWeight:'400',fontSize:'12px',fontFamily:'x'}),
-  KEY:'k',TKEY:'t',items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
+  KEY:'k',TKEY:'t',mobile:false,items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
   isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
@@ -703,6 +703,14 @@ section('Android');
   const deny=JSON.stringify(mobcap.permissions[0].deny);
   ok(['Android','DCIM','Pictures','Movies','Music'].every(f=>deny.includes('/storage/emulated/0/'+f+'/**'))&&/allowBackup="false"/.test(patch),'Android: app data and media folders are off limits, and private data isn\'t backed up off the phone');
   const nat=fs.readFileSync(path.join(root,'src/native.js'),'utf8'),mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  {
+    const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),edj=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
+    ok(/setOnApplyWindowInsetsListener/.test(patch)&&/displayCutout\(\)/.test(patch)&&/Type\.ime\(\)/.test(patch)&&/html\.android\{--sat:0px;--sab:0px\}/.test(css),'Android: the screen is padded clear of the status bar, notch, navigation buttons and keyboard (and the page doesn\'t pad twice)');
+    ok(/@media \(orientation:landscape\)\{\s*\.mobile #sc\{padding:0/.test(css)&&/max-width:753px\)\{[^}]*\}\s*\/\*[^*]*\*\/\s*#sc\{padding:0/.test(css.replace(/\/\*[^]*?\*\//g,m=>m.includes('No page edges')?'/* x */':m)),'Phones, and tablets held sideways: no page margins or edges');
+    ok(/#draft\{display:none!important\}/.test(css)&&/id="stDraft"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/max-height:220px\)\{\s*\.mobile header\{display:none\}/.test(css)&&/\.cflag::after\{content:"";position:absolute;inset:-14px/.test(css)&&/\.sn-on #ed \.cm-line\.scene\[data-sn\]::before\{position:static/.test(css),'Phones: the draft date moves to the sidebar, scene numbers sit in front of the heading, the header gives way to the keyboard sideways, comment flags are easy to tap');
+    ok(/if\(!mobile\)items\.push\(\{label:'Collapse or expand scene'/.test(mjs)&&/\.mobile \.sfold\{display:none\}/.test(css)&&/if\(mobile\)return;\s+\/\/ no collapsing/.test(mjs)&&/\['foldall','unfoldall'\]/.test(mjs)&&/if\(mobile\)return items;/.test(mjs),'Phones and tablets: no collapsing scenes, and no Cut/Copy/Paste duplicating Android\'s text toolbar');
+    ok(!/fine\(\)\?newlines/.test(edj)&&/bind\('para',v=>newlines\(enterBreaks/.test(edj),'Enter follows the screenplay rules on touch screens too');
+  }
   ok(/if\(isAndroid\(\)&&folderBrowser\)return folderBrowser\(\)/.test(nat)&&/setFolderBrowser\(browseFolder\)/.test(mjs)&&/ANDROID_STORAGE\+'\/Documents'/.test(nat),'on Android, choosing a folder uses InText\'s own folder browser, starting in the shared Documents folder');
   const wf=fs.readFileSync(path.join(root,'.github/workflows/android.yml'),'utf8');
   ok(/branches: \[android\]/.test(wf)&&/tauri android build --debug --apk/.test(wf)&&/android-patch\.mjs/.test(wf)&&[...wf.matchAll(/uses:\s*([^\s#]+)/g)].every(m=>/@[0-9a-f]{40}$/.test(m[1])),'the Android workflow builds a test APK from the android branch, with pinned actions');
@@ -890,6 +898,46 @@ console.log(JSON.stringify({lat:l.lat,lon:l.lon,ok:r.every(Boolean)}));`;
 for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','Europe/London','Europe/Berlin','Africa/Lagos','Africa/Johannesburg','Asia/Kolkata','Asia/Tokyo','Australia/Sydney','Pacific/Auckland','Pacific/Honolulu','UTC']){
   const o=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',probe],{env:{...process.env,TZ:tz}}).toString());
   ok(o.ok,tz.padEnd(22)+' ('+o.lat+', '+o.lon+')');
+}
+// --- The window's place is remembered (the window-state plugin must exist before the window does) ---
+{
+  const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),run=rs.slice(rs.indexOf('pub fn run'));
+  ok(/#\[cfg\(desktop\)\]\s*let builder = builder\.plugin\(tauri_plugin_window_state/.test(run)&&run.indexOf('tauri_plugin_window_state')<run.indexOf('.setup('),'the window-state plugin is registered before .setup, so it sees the window being created');
+}
+// --- Screenplays and notes share one page ---
+{
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8');
+  ok(/#sc\{[^}]*padding:0 10px;--pg:/.test(css)&&/#ed\.md\{width:calc\(var\(--pg\)\*51\);max-width:none;padding:36px calc\(var\(--pg\)\*6\) 45vh calc\(var\(--pg\)\*9\)/.test(css),'notes use the screenplay page\'s width and margins, and the page has no top or bottom edge');
+}
+// --- Dual dialogue in Focus mode and with the arrow keys ---
+{
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),edj=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
+  ok(/\.focus \.dual-grp,\.focus \.img-wrap\{opacity:\.3/.test(css),'Focus mode dims dual dialogue and pictures like other lines');
+  const mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(on&&!caretMoved\)\{[\s\S]{0,400}doc\.line\(n\)\.to/.test(mj)&&/onCaret:function\(\)\{caretMoved=true/.test(mj)&&/resetDoc\(view,s\.body,note\?'md':'fountain'\);caretMoved=false/.test(mj),'Focus mode starts at the end of the last line when the caret hasn\'t been placed since the file opened');
+  ok(/\{key:'ArrowDown',run:intoWidget\(1\)\},\{key:'ArrowUp',run:intoWidget\(-1\)\}/.test(edj),'the arrow keys step into a dual-dialogue pair instead of over it');
+}
+// --- Library versions are locked ---
+{
+  const wf=fs.existsSync(path.join(root,'.github/workflows/release.yml'))?'release.yml':'android.yml',y=fs.readFileSync(path.join(root,'.github/workflows/'+wf),'utf8');
+  const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json'),'utf8')),pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+  const cl=fs.readFileSync(path.join(root,'src-tauri/Cargo.lock'),'utf8');
+  ok(/- run: npm ci\n/.test(y)&&!/npm ci \|\| npm install/.test(y)&&/cargo fetch --locked/.test(y),'builds install exactly the locked library versions ('+wf+')');
+  ok(lock.version===pkg.version&&cl.includes('name = "intext"\nversion = "'+pkg.version+'"')&&Object.keys(pkg.dependencies||{}).every(d=>lock.packages['node_modules/'+d]),'the lock files match package.json and the app version');
+}
+// --- Export to Final Draft (FDX) ---
+console.log('\nFinal Draft export');
+{
+  const {fountainToFdx,runs}=await import(pathToFileURL(path.join(root,'src/fdx.js')).href);
+  const x=fountainToFdx('Title: Night Shift\nCredit: Written by\nAuthor: Paul\n\nINT. DINER - NIGHT #4A#\n\nRain on the *glass* & a **neon** sign [[note]].\n\nMAYA\n(quietly)\nStill open?\n\nSAM ^\nNo.\n\n===\n\n> THE END <\n\nCUT TO:\n');
+  ok(/<Paragraph Type="Scene Heading" Number="4A"><Text>INT\. DINER - NIGHT<\/Text>/.test(x),'scene headings keep their scene number as Final Draft\'s Number');
+  ok(/<Text Style="Italic">glass<\/Text><Text> &amp; a <\/Text><Text Style="Bold">neon<\/Text>/.test(x)&&!/note/.test(x),'emphasis becomes styled text, & is escaped, [[comments]] are left out');
+  ok((x.match(/<DualDialogue>/g)||[]).length===1&&/<DualDialogue>[\s\S]*MAYA[\s\S]*SAM[\s\S]*<\/DualDialogue>/.test(x),'dual dialogue: both speakers in one DualDialogue');
+  ok(/StartsNewPage="Yes"/.test(x)&&/Type="Action"[^>]*Alignment="Center"><Text>THE END/.test(x)&&/Type="Transition"><Text>CUT TO:/.test(x),'page breaks, centred text and transitions');
+  ok(/<TitlePage>[\s\S]*NIGHT SHIFT[\s\S]*Written by[\s\S]*Paul/.test(x),'the title page goes into Final Draft\'s TitlePage');
+  ok(JSON.stringify(runs('a *b \\* c* d * e'))===JSON.stringify([{text:'a ',style:''},{text:'b * c',style:'Italic'},{text:' d * e',style:''}]),'a lone * stays a character, \\* is literal');
+  const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/data-m="fdx"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/a==='fdx'\)exportFdx\(\)/.test(mjs)&&/uniqueIn\(dir,name,'\.fdx'\)/.test(mjs),'Export > Export to Final Draft (FDX)…: a save dialog on desktop, next to the screenplay on phones (never over another file)');
 }
 console.log('\n'+passes+' passed, '+fails+' failed');
 console.log('(temp folders: '+tmp+')');

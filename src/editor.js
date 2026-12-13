@@ -351,9 +351,8 @@ const completion=[
 // Enter writes TWO line breaks (a blank line, which is what separates screenplay elements) and Shift+Enter writes one.
 // Enter writes just one where the next element follows directly: after a scene heading, a character cue or a parenthetical,
 // and when it splits a line in two (there is text after the caret). See enterBreaks.
-// Only on devices with a precise pointer (mouse / trackpad + keyboard): on a touch screen Enter keeps its usual single break
-// until a mobile-friendly version exists.
-const fine=()=>typeof matchMedia!=='function'||matchMedia('(pointer: fine)').matches;
+// The same on a phone or tablet: CodeMirror turns the on-screen keyboard's Enter into an Enter key press, so these rules apply
+// there too (an on-screen keyboard has no Shift+Enter, but a plugged-in keyboard does).
 // How many line breaks Enter makes at the caret: 1 or 2 (the rules are in parser.js, enterBreaksFor).
 export function enterBreaks(state){
   const pos=state.selection.main.head,line=state.doc.lineAt(pos);
@@ -370,12 +369,28 @@ const cycle=dir=>v=>{cycleElement(v,getItems(v.state),dir);return true};
 function writerKeys(md){
   const bind=(id,run,extra)=>getKey(id)?[Object.assign({key:getKey(id),run,preventDefault:true},extra)]:[];
   const inPanel={scope:'editor search-panel'};
-  const fountain=md?[]:[...bind('para',v=>fine()?newlines(enterBreaks(v.state))(v):false),...bind('lineBreak',v=>fine()?newlines(1)(v):false),
-    ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1))];
+  const fountain=md?[]:[...bind('para',v=>newlines(enterBreaks(v.state))(v)),...bind('lineBreak',newlines(1)),
+    ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1)),{key:'ArrowDown',run:intoWidget(1)},{key:'ArrowUp',run:intoWidget(-1)}];
   const rest=searchKeymap.filter(b=>b.run!==openSearchPanel&&b.run!==findNext);
   return keymap.of([...fountain,...bind('undo',undo),...bind('redo',redo),...bind('find',openSearchPanel,inPanel),
     ...bind('findNext',findNext,inPanel),...bind('findPrev',findPrevious,inPanel),...rest,...(md?[indentWithTab]:[]),...defaultKeymap]);
 }
+// Arrow up/down next to a dual-dialogue pair or a picture. CodeMirror moves over a widget as one block and lands on the line past
+// it, so the arrow keys could never get into a dual-dialogue pair. Step onto its nearest line instead (the first line going down,
+// the last going up): the caret is then inside the group, which opens it up as editable lines.
+const intoWidget=dir=>v=>{
+  const r=v.state.selection.main;
+  if(!r.empty||v.state.selection.ranges.length>1)return false;
+  const doc=v.state.doc,{spots}=v.state.field(model),next=v.moveVertically(r,dir>0);
+  for(const [a,b] of [...spots.groups.map(g=>[g.a,g.b]),...spots.pics.map(p=>[p.i,p.i])]){
+    const from=doc.line(a+1).from,end=doc.line(b+1).to;
+    if(dir>0?!(r.head<from&&next.head>=from):!(r.head>end&&next.head<=end))continue;   // this move doesn't cross it
+    const L=doc.line((dir>0?a:b)+1),col=r.head-doc.lineAt(r.head).from;
+    v.dispatch({selection:{anchor:L.from+Math.min(col,L.length)},scrollIntoView:true});
+    return true;
+  }
+  return false;                                             // nothing in the way: the usual move
+};
 // After the shortcuts change: rebuild the editor's keymap in place
 export function reloadKeys(v){v.dispatch({effects:keysComp.reconfigure(writerKeys(v.md))})}
 

@@ -14,6 +14,7 @@ export function parasToFountain(paras,meta={}){
   if(out.length)out.push('');
   paras.forEach(p=>{
     let t=(p.text||'').replace(/\r/g,'').trim();
+    if(p.type==='pb'){gap();out.push('===');return}
     if(!t)return;
     if(p.type==='scene'){gap();out.push(SCENE.test(t)?t:'.'+t)}
     else if(p.type==='char'){gap();out.push((t!==t.toUpperCase()||/^[^A-Za-z0-9]/.test(t)?'@':'')+t+(p.dual===2?'^':''))}
@@ -41,12 +42,19 @@ export function fdxToFountain(doc){
   const add=(p,dual)=>{
     const t=KIND[lc(p.getAttribute('Type'))];if(!t)return;
     const center=t==='action'&&lc(p.getAttribute('Alignment'))==='center';
-    paras.push({type:center?'center':t,dual,text:text(p,t==='action'||t==='dia'||t==='par')});
+    // a forced page break before it, and the scene number Final Draft keeps as an attribute (#12A# in Fountain)
+    if(lc(p.getAttribute('StartsNewPage'))==='yes'&&paras.length)paras.push({type:'pb'});
+    const num=t==='scene'&&p.getAttribute('Number');
+    paras.push({type:center?'center':t,dual,text:text(p,t==='action'||t==='dia'||t==='par')+(num?' #'+num.trim()+'#':'')});
   };
   const content=kids(root).find(n=>n.tagName==='Content');
+  const dual=n=>{let c=0;kids(n).forEach(p=>{if(p.tagName!=='Paragraph')return;if(lc(p.getAttribute('Type'))==='character')c++;add(p,Math.min(Math.max(c,1),2))})};
   if(content)kids(content).forEach(n=>{
-    if(n.tagName==='Paragraph')add(n,0);
-    else if(n.tagName==='DualDialogue'){let c=0;kids(n).forEach(p=>{if(p.tagName!=='Paragraph')return;if(lc(p.getAttribute('Type'))==='character')c++;add(p,Math.min(Math.max(c,1),2))})}
+    // Final Draft wraps a DualDialogue in a paragraph of its own (no Type); some other apps put it straight in Content
+    const dd=n.tagName==='Paragraph'&&kids(n).find(k=>k.tagName==='DualDialogue');
+    if(dd)dual(dd);
+    else if(n.tagName==='Paragraph')add(n,0);
+    else if(n.tagName==='DualDialogue')dual(n);
   });
   const tp=root.getElementsByTagName('TitlePage')[0];
   if(tp){

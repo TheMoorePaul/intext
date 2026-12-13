@@ -430,19 +430,24 @@ fn refresh_icon_after_update(app: &tauri::App) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         // must come after the fs plugin: it saves and restores the fs access scope
-        .plugin(tauri_plugin_persisted_scope::init())
+        .plugin(tauri_plugin_persisted_scope::init());
+    // The window opens where it was last closed: same screen, position and size, maximized or full screen (desktop only).
+    // This plugin has to be in place BEFORE the window exists: it puts the window back, and starts keeping track of it, at the
+    // moment the window is created. Tauri creates the window just before running .setup below, so registered in there (as it was
+    // up to 0.31.0) it never saw the window at all, and the window's place was never saved, after an update or otherwise.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
+    builder
         // Updates (desktop only): the updater checks the release feed and installs a signed update; process restarts the app after
         .setup(|_app| {
             #[cfg(desktop)]
             {
                 _app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
                 _app.handle().plugin(tauri_plugin_process::init())?;
-                // The window opens where it was last closed: same screen position, size, maximized or full screen
-                _app.handle().plugin(tauri_plugin_window_state::Builder::default().build())?;
             }
             #[cfg(target_os = "macos")]
             refresh_icon_after_update(_app);

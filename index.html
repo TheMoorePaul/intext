@@ -7,10 +7,10 @@
 <title>InText</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <!-- Linked here instead of imported from JS so the browser has the styles before first paint (no flash of unstyled page). -->
-<!-- Platform classes, set before the first paint: native (the app, not a browser), mobile (the Android/iOS app: no window frame,
+<!-- Platform classes, set before the first paint: native (the app, not a browser), android (the activity keeps the page clear of the system bars), mobile (the Android/iOS app: no window frame,
      no in-app updates, those come from the app store or a new APK), mac (keeps the system traffic lights over the header),
      frameless (Windows/Linux: InText draws its own title bar and window buttons) -->
-<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');var u=navigator.userAgent||'';c.add(/Android|iPhone|iPad/.test(u)?'mobile':/Mac/.test(navigator.platform||u)?'mac':'frameless')}})(document.documentElement.classList)</script>
+<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');var u=navigator.userAgent||'';if(/Android/.test(u))c.add('android');c.add(/Android|iPhone|iPad/.test(u)?'mobile':/Mac/.test(navigator.platform||u)?'mac':'frameless')}})(document.documentElement.classList)</script>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -32,6 +32,7 @@
 <div id="sh"></div>
 <aside id="panel"><div class="tabs"><button class="on" data-t="s">Scenes</button><button data-t="c">Characters</button><button data-t="f" id="tabF" hidden>Binder</button></div><div id="list"></div>
 <div id="stats"><div><b id="stPages">1</b><span id="stPagesL">pages</span><small id="stPdf"></small></div><div><b id="stScenes">0</b><span>scenes</span></div><div><b id="stRun">–</b><span>run time</span></div><div><b id="stTime">0:00</b><span>writing time</span></div></div>
+<div id="stDraft"></div>
 <div id="mbar" hidden><span id="mtxt"></span><button id="mx">Cancel</button><button id="mgo" disabled>Merge</button></div></aside>
 <div id="menu" hidden>
   <button data-m="new">New screenplay</button>
@@ -47,6 +48,7 @@
   <div class="subm" id="sm-export" hidden><div class="si">
     <button data-m="carbon">Carbon Copy…</button>
     <button data-m="pdf">Export to PDF…</button>
+    <button data-m="fdx">Export to Final Draft (FDX)…</button>
     <button data-m="mailpdf">Email PDF…</button>
     <button data-m="pack">Share as InText Pack…</button>
     <button data-m="copy">Copy Fountain text</button>

@@ -3,7 +3,11 @@
 /* slash; --accent is the same teal made darker (light theme) or lighter (dark theme) so text in it stays readable. */
 :root{--r:3px;--bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#7b8190;--line:#e2e5ec;--accent:#008474;--logo:#2aa996;
   --mono:"Courier Prime","Courier New",Courier,monospace;
-  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+  box-sizing:border-box;padding-top:var(--sat);padding-bottom:var(--sab);color-scheme:light;
+  /* Room for a notch and the home indicator, as the browser reports it (iPhone, iPad). On Android the app's activity already
+     keeps the page clear of the system bars and cut-outs (scripts/android-patch.mjs), so there is nothing left to pad. */
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+html.android{--sat:0px;--sab:0px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#42bba7;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#101318;--paper:#171b22;--fg:#e6e8ee;--mute:#8b92a3;--line:#262c37;--accent:#42bba7;color-scheme:dark}
 /* Accent color: JS only sets --tint; surfaces get a light wash and the accent is clamped for contrast */
@@ -43,7 +47,9 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* In the dark theme 10% darker barely shows against an already dark page, so the surround goes 25% darker there. */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) main{background:color-mix(in srgb,var(--bg) 75%,#000)}}
 :root[data-theme="dark"] main{background:color-mix(in srgb,var(--bg) 75%,#000)}
-#sc{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 10px}
+/* No gap above or below the page: the sheet runs from the top of the window to the bottom, so the only edges are at the sides.
+   --pg is the page's type size (see #ed below); notes use it too, so both kinds of file sit on the same page. */
+#sc{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px;--pg:min(24px,calc((100vw - 40px)/51))}
 
 /* The page: every line is a div, styled by its Fountain element type */
 /* The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left edge and ending 1.0 in from the right, as in the PDF.
@@ -53,7 +59,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* The page has visible edges: a sheet in the page colour with a hairline at each side, running the full height of the scroll area. */
 #ed{box-sizing:border-box;width:51em;max-width:none;min-height:100%;margin:0 auto;padding:36px 6em 45vh 9em;
   background:var(--bg);box-shadow:-1px 0 0 var(--line),1px 0 0 var(--line);
-  font:min(24px,calc((100vw - 40px)/51))/1.5 var(--mono);outline:0;white-space:pre-wrap;overflow-wrap:break-word;caret-color:var(--accent);
+  font:var(--pg)/1.5 var(--mono);outline:0;white-space:pre-wrap;overflow-wrap:break-word;caret-color:var(--accent);
   -webkit-user-select:text;user-select:text}
 
 /* Element styles. Indents are percentages of the 60-column page (char 22/60, parenthetical 16/60, dialogue 10/60), the same */
@@ -77,11 +83,13 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* Focus mode dims every line except the one with the caret (.cur is added by the editor). */
 .focus .cm-line{opacity:.3;transition:opacity .15s}
 .focus .cm-line.cur{opacity:1}
+/* dual dialogue (as columns) and pictures aren't lines, so they need dimming too; they open into lines when the caret goes in */
+.focus .dual-grp,.focus .img-wrap{opacity:.3;transition:opacity .15s}
 
 #sh{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
 /* The scenes drawer slides over the page; #sh is the dimmed backdrop that closes it. */
 #panel{position:fixed;top:0;left:0;bottom:0;width:min(320px,86vw);background:var(--paper);border-right:1px solid var(--line);z-index:11;
-  transform:translateX(-102%);transition:transform .2s;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+  transform:translateX(-102%);transition:transform .2s;display:flex;flex-direction:column;padding-top:var(--sat)}
 .open #sh{opacity:1;pointer-events:auto}
 .open #panel{transform:none}
 #panel h2{margin:0;padding:16px 18px 8px;font-size:15px}
@@ -109,7 +117,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .ord{font:700 11px var(--mono);font-style:normal;background:var(--accent);color:var(--paper);border-radius:var(--r);padding:1px 7px}
 .mstart{margin:0 4px 10px;width:calc(100% - 8px);padding:9px;border:1px dashed var(--line);border-radius:var(--r);color:var(--mute);font-size:13px}
 .hint{margin:0 4px 10px;font-size:12px;color:var(--mute)}
-#mbar{display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);font-size:13px}
+#mbar{display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + var(--sab));border-top:1px solid var(--line);font-size:13px}
 #mbar[hidden]{display:none}
 #mbar span{flex:1;min-width:0;overflow-wrap:anywhere}
 #mbar button{padding:8px 12px;border-radius:var(--r);background:var(--line);font-weight:600}
@@ -118,7 +126,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 #list .empty{padding:10px;color:var(--mute);font:14px system-ui,sans-serif}
 
 /* Scrolls if it ever outgrows the screen, since it now holds several options. */
-#menu{position:fixed;right:10px;top:calc(56px + env(safe-area-inset-top,0px));min-width:220px;max-height:calc(100% - 72px);overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:6px;box-shadow:0 8px 28px #0003;z-index:12}
+#menu{position:fixed;right:10px;top:calc(56px + var(--sat));min-width:220px;max-height:calc(100% - 72px);overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:6px;box-shadow:0 8px 28px #0003;z-index:12}
 #menu button[hidden]{display:none}
 #menu button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px 12px;border-radius:var(--r)}
 #menu button:hover{background:var(--line)}
@@ -188,7 +196,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .sp-actions button,.dbtns button{padding:10px 16px;border-radius:var(--r);background:var(--line);font-weight:600}
 
 /* Splash screen: covers the app until a binder is open. Only exists in the native app (html.native, set before first paint). */
-#splash{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);overflow-y:auto;padding:env(safe-area-inset-top,0px) 20px}
+#splash{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);overflow-y:auto;padding:var(--sat) 20px}
 .native #splash:not(.closed){display:flex}
 .sp-in{margin:auto;max-width:460px;width:100%;padding:32px 0;text-align:center}
 .sp-in .logo{margin:0 auto 18px}
@@ -235,7 +243,7 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 #tp .tph{margin:4px 0 0;font-size:11px;color:var(--mute);line-height:1.4}
 
 /* Draft date: small box bottom right. It ignores clicks so it never gets in the way of the text underneath. */
-#draft{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;padding:3px 8px;font:11px var(--mono);color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:var(--r);pointer-events:none}
+#draft{position:fixed;right:10px;bottom:calc(10px + var(--sab));z-index:5;padding:3px 8px;font:11px var(--mono);color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:var(--r);pointer-events:none}
 #draft:empty{display:none}
 
 /* Spelling: a wavy red underline, like every other editor */
@@ -284,6 +292,19 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 
 @media (max-width:753px){   /* 14px is the smallest size the page layout may use: 14px * 51em + 40px of window chrome = 754px */
   #ed{width:100%;padding:28px 6px 45vh;font:14px/1.5 var(--mono)}
+  /* No page edges or darker surround either: with the text running edge to edge there's no room for them, and the hairlines
+     a few pixels from the screen edge just look untidy. */
+  #sc{padding:0;background:var(--bg)}
+  #ed{box-shadow:none}
+}
+/* Phones and tablets held sideways (the app on Android/iOS): the same edge-to-edge text. The screen is short and the keyboard
+   takes half of it, so margins and page edges would only crowd the few lines that are left. */
+@media (orientation:landscape){
+  .mobile #sc{padding:0;background:var(--bg)}
+  .mobile #ed:not(.md){width:100%;padding:28px 6px 45vh;font:14px/1.5 var(--mono);box-shadow:none}
+  .mobile #ed.md{width:100%;padding:28px 6px 45vh;box-shadow:none}
+  .mobile #tpage{height:auto;min-height:0;padding-top:4em;gap:3em}
+  html.mobile body:not(.focus) #sc.has-notes #ed:not(.md){font-size:14px}    /* no room for comment cards: comments are flags */
 }
 
 /* ---- Motion. Panels that appear and disappear are toggled with the [hidden] attribute by the code; here [hidden] is
@@ -339,8 +360,11 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 
 /* ---------- Markdown notes (.md / .txt) ---------- */
 /* The note editor is a plain reading column in the UI font: no page margins, no Courier. Syntax characters stay visible but grey. */
-#ed.md{width:min(46em,100%);max-width:none;padding:36px 20px 45vh;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* Notes are on the same page as screenplays: the same width and the same left and right margins (1.5 in and 1 in of a 51-unit
+   page, measured in --pg because a note's own text is a different size), so switching between the two doesn't shift anything */
+#ed.md{width:calc(var(--pg)*51);max-width:none;padding:36px calc(var(--pg)*6) 45vh calc(var(--pg)*9);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #ed.md .cm-line{min-height:1.65em}
+@media (max-width:753px){#ed.md{width:100%;padding:28px 6px 45vh}}   /* narrow windows: notes edge to edge, like screenplays */
 .md-h{font-weight:700;line-height:1.3;padding-top:.5em}
 .md-h1{font-size:1.75em}.md-h2{font-size:1.45em}.md-h3{font-size:1.2em}.md-h4,.md-h5,.md-h6{font-size:1.05em}
 .md-h5,.md-h6{color:var(--mute)}
@@ -497,7 +521,7 @@ html:not(.native) .sp-upd{display:none}
 #list .sb.sec{padding-top:14px;padding-bottom:4px;font:600 12px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 #list .sb.sec .len{text-transform:none;letter-spacing:0}
 /* The pacing strip: one thin bar per scene, bottom-aligned, height = scene length. Hover shows the scene and its length. */
-.pace{display:flex;align-items:flex-end;gap:1px;height:44px;margin:2px 4px 10px;padding:0 2px;border-bottom:1px solid var(--line)}
+.pace{display:flex;align-items:flex-end;justify-content:center;gap:1px;height:44px;margin:2px 4px 10px;padding:0 2px;border-bottom:1px solid var(--line)}
 .pace button{flex:1 1 0;min-width:1px;max-width:14px;padding:0;border-radius:1px 1px 0 0;background:color-mix(in srgb,var(--mute) 45%,transparent)}
 .pace button:hover{background:var(--accent)}
 /* Dragging a scene: the lifted row fades, and a line shows where it will land */
@@ -547,7 +571,7 @@ html:not(.native) .sp-upd{display:none}
 .mnote.pop[hidden]{display:none}
 /* With comments in the script, the page leaves about 150px free on each side for their cards: the text gets a little smaller on
    windows too narrow for both (never under the 14px floor; below that there is no room, and the cards stay hidden). */
-body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((100vw - 340px)/51)))}
+body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))}
 
 /* --- Keyboard shortcuts dialog --- */
 .klist{max-height:min(60vh,520px);overflow-y:auto;margin:4px 18px}
@@ -576,7 +600,9 @@ body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((10
 .tp-ph{color:var(--mute)}
 .tp-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:2em}
 .tp-r{text-align:right}
-@media (max-width:753px){#tpage{height:auto;min-height:70vh;padding-top:30vh}}
+/* On a phone the title page is shorter than a printed page would be: the title a little way down, the credits under it and the
+   contact details at the foot, all in about half a screen, so the script starts on the first scroll instead of a full screen away */
+@media (max-width:753px){#tpage{height:auto;min-height:0;padding-top:4em;gap:3em}}
 
 /* Binder tab: screenplay and note icons before the name */
 .fr .ficon{flex:none;width:15px;height:15px;margin-right:3px;color:var(--mute)}
@@ -707,3 +733,46 @@ body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((10
 .fbb{font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:999px;background:var(--accent);color:var(--paper)}
 .fbmsg{padding:16px;color:var(--mute);font-size:14px;line-height:1.45}
 .dbtns .grow{flex:1}
+
+/* --- Phones (and tablets held sideways in the app): fixes from the Galaxy S25+ run-through ---
+   The same two cases as the edge-to-edge page above: any window under 754px wide, and the app held sideways. Each rule is written
+   once for each case, since a media query can't be combined with "or" and a class. */
+#stDraft{display:none;margin:-4px 12px 12px;text-align:center;font:11px var(--mono);color:var(--mute)}
+body.md-mode #stDraft{display:none!important}
+@media (max-width:753px){
+  #draft{display:none!important}        /* the draft date would sit on top of the script: it moves under the sidebar stats */
+  #stDraft{display:block}
+  /* Scene numbers: there are no margins to print them in, so the number goes in front of the heading, on the same line */
+  .sn-on #ed .cm-line.scene[data-sn]::before{position:static;margin-right:.8em}
+  .sn-on #ed .cm-line.scene[data-sn]::after{content:none}
+}
+@media (orientation:landscape){
+  .mobile #draft{display:none!important}
+  .mobile #stDraft{display:block}
+  .mobile.sn-on #ed .cm-line.scene[data-sn]::before,.mobile .sn-on #ed .cm-line.scene[data-sn]::before{position:static;margin-right:.8em}
+  .mobile.sn-on #ed .cm-line.scene[data-sn]::after,.mobile .sn-on #ed .cm-line.scene[data-sn]::after{content:none}
+}
+/* Sideways with the keyboard open, a phone has about 125dp left: the header goes, so the script gets all of it. It comes back
+   as soon as the keyboard closes (the activity shrinks the page by the keyboard's height, so the height says it's open). */
+@media (orientation:landscape) and (max-height:220px){
+  .mobile header{display:none}
+}
+
+/* Touch screens: things you tap are at least about 44px, as Android and iOS ask */
+.mobile .cflag{position:relative}
+.mobile .cflag::after{content:"";position:absolute;inset:-14px -12px}       /* a bigger invisible target around the small flag */
+.mobile #ctx button .k{display:none}                                         /* keyboard shortcuts mean little on a phone */
+/* The find and replace bar: each field gets its own row with its buttons below it, and the buttons and options are
+   finger-sized instead of CodeMirror's compact desktop sizes */
+.mobile #ed .cm-search{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 44px 8px 8px;line-height:1.3}
+.mobile #ed .cm-search br{display:none}
+.mobile #ed .cm-search input[type=text],.mobile #ed .cm-search .cm-textfield{flex:1 1 100%;margin:0;min-height:40px;font-size:16px;box-sizing:border-box}
+.mobile #ed .cm-search .cm-button{min-height:40px;padding:0 14px;margin:0}
+.mobile #ed .cm-search label{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0 6px 0 0;font-size:13px}
+.mobile #ed .cm-search label input{width:20px;height:20px;margin:0}
+.mobile #ed .cm-search input[name=replace]{order:10}
+.mobile #ed .cm-search button[name=replace],.mobile #ed .cm-search button[name=replaceAll]{order:11}
+.mobile #ed .cm-search button[name=close]{position:absolute;top:6px;right:4px;width:40px;height:40px;font-size:22px}
+
+/* No collapsing scenes on phones and tablets: the arrows only show on hover anyway, and the menu items are hidden (main.js) */
+.mobile .sfold{display:none}

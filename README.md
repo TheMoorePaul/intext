@@ -126,6 +126,11 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 - Fiddly but important: `tauri.conf.json` sets `requireLiteralLeadingDot: false` for the fs plugin. Without it, macOS and Linux refuse
   to touch `.binder`. Ask me how I found out.
 
+Export > Export to Final Draft (FDX)… writes the screenplay as a `.fdx` file for Final Draft, Fade In, Highland, WriterDuet and
+the other apps that read it: every screenplay element, scene numbers, dual dialogue, page breaks, bold / italic / underline and the
+title page. Sections, synopses, comments, boneyard text, pictures, custom fonts and text sizes stay behind, since Final Draft has
+nowhere to put them. On a phone or tablet the file is saved next to the screenplay (`Name.fdx`, or `Name 2.fdx` if that exists).
+
 Export > Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. In a plain browser there are no Binders: the
 screenplay lives in the browser's storage and the splash is skipped.
 

@@ -883,6 +883,14 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8');
   ok(/#sc\{[^}]*padding:0 10px;--pg:/.test(css)&&/#ed\.md\{width:calc\(var\(--pg\)\*51\);max-width:none;padding:36px calc\(var\(--pg\)\*6\) 45vh calc\(var\(--pg\)\*9\)/.test(css),'notes use the screenplay page\'s width and margins, and the page has no top or bottom edge');
 }
+// --- Dual dialogue in Focus mode and with the arrow keys ---
+{
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),edj=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
+  ok(/\.focus \.dual-grp,\.focus \.img-wrap\{opacity:\.3/.test(css),'Focus mode dims dual dialogue and pictures like other lines');
+  const mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(on&&!caretMoved\)\{[\s\S]{0,400}doc\.line\(n\)\.to/.test(mj)&&/onCaret:function\(\)\{caretMoved=true/.test(mj)&&/resetDoc\(view,s\.body,note\?'md':'fountain'\);caretMoved=false/.test(mj),'Focus mode starts at the end of the last line when the caret hasn\'t been placed since the file opened');
+  ok(/\{key:'ArrowDown',run:intoWidget\(1\)\},\{key:'ArrowUp',run:intoWidget\(-1\)\}/.test(edj),'the arrow keys step into a dual-dialogue pair instead of over it');
+}
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

@@ -508,9 +508,9 @@ async function resolveConflict(disk){
 }
 // Show the on-disk text in the editor, keeping the caret where it was.
 function reloadFrom(disk){
-  var pos=view.state.selection.main.head;
+  var pos=view.state.selection.main.head,moved=caretMoved;
   setScript(fileRel,disk,autoNamed);
-  view.dispatch({selection:{anchor:Math.min(pos,view.state.doc.length)}});
+  view.dispatch({selection:{anchor:Math.min(pos,view.state.doc.length)}});caretMoved=moved;   // a reload isn't you moving the caret
 }
 // Run when the window regains focus and every few seconds: pick up changes made outside InText (a collaborator's sync, another editor).
 // With unsaved edits nothing happens here; flush() notices the difference at the next save and asks.
@@ -675,7 +675,7 @@ function setScript(rel,text,auto){
   var note=isNoteName(rel);closeTitlePanel();
   // A note is just text: no title page to split off and nothing hidden from the editor.
   var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;
-  resetDoc(view,s.body,note?'md':'fountain');applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
+  resetDoc(view,s.body,note?'md':'fountain');caretMoved=false;applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
   loadImages().then(refreshImagesUi).catch(function(){});
   loadStyles().catch(function(){});backup().catch(function(){});
   restoreFolds();
@@ -1185,10 +1185,10 @@ async function loadFile(f){
     }else{
       var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
       if(asNote!==mdMode){                                           // the other editor variant: a fresh state (no Undo across the switch)
-        resetDoc(view,s.body,asNote?'md':'fountain');applyMode(asNote);sync(view.state);queueSave();
+        resetDoc(view,s.body,asNote?'md':'fountain');caretMoved=false;applyMode(asNote);sync(view.state);queueSave();
         toast('Opened '+f.name+(r.pack?'. (Fonts and styling from the pack need the desktop app.)':''),3500);
       }else{
-        view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body},selection:{anchor:0},scrollIntoView:true});
+        view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body},selection:{anchor:0},scrollIntoView:true});caretMoved=false;
         toast('Opened '+f.name+'. Undo restores your previous text.'+(r.pack?' (Fonts and styling from the pack need the desktop app.)':''),3500);
       }
       aliases={};saveAl();
@@ -1861,6 +1861,7 @@ setInterval(function(){if(themeMode()==='daylight')applyTheme()},60000);   // ch
 /* --- Focus mode: typewriter scrolling (desktop) --- */
 // With a mouse or trackpad, Focus mode keeps the line you are writing just below the middle of the window, like a typewriter:
 // the page moves, your eyes don't. (On touch screens the on-screen keyboard owns the bottom half, so it stays off there.)
+var caretMoved=false;                                        // has the caret been placed (or anything typed) since this file opened?
 var FOCUS_AT=.54;                                            // 54% down the writing area: "just below the centre"
 function typewriter(){return body.classList.contains('focus')&&window.matchMedia&&matchMedia('(pointer: fine)').matches}
 function centerCaret(smooth){
@@ -2020,7 +2021,17 @@ $('list').addEventListener('drop',function(e){
   toast('Scene moved. Undo puts it back.');
 });
 
-function toggleFocus(){var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';if(on)centerCaret(true)}
+// Turning Focus mode on before you've put the caret anywhere in this file (it opened, and you went straight to Focus mode): start
+// at the end of the script's last line, where you most likely carry on writing, instead of at the very top.
+function toggleFocus(){
+  var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';
+  if(on&&!caretMoved){
+    var doc=view.state.doc,n=doc.lines;
+    while(n>1&&!doc.line(n).text.trim())n--;                 // the last line with writing on it, not the blank lines after it
+    view.dispatch({selection:{anchor:doc.line(n).to}});view.focus();
+  }
+  if(on)centerCaret(true);
+}
 
 /* --- Finding a character (Characters tab > right-click) --- */
 // Right-click a name in the Characters tab: Find and replace opens with that name (whole words, any capitalization, keep
@@ -2112,7 +2123,7 @@ view=createEditor(ed,{
     sync(state);queueSave();
     if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
   },
-  onCaret:function(){centerCaret(false)},
+  onCaret:function(){caretMoved=true;centerCaret(false)},
   onRenamed:function(a,b){charRenamed(a,b)},
   onFold:function(){saveFolds()},
   onFocus:function(){body.classList.add('typing')},

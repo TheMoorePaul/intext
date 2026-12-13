@@ -371,11 +371,27 @@ function writerKeys(md){
   const bind=(id,run,extra)=>getKey(id)?[Object.assign({key:getKey(id),run,preventDefault:true},extra)]:[];
   const inPanel={scope:'editor search-panel'};
   const fountain=md?[]:[...bind('para',v=>fine()?newlines(enterBreaks(v.state))(v):false),...bind('lineBreak',v=>fine()?newlines(1)(v):false),
-    ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1))];
+    ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1)),{key:'ArrowDown',run:intoWidget(1)},{key:'ArrowUp',run:intoWidget(-1)}];
   const rest=searchKeymap.filter(b=>b.run!==openSearchPanel&&b.run!==findNext);
   return keymap.of([...fountain,...bind('undo',undo),...bind('redo',redo),...bind('find',openSearchPanel,inPanel),
     ...bind('findNext',findNext,inPanel),...bind('findPrev',findPrevious,inPanel),...rest,...(md?[indentWithTab]:[]),...defaultKeymap]);
 }
+// Arrow up/down next to a dual-dialogue pair or a picture. CodeMirror moves over a widget as one block and lands on the line past
+// it, so the arrow keys could never get into a dual-dialogue pair. Step onto its nearest line instead (the first line going down,
+// the last going up): the caret is then inside the group, which opens it up as editable lines.
+const intoWidget=dir=>v=>{
+  const r=v.state.selection.main;
+  if(!r.empty||v.state.selection.ranges.length>1)return false;
+  const doc=v.state.doc,{spots}=v.state.field(model),next=v.moveVertically(r,dir>0);
+  for(const [a,b] of [...spots.groups.map(g=>[g.a,g.b]),...spots.pics.map(p=>[p.i,p.i])]){
+    const from=doc.line(a+1).from,end=doc.line(b+1).to;
+    if(dir>0?!(r.head<from&&next.head>=from):!(r.head>end&&next.head<=end))continue;   // this move doesn't cross it
+    const L=doc.line((dir>0?a:b)+1),col=r.head-doc.lineAt(r.head).from;
+    v.dispatch({selection:{anchor:L.from+Math.min(col,L.length)},scrollIntoView:true});
+    return true;
+  }
+  return false;                                             // nothing in the way: the usual move
+};
 // After the shortcuts change: rebuild the editor's keymap in place
 export function reloadKeys(v){v.dispatch({effects:keysComp.reconfigure(writerKeys(v.md))})}
 

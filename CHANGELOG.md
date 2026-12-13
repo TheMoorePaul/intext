@@ -8,6 +8,15 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.31.3] - 2026-12-13
+### Changed
+- Turning on Focus mode before you've clicked or typed anywhere in the file puts the caret at the end of the script's last
+  line, instead of the very top.
+### Fixed
+- Focus mode dims dual dialogue (and pictures) like the rest of the script; they stayed fully lit before.
+- The up and down arrow keys step into a dual-dialogue pair (its first line going down, its last going up) instead of jumping
+  over it, and the same for a picture line.
+
 ## [0.31.2] - 2026-12-13
 ### Changed
 - The page has no top or bottom edge any more: it runs the full height of the window, with edges only at the sides.

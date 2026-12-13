@@ -26,6 +26,7 @@ else fs.writeFileSync(path.join(fl,'index.js'),`
 const T=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^(c>>>8);return ~c>>>0};
 export const strToU8=s=>new TextEncoder().encode(s),strFromU8=b=>new TextDecoder().decode(b);
+import zlib from 'node:zlib';export const unzlibSync=b=>new Uint8Array(zlib.inflateSync(b));
 export function zipSync(files){const parts=[],cd=[];let off=0;
   for(const [name,data0] of Object.entries(files)){const data=Array.isArray(data0)?data0[0]:data0,nm=strToU8(name),c=crc(data);
     const lh=Buffer.alloc(30);lh.writeUInt32LE(0x04034b50,0);lh.writeUInt16LE(20,4);lh.writeUInt32LE(c,14);lh.writeUInt32LE(data.length,18);lh.writeUInt32LE(data.length,22);lh.writeUInt16LE(nm.length,26);
@@ -236,7 +237,7 @@ await call("applyFont(view,0,5,'Special Elite')");await call('queueSave()');awai
 ok(has('.binder/styles/SunsetNights.fountain.json'),'font styling saved next to the script, not in it');
 {
   const before=readB('SunsetNights.fountain');
-  await call("applySizeTo(10,25,1.5)");await call('flush()');
+  answers.push(true);await call("applySizeTo(10,25,1.5)");await call('flush()');   // the first size change asks first (page count)
   const st=JSON.parse(readB('.binder/styles/SunsetNights.fountain.json'));
   ok(Array.isArray(st.sizes)&&st.sizes.length===1&&st.sizes[0].size===1.5&&st.sizes[0].from===10&&st.fonts.length===1,'a text size is saved in the same .binder/styles file as the fonts');
   ok(readB('SunsetNights.fountain')===before,'the .fountain file itself is unchanged by a text size');
@@ -666,6 +667,40 @@ section('Enter: one line break or two');
   ok(at('INT. A - DAY\n\nMAYA\n(beat)\nHi.',4)===1,'after a parenthetical: one');
   ok(at('INT. A - DAY\n\nShe waits by the door.',3)===2&&at('INT. A - DAY\n\nMAYA\nHi.',4)===2&&at('INT. A - DAY\n\nCUT TO:',3)===2,'after action, dialogue or a transition: two (a blank line)');
   ok(at('INT. A - DAY\n\nShe waits by the door.',3,4)===1,'splitting a line in two: one');
+}
+
+section('Text sizes in the PDF');
+{
+  const src='INT. A - DAY\n\nA long line of action that goes on and on so that it has to wrap at least once at the standard width.\n\nMAYA\nHi.',L=src.split('\n'),its=parser.parse(L);
+  const plain=pdf.renderPages(its,{}),big=pdf.renderPages(its,{sizes:{2:1.5}});
+  const ops=p=>p.flat().filter(o=>o.t&&/long|wrap|width|once|and on/.test(o.t));
+  ok(ops(big).every(o=>o.z===1.5)&&ops(plain).every(o=>o.z===1),'a resized line prints at its size');
+  ok(ops(big).length>ops(plain).length,'bigger text wraps into more lines ('+ops(plain).length+' -> '+ops(big).length+')');
+  const bytes=pdf.buildPdf(its,{sizes:{2:1.5}}),txt=Buffer.from(bytes).toString('latin1');
+  ok(/\/F1 18 Tf/.test(txt)&&/\/F1 12 Tf/.test(txt),'the PDF sets 18 pt for 150% and keeps 12 pt elsewhere');
+  const many=Array.from({length:60},(_,k)=>'Line '+k+'.').join('\n\n'),mi=parser.parse(many.split('\n'));
+  const sz={};mi.forEach((x,k)=>{if(x.type==='action')sz[k]=2});
+  ok(pdf.sceneLengths(mi,{sizes:sz}).pages>pdf.sceneLengths(mi,{}).pages*1.4,'and the page count follows (so the warning is true)');
+}
+
+section('Custom fonts in the PDF');
+{
+  const pf=await M('pdffont');
+  // Any TrueType font this machine has (CI and most Linux systems have DejaVu); the check is skipped when there is none.
+  const cands=['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf','/usr/share/fonts/dejavu/DejaVuSans.ttf','/mnt/skills/examples/canvas-design/canvas-fonts/CrimsonPro-Regular.ttf','/System/Library/Fonts/Supplemental/Arial.ttf','C:/Windows/Fonts/arial.ttf'];
+  const fp=cands.find(p=>fs.existsSync(p));
+  if(!fp)console.log('       (no TrueType font on this machine to test with; skipped)');
+  else{
+    const font=pf.readFont(fs.readFileSync(fp));
+    ok(font&&font.widths.length===224&&font.widths[65-32]>0&&/^[A-Za-z0-9-]+$/.test(font.name),'a TrueType font is read: its name and the width of every printable character ('+(font&&font.name)+')');
+    const src='INT. A - DAY\n\nShe waits by the door, again.\n\nMAYA\nHi.',its=parser.parse(src.split('\n'));
+    const txt=Buffer.from(pdf.buildPdf(its,{fonts:{2:'Mine'},fontData:{Mine:font}})).toString('latin1');
+    ok(/\/FontFile2 \d+ 0 R/.test(txt)&&/\/Subtype \/TrueType \/BaseFont \/[A-Za-z0-9-]+/.test(txt)&&/\/C1 \d+ 0 R/.test(txt),'the font is embedded in the PDF');
+    ok(/BT \/C1 12 Tf [\d.]+ Tz/.test(txt)&&/BT \/F1 12 Tf/.test(txt),'its line is drawn in it, fitted to the Courier layout (Tz); other lines stay Courier');
+    const pg=pdf.renderPages(its,{fonts:{2:'Mine'},fontData:{Mine:font}}).flat();
+    ok(pg.filter(o=>o.ff==='Mine').length>0&&pg.every(o=>!o.ff||/waits|door|again/.test(o.t)),'only the line with the font uses it');
+  }
+  ok(pf.readFont(new Uint8Array([0x77,0x4F,0x46,0x32,0,0,0,0]))===null,'a WOFF2 file is turned down (it prints in Courier, with a note saying why)');
 }
 
 section('Find and replace: keep capitalization');

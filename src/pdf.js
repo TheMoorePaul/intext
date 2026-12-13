@@ -1,7 +1,8 @@
 // Screenplay PDF writer.
 //
 // Why a hand-written writer: screenplay layout is defined by exact distances from the page edge, and Courier is one of the
-// 14 standard PDF fonts, so nothing has to be embedded. The file stays tiny and the output is fully deterministic.
+// 14 standard PDF fonts, so nothing has to be embedded. The file stays tiny and the output is fully deterministic. (Custom fonts
+// from InText's Change font are the exception: those are embedded, see text() and pdffont.js.)
 //
 // Why everything below is in "columns" and "lines": Courier 12 pt is a 10-characters-per-inch face (7.2 pt per character)
 // set at 6 lines per inch (12 pt per line). The industry standard is defined on that grid, so we think in columns/lines
@@ -105,10 +106,21 @@ export function layout(items,opts={}){
   const rows=[];
   // Spacing is "at least n blank lines before this row", so neighbouring elements never pile up extra blank lines.
   const gap=n=>{let k=0;while(k<rows.length&&rows[rows.length-1-k].blank)k++;if(rows.length)for(;k<n;k++)rows.push({blank:true,segs:[]})};
-  const put=(lines,col,keep,it)=>lines.map((l,i)=>{const r={segs:segsOf(l,col,it?2:0),keep:!!keep&&i===lines.length-1};rows.push(r);return r});
+  // z: the line's text size (opts.sizes, from InText's Text size), 1 = the standard 12 pt. A bigger line is taller (h, in lines) and
+  // its characters wider, so the segments after the first move along by z columns per character.
+  // ff: the line's custom font (opts.fonts / opts.fontData, from InText's Change font), set per line below; null = Courier.
+  let ff=null;
+  const put=(lines,col,keep,it,z=1)=>lines.map((l,i)=>{
+    const segs=segsOf(l,col,it?2:0);
+    if(z!==1)segs.forEach(g=>{g.col=col+(g.col-col)*z;g.z=z});
+    if(ff)segs.forEach(g=>{g.ff=ff});
+    const r={segs,keep:!!keep&&i===lines.length-1};if(z!==1)r.h=z;rows.push(r);return r;
+  });
+  const lineFonts=opts.fonts||{},fontData=opts.fontData||{};
+  const sizes=opts.sizes||{},W_=(w,z)=>z===1?w:Math.max(4,Math.floor(w/z));   // fewer characters fit on a line of bigger text
 
   let blk=null;                                    // the speech currently being laid out
-  const body=(lines,col,keep,it)=>{const rs=put(lines,col,keep,it);if(blk)rs.forEach(r=>{r.blk=blk;blk.body.push(r)})};
+  const body=(lines,col,keep,it,z)=>{const rs=put(lines,col,keep,it,z);if(blk)rs.forEach(r=>{r.blk=blk;blk.body.push(r)})};
   // keepAll on a group's first row = how many printed lines the group has. "Break lines across pages: off" uses it to move a
   // whole paragraph or speech to the next page instead of splitting it.
   const closeBlk=()=>{if(blk){blk.body.forEach((r,i)=>{r.bi=i;r.bn=blk.body.length});rows[blk.start].keepAll=rows.length-blk.start;blk=null}};
@@ -117,6 +129,7 @@ export function layout(items,opts={}){
   let speaker=null,acted=false,sceneNo=0,actStart=-1;                    // for (CONT'D): who spoke last in this scene, and was there action since?
   for(let i=0;i<items.length;i++){
     const it=items[i],prev=items[i-1],ty=it.type;
+    ff=fontData[lineFonts[i]]?lineFonts[i]:null;
     if(ty==='blank'){closeBlk();closeAct();continue}          // a blank line always ends a speech
     if(/^(meta|note|syn|sec|bone)$/.test(ty))continue;  // never printed
     if(!/^(par|dia|lyric)$/.test(ty))closeBlk();
@@ -159,12 +172,13 @@ export function layout(items,opts={}){
     }
 
     const r=rclean(it.text),t=r.t;if(!t)continue;
+    const z=+sizes[i]||1;
     if(ty==='scene'){
       gap(2);                                       // 2 blank lines before a slugline
       // A writer can fix a scene number with #12A# at the end of the heading; it is never printed as part of the heading itself.
       let num=String(++sceneNo);const m=t.match(/\s+#([^#\s]+)#\s*$/);
       if(m)num=m[1];
-      const rs=put(wrapR(upR(m?cut(r,0,t.length-m[0].length):r),WID.action),0,true);
+      const rs=put(wrapR(upR(m?cut(r,0,t.length-m[0].length):r),W_(WID.action,z)),0,true,false,z);
       rs[0].src=i;                                  // remembered so scene lengths can be measured on the printed pages
       // Scene numbers hang in both margins: right-aligned to end 2 columns before the text, and starting 1 column after it
       if(opts.sceneNums)rs[0].segs.push({col:-(num.length+2),t:num},{col:COLS+1,t:num});
@@ -178,15 +192,15 @@ export function layout(items,opts={}){
       if(opts.contd&&acted&&speaker===base){const c=contCue(cue);if(c!==cue)cueR=catR(cueR,R(c.slice(cue.length)));cue=c}
       speaker=base;acted=false;
       const start=rows.length;
-      put(wrapR(cueR,WID.char),IND.char,true);
+      put(wrapR(cueR,W_(WID.char,z)),IND.char,true,false,z);
       blk={cue,body:[],start};
     }
-    else if(ty==='par')body(wrapR(/^\(/.test(t)?r:catR(R('('),r,R(')')),WID.par),IND.par,true);
-    else if(ty==='dia')body(wrapR(r,WID.dia),IND.dia,false);
-    else if(ty==='lyric'){if(!blk)gap(1);body(wrapR(r,WID.dia),IND.dia,false,true)}
-    else if(ty==='tr'){gap(1);put([upR(r)],Math.max(0,COLS-t.length),false);speaker=null}   // flush right, ending at the right margin
-    else if(ty==='center'){gap(1);wrapR(r,WID.action).forEach(l=>put([l],(COLS-l.t.length)>>1,false));acted=true}
-    else{if(!prev||prev.type!=='action'){gap(1);actStart=rows.length}put(wrapR(r,WID.action),0,false);acted=true}   // action
+    else if(ty==='par')body(wrapR(/^\(/.test(t)?r:catR(R('('),r,R(')')),W_(WID.par,z)),IND.par,true,false,z);
+    else if(ty==='dia')body(wrapR(r,W_(WID.dia,z)),IND.dia,false,false,z);
+    else if(ty==='lyric'){if(!blk)gap(1);body(wrapR(r,W_(WID.dia,z)),IND.dia,false,true,z)}
+    else if(ty==='tr'){gap(1);put([upR(r)],Math.max(0,COLS-t.length*z),false,false,z);speaker=null}   // flush right, ending at the right margin
+    else if(ty==='center'){gap(1);wrapR(r,W_(WID.action,z)).forEach(l=>put([l],Math.max(0,(COLS-l.t.length*z)/2),false,false,z));acted=true}
+    else{if(!prev||prev.type!=='action'){gap(1);actStart=rows.length}put(wrapR(r,W_(WID.action,z)),0,false,false,z);acted=true}   // action
   }
   closeBlk();closeAct();
   return rows;
@@ -202,7 +216,7 @@ export function paginate(rows,opts={}){
   rows.forEach((r,i)=>{
     if(r.brk){if(ln)next();return}
     if(r.blank){if(ln)ln++;return}                 // blank lines at the very top of a page are dropped, as word processors do
-    if(ln>=LINES)next();
+    if(ln&&ln+(r.img?0:(r.h||1))>LINES)next();     // the row has to fit (bigger text makes a row taller than one line)
     if(r.img&&ln&&ln+r.h>LINES)next();                // a picture that doesn't fit in what's left of the page moves to the next one
     // Break lines across pages = off: a paragraph or speech that doesn't fit in what's left of the page starts the next one
     // (unless it is longer than a whole page, which has to split anyway).
@@ -261,7 +275,7 @@ function titleOps(m){
 }
 // Which of the four standard Courier faces a style uses: F1 regular, F2 italic (Oblique), F3 bold, F4 bold italic.
 const FACE=['F1','F3','F2','F4'];
-const op=(g,x,ln)=>({f:FACE[(g.st||0)&3],x,ln,t:g.t,u:!!((g.st||0)&U)});
+const op=(g,x,ln)=>({f:FACE[(g.st||0)&3],x,ln,t:g.t,u:!!((g.st||0)&U),z:g.z||1,ff:g.ff||null});
 
 // Drawing instructions for every page ({f:font,x,ln|y,t}). The PDF writer and the on-screen preview both use this, so the preview is the layout.
 export function renderPages(items,opts={}){
@@ -318,15 +332,26 @@ export function jpegInfo(b){
   }
   return null;
 }
-export const opPos=o=>({x:o.x,top:o.y!==undefined?H-o.y-9:TOP+o.ln*LH,t:o.t,it:o.f==='F2'||o.f==='F4',b:o.f==='F3'||o.f==='F4',u:!!o.u});
+export const opPos=o=>({x:o.x,top:o.y!==undefined?H-o.y-9:TOP+o.ln*LH,t:o.t,it:o.f==='F2'||o.f==='F4',b:o.f==='F3'||o.f==='F4',u:!!o.u,z:o.z||1,ff:o.ff||null});
 
 // opts: contd (add (CONT'D), default off), sceneNums (print scene numbers), split (break lines across pages, default on),
 // images (picture data from main.js: {name:{bytes,w,h,comp,widthIn}} with JPEG bytes).
 // One text instruction. Underlined text gets a thin rule 1.5 pt under the baseline, as long as the characters (monospaced, so easy to measure).
-function text(o){
-  const x=o.x,y=o.y??(H-TOP-o.ln*LH-9);
-  let s='BT /'+o.f+' 12 Tf '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+enc(o.t)+') Tj ET\n';
-  if(o.u&&o.t.trim())s+='0.6 w '+x.toFixed(2)+' '+(y-1.5).toFixed(2)+' m '+(x+[...o.t].length*CW).toFixed(2)+' '+(y-1.5).toFixed(2)+' l S\n';
+// A custom font (o.ff) is drawn with its own PDF font (/C1, /C2 ...). Its letters are a different width than Courier's, and the
+// layout is worked out in Courier columns, so the text is stretched or squeezed horizontally (Tz) to take exactly the room the
+// Courier text would have: margins, indents and anything after it on the line stay where the screenplay format puts them.
+const codeOf=ch=>{const c=ch.codePointAt(0);return SPECIAL[ch]||(c<256?c:63)};
+function text(o,cf){
+  const z=o.z||1,x=o.x,y=o.y??(H-TOP-o.ln*LH-9*z);             // a bigger line's baseline sits lower in its taller row
+  const pt=(12*z).toFixed(2).replace(/\.?0+$/,''),c=o.ff&&cf&&cf[o.ff];
+  let s;
+  if(c){
+    let w=0;for(const ch of o.t){const k=codeOf(ch);w+=k>=32?c.font.widths[k-32]:0}
+    const want=[...o.t].length*CW*z*1000/(12*z),tz=w?Math.max(50,Math.min(200,want/w*100)):100;
+    s='BT /'+c.res+' '+pt+' Tf '+tz.toFixed(1)+' Tz '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+enc(o.t)+') Tj 100 Tz ET\n';
+  }
+  else s='BT /'+o.f+' '+pt+' Tf '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+enc(o.t)+') Tj ET\n';
+  if(o.u&&o.t.trim())s+='0.6 w '+x.toFixed(2)+' '+(y-1.5).toFixed(2)+' m '+(x+[...o.t].length*CW*z).toFixed(2)+' '+(y-1.5).toFixed(2)+' l S\n';
   return s;
 }
 export function buildPdf(items,opts={}){
@@ -335,19 +360,24 @@ export function buildPdf(items,opts={}){
   const names=[];pageOps.forEach(ops=>ops.forEach(o=>{if(o.img&&!names.includes(o.img.name))names.push(o.img.name)}));
   const imName=n=>'Im'+(names.indexOf(n)+1);
   // One content stream per page. PDF's y axis starts at the bottom, so convert from "line from the top margin".
+  // Custom fonts used anywhere, each embedded once as /C1, /C2 ... (opts.fontData holds what pdffont.js read from each file)
+  const fams=[];pageOps.forEach(ops=>ops.forEach(o=>{if(o.ff&&(opts.fontData||{})[o.ff]&&!fams.includes(o.ff))fams.push(o.ff)}));
+  const cf={};fams.forEach((f,k)=>{cf[f]={res:'C'+(k+1),font:opts.fontData[f]}});
   const streams=pageOps.map(ops=>ops.map(o=>o.img
     ?'q '+o.w.toFixed(2)+' 0 0 '+o.h.toFixed(2)+' '+o.x.toFixed(2)+' '+(H-TOP-o.ln*LH-o.h).toFixed(2)+' cm /'+imName(o.img.name)+' Do Q\n'     // draw the picture scaled into its box
-    :text(o)).join(''));
+    :text(o,cf)).join(''));
 
   // Assemble the file by hand. Object numbers: 1 catalog, 2 page tree, 3-6 the four Courier faces, then (page, content) pairs, then info, then pictures.
   const n=streams.length,objs=[],P=7,info=P+2*n,imgObj=k=>info+1+k;
   const xo=names.length?' /XObject << '+names.map((m,k)=>'/'+imName(m)+' '+imgObj(k)+' 0 R').join(' ')+' >>':'';
+  // each custom font takes three objects after the pictures: the font, its descriptor and the embedded font file
+  const fObj=k=>info+names.length+1+3*k,cfRes=fams.map((f,k)=>' /'+cf[f].res+' '+fObj(k)+' 0 R').join('');
   objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
   objs[2]='<< /Type /Pages /Count '+n+' /Kids ['+streams.map((_,i)=>(P+2*i)+' 0 R').join(' ')+'] >>';
   // All four are standard PDF fonts, so nothing is embedded and every reader has them.
   ['Courier','Courier-Oblique','Courier-Bold','Courier-BoldOblique'].forEach((f,k)=>{objs[3+k]='<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>'});
   streams.forEach((s,i)=>{
-    objs[P+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>'+xo+' >> /Contents '+(P+1+2*i)+' 0 R >>';
+    objs[P+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R'+cfRes+' >>'+xo+' >> /Contents '+(P+1+2*i)+' 0 R >>';
     objs[P+1+2*i]='<< /Length '+s.length+' >>\nstream\n'+s+'endstream';
   });
   objs[info]='<< /Title ('+enc(clean(meta.title||'Screenplay'))+') /Producer (InText) >>';
@@ -357,9 +387,19 @@ export function buildPdf(items,opts={}){
     for(let a=0;a<im.bytes.length;a+=8192)bin+=String.fromCharCode.apply(null,im.bytes.subarray(a,a+8192));
     objs[imgObj(k)]='<< /Type /XObject /Subtype /Image /Width '+im.w+' /Height '+im.h+' /ColorSpace /'+(im.comp===1?'DeviceGray':'DeviceRGB')+' /BitsPerComponent 8 /Filter /DCTDecode /Length '+bin.length+' >>\nstream\n'+bin+'\nendstream';
   });
+  // Custom fonts: a TrueType font is embedded as FontFile2; an OpenType font with PostScript (CFF) outlines as its CFF table,
+  // FontFile3 /Type1C. Simple fonts in the same WinAnsi encoding as the rest of the file, with every printable character's width.
+  const ver='1.4';
+  fams.forEach((f,k)=>{
+    const d=cf[f].font,o=fObj(k);let bin='';
+    for(let a=0;a<d.bytes.length;a+=8192)bin+=String.fromCharCode.apply(null,d.bytes.subarray(a,a+8192));
+    objs[o]='<< /Type /Font /Subtype /'+(d.cff?'Type1':'TrueType')+' /BaseFont /'+d.name+' /FirstChar 32 /LastChar 255 /Widths ['+d.widths.join(' ')+'] /Encoding /WinAnsiEncoding /FontDescriptor '+(o+1)+' 0 R >>';
+    objs[o+1]='<< /Type /FontDescriptor /FontName /'+d.name+' /Flags 32 /FontBBox ['+d.bbox.join(' ')+'] /ItalicAngle '+d.italicAngle+' /Ascent '+d.ascent+' /Descent '+d.descent+' /CapHeight '+d.capHeight+' /StemV 80 /'+(d.cff?'FontFile3':'FontFile2')+' '+(o+2)+' 0 R >>';
+    objs[o+2]='<< '+(d.cff?'/Subtype /Type1C ':'/Length1 '+bin.length+' ')+'/Length '+bin.length+' >>\nstream\n'+bin+'\nendstream';
+  });
   // The cross-reference table lists each object's byte offset. Every character is <= 0xFF, so string length == byte length.
-  const last=info+names.length;
-  let out='%PDF-1.4\n';const off=[];
+  const last=info+names.length+3*fams.length;
+  let out='%PDF-'+ver+'\n';const off=[];
   for(let k=1;k<=last;k++){off[k]=out.length;out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'}
   const x=out.length;
   out+='xref\n0 '+(last+1)+'\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');

@@ -8,6 +8,25 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.28.1] - 2026-12-12
+### Added
+- Custom fonts print in the PDF: each font used is embedded (TrueType, OpenType and WOFF files), and a line in a custom font is
+  fitted to the space the Courier text would take, so margins, indents and page breaks stay where the format puts them. Like text
+  sizes, a font counts for a line when it covers at least half of the line's text. WOFF2 fonts (what Fontsource and Google Fonts
+  send) can't be embedded as they are, so InText keeps a TTF copy of them next to the font for the PDF, downloaded when the font
+  is installed or, for fonts installed earlier, at the first export. A font that still can't be embedded prints in Courier, and
+  the PDF dialog says which and why.
+### Changed
+- Text sizes print in the PDF export (and its preview): a resized line prints at its size, wraps to fit the same margins and
+  takes the room it needs. A size counts for a line when it covers at least half of the line's text. The first time you change a
+  size, InText warns that the PDF's page count won't be standard.
+- Page count, scene lengths and running time in the sidebar always count standard pages (every line at 12 pt), whatever text
+  sizes the screenplay uses, so they stay comparable with any other screenplay. When text sizes change the PDF's length, the
+  stats box says "standard pages" and shows the PDF's own page count under it.
+- Pictures in the PDF: checked again; JPEG goes in as it is, and PNG, GIF and WebP are converted (transparent areas become white).
+### Fixed
+- README: Paul's rewritten introduction is back (the 0.28.0 commit had put the old one back by mistake).
+
 ## [0.28.0] - 2026-12-12
 ### Added
 - Text size for selected text: right-click > Text size (Smaller 75%, Small 90%, Default, Large 125%, Larger 150%, Largest 200%),

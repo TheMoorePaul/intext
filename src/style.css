@@ -647,3 +647,9 @@ body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((10
 
 /* Characters tab: right-click a name to find and replace it */
 .chh b.rn,.alts .rn.alt{cursor:context-menu}
+
+/* stats box: the PDF's own page count, when text sizes make it differ from the standard count */
+#stPdf{display:block;font-size:10px;color:var(--mute)}
+#stPdf:empty{display:none}
+
+#pdfFontNote{margin:6px 18px 0;font-size:12px;color:var(--mute)}

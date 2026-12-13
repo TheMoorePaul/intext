@@ -202,8 +202,10 @@ single line break.
 
 Right-click a word, a selection or a line for **Change font…** and **Text size** (75% to 200%). Both are saved in the Binder's
 `.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.
-They are on-screen only: the PDF is always standard 12 pt Courier, since a screenplay's page count depends on it. Larger text and
-Smaller text can also be given a shortcut in Keyboard shortcuts.
+Both print in the PDF: custom fonts are embedded (fitted to the Courier layout, so the format's margins and indents hold), and
+text sizes print at their size. The first time you change a size, InText warns that the PDF's page count won't be standard; the
+sidebar's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
+a shortcut in Keyboard shortcuts.
 
 The Characters tab lists everyone who speaks, with the scenes they're in. Right-click a name for Find and replace: it opens with
 that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in

@@ -12,7 +12,7 @@ import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml} from './shelf.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {ensureEngine,isMisspelled,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
-import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle} from './fonts.js';
+import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
 // Fonts ship with the app (not loaded from Google), so the native app looks right offline too
 import '@fontsource/courier-prime/400.css';
 import '@fontsource/courier-prime/400-italic.css';
@@ -298,6 +298,7 @@ var mdMode=false;       // the open file is a Markdown / text note, edited in th
 var images={};          // pictures: name -> {width in inches, px:[w,h]}, kept in .binder/images.json
 var imgUrls={};         // name -> blob URL once the file has been read ('' when it is missing)
 var pdfImgInfo={};      // picture data prepared for the PDF export and its preview (see pdfImages)
+var pdfFontInfo={fonts:{},data:{},missing:[]};   // custom fonts prepared for the PDF (see pdfFonts)
 var dictBase={binder:new Set(),central:new Set()},dictGone={binder:new Set(),central:new Set()};   // for merging dictionary edits (see saveDict)
 
 function failed(e){toast((e&&e.message)||String(e),6000)}
@@ -1318,14 +1319,24 @@ function dropFromDict(which,w){dictGone[which].add(w.toLowerCase());removeWord(w
 /* --- editor context menu: spelling, fonts, clipboard --- */
 function applyFontTo(from,to,font){applyFont(view,from,to,font);queueSave()}   // queueSave: the font marks are saved with the script
 
-// Text size, as a multiple of the page's text size, so it scales with the page. On screen only, like fonts: the PDF stays standard
-// 12 pt Courier (a screenplay's page count depends on it).
+// Text size, as a multiple of the page's text size, so it scales with the page. It prints in the PDF too (lineSizes), which is
+// why the first change warns that the PDF's page count stops being standard (the sidebar keeps counting standard pages).
 var SIZES=[[.75,'Smaller (75%)'],[.9,'Small (90%)'],[1,'Default size'],[1.25,'Large (125%)'],[1.5,'Larger (150%)'],[2,'Largest (200%)']];
 function sizeAt(pos){var m=getSizeMarks(view).find(function(x){return x.from<=pos&&x.to>pos});return m?m.size:1}
-function applySizeTo(from,to,size){applySize(view,from,to,size===1?null:size);queueSave()}
+// The PDF takes each line's text size from here: a size counts for a line when it covers at least half of the line's text.
+// {line index: size}, the same indexes as the parsed lines.
+function lineSizes(){return lineMarks(getSizeMarks(view),'size')}
+// Text sizes print in the PDF too, so the first time a size is changed the writer is told what that does to the page count.
+async function applySizeTo(from,to,size){
+  if(size!==1&&store('fountain:sizewarned')!=='1'){
+    if(!await ask({title:'Text sizes change the PDF’s page count',message:'Text sizes print in the PDF as well, so the PDF won’t have standard pages and its page count won’t match a standard screenplay. The page count, scene lengths and running time in the sidebar keep counting standard pages, and the sidebar shows the PDF’s own page count next to them.',ok:'Change size'}))return;
+    store('fountain:sizewarned','1');
+  }
+  applySize(view,from,to,size===1?null:size);queueSave();
+}
 function sizeItems(r){
   var now=sizeAt(r.from);
-  return SIZES.map(function(s){return {label:(s[0]===now?'✓ ':'')+s[1],run:function(){applySizeTo(r.from,r.to,s[0])}}});
+  return SIZES.map(function(s){return {label:(s[0]===now?'✓ ':'')+s[1],run:function(){applySizeTo(r.from,r.to,s[0]).catch(failed)}}});
 }
 // Larger text / Smaller text (no shortcut by default; give them one in Keyboard shortcuts): one step through the sizes above,
 // for the selection, or the current line when nothing is selected
@@ -1334,8 +1345,8 @@ function stepSize(dir){
   var sel=view.state.selection.main,line=view.state.doc.lineAt(sel.head),r=sel.empty?{from:line.from,to:line.to}:{from:sel.from,to:sel.to};
   if(r.to<=r.from)return;
   var vals=SIZES.map(function(s){return s[0]}),i=vals.indexOf(sizeAt(r.from));if(i<0)i=2;
-  var n=vals[Math.max(0,Math.min(vals.length-1,i+dir))];applySizeTo(r.from,r.to,n);
-  toast(SIZES[vals.indexOf(n)][1],1500);
+  var n=vals[Math.max(0,Math.min(vals.length-1,i+dir))];
+  applySizeTo(r.from,r.to,n).then(function(){if(sizeAt(r.from)===n)toast(SIZES[vals.indexOf(n)][1],1500)}).catch(failed);
 }
 function fontItems(r){
   var out=[{label:'Default font',run:function(){applyFontTo(r.from,r.to,null)}}];
@@ -1564,6 +1575,28 @@ function toJpeg(bytes,name){
     i.src=u;
   });
 }
+// Custom fonts for the PDF. Like text sizes, a font counts for a line when it covers at least half of the line's text (the PDF
+// lays out whole lines). Each font used is read once (fonts.js pdfFont); one that can't be embedded prints in Courier, and the
+// writer is told which and why.
+function lineMarks(ms,key){
+  var out={},doc=view.state.doc;
+  ms.forEach(function(m){
+    var a=doc.lineAt(m.from).number,b=doc.lineAt(Math.max(m.from,m.to-1)).number;
+    for(var n=a;n<=b;n++){var L=doc.line(n),len=L.text.trim().length;if(!len)continue;if((Math.min(m.to,L.to)-Math.max(m.from,L.from))*2>=len)out[n-1]=m[key]}
+  });
+  return out;
+}
+async function pdfFonts(){
+  var out={fonts:{},data:{},missing:[]};
+  if(!native||!binder||mdMode)return out;
+  out.fonts=lineMarks(getFontMarks(view),'font');
+  var fams=[];Object.keys(out.fonts).forEach(function(k){if(fams.indexOf(out.fonts[k])<0)fams.push(out.fonts[k])});
+  for(var f of fams){
+    try{var r=await pdfFont(fontDir(),f);if(r.font)out.data[f]=r.font;else out.missing.push(f+': '+r.why)}
+    catch(e){out.missing.push(f+': '+((e&&e.message)||e))}
+  }
+  return out;
+}
 async function pdfImages(){
   var out={};
   if(!native||!binder)return out;
@@ -1590,12 +1623,12 @@ function renderPrev(){
       var q=pdfMod.opPos(o);
       if(o.img){var inf=pdfImgInfo[o.img.name];return '<img src="'+esc(inf&&inf.url||'')+'" style="left:'+o.x.toFixed(1)+'px;top:'+q.top+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px">'}
       // Bold, italic and underline exactly as the PDF prints them
-      return '<span style="left:'+q.x.toFixed(1)+'px;top:'+q.top+'px'+(q.it?';font-style:italic':'')+(q.b?';font-weight:700':'')+(q.u?';text-decoration:underline':'')+'">'+esc(q.t)+'</span>';
+      return '<span style="left:'+q.x.toFixed(1)+'px;top:'+q.top+'px'+(q.z!==1?';font-size:'+(12*q.z).toFixed(1)+'px':'')+(q.ff?";font-family:'"+q.ff.replace(/['\"\\\\]/g,'')+"',var(--mono)":'')+(q.it?';font-style:italic':'')+(q.b?';font-weight:700':'')+(q.u?';text-decoration:underline':'')+'">'+esc(q.t)+'</span>';
     }).join('')+'</div></div>';
   }).join('');
 }
 // The page options plus the picture data prepared for this export
-function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo})}
+function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo,sizes:lineSizes(),fonts:pdfFontInfo.fonts,fontData:pdfFontInfo.data})}
 // ---- where a PDF is saved ----
 // By default next to the script, inside its binder ("Act 1/Sunset Nights.pdf"). "Change…" picks any other place; that choice is
 // remembered for this script (the exact file the system's save dialog gave permission to write).
@@ -1634,9 +1667,14 @@ async function openPdfDialog(mode){
   pdfMode=mode==='email'?'email':'save';
   $('pdfH').textContent=pdfMode==='email'?'Email PDF':'Export to PDF';$('pdfGo').textContent=pdfMode==='email'?'Email':'Export';
   showPdfTarget();
-  await loadPdf();pdfImgInfo=await pdfImages();
+  await loadPdf();pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();fontNote();
   $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
   $('pdfd').hidden=false;renderPrev();
+}
+// Under the preview: which custom fonts will print in Courier instead, and why
+function fontNote(){
+  var n=$('pdfFontNote');if(!n)return;
+  n.textContent=pdfFontInfo.missing.length?'Printed in Courier: '+pdfFontInfo.missing.join('; ')+'.':'';n.hidden=!pdfFontInfo.missing.length;
 }
 function closePdfDialog(){$('pdfd').hidden=true;$('pdfPrev').innerHTML=''}
 [['oContd','contd'],['oNums','sceneNums'],['oSplit','split']].forEach(function(p){
@@ -1648,7 +1686,7 @@ window.addEventListener('resize',function(){if(!$('pdfd').hidden)renderPrev()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('pdfd').hidden)closePdfDialog()});
 // PDFs are exports: they never become the open script. Resolves false if the save dialog was cancelled (the dialog stays open).
 async function exportPdf(){
-  pdfImgInfo=await pdfImages();
+  pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();
   var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=scriptBase()+'.pdf';
   if(!native){save(name,bytes,'application/pdf');return true}
   // no binder open (shouldn't happen in the desktop app): ask where
@@ -1826,10 +1864,19 @@ function measureScenes(){
   var at=++measureN,its=items;                               // a newer request wins if typing continues meanwhile
   loadPdf().then(function(m){
     if(at!==measureN||mdMode)return;
-    var r=m.sceneLengths(its,Object.assign({},pdfOpts,{images:pdfImgInfo||{}})),lens={};
+    // Page count, scene lengths and running time are always measured on STANDARD pages (every line 12 pt), whatever text sizes
+    // the screenplay uses: a bigger font doesn't make a scene run longer on screen, and eighths and page counts are only
+    // comparable between screenplays (and with what a producer expects) on standard pages. The PDF does print the sizes, so
+    // when they change its length, the stats box says how many pages the PDF actually has.
+    var base=Object.assign({},pdfOpts,{images:pdfImgInfo||{}}),sz=lineSizes();
+    var r=m.sceneLengths(its,base),lens={};
     r.scenes.forEach(function(x){lens[x.i]=x.eighths});
     sceneInfo={lens:lens,secs:sectionEighths(its,lens,function(i){return view.state.doc.line(i+1).text}),pages:r.pages};
-    $('stPages').textContent=Math.max(1,Math.ceil(r.pages-.01));   // the exact page count once it's known
+    var std=Math.max(1,Math.ceil(r.pages-.01)),printed=Object.keys(sz).length?Math.max(1,Math.ceil(m.sceneLengths(its,Object.assign({},base,{sizes:sz})).pages-.01)):std;
+    $('stPages').textContent=std;
+    $('stPagesL').textContent=printed!==std?'standard pages':(std===1?'page':'pages');
+    $('stPdf').textContent=printed!==std?'PDF: '+printed:'';
+    $('stPages').parentNode.title=printed!==std?'On standard pages the screenplay runs '+std+'. With your text sizes the PDF has '+printed+' pages.':'';
     $('stRun').textContent=runTime(r.pages);
     if(body.classList.contains('open')&&tab==='s'&&!sceneDrag)renderDrawer();
   }).catch(function(){});                                    // the counts are extras: a failure leaves the plain counts in place

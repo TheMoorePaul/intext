@@ -43,7 +43,9 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* In the dark theme 10% darker barely shows against an already dark page, so the surround goes 25% darker there. */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) main{background:color-mix(in srgb,var(--bg) 75%,#000)}}
 :root[data-theme="dark"] main{background:color-mix(in srgb,var(--bg) 75%,#000)}
-#sc{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 10px}
+/* No gap above or below the page: the sheet runs from the top of the window to the bottom, so the only edges are at the sides.
+   --pg is the page's type size (see #ed below); notes use it too, so both kinds of file sit on the same page. */
+#sc{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px;--pg:min(24px,calc((100vw - 40px)/51))}
 
 /* The page: every line is a div, styled by its Fountain element type */
 /* The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left edge and ending 1.0 in from the right, as in the PDF.
@@ -53,7 +55,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* The page has visible edges: a sheet in the page colour with a hairline at each side, running the full height of the scroll area. */
 #ed{box-sizing:border-box;width:51em;max-width:none;min-height:100%;margin:0 auto;padding:36px 6em 45vh 9em;
   background:var(--bg);box-shadow:-1px 0 0 var(--line),1px 0 0 var(--line);
-  font:min(24px,calc((100vw - 40px)/51))/1.5 var(--mono);outline:0;white-space:pre-wrap;overflow-wrap:break-word;caret-color:var(--accent);
+  font:var(--pg)/1.5 var(--mono);outline:0;white-space:pre-wrap;overflow-wrap:break-word;caret-color:var(--accent);
   -webkit-user-select:text;user-select:text}
 
 /* Element styles. Indents are percentages of the 60-column page (char 22/60, parenthetical 16/60, dialogue 10/60), the same */
@@ -339,8 +341,11 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 
 /* ---------- Markdown notes (.md / .txt) ---------- */
 /* The note editor is a plain reading column in the UI font: no page margins, no Courier. Syntax characters stay visible but grey. */
-#ed.md{width:min(46em,100%);max-width:none;padding:36px 20px 45vh;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+/* Notes are on the same page as screenplays: the same width and the same left and right margins (1.5 in and 1 in of a 51-unit
+   page, measured in --pg because a note's own text is a different size), so switching between the two doesn't shift anything */
+#ed.md{width:calc(var(--pg)*51);max-width:none;padding:36px calc(var(--pg)*6) 45vh calc(var(--pg)*9);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #ed.md .cm-line{min-height:1.65em}
+@media (max-width:753px){#ed.md{width:100%;padding:28px 6px 45vh}}   /* narrow windows: notes edge to edge, like screenplays */
 .md-h{font-weight:700;line-height:1.3;padding-top:.5em}
 .md-h1{font-size:1.75em}.md-h2{font-size:1.45em}.md-h3{font-size:1.2em}.md-h4,.md-h5,.md-h6{font-size:1.05em}
 .md-h5,.md-h6{color:var(--mute)}
@@ -547,7 +552,7 @@ html:not(.native) .sp-upd{display:none}
 .mnote.pop[hidden]{display:none}
 /* With comments in the script, the page leaves about 150px free on each side for their cards: the text gets a little smaller on
    windows too narrow for both (never under the 14px floor; below that there is no room, and the cards stay hidden). */
-body:not(.focus) #sc.has-notes #ed:not(.md){font-size:max(14px,min(24px,calc((100vw - 340px)/51)))}
+body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))}
 
 /* --- Keyboard shortcuts dialog --- */
 .klist{max-height:min(60vh,520px);overflow-y:auto;margin:4px 18px}

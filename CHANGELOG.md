@@ -8,6 +8,12 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.31.2] - 2026-12-13
+### Changed
+- The page has no top or bottom edge any more: it runs the full height of the window, with edges only at the sides.
+- Notes sit on the same page as screenplays: the same width and the same left and right margins, so switching between the two
+  doesn't shift anything. When comments are showing, both shrink the same way; in narrow windows both run edge to edge.
+
 ## [0.31.1] - 2026-12-12
 ### Fixed
 - The window opens where you left it again (same screen, position and size, maximized or full screen), after an update too. The

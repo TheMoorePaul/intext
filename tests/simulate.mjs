@@ -878,6 +878,11 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),run=rs.slice(rs.indexOf('pub fn run'));
   ok(/#\[cfg\(desktop\)\]\s*let builder = builder\.plugin\(tauri_plugin_window_state/.test(run)&&run.indexOf('tauri_plugin_window_state')<run.indexOf('.setup('),'the window-state plugin is registered before .setup, so it sees the window being created');
 }
+// --- Screenplays and notes share one page ---
+{
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8');
+  ok(/#sc\{[^}]*padding:0 10px;--pg:/.test(css)&&/#ed\.md\{width:calc\(var\(--pg\)\*51\);max-width:none;padding:36px calc\(var\(--pg\)\*6\) 45vh calc\(var\(--pg\)\*9\)/.test(css),'notes use the screenplay page\'s width and margins, and the page has no top or bottom edge');
+}
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

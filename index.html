@@ -40,45 +40,12 @@
   <button data-m="find">Find and replace…</button>
   <button data-m="compare">Compare with a backup…</button>
   <button data-m="tobinder" id="mMove" hidden>Move to Binder…</button>
+  <button data-m="export">Export…</button>
+  <button data-m="look">Appearance…</button>
   <button data-m="keys">Keyboard shortcuts…</button>
-  <button data-m="location">Location… <em id="locS">Time zone</em></button>
   <button data-m="update" id="mUpd" hidden>Check for updates…</button>
   <button data-m="report">Report a problem…</button>
-  <button data-m="sub" data-s="export" class="sub">Export <em>›</em></button>
-  <div class="subm" id="sm-export" hidden><div class="si">
-    <button data-m="carbon">Carbon Copy…</button>
-    <button data-m="pdf">Export to PDF…</button>
-    <button data-m="fdx">Export to Final Draft (FDX)…</button>
-    <button data-m="mailpdf">Email PDF…</button>
-    <button data-m="pack">Share as InText Pack…</button>
-    <button data-m="copy">Copy Fountain text</button>
-  </div></div>
-  <button data-m="sub" data-s="look" class="sub">Appearance <em>›</em></button>
-  <div class="subm" id="sm-look" hidden><div class="si">
-    <div class="lbl">Theme</div>
-    <div class="themes" id="themes" role="radiogroup" aria-label="Theme">
-      <button data-th="system" role="radio">System</button><button data-th="light" role="radio">Light</button><button data-th="dark" role="radio">Dark</button><button data-th="daylight" role="radio" title="Light by day, dark after sunset">Daylight</button>
-    </div>
-    <button data-m="color">Accent color <em id="cS">Off</em></button>
-    <div id="cp" hidden><div class="cpi"><div class="sw">
-      <button class="no" data-c="" aria-label="No color"></button>
-      <button style="--c:#2b4fd8" data-c="#2b4fd8" aria-label="Blue"></button>
-      <button style="--c:#0f9d9a" data-c="#0f9d9a" aria-label="Teal"></button>
-      <button style="--c:#2f9e5b" data-c="#2f9e5b" aria-label="Green"></button>
-      <button style="--c:#d98a0b" data-c="#d98a0b" aria-label="Amber"></button>
-      <button style="--c:#d6455d" data-c="#d6455d" aria-label="Rose"></button>
-      <button style="--c:#7a4fd6" data-c="#7a4fd6" aria-label="Violet"></button>
-      <button style="--c:#5b6577" data-c="#5b6577" aria-label="Slate"></button>
-    </div>
-    <input id="hex" type="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Custom hex, e.g. #c2410c" aria-label="Custom hex color"></div></div>
-    <button data-m="fonts">Fonts…</button>
-    <button data-m="tpage">Title page <em id="tpgS">On</em></button>
-    <button data-m="snums">Scene numbers <em id="snS">Off</em></button>
-    <button data-m="foldall">Collapse all scenes</button>
-    <button data-m="unfoldall">Expand all scenes</button>
-    <button data-m="focus">Focus mode <em id="fS">Off</em></button>
-    <button data-m="full">Full screen <em id="fullS">Off</em></button>
-  </div></div>
+
 </div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <!-- Title page: opened from the title box in the header. Fields are built by main.js (fillTitlePanel); the Draft date is automatic. -->
@@ -92,30 +59,79 @@
 <div id="ctx" hidden></div>
 <!-- Prompt / confirm / choose dialog, used for renaming, deleting and moving -->
 <div id="ask" class="modal" hidden><div class="dlg sm" role="dialog"><h2 id="askT"></h2><p id="askM" class="askm"></p><input id="askI" class="ain" hidden autocomplete="off"><div id="askL" class="alist" hidden></div><div class="dbtns"><button id="askX">Cancel</button><button id="askOk" class="pri">OK</button></div></div></div>
-<!-- Share as InText Pack: the script as a normal .fountain plus InText's extras, in one file -->
-<div id="packd" class="modal" hidden><div class="dlg sm" role="dialog" aria-label="Share as InText Pack">
-  <h2>Share as InText Pack</h2>
+<!-- Yeet Binder: the script as a normal .fountain plus InText's extras, in one .yeetbin file -->
+<div id="packd" class="modal" hidden><div class="dlg sm" role="dialog" aria-label="Yeet Binder">
+  <h2>Yeet Binder</h2>
   <p id="packInfo" class="askm"></p>
   <div class="opts"><label id="packFilesRow"><input type="checkbox" id="pFiles"><span>Include font files installed from files<small>Only tick this if the fonts' licences allow sharing. Fonts from Fontsource and Google Fonts are never copied: the other person's InText downloads them.</small></span></label></div>
   <div class="dbtns"><button id="packX">Cancel</button><button id="packGo" class="pri">Save…</button></div>
 </div></div>
 <!-- Keyboard shortcuts: every shortcut, each one changeable (keys.js) -->
-<!-- Location: where you are, for the Daylight theme's sunset and sunrise (src/location.js) -->
-<div id="locd" class="modal" hidden><div class="dlg sm" role="dialog" aria-labelledby="locH">
-  <h2 id="locH">Location</h2>
-  <p class="askm">Used for the Daylight theme, which turns dark at sunset and light at sunrise. It stays on this computer.</p>
-  <div class="opts" role="radiogroup" aria-labelledby="locH">
-    <label><input type="radio" name="locm" value="auto"><span>Automatic<small>Your system says where you are. It asks your permission the first time.</small></span></label>
-    <label><input type="radio" name="locm" value="manual"><span>Manual<small>Type where you are. InText looks the city up once, with the free Open-Meteo place search; only the city's name is sent.</small></span></label>
-    <label><input type="radio" name="locm" value="tz"><span>Time zone<small>A typical spot in your time zone. Nothing is asked or sent. Sunset can be off by up to an hour or so.</small></span></label>
+<!-- Appearance: how InText looks, in three tabs. The switches show their state (On / Off) and take effect straight away. -->
+<div id="lookd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="lookH">
+  <h2 id="lookH">Appearance</h2>
+  <div class="ptabs" role="tablist" aria-label="Appearance">
+    <button role="tab" data-pt="theme" class="on" aria-selected="true" aria-controls="pt-theme" id="ptb-theme">Theme</button><button role="tab" data-pt="page" aria-selected="false" aria-controls="pt-page" id="ptb-page">Page</button><button role="tab" data-pt="view" aria-selected="false" aria-controls="pt-view" id="ptb-view">View</button>
   </div>
-  <div id="locF" class="locf" hidden>
-    <label><span>City</span><input id="locCity" class="ain" autocomplete="address-level2"></label>
-    <label><span>State or province</span><input id="locRegion" class="ain" autocomplete="address-level1"></label>
-    <label><span>Country</span><input id="locCountry" class="ain" autocomplete="country-name"></label>
+  <div class="pbody">
+    <section id="pt-theme" role="tabpanel" aria-labelledby="ptb-theme">
+      <div class="lbl">Theme</div>
+      <div class="themes" id="themes" role="radiogroup" aria-label="Theme">
+        <button data-th="system" role="radio">System</button><button data-th="light" role="radio">Light</button><button data-th="dark" role="radio">Dark</button><button data-th="daylight" role="radio" title="Light by day, dark after sunset">Daylight</button>
+      </div>
+      <div class="lbl">Accent color <em id="cS">Off</em></div>
+      <div id="cp"><div class="cpi"><div class="sw">
+          <button class="no" data-c="" aria-label="No color"></button>
+          <button style="--c:#2b4fd8" data-c="#2b4fd8" aria-label="Blue"></button>
+          <button style="--c:#0f9d9a" data-c="#0f9d9a" aria-label="Teal"></button>
+          <button style="--c:#2f9e5b" data-c="#2f9e5b" aria-label="Green"></button>
+          <button style="--c:#d98a0b" data-c="#d98a0b" aria-label="Amber"></button>
+          <button style="--c:#d6455d" data-c="#d6455d" aria-label="Rose"></button>
+          <button style="--c:#7a4fd6" data-c="#7a4fd6" aria-label="Violet"></button>
+          <button style="--c:#5b6577" data-c="#5b6577" aria-label="Slate"></button>
+        </div>
+        <input id="hex" type="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Custom hex, e.g. #c2410c" aria-label="Custom hex color"></div></div>
+      <div class="lbl" id="locL">Location <em id="locS">Time zone</em></div>
+      <p class="hint">For the Daylight theme, which turns dark at sunset and light at sunrise. It stays on this computer.</p>
+      <div class="opts" role="radiogroup" aria-labelledby="locL">
+        <label><input type="radio" name="locm" value="auto"><span>Automatic<small>Your system says where you are. It asks your permission the first time.</small></span></label>
+        <label><input type="radio" name="locm" value="manual"><span>Manual<small>Type where you are. InText looks the city up once, with the free Open-Meteo place search; only the city's name is sent.</small></span></label>
+        <label><input type="radio" name="locm" value="tz"><span>Time zone<small>A typical spot in your time zone. Nothing is asked or sent. Sunset can be off by up to an hour or so.</small></span></label>
+      </div>
+      <div id="locF" class="locf" hidden>
+        <label><span>City</span><input id="locCity" class="ain" autocomplete="address-level2"></label>
+        <label><span>State or province</span><input id="locRegion" class="ain" autocomplete="address-level1"></label>
+        <label><span>Country</span><input id="locCountry" class="ain" autocomplete="country-name"></label>
+      </div>
+      <p id="locNow" class="hint" role="status"></p>
+      <div class="prow"><button id="locGo">Use this location</button></div>
+    </section>
+    <section id="pt-page" role="tabpanel" aria-labelledby="ptb-page" hidden>
+      <button class="row" data-m="fonts"><span>Fonts…<small>Install and choose typefaces for this Binder.</small></span></button>
+      <button class="row" data-m="tpage" role="switch"><span>Title page<small>Show the title page above the script (it hides in Focus mode).</small></span><em id="tpgS">On</em></button>
+      <button class="row" data-m="snums" role="switch"><span>Scene numbers<small>Numbers beside each scene heading, as in a shooting script.</small></span><em id="snS">Off</em></button>
+    </section>
+    <section id="pt-view" role="tabpanel" aria-labelledby="ptb-view" hidden>
+      <button class="row" data-m="focus" role="switch"><span>Focus mode<small>Dims everything but the line you're writing, and keeps it in the middle.</small></span><em id="fS">Off</em></button>
+      <button class="row" data-m="full" role="switch" id="mFull"><span>Full screen<small>InText fills the screen.</small></span><em id="fullS">Off</em></button>
+      <button class="row" data-m="foldall"><span>Collapse all scenes<small>Every scene folded to its heading. Click a heading's arrow to open one.</small></span></button>
+      <button class="row" data-m="unfoldall"><span>Expand all scenes<small>Open every collapsed scene again.</small></span></button>
+    </section>
   </div>
-  <p id="locNow" class="askm" role="status"></p>
-  <div class="dbtns"><button id="locX">Cancel</button><button id="locGo" class="pri">Save</button></div>
+  <div class="dbtns"><button id="lookX" class="pri">Done</button></div>
+</div></div>
+<!-- Export: every way a screenplay leaves InText. Choosing one closes the panel and starts it. -->
+<div id="expd" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="expH">
+  <h2 id="expH">Export</h2>
+  <div class="pbody">
+    <button class="row" data-m="pdf"><span>Export to PDF…<small>A printable screenplay, with its title page, fonts and pictures.</small></span></button>
+    <button class="row" data-m="mailpdf"><span>Email PDF…<small>Makes the PDF and opens a new email with it attached.</small></span></button>
+    <button class="row" data-m="fdx"><span>Export to Final Draft (FDX)…<small>For Final Draft, Fade In, Highland, WriterDuet and others.</small></span></button>
+    <button class="row" data-m="pack"><span>Yeet Binder…<small>This screenplay with its fonts, pictures and styling, in one .yeetbin file to send to another InText writer.</small></span></button>
+    <button class="row" data-m="carbon"><span>Carbon Copy…<small>A dated copy of this file, saved wherever you like.</small></span></button>
+    <button class="row" data-m="copy"><span>Copy Fountain text<small>The whole script as plain text, ready to paste anywhere.</small></span></button>
+  </div>
+  <div class="dbtns"><button id="expX">Cancel</button></div>
 </div></div>
 <div id="keysd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Keyboard shortcuts">
   <h2>Keyboard shortcuts</h2>

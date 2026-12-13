@@ -183,10 +183,6 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 
 
 /* Menu submenus: indented under their heading, chevron turns when open */
-#menu .sub em{transition:transform .12s}
-#menu .sub.open em{transform:rotate(90deg)}
-.subm{margin:0 0 4px 10px;padding-left:8px;border-left:1px solid var(--line)}
-.subm #cp{padding:6px 4px 10px}
 
 /* Binder tab: the open script is bold */
 #list .sb.cur{font-weight:700}
@@ -313,30 +309,28 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 
 /* Expanding sections (menu submenus, accent colour panel, folders in the file tree): the row height animates from 0fr to 1fr.
    The inner element holds the content and clips it (overflow hidden, min-height 0), which is what makes a height animation possible without knowing the height. */
-.subm,#cp,.kids{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease}
-.subm>.si,#cp>.cpi,.kids>.ki{overflow:hidden;min-height:0}
-.subm[hidden],#cp[hidden]{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease,visibility 0s .22s}
-#cp,.subm #cp{padding:0}
-#cp>.cpi{padding:6px 4px 10px}
+.kids{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease}
+.kids>.ki{overflow:hidden;min-height:0}
+.kids[hidden]{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease,visibility 0s .22s}
 .kids:not(.open){grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s .22s}
 .fr .tg{display:inline-block;transition:transform .2s ease}
 .fr.dir.open .tg{transform:rotate(90deg)}
 
 
 /* Theme choice: four buttons, the current one filled */
-#menu .lbl{padding:6px 12px 2px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
-#menu .themes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 12px 8px}
-#menu .themes button{display:block;padding:6px 2px;text-align:center;font-size:12px;border:1px solid var(--line);border-radius:var(--r)}
-#menu .themes button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.panel .lbl{padding:14px 0 4px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.themes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 12px 8px}
+.themes button{display:block;padding:6px 2px;text-align:center;font-size:12px;border:1px solid var(--line);border-radius:var(--r)}
+.themes button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 
 /* Theme choice as one connected control. The coloured highlight is a single element that slides to the chosen option:
    the code sets --i (0 to 3) on #themes and the transform below moves it one button-width per step. */
-#menu .themes{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:2px 12px 8px;padding:2px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
-#menu .themes::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/4);border-radius:calc(var(--r) - 1px);background:var(--accent);
+.themes{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:2px 12px 8px;padding:2px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+.themes::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/4);border-radius:calc(var(--r) - 1px);background:var(--accent);
   transform:translateX(calc(var(--i,0)*100%));transition:transform .26s cubic-bezier(.4,0,.2,1)}
-#menu .themes button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);transition:color .2s ease}
-#menu .themes button:hover{background:none}
-#menu .themes button.on{background:none;color:var(--bg)}
+.themes button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);transition:color .2s ease}
+.themes button:hover{background:none}
+.themes button.on{background:none;color:var(--bg)}
 
 /* The draft date box stays clear of the page's scrollbar. --sbw is the scrollbar's width, measured by the code (0 for overlay scrollbars). */
 #draft{right:calc(10px + var(--sbw,0px))}
@@ -722,3 +716,35 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
 }
+
+/* ---- The Appearance and Export panels ---- */
+.dlg.panel{width:min(480px,100%)}
+/* Appearance keeps one height whichever tab is showing (the tallest, Theme, scrolls on short screens), so it doesn't jump */
+#lookd .dlg{height:min(640px,100%)}
+#lookd .pbody{flex:1}
+.locf[hidden]{display:none}
+.panel .pbody{overflow-y:auto;padding:0 18px 4px;min-height:0}
+.panel .lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.panel .lbl em{font-style:normal;text-transform:none;letter-spacing:0}
+.panel .themes{margin:2px 0 4px}
+.panel #cp{padding:4px 0 2px}
+.panel #cp .sw{grid-template-columns:repeat(8,1fr);gap:8px}
+.panel #hex{margin-top:10px;width:100%;box-sizing:border-box}
+.panel .hint{margin:2px 0 8px;font-size:12px;color:var(--mute);line-height:1.4}
+.panel .opts{padding:2px 0 8px}
+.panel .locf{padding:0 0 6px}
+.panel .prow{display:flex;justify-content:flex-start;padding:2px 0 10px}
+.panel .prow button{padding:8px 14px;border-radius:var(--r);background:var(--line);font-weight:600}
+/* tabs: a row of plain labels with a line under the chosen one */
+.ptabs{display:flex;gap:4px;padding:4px 18px 0;border-bottom:1px solid var(--line)}
+.ptabs button{padding:8px 12px;margin-bottom:-1px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);font-weight:600}
+.ptabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
+.ptabs button:hover{background:none;color:var(--fg)}
+/* rows: a title, a line saying what it does, and the On/Off state on the right for switches */
+.panel .row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;margin:2px 0;text-align:left;border-radius:var(--r);background:none}
+.panel .row:hover{background:var(--line)}
+.panel .row>span{flex:1;font-weight:600}
+.panel .row small{display:block;margin-top:2px;font-weight:400;font-size:12px;color:var(--mute);line-height:1.35}
+.panel .row em{flex:none;min-width:34px;padding:2px 8px;border-radius:999px;font-style:normal;font-size:11px;font-weight:700;text-align:center;border:1px solid var(--line);color:var(--mute)}
+.panel .row[aria-checked="true"] em{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+#pt-page,#pt-view{padding-top:8px}

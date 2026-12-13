@@ -10,7 +10,7 @@ package that ends up in the app into `public/third-party-licenses.txt`, which is
 | Component | Used for | License | Copyright |
 | --- | --- | --- | --- |
 | @codemirror/state, view, commands, search, autocomplete (and their small helpers style-mod, w3c-keyname, crelt, @marijn/find-cluster-break) | the editor | MIT | Marijn Haverbeke and others |
-| fflate | InText Packs, importing zipped formats | MIT | Arjun Barrett |
+| fflate | Yeet Binders, importing zipped formats | MIT | Arjun Barrett |
 | nspell | spell checking | MIT | Titus Wormer |
 | dictionary-en | English word list for the spell checker | MIT (package) + SCOWL word-list terms (data) | package: Titus Wormer; word lists: Kevin Atkinson, Geoff Kuenning, Princeton University (WordNet), J Ross Beresford (UKACD) and others |
 | @tauri-apps/api, plugin-dialog, plugin-fs | talking to the desktop shell | MIT OR Apache-2.0 | Tauri Programme within The Commons Conservancy |
@@ -39,7 +39,7 @@ Vite (MIT) and @tauri-apps/cli (MIT OR Apache-2.0) build the app but are not par
 ## Fonts installed by users
 
 Fonts a user installs from Fontsource or Google Fonts are downloaded on their machine, under each font's own license, and are
-never part of InText's distribution. An InText Pack refers to them by name instead of copying them, unless the user ticks the
+never part of InText's distribution. A Yeet Binder refers to them by name instead of copying them, unless the user ticks the
 option to include font files they installed by hand (the dialog asks them to check that the font's license allows it).
 
 ## Online services

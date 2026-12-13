@@ -67,6 +67,10 @@ async function click(sel){
   await sleep(80);
 }
 const menu=async m=>{await js(`document.querySelector('[data-m="${m}"]').click()`);await sleep(250)};
+// The Appearance and Export panels, opened from ⋯ as a person would; then an item inside them
+const look=async(tab='theme')=>{await click('#bMenu');await click('#menu [data-m="look"]');await sleep(200);await click('#lookd [data-pt="'+tab+'"]')};
+const doneLook=async()=>{await click('#lookX');await sleep(150)};
+const exportAs=async m=>{await click('#bMenu');await click('#menu [data-m="export"]');await sleep(200);await click('#expd [data-m="'+m+'"]');await sleep(250)};
 // What the editor holds, and the line the caret is on (read from the page, as a person would see it)
 const saved=()=>js(`localStorage.getItem('fountain:doc')`);
 const caretLine=()=>js(`(()=>{const s=getSelection(),n=s.anchorNode,l=n&&(n.nodeType==3?n.parentElement:n).closest('.cm-line');return l?l.textContent.replace(/^[▾▸]/,''):null})()`);
@@ -115,10 +119,12 @@ try{
   // -- saving and reopening, and Focus mode on a freshly opened script
   await load();
   ok(body(await saved()).startsWith('INT. DINER - NIGHT\nMaya wipes')&&(await js(`document.querySelector('.cm-content').textContent`)).includes('Maya wipes the counter.'),'reopening shows the saved script');
-  await menu('focus');await sleep(400);
+  await look('view');await click('#lookd [data-m="focus"]');await sleep(150);
+  ok(await js(`document.querySelector('#lookd [data-m="focus"]').getAttribute('aria-checked')==='true'`),'Appearance → View → Focus mode switches on, and the switch says so');
+  await doneLook();await sleep(300);
   ok(await js(`document.body.classList.contains('focus')`)&&await caretLine()==='She flips the sign.','Focus mode on a freshly opened script puts the caret on its last line');
   ok(await js(`getComputedStyle(document.querySelector('.dual-grp')).opacity`)==='0.3','Focus mode dims the dual-dialogue columns like other lines');
-  await menu('focus');
+  await look('view');await click('#lookd [data-m="focus"]');await doneLook();
 
   // -- find and replace (the panel's own fields and buttons)
   await click('.cm-content');await key('f',['Control']);await sleep(200);
@@ -129,10 +135,10 @@ try{
   ok((await saved()).includes('Maya wipes the bar top.'),'Replace all replaces the text');
 
   // -- exports
-  await menu('pdf');await sleep(1500);
+  await exportAs('pdf');await sleep(1500);
   ok(await js(`!document.getElementById('pdfd').hidden&&document.querySelectorAll('#pdfPrev .pg').length>0`),'Export to PDF opens with a preview of the pages');
   await key('Escape');await sleep(200);
-  await menu('fdx');let fdx=null;
+  await exportAs('fdx');let fdx=null;
   for(let i=0;i<40&&!fdx;i++){await sleep(100);const f=fs.readdirSync(downloads).find(n=>/\.fdx$/.test(n));if(f)fdx=fs.readFileSync(path.join(downloads,f),'utf8')}
   ok(fdx&&/<FinalDraft[^>]*DocumentType="Script"/.test(fdx)&&/<DualDialogue>/.test(fdx)&&/Type="Scene Heading"><Text>INT\. DINER - NIGHT/.test(fdx),'Export to Final Draft downloads a .fdx with the scene and the dual dialogue');
 
@@ -166,19 +172,32 @@ try{
   ok(await js(`document.getElementById('bHome').disabled`),'the wordmark is a button back to the start screen in the app, and does nothing in the browser (which has none)');
   await js(`window.fetch=async u=>({ok:true,json:async()=>({results:[{name:'Portland',admin1:'Maine',country:'United States',country_code:'US',latitude:43.66,longitude:-70.26,population:66881},{name:'Portland',admin1:'Oregon',country:'United States',country_code:'US',latitude:45.52,longitude:-122.68,population:632309}]})});
     navigator.geolocation.getCurrentPosition=(ok,no)=>setTimeout(()=>ok({coords:{latitude:51.5072,longitude:-0.1276}}),10)`);
-  await menu('location');await sleep(200);
-  ok(await js(`!document.getElementById('locd').hidden&&document.querySelector('#locd input[value=tz]').checked&&document.getElementById('locd').contains(document.activeElement)`),'⋯ → Location… opens with Time zone chosen (the default)');
-  await js(`document.querySelector('#locd input[value=manual]').click()`);await sleep(100);
+  // the ⋯ menu now opens panels instead of submenus
+  ok(await js(`!!document.querySelector('#menu [data-m="look"]')&&!!document.querySelector('#menu [data-m="export"]')&&!document.querySelector('#menu .subm')&&!document.querySelector('#menu [data-m="location"]')`),'⋯ has Appearance… and Export…, which open panels (no submenus, no separate Location item)');
+  await click('#bMenu');await click('#menu [data-m="look"]');await sleep(300);
+  ok(await js(`!document.getElementById('lookd').hidden&&document.activeElement.dataset.pt==='theme'&&!document.getElementById('pt-theme').hidden`),'Appearance opens on its Theme tab, with the focus on the tab');
+  await key('ArrowRight');await sleep(100);ok(await js(`!document.getElementById('pt-page').hidden&&document.getElementById('pt-theme').hidden&&document.activeElement.dataset.pt==='page'`),'→ moves to the Page tab');
+  await click('#lookd [data-m="snums"]');await sleep(150);
+  ok(await js(`document.body.classList.contains('sn-on')&&document.querySelector('#lookd [data-m="snums"]').getAttribute('aria-checked')==='true'&&!document.getElementById('lookd').hidden`),'Page → Scene numbers switches on and the panel stays open to show it');
+  await click('#lookd [data-m="snums"]');await key('Escape');await sleep(200);ok(await js(`document.getElementById('lookd').hidden`),'Escape closes the panel');
+  await click('#bMenu');await click('#menu [data-m="export"]');await sleep(200);
+  ok(await js(`document.querySelectorAll('#expd button.row[data-m]').length===6&&!document.getElementById('expd').hidden`),'Export lists its six ways out, each with a line saying what it does');
+  await click('#expX');await sleep(150);
+  // Location now lives in Appearance → Theme
+  await look('theme');
+  ok(await js(`document.querySelector('#lookd input[value=tz]').checked&&document.getElementById('locS').textContent==='Time zone'`),'Appearance → Theme shows Location, with Time zone chosen (the default)');
+  await js(`document.querySelector('#lookd input[value=manual]').click()`);await sleep(100);
   ok(await js(`!document.getElementById('locF').hidden`),'Manual shows city, state or province, and country');
   await js(`locCity.value='Portland';locRegion.value='ME';locCountry.value='USA'`);await click('#locGo');await sleep(400);
-  ok(await js(`document.getElementById('locd').hidden&&JSON.parse(localStorage.getItem('fountain:location')).label==='Portland, Maine, United States'&&document.getElementById('locS').textContent==='Manual'`),'Manual looks the place up and saves it (Portland, ME → Maine)');
-  await menu('location');await js(`document.querySelector('#locd input[value=auto]').click()`);await click('#locGo');await sleep(400);
+  ok(await js(`JSON.parse(localStorage.getItem('fountain:location')).label==='Portland, Maine, United States'&&document.getElementById('locS').textContent==='Manual'&&/Portland, Maine/.test(document.getElementById('locNow').textContent)`),'Use this location looks the place up, saves it and says where (Portland, ME → Maine)');
+  await js(`document.querySelector('#lookd input[value=auto]').click()`);await click('#locGo');await sleep(400);
   ok(await js(`(()=>{const s=JSON.parse(localStorage.getItem('fountain:location'));return s.mode==='auto'&&s.lat===51.5&&s.lon===-0.1&&document.getElementById('locS').textContent==='Automatic'})()`),'Automatic asks the system and keeps the answer, rounded to about 10 km');
   await js(`navigator.geolocation.getCurrentPosition=(ok,no)=>setTimeout(()=>no({code:1}),10)`);
-  await menu('location');await js(`document.querySelector('#locd input[value=auto]').click()`);await click('#locGo');await sleep(300);
-  ok(await js(`!document.getElementById('locd').hidden&&/turned down/.test(document.getElementById('locNow').textContent)`),'if permission is turned down, the dialog stays open and says so');
-  await js(`document.querySelector('#locd input[value=tz]').click()`);await click('#locGo');await sleep(200);
+  await js(`document.querySelector('#lookd input[value=auto]').click()`);await click('#locGo');await sleep(300);
+  ok(await js(`/turned down/.test(document.getElementById('locNow').textContent)`),'if permission is turned down, it says so');
+  await js(`document.querySelector('#lookd input[value=tz]').click()`);await click('#locGo');await sleep(200);
   ok(await js(`JSON.parse(localStorage.getItem('fountain:location')).mode==='tz'&&document.getElementById('locS').textContent==='Time zone'`),'Time zone goes back to the estimate');
+  await doneLook();
 
   // -- Report a problem (the browser version opens GitHub's form in a new tab; the address is checked, nothing is opened)
   await js(`window.__opened=null;window.open=(u)=>{window.__opened=u;return null}`);

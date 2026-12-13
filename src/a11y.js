@@ -13,7 +13,7 @@ const shown=el=>!!el&&!el.hidden&&el.getClientRects().length>0&&getComputedStyle
 const items=box=>[...box.querySelectorAll(FOCUSABLE)].filter(shown);
 
 // Which button closes each dialog when Escape is pressed (the others close on Escape by themselves)
-const CLOSE={packd:'packX',fontd:'fclose',locd:'locX'};
+const CLOSE={packd:'packX',fontd:'fclose',lookd:'lookX',expd:'expX'};
 
 export function initA11y({editor}){
   // ---- dialogs ----
@@ -27,10 +27,10 @@ export function initA11y({editor}){
     new MutationObserver(()=>{
       if(!m.hidden&&!back.has(m)){
         back.set(m,document.activeElement);
-        // after the dialog has filled itself in: its text field if it has one, else its first button that isn't Cancel
+        // after the dialog has filled itself in: its chosen tab if it has tabs, else its text field, else its first button that isn't Cancel
         requestAnimationFrame(()=>{
           if(m.hidden||m.contains(document.activeElement))return;
-          const f=items(m),pick=f.find(e=>/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))||f.find(e=>e.classList.contains('pri'))||f[0];
+          const f=items(m),pick=f.find(e=>e.getAttribute('role')==='tab'&&e.getAttribute('aria-selected')==='true')||f.find(e=>/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))||f.find(e=>e.classList.contains('pri'))||f[0];
           if(pick)pick.focus();
         });
       }else if(m.hidden&&back.has(m)){

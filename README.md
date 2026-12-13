@@ -120,7 +120,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Pictures**: right-click in a screenplay > Insert picture here. A picture is one line, `[[image: name.png]]`, which is just an
   ordinary Fountain note, so other apps politely ignore it. It's shown centred. The file is copied to `.binder/images` and its width
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
-  PDFs embed pictures centred (JPEG data as is, other formats converted), and InText Packs carry them along.
+  PDFs embed pictures centred (JPEG data as is, other formats converted), and Yeet Binders carry them along.
 - **Emphasis**: Fountain's `**bold**`, `*italic*`, `***bold italic***` and `_underline_` are styled in the editor (the markers hide
   except on the line you're editing) and printed in the PDF with Courier Bold / Oblique / Bold Oblique and a drawn underline. `\*`
   prints a literal asterisk.
@@ -128,12 +128,12 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - Fiddly but important: `tauri.conf.json` sets `requireLiteralLeadingDot: false` for the fs plugin. Without it, macOS and Linux refuse
   to touch `.binder`. Ask me how I found out.
 
-Export > Export to Final Draft (FDX)… writes the screenplay as a `.fdx` file for Final Draft, Fade In, Highland, WriterDuet and
+⋯ → Export… → Export to Final Draft (FDX) writes the screenplay as a `.fdx` file for Final Draft, Fade In, Highland, WriterDuet and
 the other apps that read it: every screenplay element, scene numbers, dual dialogue, page breaks, bold / italic / underline and the
 title page. Sections, synopses, comments, boneyard text, pictures, custom fonts and text sizes stay behind, since Final Draft has
 nowhere to put them. On a phone or tablet the file is saved next to the screenplay (`Name.fdx`, or `Name 2.fdx` if that exists).
 
-Export > Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. In a plain browser there are no Binders: the
+⋯ → Export… → Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. In a plain browser there are no Binders: the
 screenplay lives in the browser's storage and the splash is skipped.
 
 ## The Shelf, loose screenplays, and moving between Binders
@@ -171,7 +171,8 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 
 ## Sharing with other InText people
 
-**InText Pack** (Export > Share as InText Pack…) is a single `.intextpack` file, which is really just a zip:
+**Yeet Binder** (⋯ → Export… → Yeet Binder) is a single `.yeetbin` file, which is really just a zip. It carries one screenplay
+with everything InText adds to it (before 0.33 this was called an InText Pack, `.intextpack`; those still open):
 
     Sunset Nights.fountain   the screenplay exactly as it is on disk: any app (or anyone who unzips it) still gets a plain Fountain file
     intext.json              fonts used (by source), the styled ranges (fonts and text sizes), the Binder dictionary words
@@ -180,7 +181,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 - Fonts travel as **references**: a Fontsource id or a Google Fonts family. The other person's InText downloads them from the
   publisher, so nobody has to email font files around. Fonts you installed by hand show up as unavailable unless you chose to include
   them.
-- Opening a pack (Open…) adds it to the Binder as a **new** screenplay next to the one you have open. Nothing is ever replaced. Styling
+- Opening a Yeet Binder (Open…) adds it to the Binder as a **new** screenplay next to the one you have open. Nothing is ever replaced. Styling
   attaches by font name, so if a font couldn't be fetched (you're offline), it just shows up once it's installed. The sender's
   dictionary words are offered to you, never slipped in.
 
@@ -200,7 +201,7 @@ The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from 
 like the PDF. What you see is what you'll hand to someone. It scales to fit the window, up to 150% of the 16px base. Below 754px wide
 (phones, small tablets) the margins go away and the text uses the full width.
 
-The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Appearance > Title page
+The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Appearance… → Page → Title page
 hides it if you'd rather not scroll past it, and Focus mode hides it anyway.
 
 Enter leaves a blank line between elements, except where the next element follows directly: after a scene heading, a character
@@ -214,8 +215,8 @@ text sizes print at their size. The first time you change a size, InText warns t
 sidebar's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
 a shortcut in Keyboard shortcuts.
 
-Appearance > Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
-appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Appearance also has
+Appearance… → Page → Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
+appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Appearance… → View also has
 Collapse all scenes and Expand all scenes, for seeing the shape of the whole screenplay at once. Collapsed scenes stay collapsed
 the next time you open the screenplay (on that device).
 
@@ -265,7 +266,7 @@ system settings turns off InText's animations.
 
 ## Location
 
-The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ → Location… offers three
+The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ → Appearance… → Theme → Location offers three
 ways: **Time zone** (the default: a typical spot in your time zone, worked out on your computer, nothing asked or sent), **Automatic**
 (your system's location service, after asking your permission) and **Manual** (type your city, state or province, and country;
 InText looks it up once with the free Open-Meteo place search, sending only the city's name). Whatever you choose stays on your
@@ -282,7 +283,7 @@ system, and the last few error messages (paths shortened so your user name isn't
 
 - On Windows and Linux the window has no system frame (`decorations: false`): the header is the title bar and InText draws the window
   buttons itself. macOS keeps its traffic lights over the header (`src-tauri/tauri.macos.conf.json`: `titleBarStyle: "Overlay"`).
-- Full screen: Appearance > Full screen, F11, or Ctrl+Cmd+F on macOS.
+- Full screen: Appearance… → View → Full screen, F11, or Ctrl+Cmd+F on macOS.
 - Focus mode, with a mouse or trackpad, keeps the line you're writing just below the middle of the window. It's the closest thing to
   a quiet room I could build.
 
@@ -391,7 +392,7 @@ money, the last column says where. If InText is useful to you, they deserve it m
 | [Courier Prime](https://quoteunquoteapps.com/courierprime), designed by Alan Dague-Greene for John August and Quote-Unquote Apps, packaged by [Fontsource](https://fontsource.org) | the screenplay typeface | SIL Open Font License 1.1 | free, no donation page; Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito) |
 | [nspell](https://github.com/wooorm/nspell) and [dictionary-en](https://github.com/wooorm/dictionaries), by Titus Wormer | spell checking | MIT (the dictionary files themselves: MIT and BSD, from SCOWL) | [GitHub Sponsors (wooorm)](https://github.com/sponsors/wooorm) |
 | [SCOWL](http://wordlist.aspell.net) word lists, by Kevin Atkinson and contributors (the data inside dictionary-en) | the English word list | SCOWL terms (MIT-like, keep the notice) | no donation page found |
-| [fflate](https://github.com/101arrowz/fflate), by Arjun Barrett | InText Packs, zipped imports | MIT | no donation page found |
+| [fflate](https://github.com/101arrowz/fflate), by Arjun Barrett | Yeet Binders, zipped imports | MIT | no donation page found |
 | [serde](https://serde.rs) and serde_json, by David Tolnay and others | reading the app's settings and passing messages, inside Tauri | MIT or Apache-2.0 | [GitHub Sponsors (dtolnay)](https://github.com/sponsors/dtolnay) |
 | [trash](https://github.com/Byron/trash-rs), by Artur Kovacs and Sebastian Thiel | sending removed files to the Trash / Recycle Bin | MIT | [GitHub Sponsors (Byron)](https://github.com/sponsors/Byron) |
 | [windows](https://github.com/microsoft/windows-rs) (Microsoft) and [objc](https://github.com/SSheldon/rust-objc) (Steven Sheldon) | the Windows Share panel; the macOS Dock icon | MIT or Apache-2.0; MIT | no donation page found |

@@ -8,6 +8,16 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.33.0] - 2026-12-13
+### Changed
+- Appearance and Export are panels now, instead of submenus inside ⋯. **Appearance** has three tabs: Theme (theme, accent color,
+  and Location, which moves here from its own dialog), Page (fonts, title page, scene numbers) and View (Focus mode, full screen,
+  collapse and expand all scenes). Its switches show On or Off and take effect at once, with the panel still open. **Export**
+  lists every way out (PDF, email, Final Draft, InText Pack, Carbon Copy, copy as text), each with a line saying what it does.
+- The ⋯ menu is shorter: Export… and Appearance… sit with the other screenplay actions.
+- Share as InText Pack is now **Yeet Binder**, and its files end in `.yeetbin`. The inside is unchanged, and `.intextpack` files
+  from earlier versions still open.
+
 ## [0.32.0] - 2026-12-13
 ### Added
 - Your work survives a crash: unsaved changes are kept until the file is saved, and if InText closes before it can save, the next

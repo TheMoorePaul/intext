@@ -1,4 +1,5 @@
-// InText Pack (.intextpack): one file for sharing a script between InText users.
+// Yeet Binder (.yeetbin): one file for sharing a script between InText users. Before 0.33 it was called an InText Pack
+// (.intextpack); the inside is the same, and both open, because InText recognises the file by its contents, not its name.
 //
 // It is an ordinary zip containing
 //   <Script name>.fountain   the script exactly as it is on disk, so any app (or a person unzipping it) still gets a normal Fountain file
@@ -34,9 +35,9 @@ export function readPack(bytes){
   if(!z['intext.json'])return null;
   let manifest;try{manifest=JSON.parse(strFromU8(z['intext.json']))}catch(e){return null}
   if(manifest.format!=='intext-pack')return null;
-  if(manifest.version>PACK_VERSION)throw new Error('This pack was made by a newer version of InText. Update the app to open it.');
+  if(manifest.version>PACK_VERSION)throw new Error('This Yeet Binder was made by a newer version of InText. Update the app to open it.');
   const name=manifest.script&&z[manifest.script]?manifest.script:Object.keys(z).find(n=>/\.fountain$/i.test(n)&&!n.includes('/'));
-  if(!name)throw new Error('This pack has no screenplay in it.');
+  if(!name)throw new Error('This Yeet Binder has no screenplay in it.');
   const fontFiles={};
   for(const n of Object.keys(z))if(n.startsWith('fonts/')&&n.length>6)fontFiles[n.slice(6)]=z[n];
   const imageFiles={};

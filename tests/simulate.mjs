@@ -352,15 +352,17 @@ ctx.fonts.length=0;ctx.fonts.push({family:'Special Elite',file:'se.woff2',source
 marks=[{from:0,to:5,font:'Special Elite',text:docText.slice(0,5)},{from:6,to:9,font:'Handmade',text:docText.slice(6,9)}];
 await call('getDict("binder")');el('pFiles').checked=false;
 await call('openPackDialog()');ok(/2 fonts \(1 from Fontsource, 0 from Google Fonts, 1 installed from files\)/.test(el('packInfo').textContent)&&el('packFilesRow').hidden===false,'pack dialog summarises fonts by source and offers the font-file option');
-saved.length=0;await call('sharePack()');const packPath=saved.find(f=>/intextpack$/.test(f));
+saved.length=0;await call('sharePack()');const packPath=saved.find(f=>/yeetbin$/.test(f));
 const pbytes=new Uint8Array(fs.readFileSync(packPath)),rp=pack.readPack(pbytes);
 ok(rp&&rp.name==='SunsetNights.fountain'&&rp.text.startsWith('Title:'),'pack is a zip holding the .fountain and intext.json');
 ok(rp.manifest.fonts.length===2&&rp.manifest.fonts[0].source.id==='special-elite'&&Object.keys(rp.fontFiles).length===0,'fonts are referenced by source and no font files are copied by default');
 ok(rp.text===fs.readFileSync(path.join(tmp,'Archive/SunsetNights.fountain'),'utf8').replace(/Draft date: .*/,m=>rp.text.match(/Draft date: .*/)[0]),'the script inside is the file itself (apart from the freshly stamped draft date)');
 // receive it: offline for one font, dictionary words accepted
 ctx.fonts.length=0;marks=[];answers.length=0;answers.push(true);
-const rcv=await imp.importFile(new File([pbytes],'SunsetNights.intextpack'));
+ok(/SunsetNights\.yeetbin$/.test(packPath),'Yeet Binder saves a .yeetbin file');
+const rcv=await imp.importFile(new File([pbytes],'SunsetNights.yeetbin'));
 ok(rcv.pack&&rcv.pack.manifest.script==='SunsetNights.fountain','importer recognises a pack and hands it over whole');
+ok((await imp.importFile(new File([pbytes],'Old name.intextpack'))).pack,'an InText Pack from before 0.33 (.intextpack) still opens: files are recognised by their contents');
 await call('loadFile(new File([Uint8Array.from(__p)],"SunsetNights.intextpack"))'.replace('__p','['+Array.from(pbytes).join(',')+']'));await sleep(40);
 ok(fontsInstalled.includes('special-elite:fontsource')&&has('.binder/styles/Archive__SunsetNights 2.fountain.json'),'receiving it installs referenced fonts and writes the styling for the new script');
 ok(/Not available, shown in the default font: Handmade/.test(toasts[toasts.length-1]||''),'a font that was installed by hand (not shared) is reported, not silently dropped');
@@ -465,14 +467,14 @@ const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
   ok(tall.img.h<=52*12+.01,'a very tall picture is shrunk to fit one page');
   // --- packs carry pictures
   saved.length=0;await call('sync()');await call('sharePack()');
-  const pk=pack.readPack(new Uint8Array(fs.readFileSync(saved.find(f=>/intextpack$/.test(f)))));
+  const pk=pack.readPack(new Uint8Array(fs.readFileSync(saved.find(f=>/yeetbin$/.test(f)))));
   ok(Object.keys(pk.imageFiles).sort().join('|')==='Sunset beach 2.jpg|Sunset beach.jpg'&&pk.manifest.images.length===2&&pk.manifest.images[0].width,'a pack carries the pictures the script uses, with their widths');
   const countBefore=ls('.binder/images').length;
-  answers.length=0;answers.push(false);await call('loadFile(new File([Uint8Array.from(['+Array.from(fs.readFileSync(saved.find(f=>/intextpack$/.test(f)))).join(',')+'])],"Pics.intextpack"))');await sleep(60);
+  answers.length=0;answers.push(false);await call('loadFile(new File([Uint8Array.from(['+Array.from(fs.readFileSync(saved.find(f=>/yeetbin$/.test(f)))).join(',')+'])],"Pics.intextpack"))');await sleep(60);
   ok(ls('.binder/images').length===countBefore,'receiving a pack whose pictures are already here (identical files) reuses them');
   // clash: same names, different pictures here
   fs.writeFileSync(path.join(tmp,'.binder/images/Sunset beach.jpg'),Buffer.from([0xFF,0xD8,0xFF,0xD9]));fs.writeFileSync(path.join(tmp,'.binder/images/Sunset beach 2.jpg'),Buffer.from([0xFF,0xD8,0xFF,0xD9]));
-  answers.length=0;answers.push(false);await call('loadFile(new File([Uint8Array.from(['+Array.from(fs.readFileSync(saved.find(f=>/intextpack$/.test(f)))).join(',')+'])],"Pics.intextpack"))');await sleep(60);
+  answers.length=0;answers.push(false);await call('loadFile(new File([Uint8Array.from(['+Array.from(fs.readFileSync(saved.find(f=>/yeetbin$/.test(f)))).join(',')+'])],"Pics.intextpack"))');await sleep(60);
   const lines2=docText.split('\n').filter(l=>/^\[\[image:/.test(l)).map(l=>l.match(/^\[\[image:\s*(.+?)\s*\]\]$/)[1]);
   ok(lines2.length===2&&lines2.every(n=>has('.binder/images/'+n)&&Buffer.compare(fs.readFileSync(path.join(tmp,'.binder/images',n)),Buffer.from(jpg))===0)&&!lines2.includes('Sunset beach.jpg'),'clashing picture names get a number and the imported script points at the right files ('+lines2.join(', ')+')');
   ok(readB('.binder/images/Sunset beach.jpg').length===4,'the pictures that were already here are untouched');

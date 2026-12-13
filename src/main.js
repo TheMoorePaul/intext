@@ -22,7 +22,7 @@ import '@fontsource/courier-prime/400.css';
 import '@fontsource/courier-prime/400-italic.css';
 import '@fontsource/courier-prime/700.css';
 
-// The PDF writer, the importers (Final Draft, Fade In, zips ...) and InText Packs are only needed when you export, open or share,
+// The PDF writer, the importers (Final Draft, Fade In, zips ...) and Yeet Binders are only needed when you export, open or share,
 // so they are loaded on first use instead of at start-up. Vite turns each into its own small file.
 var pdfMod=null;
 function loadPdf(){return pdfMod?Promise.resolve(pdfMod):import('./pdf.js').then(function(m){return pdfMod=m})}
@@ -179,23 +179,14 @@ var toastT,recentProblems=[];       // the last few error messages, for Report a
 function toast(t,ms){
   if(/couldn’t|could not|can’t|failed|error|not available/i.test(t)){recentProblems.push(new Date().toTimeString().slice(0,5)+' '+t);if(recentProblems.length>5)recentProblems.shift()}var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('on')},ms||1600)}
 // Closing also resets the two-step 'New script' confirmation so a stale tap can't wipe the script.
-function closeMenu(){$('menu').hidden=true;$('cp').hidden=true;closeSubs();confirmNew=false;document.querySelector('[data-m="new"]').textContent='New screenplay'}
-function closeSubs(){
-  Array.prototype.forEach.call(document.querySelectorAll('.subm'),function(x){x.hidden=true});
-  Array.prototype.forEach.call(document.querySelectorAll('#menu .sub'),function(x){x.classList.remove('open')});
-}
+function closeMenu(){$('menu').hidden=true;confirmNew=false;document.querySelector('[data-m="new"]').textContent='New screenplay'}
 $('bMenu').onclick=function(e){e.stopPropagation();$('menu').hidden=!$('menu').hidden};
 document.addEventListener('click',function(e){if(!$('menu').contains(e.target))closeMenu()});
 $('menu').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;e.stopPropagation();
-  if(b.dataset.c!==undefined){setTint(b.dataset.c);return}                 // an accent swatch
-  if(b.dataset.th){setTheme(b.dataset.th);return}                          // a theme button
   var a=b.dataset.m;
-  if(a==='sub'){                                                          // expand/collapse a submenu; only one is open at a time
-    var el=$('sm-'+b.dataset.s),open=el.hidden;closeSubs();el.hidden=!open;b.classList.toggle('open',open);return;
-  }
-  // These stay open so the new state is visible right away
-  if(a==='color'){$('cp').hidden=!$('cp').hidden;return}
+  if(a==='look'){closeMenu();openLook();return}
+  if(a==='export'){closeMenu();$('expd').hidden=false;return}
   if(a==='update'){closeMenu();checkForUpdate(true);return}
   if(a==='tobinder'){closeMenu();if(fileRel)moveToBinderAsk(fileRel).catch(failed);return}
   if(a==='new'){
@@ -204,7 +195,10 @@ $('menu').addEventListener('click',function(e){
     else{view.dispatch({changes:{from:0,to:view.state.doc.length,insert:''}});aliases={};saveAl();closeMenu();view.focus()}
     return;
   }
-  closeMenu();
+  closeMenu();runAction(a);
+});
+// What each menu, panel or shortcut item does (the ⋯ menu, the Appearance and Export panels)
+function runAction(a){
   if(a==='focus')toggleFocus();
   else if(a==='tpage')setShowTp(!showTp);
   else if(a==='snums')setSceneNums(!sceneNums);
@@ -215,7 +209,6 @@ $('menu').addEventListener('click',function(e){
   else if(a==='open')openDoc().catch(failed);
   else if(a==='find')openFind(view);
   else if(a==='compare')openCompare().catch(failed);                       // also Ctrl/Cmd+F, from the editor's own keymap
-  else if(a==='location')openLocation();
   else if(a==='carbon')carbonCopy().catch(failed);
   else if(a==='fdx')exportFdx().catch(failed);
   else if(a==='report')reportProblem().catch(failed);
@@ -224,7 +217,41 @@ $('menu').addEventListener('click',function(e){
   else if(a==='fonts')openFonts();
   else if(a==='pack')openPackDialog().catch(failed);
   else if(a==='copy')copyText();
+}
+
+/* ---------- The Appearance and Export panels ---------- */
+// Appearance: three tabs (Theme, Page, View). Its switches and choices take effect at once and the panel stays open, so you see
+// the result; Fonts… and the collapse/expand commands close it first. Export: choosing one closes the panel and starts it.
+var LOOK_STAYS={tpage:1,snums:1,focus:1,full:1};
+function openLook(tab){showLookTab(tab||'theme');fillLocation();syncSwitches();$('lookd').hidden=false}
+function showLookTab(t){
+  Array.prototype.forEach.call(document.querySelectorAll('#lookd [data-pt]'),function(b){var on=b.dataset.pt===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
+  Array.prototype.forEach.call(document.querySelectorAll('#lookd [role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});
+}
+// A switch's state is its On/Off label; screen readers get it as aria-checked
+function syncSwitches(){Array.prototype.forEach.call(document.querySelectorAll('[role=switch]'),function(b){var em=b.querySelector('em');if(em)b.setAttribute('aria-checked',String(em.textContent!=='Off'))})}
+$('lookd').addEventListener('click',function(e){
+  if(e.target===$('lookd')){$('lookd').hidden=true;return}                // a click outside the panel closes it
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pt){showLookTab(b.dataset.pt);return}
+  if(b.dataset.c!==undefined){setTint(b.dataset.c);return}                 // an accent swatch
+  if(b.dataset.th){setTheme(b.dataset.th);return}                          // a theme
+  var a=b.dataset.m;if(!a)return;
+  if(LOOK_STAYS[a]){runAction(a);setTimeout(syncSwitches,50);return}       // full screen reports back a moment later
+  $('lookd').hidden=true;runAction(a);
 });
+// ← and → move between the tabs, as in any tab list
+document.querySelector('#lookd .ptabs').addEventListener('keydown',function(e){
+  var t=['theme','page','view'],i=t.indexOf(e.target.dataset.pt),d={ArrowRight:1,ArrowLeft:-1}[e.key];
+  if(i<0||!d)return;e.preventDefault();var n=t[(i+d+3)%3];showLookTab(n);document.querySelector('#lookd [data-pt="'+n+'"]').focus();
+});
+$('lookX').onclick=function(){$('lookd').hidden=true};
+$('expd').addEventListener('click',function(e){
+  if(e.target===$('expd')){$('expd').hidden=true;return}
+  var b=e.target.closest('button[data-m]');if(!b)return;
+  $('expd').hidden=true;runAction(b.dataset.m);
+});
+$('expX').onclick=function(){$('expd').hidden=true};
 
 /* ---------- Subtle color theme: tints surfaces lightly and sets the accent ---------- */
 // The accent colour is just one CSS variable (--tint). The stylesheet derives backgrounds and a contrast-safe accent from it.
@@ -1268,7 +1295,7 @@ async function loadFile(f){
     if(native&&binder){
       await flush();
       var base=cleanName((r.pack?r.pack.name:f.name).replace(/\.[^.]+$/,''))||'Imported',rel=await uniqueRel(dirOf(fileRel||''),base,asNote?extOf(f.name).toLowerCase():'.fountain');
-      var rpt=r.pack?await applyPack(r.pack,rel):null;               // fonts, pictures, styling and dictionary words from an InText Pack
+      var rpt=r.pack?await applyPack(r.pack,rel):null;               // fonts, pictures, styling and dictionary words from a Yeet Binder
       if(rpt&&rpt.renames)r.text=renameImageLines(r.text,rpt.renames);
       await writeText(absPath(rel),r.text);
       tree=await scanTree();setScript(rel,r.text,false);store(LAST+binder,rel);renderDrawer();
@@ -1277,10 +1304,10 @@ async function loadFile(f){
       var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
       if(asNote!==mdMode){                                           // the other editor variant: a fresh state (no Undo across the switch)
         resetDoc(view,s.body,asNote?'md':'fountain');caretMoved=false;applyMode(asNote);sync(view.state);queueSave();
-        toast('Opened '+f.name+(r.pack?'. (Fonts and styling from the pack need the desktop app.)':''),3500);
+        toast('Opened '+f.name+(r.pack?'. (Fonts and styling from the Yeet Binder need the desktop app.)':''),3500);
       }else{
         view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body},selection:{anchor:0},scrollIntoView:true});caretMoved=false;
-        toast('Opened '+f.name+'. Undo restores your previous text.'+(r.pack?' (Fonts and styling from the pack need the desktop app.)':''),3500);
+        toast('Opened '+f.name+'. Undo restores your previous text.'+(r.pack?' (Fonts and styling from the Yeet Binder need the desktop app.)':''),3500);
       }
       aliases={};saveAl();
     }
@@ -1341,13 +1368,13 @@ function copyText(){
 }
 
 
-/* --- sharing: InText Pack (.intextpack) --- */
+/* --- sharing: Yeet Binder (.yeetbin; called an InText Pack, .intextpack, before 0.33) --- */
 // A pack is the script as a normal .fountain file plus InText's extras in one zip (see pack.js). Fonts travel as references
 // (Fontsource id / Google family) that the other person's InText downloads, not as copies.
 function usedFonts(marks){var s={};marks.forEach(function(x){s[x.font]=1});return Object.keys(s)}
 function fontEntryOf(family){return fonts.filter(function(x){return x.family===family})[0]}
 async function openPackDialog(){
-  if(mdMode){toast('Packs are for screenplays. Use Carbon Copy for a note.',3500);return}
+  if(mdMode){toast('Yeet Binder is for screenplays. Use Carbon Copy for a note.',3500);return}
   var marks=native&&filePath?getFontMarks(view):[],used=usedFonts(marks),by={fontsource:0,google:0,file:0};
   used.forEach(function(f){var e=fontEntryOf(f);by[(e&&e.source&&e.source.type)||'file']++});
   var words=getDict('binder').length;
@@ -1368,10 +1395,10 @@ async function sharePack(){
   }
   stampDraft();
   var pics=await packImages();
-  var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,sizes:native&&filePath?getSizeMarks(view):[],dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.intextpack';
+  var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,sizes:native&&filePath?getSizeMarks(view):[],dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.yeetbin';
   if(!native){save(name,bytes,'application/zip');return true}
-  var p=await saveAs({name:name,label:'InText Pack',ext:'intextpack'},bytes);
-  if(p)toast('Pack saved: '+baseName(p));
+  var p=await saveAs({name:name,label:'Yeet Binder',ext:'yeetbin'},bytes);
+  if(p)toast('Yeeted: '+baseName(p));
   return !!p;
 }
 $('packX').onclick=function(){$('packd').hidden=true};
@@ -1977,19 +2004,17 @@ setInterval(function(){if(themeMode()==='daylight')applyTheme()},60000);   // ch
 
 /* --- Location (src/location.js): ⋯ → Location… --- */
 function showLocState(){$('locS').textContent=LOC_MODES[locSetting().mode]}
-function locChoice(){var r=document.querySelector('#locd input[name=locm]:checked');return r?r.value:'tz'}
+function locChoice(){var r=document.querySelector('#lookd input[name=locm]:checked');return r?r.value:'tz'}
 function locFields(){$('locF').hidden=locChoice()!=='manual'}
-function openLocation(){
+function fillLocation(){
   var s=locSetting();
-  document.querySelectorAll('#locd input[name=locm]').forEach(function(r){r.checked=r.value===s.mode});
+  document.querySelectorAll('#lookd input[name=locm]').forEach(function(r){r.checked=r.value===s.mode});
   $('locCity').value=s.city||'';$('locRegion').value=s.region||'';$('locCountry').value=s.country||'';
   locFields();$('locNow').textContent=describeLoc(s);$('locGo').disabled=false;
-  $('locd').hidden=false;
 }
-document.querySelectorAll('#locd input[name=locm]').forEach(function(r){r.addEventListener('change',function(){locFields();$('locNow').textContent='';if(locChoice()==='manual')$('locCity').focus()})});
-$('locX').onclick=function(){$('locd').hidden=true};
-$('locd').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='radio'){e.preventDefault();$('locGo').click()}});
-// Save: Automatic and Manual find the place first, and the dialog stays open (saying what went wrong) if they can't
+document.querySelectorAll('#lookd input[name=locm]').forEach(function(r){r.addEventListener('change',function(){locFields();$('locNow').textContent='';if(locChoice()==='manual')$('locCity').focus()})});
+$('pt-theme').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='radio'){e.preventDefault();$('locGo').click()}});
+// Use this location: Automatic and Manual find the place first, and say what went wrong if they can't
 $('locGo').onclick=async function(){
   var m=locChoice(),go=$('locGo'),now=$('locNow'),s;
   go.disabled=true;now.textContent=m==='auto'?'Asking your system where you are…':m==='manual'?'Looking the place up…':'';
@@ -1999,8 +2024,7 @@ $('locGo').onclick=async function(){
     else s={mode:'tz'};
   }catch(e){now.textContent='Couldn’t: '+((e&&e.message)||e)+'.';go.disabled=false;return}
   saveLocSetting(s);showLocState();applyTheme();
-  $('locd').hidden=true;go.disabled=false;
-  toast(describeLoc(s),4000);
+  go.disabled=false;now.textContent=describeLoc(s);
 };
 // Automatic: refresh the position quietly at start-up, in case you've moved (the last one is kept if the system doesn't answer)
 showLocState();

@@ -84,7 +84,7 @@ A few things are settings of the app on one computer, not part of a Binder, so t
 - the Shelf (recent and found Binders), which screenplay was open last, which folders are open in the Binder tab;
 - merged character names (Characters tab), collapsed scenes, the PDF settings and where the last PDF went;
 - theme, accent colour, scene numbers on or off, the title page on or off, keyboard shortcuts;
-- your Location setting (⋯ → Location…), with the place it found, rounded to about 10 km;
+- your Location setting (⋯ → Appearance… → Theme), with the place it found, rounded to about 10 km;
 - the safety copy of unsaved changes (below).
 
 ## Getting your work back

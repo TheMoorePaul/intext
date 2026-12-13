@@ -17,7 +17,7 @@ export async function importFile(file){
   if(head.startsWith('%PDF'))throw new Error('PDFs can’t be opened. Export Fountain or FDX from the original app.');
   // 'PK' is the zip signature. Highland, Fade In and Celtx are all zips containing the actual script.
   if(head.startsWith('PK')){
-    // An InText Pack carries more than text, so it is recognised first and handed back whole
+    // A Yeet Binder (.yeetbin, or .intextpack from before 0.33) carries more than text, so it is recognised first and handed back whole
     const pk=readPack(buf);
     if(pk){const r=out(pk.text);r.pack=pk;return r}
     const z=unzipSync(buf),names=Object.keys(z).filter(n=>!/(^|\/)(__MACOSX|\.)/.test(n)),pick=re=>names.find(n=>re.test(n));

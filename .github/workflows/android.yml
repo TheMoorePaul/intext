@@ -33,12 +33,19 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880   # v6.3.0
         with: { distribution: temurin, java-version: '17' }
 
-      # The runner has the Android SDK already; the NDK (which compiles the Rust part for Android) is added here
+      # The runner comes with the Android SDK and NDK (the NDK compiles the Rust part for Android); Tauri finds the NDK through
+      # NDK_HOME. If an image ever lacks it, it's installed (the sdkmanager licence prompts are answered with "y").
       - name: Android NDK
         shell: bash
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" > /dev/null
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          if [ -d "${ANDROID_NDK_LATEST_HOME:-}" ]; then ndk="$ANDROID_NDK_LATEST_HOME"
+          else
+            (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" || true
+            ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          fi
+          test -d "$ndk" || { echo "No Android NDK found"; exit 1; }
+          echo "Using the NDK at $ndk"
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1   # the stable branch, December 2026
         with:

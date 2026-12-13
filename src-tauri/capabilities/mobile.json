@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "Android (and later iOS): the phone's shared storage, where Binders live, so they can be read and written once All files access is on.",
+  "description": "Android (and later iOS): the phone's shared storage, where Binders live, so they can be read and written once All files access is on. The system's app-data folder and the media folders (photos, videos, music, recordings) are off limits: a writing app has no business there, and it keeps the damage small if something ever went wrong in the page.",
   "platforms": [
     "android",
     "iOS"
@@ -22,7 +22,70 @@
       ],
       "deny": [
         {
+          "path": "/storage/emulated/0/Android"
+        },
+        {
+          "path": "/storage/emulated/0/DCIM"
+        },
+        {
+          "path": "/storage/emulated/0/Pictures"
+        },
+        {
+          "path": "/storage/emulated/0/Movies"
+        },
+        {
+          "path": "/storage/emulated/0/Music"
+        },
+        {
+          "path": "/storage/emulated/0/Ringtones"
+        },
+        {
+          "path": "/storage/emulated/0/Alarms"
+        },
+        {
+          "path": "/storage/emulated/0/Notifications"
+        },
+        {
+          "path": "/storage/emulated/0/Podcasts"
+        },
+        {
+          "path": "/storage/emulated/0/Audiobooks"
+        },
+        {
+          "path": "/storage/emulated/0/Recordings"
+        },
+        {
           "path": "/storage/emulated/0/Android/**"
+        },
+        {
+          "path": "/storage/emulated/0/DCIM/**"
+        },
+        {
+          "path": "/storage/emulated/0/Pictures/**"
+        },
+        {
+          "path": "/storage/emulated/0/Movies/**"
+        },
+        {
+          "path": "/storage/emulated/0/Music/**"
+        },
+        {
+          "path": "/storage/emulated/0/Ringtones/**"
+        },
+        {
+          "path": "/storage/emulated/0/Alarms/**"
+        },
+        {
+          "path": "/storage/emulated/0/Notifications/**"
+        },
+        {
+          "path": "/storage/emulated/0/Podcasts/**"
+        },
+        {
+          "path": "/storage/emulated/0/Audiobooks/**"
+        },
+        {
+          "path": "/storage/emulated/0/Recordings/**"
         }
       ]
     }

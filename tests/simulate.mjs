@@ -700,6 +700,8 @@ section('Android');
   ok(desk.platforms.join()==='macOS,windows,linux'&&desk.permissions.includes('updater:default')&&!def.permissions.includes('updater:default'),'updates and window memory are desktop-only permissions');
   const mobcap=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/mobile.json'),'utf8')),patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8');
   ok(mobcap.platforms.includes('android')&&JSON.stringify(mobcap).includes('/storage/emulated/0/**')&&/MANAGE_EXTERNAL_STORAGE/.test(patch)&&/askedStorage/.test(patch),'Android: Binders can live in shared storage; All files access is asked for once, on the first launch');
+  const deny=JSON.stringify(mobcap.permissions[0].deny);
+  ok(['Android','DCIM','Pictures','Movies','Music'].every(f=>deny.includes('/storage/emulated/0/'+f+'/**'))&&/allowBackup="false"/.test(patch),'Android: app data and media folders are off limits, and private data isn\'t backed up off the phone');
   const nat=fs.readFileSync(path.join(root,'src/native.js'),'utf8'),mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(isAndroid\(\)&&folderBrowser\)return folderBrowser\(\)/.test(nat)&&/setFolderBrowser\(browseFolder\)/.test(mjs)&&/ANDROID_STORAGE\+'\/Documents'/.test(nat),'on Android, choosing a folder uses InText\'s own folder browser, starting in the shared Documents folder');
   const wf=fs.readFileSync(path.join(root,'.github/workflows/android.yml'),'utf8');

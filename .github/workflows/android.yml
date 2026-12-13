@@ -57,6 +57,18 @@ jobs:
 
       - run: npm ci || npm install
 
+      # The same signing key for every test build, so a new APK installs over the last one (Android refuses an update signed with
+      # a different key, and a fresh runner would make a new debug key each time). Only when the ANDROID_TEST_KEYSTORE secret is
+      # set: a debug keystore (password "android", alias "androiddebugkey"), base64-encoded. It signs test builds only; a Play
+      # Store release will have a key of its own.
+      - name: Test signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_TEST_KEYSTORE }}
+        shell: bash
+        run: |
+          if [ -n "$KEYSTORE" ]; then mkdir -p ~/.android && echo "$KEYSTORE" | base64 -d > ~/.android/debug.keystore && echo "Using the stored test key"
+          else echo "No ANDROID_TEST_KEYSTORE secret: this build gets a new key (uninstall the previous test build first)"; fi
+
       - name: Create the Android project
         run: |
           npx tauri android init --ci

@@ -1874,7 +1874,7 @@ document.addEventListener('fullscreenchange',function(){setFullUi(!!document.ful
 // Android "Open Binder" and "Create Binder" use this small folder browser instead: the phone's shared storage, folder by folder,
 // with Binders marked, a New folder button, and "Use this folder". It needs All files access (asked for on the first launch);
 // without it the browser says how to turn it on.
-var fbState=null;
+var fbState=null,FB_HIDE=['Android','DCIM','Pictures','Movies','Music','Ringtones','Alarms','Notifications','Podcasts','Audiobooks','Recordings'];
 function browseFolder(){
   return new Promise(function(done){fbState={done:done,path:ANDROID_STORAGE+'/Documents'};$('fbd').hidden=false;fbShow().catch(failed)});
 }
@@ -1889,7 +1889,8 @@ async function fbShow(){
     $('fbUse').disabled=true;return;
   }
   $('fbUse').disabled=false;
-  var dirs=entries.filter(function(e){return e.dir&&e.name[0]!=='.'&&!(p===ANDROID_STORAGE&&e.name==='Android')}).sort(function(a,b){return a.name.localeCompare(b.name)});
+  // the system's app data and the media folders are off limits (src-tauri/capabilities/mobile.json), so they aren't offered
+  var dirs=entries.filter(function(e){return e.dir&&e.name[0]!=='.'&&!(p===ANDROID_STORAGE&&FB_HIDE.indexOf(e.name)>-1)}).sort(function(a,b){return a.name.localeCompare(b.name)});
   var marks=await Promise.all(dirs.map(function(d){return exists(join(join(p,d.name),'.binder')).catch(function(){return false})}));
   var here=await exists(join(p,'.binder')).catch(function(){return false});
   $('fbUse').textContent=here?'Open this Binder':'Use this folder';

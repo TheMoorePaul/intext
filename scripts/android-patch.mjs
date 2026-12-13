@@ -1,5 +1,5 @@
 // Adjusts the Android project that `tauri android init` generates (src-tauri/gen/android), run by .github/workflows/android.yml
-// right after it. Two things, both about storage:
+// right after it. Storage access, and no cloud or USB backups of the app's private data:
 //
 // 1. The manifest asks for storage access: "All files access" (MANAGE_EXTERNAL_STORAGE, Android 11 and later) so Binders can live
 //    anywhere in the phone's shared storage, like folders on a computer, and the older read/write permissions for Android 10 and
@@ -21,6 +21,11 @@ const perms=[
 for(const p of perms)if(!m.includes(p.split('"')[1]))m=m.replace(/<application/,p+'\n    <application');
 // Android 10 still uses the old storage model when asked; 11+ ignores this
 if(!m.includes('requestLegacyExternalStorage'))m=m.replace(/<application/,'<application android:requestLegacyExternalStorage="true"');
+// The app's private data (the central .binder for loose screenplays, remembered folder access) stays on the phone: no automatic
+// backup to Google's servers, and no copying it off over USB with adb backup. The screenplays themselves are in shared storage,
+// where you back them up however you like.
+if(/android:allowBackup="true"/.test(m))m=m.replace(/android:allowBackup="true"/,'android:allowBackup="false"');
+else if(!m.includes('android:allowBackup'))m=m.replace(/<application/,'<application android:allowBackup="false"');
 fs.writeFileSync(man,m);
 
 // MainActivity.kt sits in a folder named after the app identifier (app/intext/writer)

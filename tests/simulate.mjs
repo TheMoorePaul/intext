@@ -752,7 +752,7 @@ section('Release workflow');
   const wf=fs.readFileSync(path.join(root,'.github/workflows/release.yml'),'utf8');
   const uses=[...wf.matchAll(/uses:\s*([^\s#]+)/g)].map(m=>m[1]);
   ok(uses.length>=5&&uses.every(u=>/@[0-9a-f]{40}$/.test(u)),'every action is pinned to an exact commit ('+uses.length+' uses)');
-  ok(/uploadUpdaterJson: false/.test(wf)&&/\n  feed:\n    needs: build/.test(wf)&&/scripts\/updater-feed\.mjs/.test(wf),'builds upload only their own files; one feed job writes latest.json after all of them');
+  ok(/uploadUpdaterJson: false/.test(wf)&&/\n  feed:\n    needs: \[draft, build\]/.test(wf)&&/scripts\/updater-feed\.mjs/.test(wf),'builds upload only their own files; one feed job writes latest.json after all of them');
   const feed=fs.readFileSync(path.join(root,'scripts/updater-feed.mjs'),'utf8');
   ok(['darwin-aarch64','darwin-x86_64','windows-x86_64','linux-x86_64'].every(k=>feed.includes("'"+k+"'")),'the feed covers all four platforms');
 }
@@ -978,6 +978,11 @@ console.log('\nLocation');
   ok(/"connect-src":\s*"[^"]*https:\/\/geocoding-api\.open-meteo\.com/.test(conf)&&fs.existsSync(path.join(root,'src-tauri/Info.plist'))&&/NSLocationWhenInUseUsageDescription/.test(fs.readFileSync(path.join(root,'src-tauri/Info.plist'),'utf8')),'the app may reach the place search, and macOS is told why InText would ask for your location');
 }
 
+// --- Release builds share one draft ---
+if(fs.existsSync(path.join(root,'.github/workflows/release.yml'))){
+  const y=fs.readFileSync(path.join(root,'.github/workflows/release.yml'),'utf8');
+  ok(/\n  draft:\n[\s\S]*draft-release\.mjs/.test(y)&&/needs: \[test, draft\]/.test(y)&&/releaseId: \$\{\{ needs\.draft\.outputs\.id \}\}/.test(y)&&!/releaseDraft: true/.test(y)&&/RELEASE_ID: \$\{\{ needs\.draft\.outputs\.id \}\}/.test(y),'one draft release is made before the builds, and all four upload to it (no more split drafts)');
+}
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

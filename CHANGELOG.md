@@ -13,10 +13,13 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Appearance and Export are panels now, instead of submenus inside ⋯. **Appearance** has three tabs: Theme (theme, accent color,
   and Location, which moves here from its own dialog), Page (fonts, title page, scene numbers) and View (Focus mode, full screen,
   collapse and expand all scenes). Its switches show On or Off and take effect at once, with the panel still open. **Export**
-  lists every way out (PDF, email, Final Draft, InText Pack, Carbon Copy, copy as text), each with a line saying what it does.
+  lists every way out (PDF, email, Final Draft, Yeet Binder, Carbon Copy, copy as text), each with a line saying what it does.
 - The ⋯ menu is shorter: Export… and Appearance… sit with the other screenplay actions.
 - Share as InText Pack is now **Yeet Binder**, and its files end in `.yeetbin`. The inside is unchanged, and `.intextpack` files
   from earlier versions still open.
+### Fixed
+- Release builds: the draft release is made once, before the four platform builds start, and they all upload to it. Before,
+  two builds finishing at the same moment could each make one, splitting the files between two drafts of the same name.
 
 ## [0.32.0] - 2026-12-13
 ### Added

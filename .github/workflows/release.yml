@@ -51,8 +51,31 @@ jobs:
       - run: npm run build
       - run: node tests/editor.mjs
 
-  build:
+  # One draft release for this version, made before the builds start, so all four upload to the same one (see
+  # scripts/draft-release.mjs: when each build made its own, two could appear at once and split the files between them).
+  draft:
     needs: test
+    runs-on: ubuntu-22.04
+    outputs:
+      id: ${{ steps.make.outputs.id }}
+    steps:
+      - name: Check out
+        shell: bash
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with: { node-version: 22 }
+      - name: Create the draft release
+        id: make
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          node scripts/release-notes.mjs "$v" > notes.md || echo "See CHANGELOG.md" > notes.md
+          node scripts/draft-release.mjs "$v" notes.md
+
+  build:
+    needs: [test, draft]
     strategy:
       fail-fast: false
       matrix:
@@ -97,28 +120,14 @@ jobs:
       - name: Rust crates exactly as locked
         run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
 
-      - name: Release notes from CHANGELOG.md
-        id: notes
-        shell: bash
-        run: |
-          v=$(node -p "require('./package.json').version")   # works for tag pushes and manual runs alike
-          {
-            echo 'body<<NOTES_END'
-            node scripts/release-notes.mjs "$v" || echo "See CHANGELOG.md"
-            echo 'NOTES_END'
-          } >> "$GITHUB_OUTPUT"
-
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f   # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v__VERSION__                 # tauri-action fills in the app version
-          releaseName: InText v__VERSION__
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: true
-          prerelease: false
+          # Upload to the draft the draft job made (not one of its own: see the draft job above)
+          releaseId: ${{ needs.draft.outputs.id }}
           # latest.json is written once, by the feed job below, after all four builds (not by each build: they used to clash).
           # The signatures (.sig) are uploaded here; the feed is made from them.
           uploadUpdaterJson: false
@@ -129,7 +138,7 @@ jobs:
           args: ${{ matrix.args }} ${{ env.SIGN_UPDATES == 'true' && '--config src-tauri/tauri.updater.conf.json' || '' }}
 
   feed:
-    needs: build
+    needs: [draft, build]
     runs-on: ubuntu-22.04
     steps:
       - name: Check out
@@ -144,6 +153,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
         run: |
           if [ "$HAS_KEY" != "true" ]; then echo "No signing key: no update feed"; exit 0; fi
           node scripts/updater-feed.mjs "$(node -p "require('./package.json').version")"

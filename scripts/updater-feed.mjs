@@ -18,8 +18,10 @@ async function gh(url,opt={}){
   return r;
 }
 
-// The draft release for this version (drafts are only found by listing, not by tag)
+// The draft release for this version: the one this run's draft job made (RELEASE_ID), or else found by listing (drafts can't be
+// looked up by tag)
 const tag='v'+version;let rel=null;
+if(process.env.RELEASE_ID)rel=await (await gh('/releases/'+process.env.RELEASE_ID)).json();
 for(let page=1;!rel&&page<=5;page++){
   const list=await (await gh('/releases?per_page=50&page='+page)).json();
   rel=list.find(x=>x.tag_name===tag)||null;if(!list.length)break;

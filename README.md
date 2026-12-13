@@ -6,9 +6,7 @@
 
 Writing software designed by humans for humans, written by robots.
 
-Look. I'm in my thirties. I have a job, a stack of half-finished scripts, and about ninety minutes a night before my brain turns to
-soup. I don't want to spend those ninety minutes fighting my software, and I definitely don't want to wake up one morning to an email
-that says my screenwriting app is "evolving into a subscription platform" and my drafts now live on someone else's server.
+Look, I have a job, I have a life, and I have a stack of half-finished scripts. The sum total of my nightly free time after I've done everything that needs doing is probably somewhere between thirty and ninety minutes, and I probably only have about ten to thirty minutes of energy left before I collapse and turn on The Office or something. So, when the choice is use that time fighting my screenwriting software because something is out of sync or misformatted or whatever, and I love Obsidian, but it's way too easy to get distracted with all the little bits and pieces. Also, I really don't want wake up tomorrow and find out whatever I'm using has decided to switch to a monthly service, and suddenly I'm mass-exporting my screenplays to PDFs and figuring out if it's going to be easier to use some other software's import tool or just retype it myself.
 
 So I followed in the footsteps of every Hollywood great, abandoned every ethical fiber I had and told Claude to make InText. It's a
 Fountain screenwriting editor. Your screenplays and notes are plain text files on your own computer. If InText vanishes tomorrow, your work doesn't.

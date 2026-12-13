@@ -891,6 +891,14 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   ok(/if\(on&&!caretMoved\)\{[\s\S]{0,400}doc\.line\(n\)\.to/.test(mj)&&/onCaret:function\(\)\{caretMoved=true/.test(mj)&&/resetDoc\(view,s\.body,note\?'md':'fountain'\);caretMoved=false/.test(mj),'Focus mode starts at the end of the last line when the caret hasn\'t been placed since the file opened');
   ok(/\{key:'ArrowDown',run:intoWidget\(1\)\},\{key:'ArrowUp',run:intoWidget\(-1\)\}/.test(edj),'the arrow keys step into a dual-dialogue pair instead of over it');
 }
+// --- Library versions are locked ---
+{
+  const wf=fs.existsSync(path.join(root,'.github/workflows/release.yml'))?'release.yml':'android.yml',y=fs.readFileSync(path.join(root,'.github/workflows/'+wf),'utf8');
+  const lock=JSON.parse(fs.readFileSync(path.join(root,'package-lock.json'),'utf8')),pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+  const cl=fs.readFileSync(path.join(root,'src-tauri/Cargo.lock'),'utf8');
+  ok(/- run: npm ci\n/.test(y)&&!/npm ci \|\| npm install/.test(y)&&/cargo fetch --locked/.test(y),'builds install exactly the locked library versions ('+wf+')');
+  ok(lock.version===pkg.version&&cl.includes('name = "intext"\nversion = "'+pkg.version+'"')&&Object.keys(pkg.dependencies||{}).every(d=>lock.packages['node_modules/'+d]),'the lock files match package.json and the app version');
+}
 // --- Export to Final Draft (FDX) ---
 console.log('\nFinal Draft export');
 {

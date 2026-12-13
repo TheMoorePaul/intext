@@ -75,7 +75,7 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
-        with: { node-version: 22 }   # add "cache: npm" once package-lock.json is committed
+        with: { node-version: 22, cache: npm }
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1   # the stable branch, December 2026
         with:
@@ -85,7 +85,12 @@ jobs:
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2.9.3
         with: { workspaces: './src-tauri -> target' }
 
-      - run: npm ci || npm install
+      # Exactly the library versions in the lock files (package-lock.json, src-tauri/Cargo.lock): npm ci and cargo --locked stop
+      # with an error instead of quietly taking something newer. Updating a library means running the Lock files workflow and
+      # committing what it gives (see .github/workflows/lockfiles.yml).
+      - run: npm ci
+      - name: Rust crates exactly as locked
+        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
 
       - name: Release notes from CHANGELOG.md
         id: notes

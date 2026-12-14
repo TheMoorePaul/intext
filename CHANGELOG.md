@@ -25,6 +25,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - The folder chooser (Android and the web app) keeps its buttons on one line on a phone.
 ### Fixed
 - Clicking the InText wordmark in the header goes back to the start screen again. Since 0.32.0 it had been switched off by mistake.
+- The spelling dictionary is always loaded as a file of its own. The build had been putting part of it inside the code, where
+  the app's security policy can refuse to load it.
 
 ## [0.34.1] - 2026-12-13
 ### Changed

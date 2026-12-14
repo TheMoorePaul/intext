@@ -31,7 +31,10 @@ export default {
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
     // CodeMirror is the bulk of the app and rarely changes: in its own file, it stays cached between app updates in a browser
     rollupOptions: { output: { manualChunks: { codemirror: ['@codemirror/state', '@codemirror/view', '@codemirror/commands', '@codemirror/search', '@codemirror/autocomplete', '@codemirror/language'] } } },
-    reportCompressedSize: false
+    reportCompressedSize: false,
+    // The spelling dictionary (spell.js) is fetched at run time. Vite would put the small .aff file inside the code as a data: address,
+    // and the security policy (connect-src) rightly refuses to fetch those, so the dictionary always stays a file of its own.
+    assetsInlineLimit: (file) => /\.(aff|dic)$/.test(file) ? false : undefined
   },
   // Keep the Rust compiler's messages visible in the same terminal
   clearScreen: false

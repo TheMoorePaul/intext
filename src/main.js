@@ -1,23 +1,25 @@
 import {initA11y} from './a11y.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
-import {pageCount} from './parser.js';
+import {pageCount,parse} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
+import {createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
 import {mdTags} from './markdown.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
+import {cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,oldListFile,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
-import {ensureEngine,isMisspelled,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
+import {isCommonWord,ensureEngine,isMisspelled,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
 // Fonts ship with the app (not loaded from Google), so the native app looks right offline too
 import '@fontsource/courier-prime/400.css';
@@ -119,7 +121,7 @@ function renderDrawer(){
     }).join('')+'</div>'+h;
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
-    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>'+(mdMode?'Loose note':'Loose screenplay')+'</b><span class="lh">Not in a Binder. Use Move to Binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel=""><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Screenplay</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button></div>'+(treeHtml(tree,0)||'<div class="empty">No screenplays or notes yet.</div>')
+    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>'+(mdMode?'Loose note':'Loose screenplay')+'</b><span class="lh">Not in a Binder. Use Move to Binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel="" data-bin="'+esc(binder||'')+'"><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Screenplay</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button>'+binderMo(binder)+'</div>'+(treeHtml(tree,0)||'<div class="empty">No screenplays or notes yet.</div>')
       // shown only while something is being dragged: a plain target for "move to the top level of the binder"
       +'<div class="rootdrop" data-rel="">Drop here to move to the top level of '+esc(binder?baseName(binder):'the Binder')+'</div>');
   }else{
@@ -127,10 +129,13 @@ function renderDrawer(){
     if(!a.list.length)h='<div class="empty">No characters yet. A name in caps above a line of dialogue shows up here.</div>';
     else h=merging?'<div class="hint">Tap two or more names. The first one you tap is the name that stays.</div>'
       :(a.list.length>1?'<button class="mstart" data-ms="1">Merge characters</button>':'');
+    var lead=leadOf(a.list);
     a.list.forEach(function(c){
-      var k=sel.indexOf(c.name),ns=c.sc.length;
+      var k=sel.indexOf(c.name),ns=c.sc.length,rl=roles[c.name];
+      // Lead (automatic) and the writer's role, beside the name; the role chip opens the list of roles
+      var tags=(c.name===lead?'<em class="lead" title="Speaks the most">Lead</em>':'')+(merging?'':'<button class="role'+(rl?' r-'+rl:' none')+'" data-role="'+esc(c.name)+'" aria-label="Role of '+esc(c.name)+': '+(rl?roleLabel(rl):'none')+'">'+(rl?roleLabel(rl):'+ Role')+'</button>');
       // right-click the name (or a merged alternate) to find and replace it in the screenplay
-      h+='<div class="ch'+(merging?' pick':'')+(k>-1?' on':'')+'" data-n="'+esc(c.name)+'"><div class="chh"><b class="rn" data-rn="'+esc(c.name)+'" title="Right-click to find and replace '+esc(c.name)+'">'+esc(c.name)+'</b>'+(k>-1?'<i class="ord">'+(k+1)+'</i>':'')+'<span>'+ns+(ns===1?' scene':' scenes')+'</span></div>'
+      h+='<div class="ch'+(merging?' pick':'')+(k>-1?' on':'')+'" data-n="'+esc(c.name)+'"><div class="chh"><b class="rn" data-rn="'+esc(c.name)+'" title="Right-click to find and replace '+esc(c.name)+'">'+esc(c.name)+'</b>'+tags+(k>-1?'<i class="ord">'+(k+1)+'</i>':'')+'<span>'+ns+(ns===1?' scene':' scenes')+'</span></div>'
         +(c.alts.length?'<div class="alts">Also: '+c.alts.map(function(a){return '<span class="rn alt" data-rn="'+esc(a)+'" title="Right-click to find and replace '+esc(a)+'">'+esc(a)+'</span>'}).join(', ')+'<button data-split="'+esc(c.name)+'">Split</button></div>':'')
         +'<div class="chips">'+(c.sc.map(function(s){return '<button data-i="'+a.idx[s]+'">'+s+'</button>'}).join('')||'<em>Not in a scene yet</em>')+'</div></div>';
     });
@@ -155,6 +160,7 @@ $('list').addEventListener('click',function(e){
   var b=e.target.closest('button');
   if(treeClick(e))return;                                  // Binder tab rows and buttons
   if(b&&b.dataset.ms){merging=true;sel=[];renderDrawer();return}
+  if(b&&b.dataset.role!==undefined){var rr=b.getBoundingClientRect();showCtx(rr.left,rr.bottom,[{header:'Role of '+b.dataset.role}].concat(roleItems(b.dataset.role)));return}
   if(b&&b.dataset.split){
     Object.keys(aliases).forEach(function(k){if(aliases[k]===b.dataset.split)delete aliases[k]});
     saveAl();renderDrawer();return;
@@ -172,6 +178,8 @@ $('mx').onclick=function(){merging=false;sel=[];renderDrawer()};
 $('mgo').onclick=function(){
   if(sel.length<2)return;
   var t=sel[0],rest=sel.slice(1);
+  if(!roles[t])rest.some(function(n){if(roles[n]){roles[t]=roles[n];return true}});   // the merged character keeps a role
+  rest.forEach(function(n){delete roles[n]});saveRoles().catch(function(){});
   rest.forEach(function(n){aliases[n]=t});
   Object.keys(aliases).forEach(function(k){if(rest.indexOf(aliases[k])>-1)aliases[k]=t});
   saveAl();merging=false;sel=[];renderDrawer();toast('Merged into '+t);
@@ -209,6 +217,8 @@ function runAction(a){
   else if(a==='foldall'){if(!mdMode){collapseAll(view);view.focus()}}
   else if(a==='unfoldall'){if(!mdMode){expandAll(view);view.focus()}}
   else if(a==='keys')openKeys();
+  else if(a==='help')openHelp();
+  else if(a==='guide')openGuide().catch(failed);
   else if(a==='full')toggleFull().catch(failed);
   else if(a==='open')openDoc().catch(failed);
   else if(a==='find')openFind(view);
@@ -252,6 +262,45 @@ document.querySelector('#lookd .ptabs').addEventListener('keydown',function(e){
   if(i<0||!d)return;e.preventDefault();var n=t[(i+d+3)%3];showLookTab(n);document.querySelector('#lookd [data-pt="'+n+'"]').focus();
 });
 $('lookX').onclick=function(){$('lookd').hidden=true};
+
+/* --- Help: how InText works, by topic, with Keyboard shortcuts and Report a problem --- */
+// Which lines show depends on the version (the classes on <html>, see the CSS for .hl-*). The <kbd data-k> boxes show each
+// shortcut as it is set now, so a changed shortcut is described correctly; one with no shortcut hides its sentence part.
+var HELP_TABS=['start','write','tools','help'];
+function openHelp(tab){
+  Array.prototype.forEach.call(document.querySelectorAll('#helpd kbd[data-k]'),function(k){var t=keyText(getKey(k.dataset.k));k.textContent=t;k.hidden=!t});
+  root.classList.toggle('kfocus',!!getKey('focus'));
+  $('helpVer').textContent='InText '+__APP_VERSION__+' · '+(tauri?(mobile?'Android app':'desktop app'):server?'server version':webApp?'web app':'in a web browser');
+  showHelpTab(tab||'start');$('helpd').hidden=false;
+}
+function showHelpTab(t){
+  Array.prototype.forEach.call(document.querySelectorAll('#helpd [data-ht]'),function(b){var on=b.dataset.ht===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
+  Array.prototype.forEach.call(document.querySelectorAll('#helpd [role=tabpanel]'),function(s){s.hidden=s.id!=='ht-'+t});
+  $('helpd').querySelector('.pbody').scrollTop=0;
+}
+$('helpd').addEventListener('click',function(e){
+  if(e.target===$('helpd')){$('helpd').hidden=true;return}               // a click outside the panel closes it
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ht){showHelpTab(b.dataset.ht);return}
+  var a=b.dataset.m;if(!a)return;
+  $('helpd').hidden=true;
+  if(a==='report')reportProblem().catch(failed);else runAction(a);
+});
+document.querySelector('#helpd .ptabs').addEventListener('keydown',function(e){
+  var i=HELP_TABS.indexOf(e.target.dataset.ht),d={ArrowRight:1,ArrowLeft:-1}[e.key];
+  if(i<0||!d)return;e.preventDefault();var n=HELP_TABS[(i+d+HELP_TABS.length)%HELP_TABS.length];showHelpTab(n);document.querySelector('#helpd [data-ht="'+n+'"]').focus();
+});
+$('helpX').onclick=function(){$('helpd').hidden=true};
+// The full guide (README) on GitHub. The desktop app asks the system browser (open_guide in lib.rs: a fixed address); a phone
+// app has no browser to hand it to from here, so it gives the address.
+async function openGuide(){
+  var url='https://github.com/TheMoorePaul/intext#readme';
+  if(!tauri){window.open(url,'_blank','noopener');return}
+  if(!mobile){await (await import('@tauri-apps/api/core')).invoke('open_guide');return}
+  if(openLink(url))return;                                  // Android: the phone's browser (InTextLinks)
+  try{await navigator.clipboard.writeText(url)}catch(e){}
+  toast('The guide is at github.com/TheMoorePaul/intext (address copied).',6000);
+}
 $('expd').addEventListener('click',function(e){
   if(e.target===$('expd')){$('expd').hidden=true;return}
   var b=e.target.closest('button[data-m]');if(!b)return;
@@ -391,7 +440,15 @@ function mset(k,v){
   meta=o;
 }
 function lowerMeta(){var o={};Object.keys(meta).forEach(function(k){o[k.toLowerCase()]=meta[k]});return o}
-function composeText(){return mdMode?view.state.doc.toString():joinMeta(meta,view.state.doc.toString(),metaBlocks)}   // notes have no title page
+function composeText(){
+  if(mdMode)return view.state.doc.toString();                // notes have no title page
+  var d=view.state.doc.toString(),p=getPreamble(view);
+  // text above the title page, folded in the editor: it stays at the very top of the file, with the title page under it
+  if(p)return d.slice(0,p).replace(/\n*$/,'\n')+joinMeta(meta,d.slice(p).replace(/^\n+/,''),metaBlocks);
+  return joinMeta(meta,d,metaBlocks);
+}
+// The screenplay as other apps should get it (Final Draft export): without the text above the title page
+function scriptText(){var p=getPreamble(view);return p&&!mdMode?joinMeta(meta,view.state.doc.toString().slice(p).replace(/^\n+/,''),metaBlocks):composeText()}
 // Fountain allows "Authors:" too; use whichever the file already has
 function tpKey(k){return k==='Author'&&!Object.keys(meta).some(function(x){return x.toLowerCase()==='author'})&&Object.keys(meta).some(function(x){return x.toLowerCase()==='authors'})?mkey('Authors'):mkey(k)}
 // A value as one line of plain text: emphasis markers off each line, lines joined by a space (for the header and file names)
@@ -480,10 +537,15 @@ $('tpF').addEventListener('input',function(e){
   if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
 });
 function stampDraft(){mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}   // today, written the way the file already writes dates
-// the corner box over the page, and the same line under the sidebar stats (used instead on phones, where the box would cover the text)
+// the corner box over the page, and the same line under the infobar stats (used instead on phones, where the box would cover the text)
 function showDraft(){$('draft').textContent=$('stDraft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
 // The same text used for PDFs, with the draft date brought up to today
-function pdfItems(){stampDraft();var it=items.slice();it.meta=lowerMeta();return it}
+function pdfItems(){
+  stampDraft();var it=items.slice();it.meta=lowerMeta();
+  // the folded text above the title page isn't part of the screenplay, so it doesn't print (its lines count as notes)
+  var p=getPreamble(view);if(p&&!mdMode){var n=view.state.doc.lineAt(Math.max(0,p-1)).number;for(var k=0;k<n&&k<it.length;k++)it[k]=Object.assign({},it[k],{type:'note'})}
+  return it;
+}
 
 // File name for exports and (in a browser) downloads
 function docName(){return cleanName(oneLine(mget('Title'))).replace(/\s+/g,'-')||'screenplay'}
@@ -663,6 +725,8 @@ async function loadStyles(){
   var d=native&&filePath&&!mdMode?await readJson(styleFile(fileRel),null):null;
   styleExtra={};if(d&&typeof d==='object'&&!Array.isArray(d))Object.keys(d).forEach(function(k){if(k!=='fonts'&&k!=='sizes')styleExtra[k]=d[k]});
   setFontMarks(view,d&&d.fonts);setSizeMarks(view,d&&d.sizes);
+  loadRoles();
+  titleChecks();
 }
 
 /* --- the binder --- */
@@ -811,6 +875,7 @@ function setScript(rel,text,auto){
   loadImages().then(refreshImagesUi).catch(function(){});
   loadStyles().catch(function(){});backup().catch(function(){});
   restoreFolds();
+  boardText=false;refreshBoard();                           // a list of cards opens as its grid
   if(native)checkUnsaved(filePath,text).catch(function(){});
 }
 async function openScript(rel){
@@ -877,6 +942,19 @@ $('spOpenS').onclick=function(){openScreenplayDialog().catch(failed)};
 /* --- loose screenplays: not in any binder --- */
 // Their InText files (backups, fonts, styling, pictures, dictionary) go in a central .binder in the app's configuration folder.
 // The Binder tab then shows just that one file.
+// The order in the Binder tab, in every folder: screenplays first, then folders, then notes; each by name (2 before 10).
+// The desktop, web and server versions each read the folders their own way; the order is set here, once, for all of them.
+var SCRIPT_FILE=/\.fountain$/i;
+function treeRank(n){return SCRIPT_FILE.test(n.name)&&!n.dir?0:n.dir?1:2}
+function orderTree(nodes){
+  return (nodes||[]).map(function(n){return n.dir&&Array.isArray(n.children)?Object.assign({},n,{children:orderTree(n.children)}):n})
+    .sort(function(a,b){return treeRank(a)-treeRank(b)||cmpName(stem(a),stem(b))||cmpName(a.name,b.name)});
+}
+// by name without the extension, so "Untitled" comes before "Untitled 2" (a space sorts before the dot of ".fountain")
+function stem(n){return n.dir?n.name:n.name.replace(/\.[^.]+$/,'')}
+function cmpName(a,b){return a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'})
+}
+async function readTree(root,rel){return orderTree(await readTreeRaw(root,rel))}
 async function scanTree(){return loose?(fileRel?[{name:baseName(fileRel),rel:fileRel,dir:false}]:[]):readTree(binder)}
 function dirPart(p){return String(p).replace(/[\\\/][^\\\/]*$/,'')}
 // "Name.ext", or "Name 2.ext" ... in any folder (uniqueRel does the same inside the open binder)
@@ -1101,9 +1179,175 @@ function allBindersHtml(){
   return list.map(function(b){
     var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
     var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this Binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
-    return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg">▸</span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+'</div>'+kids;
+    return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg">▸</span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
   }).join('');
 }
+/* --- A Binder's own menu (⋯ beside its name in the infobar's Binder tab, or a right-click on the name) --- */
+// Character Cards and Scene Cards, for now on the desktop and in the web app (not the phone app).
+function binderMo(b){return b?'<button class="mo bmo" data-bm="'+esc(b)+'" aria-label="Actions for the Binder '+esc(baseName(b))+'" title="Binder actions">⋯</button>':''}
+function binderMenu(b){
+  return [{header:baseName(b)},
+    {label:'Create Character Cards…',run:function(){openCards('characters',b).catch(failed)}},
+    {label:'Create Scene Cards…',run:function(){openCards('scenes',b).catch(failed)}}];
+}
+
+/* --- Create Character Cards / Create Scene Cards --- */
+// A note (.md) for each character, or each scene, of one of the Binder's screenplays, in the Binder's Characters or Scenes
+// folder: the facts from the screenplay at the top, then room to write (cards.js says what goes in them). The panel shows
+// what will get a card, each with a checkbox. Cards that already exist are never touched: the writer may have filled them in.
+var cards=null;      // {kind, binder, scripts:[rel], rel, title, list:[{key, label, sub, file, text, on, proper}]}
+async function openCards(kind,b){
+  var t=b===binder&&!loose?tree:await readTree(b),scripts=[];
+  (function walk(ns){ns.forEach(function(n){if(n.dir)walk(n.children||[]);else if(/\.fountain$/i.test(n.name))scripts.push(n.rel)})})(t||[]);
+  if(!scripts.length){toast('There are no screenplays in '+baseName(b)+' yet.',3500);return}
+  if(kind==='characters')await ensureEngine().catch(function(){});        // the dictionary tells names from descriptions
+  // the open screenplay; or else the one cards were last made from in this Binder (making Scene Cards from a card list); or
+  // else the first
+  var prev=cards&&cards.binder===b&&scripts.indexOf(cards.rel)>-1?cards.rel:null;
+  var start=b===binder&&!loose&&fileRel&&scripts.indexOf(fileRel)>-1?fileRel:prev||scripts[0];
+  cards={kind:kind,binder:b,scripts:scripts};
+  $('cardH').textContent=kind==='characters'?'Create Character Cards':'Create Scene Cards';
+  $('cardScript').innerHTML=scripts.map(function(r){return '<option value="'+esc(r)+'">'+esc(r.replace(/\.fountain$/i,''))+'</option>'}).join('');
+  $('cardScript').value=start;$('cardScriptL').hidden=scripts.length<2;
+  $('cardProperL').hidden=kind!=='characters';
+  await loadCards(start);
+  $('cardd').hidden=false;
+}
+// Read the chosen screenplay (the open one as it is on screen, with its merged names; another one from its file) and list
+// its characters or scenes
+async function loadCards(rel){
+  var b=cards.binder,path=rel.split('/').reduce(join,b),isOpen=b===binder&&!loose&&rel===fileRel,its,al={};
+  var rl={};
+  if(isOpen){its=getItems(view.state);its.meta=its.meta||{};al=aliases;rl=roles}
+  else{
+    its=parse((await readText(path)).replace(/\r\n?/g,'\n').split('\n'));
+    try{al=JSON.parse(store('fountain:aliases'+path)||'{}')||{}}catch(e){}
+    var sf=await readJson(join(join(join(b,'.binder'),'styles'),rel.replace(/\//g,'__')+'.json'),null);   // its roles, kept with its styles
+    if(sf&&sf.roles&&typeof sf.roles==='object')rl=sf.roles;
+  }
+  var title=screenplayTitle(isOpen?{title:mget('Title')}:its.meta,baseName(rel));
+  cards.rel=rel;cards.title=title;
+  var common=function(w){return isCommonWord(w)};
+  cards.list=cards.kind==='characters'
+    ?(function(cs){var ld=leadCharacter(cs);return cs.map(function(c){var p=isProperName(c.name,common);return {key:c.name,label:titleCase(c.name),sub:(c.appears||c.scenes).length+((c.appears||c.scenes).length===1?' scene':' scenes'),name:titleCase(c.name),file:'Characters/'+characterFile(c),text:characterCard(c,{title:title,role:roleLabel(rl[c.name]),lead:c===ld}),proper:p,on:p}})})(charactersOf(its,al))
+    :scenesOf(its).map(function(x){return {key:x.num,label:x.num+'  '+x.heading,name:'Scene '+x.num+': '+x.heading,sub:'',file:'Scenes/'+sceneFile(x,title),text:sceneCard(x,{title:title}),proper:true,on:true}});
+  // which cards are already there (they stay as they are)
+  await Promise.all(cards.list.map(function(c){return exists(c.file.split('/').reduce(join,b)).then(function(x){c.have=x;if(x)c.on=false}).catch(function(){})}));
+  if(cards.kind==='characters'&&!$('cardProper').checked)cards.list.forEach(function(c){if(!c.have)c.on=true});
+  renderCards();
+}
+function renderCards(){
+  var folder=cards.kind==='characters'?'Characters':'Scenes',n=cards.list.length;
+  $('cardM').textContent=n?'A note for each '+(cards.kind==='characters'?'character':'scene')+' of “'+cards.title+'”, in '+baseName(cards.binder)+' › '+folder+'. Cards that are already there are left as they are.'
+    :(cards.kind==='characters'?'Nobody speaks in this screenplay yet.':'This screenplay has no scenes yet.');
+  $('cardList').innerHTML=cards.list.map(function(c,i){
+    return '<label class="'+(c.have?'have':'')+'"><input type="checkbox" data-ci="'+i+'"'+(c.on?' checked':'')+(c.have?' disabled':'')+'><span>'+esc(c.label)+(c.have?'<em>already has a card</em>':c.sub?'<em>'+esc(c.sub)+'</em>':'')+'</span></label>';
+  }).join('');
+  var k=cards.list.filter(function(c){return c.on}).length,fresh=cards.list.filter(function(c){return !c.have}).length;
+  $('cardCount').textContent=n?k+' of '+fresh+' selected':'';
+  $('cardAll').hidden=!fresh;$('cardAll').textContent=k===fresh?'Select none':'Select all';
+  $('cardGo').disabled=!k;$('cardGo').textContent=k?'Create '+k+(k===1?' card':' cards'):'Create';
+}
+$('cardList').addEventListener('change',function(e){var i=e.target.dataset.ci;if(i===undefined)return;cards.list[+i].on=e.target.checked;renderCards()});
+$('cardAll').onclick=function(){var fresh=cards.list.filter(function(c){return !c.have}),all=fresh.every(function(c){return c.on});fresh.forEach(function(c){c.on=!all});renderCards()};
+// Only proper names: unticks the descriptions (or ticks everyone again); the writer's own ticks for the rest stay
+$('cardProper').addEventListener('change',function(){var only=this.checked;cards.list.forEach(function(c){if(!c.have)c.on=only?c.proper:true});renderCards()});
+$('cardScript').addEventListener('change',function(){loadCards(this.value).catch(failed)});
+$('cardX').onclick=function(){$('cardd').hidden=true};
+$('cardd').addEventListener('click',function(e){if(e.target===$('cardd'))$('cardd').hidden=true});
+$('cardGo').onclick=async function(){
+  var b=cards.binder,todo=cards.list.filter(function(c){return c.on&&!c.have}),folder=cards.kind==='characters'?'Characters':'Scenes',made=0,kept=0;
+  $('cardGo').disabled=true;
+  try{
+    await ensureDir(join(b,folder));
+    for(var i=0;i<todo.length;i++){
+      var p=todo[i].file.split('/').reduce(join,b);
+      if(await exists(p)){kept++;todo[i].have=true;continue}   // made meanwhile (another device, a sync service): left alone
+      await writeText(p,todo[i].text);made++;todo[i].have=true;
+    }
+    // The list of cards (<Binder>-charcards.md, or <Title>-scncards.md): every card of this screenplay that exists now, in
+    // order. New ones are added to an existing list; what the writer changed in it stays. A note of the writer's own that
+    // happens to have that name (no #cards tag) is left alone.
+    var listRel=folder+'/'+(cards.kind==='characters'?characterListFile(baseName(b)):sceneListFile(cards.title)),lp=listRel.split('/').reduce(join,b);
+    // a list under its old name (Character Cards.md, <Title> Scene Cards.md) takes the new one, keeping the writer's changes
+    var op=join(join(b,folder),oldListFile(cards.kind,cards.title));
+    if(!await exists(lp)&&await exists(op)&&isCardList(await readText(op)))await renameFile(op,lp);
+    var old=await exists(lp)?await readText(lp):null,listed=null;
+    if(old===null||isCardList(old)){
+      var next=cardList(old,{heading:cards.kind==='characters'?'Character Cards':cards.title+': Scene Cards',
+        cards:cards.list.filter(function(c){return c.have}).map(function(c){return {label:c.name,file:c.file.split('/').pop()}})});
+      if(next!==old)await writeText(lp,next);
+      listed=listRel;
+    }
+  }finally{$('cardGo').disabled=false}
+  $('cardd').hidden=true;
+  if(b===binder&&!loose){expanded[folder]=true;saveExpanded();tree=await scanTree()}else delete otherTrees[b];
+  renderDrawer();
+  toast('Made '+made+(made===1?' card':' cards')+' in '+baseName(b)+' › '+folder+(kept?' ('+kept+' already there, left as they were)':'')+'.',4500);
+  if(listed&&b===binder&&!loose){body.classList.remove('open');await openScript(listed)}   // show them: the list opens as a grid of cards
+};
+
+/* --- The board: a list of cards shown as a grid --------------------------------------------------------------------------
+   A note with the #cards tag (cards.js) is shown in the main window as a grid of cards, one for each note it links to, in its
+   order: the card's title, its facts and the start of its description or synopsis. Click one to open it. "Edit list" shows the
+   note as text (reorder or remove lines); "Show as cards" goes back. */
+var boardText=false,boardRun=0;
+function refreshBoard(){
+  var isList=native&&mdMode&&!!fileRel&&isCardList(view.state.doc.toString());
+  $('board').hidden=!isList||boardText;$('sc').hidden=isList&&!boardText;$('boardShow').hidden=!(isList&&boardText);
+  if(isList&&!boardText)renderBoard().catch(failed);
+  moreQState();
+}
+// More questions: on an open Character Card that doesn't have them all yet (cards.js MORE_QUESTIONS)
+function moreQState(){
+  var t=native&&mdMode&&fileRel?view.state.doc.toString():'';
+  $('cardMore').hidden=!(t&&isCharacterCard(t)&&missingQuestions(t).length);
+}
+$('cardMore').onclick=function(){
+  var t=view.state.doc.toString(),n=addQuestions(t);if(n==null){moreQState();return}
+  var first=missingQuestions(t)[0],at=n.indexOf('## '+first+'\n');
+  // the whole note is replaced in one step (one Undo takes it back); the caret goes to the first new question's answer line
+  view.dispatch({changes:{from:0,to:t.length,insert:n},selection:{anchor:at<0?0:at+first.length+4},scrollIntoView:true});
+  view.focus();moreQState();
+  toast('Added '+(n.split('\n## ').length-t.split('\n## ').length)+' more questions. Answer any of them whenever you like.',3500);
+};
+async function renderBoard(){
+  var run=++boardRun,text=view.state.doc.toString(),dir=dirOf(fileRel),links=listLinks(text);
+  $('boardH').textContent=((text.match(/^#\s+(.+)$/m)||[])[1]||baseName(fileRel).replace(SCRIPTX,'')).trim();
+  $('boardN').textContent=links.length+(links.length===1?' card':' cards');
+  var tiles=await Promise.all(links.map(async function(l){
+    var rel=(dir?dir+'/':'')+l.href;
+    try{return {rel:rel,sum:cardSummary(await readText(absPath(rel)))}}catch(e){return {rel:rel,gone:true,label:l.label||l.href}}
+  }));
+  if(run!==boardRun)return;                                   // a newer render (or another file) took over
+  $('boardGrid').innerHTML=tiles.length?tiles.map(function(t){
+    if(t.gone)return '<div class="fc gone"><h3>'+esc(t.label)+'</h3><p>This card isn’t there any more (moved, renamed or removed).</p></div>';
+    var s=t.sum;
+    return '<button class="fc'+(foldedCards[t.rel]?' fold':'')+'" data-card="'+esc(t.rel)+'"><h3><span class="nm">'+esc(s.title||baseName(t.rel).replace(SCRIPTX,''))+'</span>'
+      +(s.role||[]).map(function(r){return '<span class="crole'+(r==='Lead'?' lead':'')+'">'+esc(r)+'</span>'}).join('')+'</h3>'
+      +(s.facts.length?'<dl>'+s.facts.map(function(f){var v=esc(f[1]);return '<dt>'+esc(f[0])+'</dt><dd'+(/ˢ/.test(v)?' title="S: speaks in this scene"':'')+'>'+v.replace(/ˢ/g,'<sup>S</sup>')+'</dd>'}).join('')+'</dl>':'')
+      +(s.qa?'<div class="qa">'+s.qa.map(function(q){return '<div class="q">'+esc(q[0])+'</div><div class="a">'+(q[1]?esc(q[1]):'<span class="na">Not answered yet</span>')+'</div>'}).join('')+'</div>':'')
+      +(s.text?'<p>'+esc(s.text)+'</p>':'')+'</button>';
+  }).join(''):'<div class="empty">No cards listed yet. Edit the list to add links to notes.</div>';
+  oneColumn();
+}
+// Where the cards stand in one column (phones, narrow windows), tapping a card's header folds it down to the header, to run
+// down a long list; tapping the rest of it opens it, as everywhere. Folded cards are remembered (per card, on this device).
+var foldedCards={};try{foldedCards=JSON.parse(store('fountain:foldedcards')||'{}')||{}}catch(e){}
+function oneColumn(){var g=$('boardGrid');g.classList.toggle('one',!$('board').hidden&&getComputedStyle(g).gridTemplateColumns.trim().split(/\s+/).length===1)}
+if(window.ResizeObserver)new ResizeObserver(oneColumn).observe($('boardGrid'));else window.addEventListener('resize',oneColumn);
+$('boardGrid').addEventListener('click',function(e){
+  var b=e.target.closest('[data-card]');if(!b)return;
+  if($('boardGrid').classList.contains('one')&&e.target.closest('h3')){
+    var f=!b.classList.contains('fold');b.classList.toggle('fold',f);b.setAttribute('aria-expanded',String(!f));
+    if(f)foldedCards[b.dataset.card]=1;else delete foldedCards[b.dataset.card];
+    store('fountain:foldedcards',JSON.stringify(foldedCards));return;
+  }
+  openScript(b.dataset.card).catch(failed);
+});
+$('boardEdit').onclick=function(){boardText=true;refreshBoard();view.focus()};
+$('boardShow').onclick=function(){flush().catch(function(){});boardText=false;refreshBoard()};
+
 async function toggleOtherBinder(b){
   allOpen[b]=!allOpen[b];
   if(allOpen[b]&&!(b===binder&&!loose)&&!Array.isArray(otherTrees[b])){
@@ -1126,6 +1370,8 @@ function rowMenu(rel,isDir){
 // Clicks inside the Binder tab. Returns true when the click was one of ours.
 function treeClick(e){
   var tv=e.target.closest('[data-tv]');
+  var bm=e.target.closest('[data-bm]');
+  if(bm){var br=bm.getBoundingClientRect();showCtx(br.left,br.bottom,binderMenu(bm.dataset.bm));return true}   // a Binder's ⋯
   if(tv){treeView=tv.dataset.tv;if(treeView==='all'){otherTrees={}}renderDrawer();return true}   // re-read other binders each time the view opens
   var bh=e.target.closest('[data-bh]');if(bh){toggleOtherBinder(bh.dataset.bh).catch(failed);return true}
   var ob=e.target.closest('[data-ob]');if(ob&&ob.dataset.dir)return true;
@@ -1225,6 +1471,9 @@ async function deleteItem(rel,isDir){
 $('list').addEventListener('contextmenu',function(e){
   var rn=e.target.closest&&e.target.closest('.rn');
   if(rn&&tab==='c'&&!merging){e.preventDefault();charMenu(rn.dataset.rn,e.clientX,e.clientY);return}
+  // a Binder's name (This Binder's header, or any Binder in All binders): the Binder's own menu
+  var bh=tab==='f'&&e.target.closest('[data-bh],.hint[data-bin]');
+  if(bh){e.preventDefault();showCtx(e.clientX,e.clientY,binderMenu(bh.dataset.bh||bh.dataset.bin));return}
   var row=e.target.closest('.fr');if(!row)return;
   e.preventDefault();showCtx(e.clientX,e.clientY,rowMenu(row.dataset.rel,!!row.dataset.dir));
 });
@@ -1317,6 +1566,7 @@ async function loadFile(f){
         toast('Opened '+f.name+'. Undo restores your previous text.'+(r.pack?' (Fonts and styling from the Yeet Binder need the desktop app.)':''),3500);
       }
       aliases={};saveAl();
+      setTitleFlags(view,{pre:null});if(!asNote)titleChecks(r.text);      // a title page that needs a hand (titlepage.js)
     }
   }catch(e){toast(e.message||'Could not open that file',4500)}
 }
@@ -1349,7 +1599,8 @@ async function reportProblem(){
   var body=problemReport(),title='';
   if(tauri&&!root.classList.contains('mobile')){await (await import('@tauri-apps/api/core')).invoke('report_problem',{title:title,body:body});toast('Opened a new problem report in your web browser',4000);return}
   if(!tauri){window.open('https://github.com/TheMoorePaul/intext/issues/new?title=&body='+encodeURIComponent(body),'_blank','noopener');return}
-  // phones and tablets: no browser to hand it to from here, so the details go to the clipboard
+  // Android: the phone's browser, through InTextLinks. Without it (an older build), the details go to the clipboard.
+  if(openLink('https://github.com/TheMoorePaul/intext/issues/new?title=&body='+encodeURIComponent(body))){toast('Opened a new problem report in your browser',4000);return}
   try{await navigator.clipboard.writeText(body)}catch(e){}
   toast('Copied the details. Report the problem at github.com/TheMoorePaul/intext/issues and paste them in.',8000);
 }
@@ -1357,7 +1608,7 @@ async function reportProblem(){
 // carries over). It's a copy for sending on, like a PDF: the open screenplay stays the .fountain file.
 async function exportFdx(){
   if(mdMode){toast('Final Draft export is for screenplays. Use Carbon Copy to save a note.',3500);return}
-  var xml=await toFdx(composeText()),name=cleanName(scriptBase())||'Screenplay';
+  var xml=await toFdx(scriptText()),name=cleanName(scriptBase())||'Screenplay';
   if(!tauri){save(name+'.fdx',xml,'application/xml');return}          // a browser downloads it
   // Phones and tablets: the system's save screen hands back an address the file functions can't write to, so the file goes
   // next to the screenplay instead (or in Documents/InText for a new one), as "Name.fdx", "Name 2.fdx" ... never over another file.
@@ -1495,7 +1746,7 @@ function dropFromDict(which,w){dictGone[which].add(w.toLowerCase());removeWord(w
 function applyFontTo(from,to,font){applyFont(view,from,to,font);queueSave()}   // queueSave: the font marks are saved with the script
 
 // Text size, as a multiple of the page's text size, so it scales with the page. It prints in the PDF too (lineSizes), which is
-// why the first change warns that the PDF's page count stops being standard (the sidebar keeps counting standard pages).
+// why the first change warns that the PDF's page count stops being standard (the infobar keeps counting standard pages).
 var SIZES=[[.75,'Smaller (75%)'],[.9,'Small (90%)'],[1,'Default size'],[1.25,'Large (125%)'],[1.5,'Larger (150%)'],[2,'Largest (200%)']];
 function sizeAt(pos){var m=getSizeMarks(view).find(function(x){return x.from<=pos&&x.to>pos});return m?m.size:1}
 // The PDF takes each line's text size from here: a size counts for a line when it covers at least half of the line's text.
@@ -1504,7 +1755,7 @@ function lineSizes(){return lineMarks(getSizeMarks(view),'size')}
 // Text sizes print in the PDF too, so the first time a size is changed the writer is told what that does to the page count.
 async function applySizeTo(from,to,size){
   if(size!==1&&store('fountain:sizewarned')!=='1'){
-    if(!await ask({title:'Text sizes change the PDF’s page count',message:'Text sizes print in the PDF as well, so the PDF won’t have standard pages and its page count won’t match a standard screenplay. The page count, scene lengths and running time in the sidebar keep counting standard pages, and the sidebar shows the PDF’s own page count next to them.',ok:'Change size'}))return;
+    if(!await ask({title:'Text sizes change the PDF’s page count',message:'Text sizes print in the PDF as well, so the PDF won’t have standard pages and its page count won’t match a standard screenplay. The page count, scene lengths and running time in the infobar keep counting standard pages, and the infobar shows the PDF’s own page count next to them.',ok:'Change size'}))return;
     store('fountain:sizewarned','1');
   }
   applySize(view,from,to,size===1?null:size);queueSave();
@@ -2179,6 +2430,33 @@ async function signOut(){
   location.href='/login';
 }
 
+/* --- Updates for the Android app --- */
+// The phone app can't replace itself. Each release carries InText_<version>_droid_aarch64.apk, signed with the release key;
+// this finds the newest one and, when it's newer, offers to download it in the phone's browser. Opening the download
+// installs it over this copy (same key), and Binders stay where they are. A version you said "Not now" to isn't offered again
+// by the automatic check; Check for updates… always looks.
+var APK=/_droid_[\w.-]*\.apk$/;
+async function checkAndroid(manual){
+  if(updBusy)return;updBusy=true;
+  try{
+    var r;try{r=await fetch('https://api.github.com/repos/TheMoorePaul/intext/releases?per_page=30',{headers:{Accept:'application/vnd.github+json'}})}
+    catch(e){if(manual)toast('Couldn’t reach GitHub to look for a new version (are you online?).',4000);return}
+    if(!r.ok){if(manual)toast('GitHub didn’t answer ('+r.status+'). Try again in a little while.',4000);return}
+    var rel=(await r.json()).filter(function(x){return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&(x.assets||[]).some(function(a){return APK.test(a.name)})})
+      .sort(function(a,b){return semverCmp(b.tag_name.slice(1),a.tag_name.slice(1))})[0];
+    var v=rel&&rel.tag_name.slice(1);
+    if(!rel||semverCmp(v,__APP_VERSION__)<=0){if(manual)toast('You have the newest version of InText ('+__APP_VERSION__+').',3500);return}
+    if(!manual&&store('fountain:apkskip')===v)return;
+    var apk=rel.assets.filter(function(a){return APK.test(a.name)})[0];
+    var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads in your browser: open the download to install it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
+    if(!go){if(!manual)store('fountain:apkskip',v);return}
+    if(!openLink(apk.browser_download_url))toast('Couldn’t open the browser. The new version is at github.com/TheMoorePaul/intext/releases',8000);
+  }finally{updBusy=false}
+}
+// Opens one of InText's own GitHub pages in the phone's browser (the InTextLinks bridge, scripts/android-patch.mjs, which
+// refuses any other address). Returns false where there's no bridge (an older test build).
+function openLink(url){try{return !!(window.InTextLinks&&window.InTextLinks.open(url))}catch(e){return false}}
+
 /* --- The web app's Trash --- */
 // A browser can't reach the system Trash, so what InText removes there goes to its own (webfs.js toTrash). This lists it, newest
 // first, and puts the chosen item back where it was. Nothing in it is ever deleted by InText.
@@ -2233,7 +2511,7 @@ var updBusy=false,updLater=false;
 // Release notes come from CHANGELOG.md: drop the Markdown headings, keep the bullet points, and keep it short for the dialog.
 function notesText(s){s=(s||'').replace(/^#+\s*/gm,'').replace(/`/g,'').trim();return s.length>700?s.slice(0,700).replace(/\s+\S*$/,'')+' …':s}
 async function checkForUpdate(manual){
-  if(mobile)return;                                         // phone apps are updated by installing the new version
+  if(mobile){if(tauri&&isAndroid())return checkAndroid(manual);return}   // phone apps are updated by installing the new version
   if(!tauri||updBusy)return;                                // the web app updates itself (sw.js)
   if(manual){openUpdates().catch(failed);return}            // Check for updates…: the list of versions to choose from
   if(!manual&&updLater)return;                              // "Later" means not again this session (Check for updates… still works)
@@ -2414,13 +2692,155 @@ function toggleFocus(){
 // Right-click a name in the Characters tab: Find and replace opens with that name (whole words, any capitalization, keep
 // capitalization on), so renaming a character is an ordinary Replace all, with every match shown first.
 function charMenu(name,x,y){
-  showCtx(x,y,[{label:'Find and replace “'+name+'”…',run:function(){body.classList.remove('open');findCharacter(view,name)}}]);
+  showCtx(x,y,[{label:'Find and replace “'+name+'”…',run:function(){body.classList.remove('open');findCharacter(view,name)}},{sep:1},
+    {label:'Role',sub:roleItems(canon(name))}]);
+}
+
+/* --- Title pages that need a hand (titlepage.js) --- */
+// When a screenplay opens: a title page InText can't sort into the header gets the repair panel (as it is, and as it would be);
+// a "Title:" line on its own in the script gets a ⚠ flag (is this the title page?); text above a title page gets a ⚠ flag offering
+// to collapse it. The writer's answers are kept with the screenplay (in its .binder/styles file, beside its fonts):
+// above: 'fold' or 'no'; notTitle: lone lines that aren't the title page; tpFixSkip: a title page to leave as it is.
+var tpRepair=null;
+function hashStr(t){var h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)}
+// Without files (a browser keeping the screenplay in its own storage) the answers are kept there too.
+function titleAns(){if(rolesHere())return styleExtra;try{return JSON.parse(store('fountain:titleans')||'{}')||{}}catch(e){return {}}}
+// src: the screenplay as it was read (the file, or what the browser kept)
+function titleChecks(src){
+  if(mdMode||!view){if(view)setTitleFlags(view,{offer:false,pre:null,ignore:[]});return}
+  if(src==null)src=rolesHere()?diskText:(store(KEY)||'');
+  var ex=titleAns(),ta=getPreamble(view)?null:textAbove(src);
+  if(ta&&ex.above==='fold'&&!dirty){foldAbove(ta,src);return}
+  setTitleFlags(view,{offer:!!ta&&ex.above!=='no',ignore:Array.isArray(ex.notTitle)?ex.notTitle:[]});
+  var r=repairTop(src);
+  if(r&&ex.tpFixSkip!==hashStr(r.raw))showRepair(r);
+}
+async function saveTitleAnswers(ex){
+  if(!rolesHere()){store('fountain:titleans',JSON.stringify(ex));return}
+  Object.assign(styleExtra,ex);
+  await ensureDir(bpath('styles'));
+  await writeJson(styleFile(fileRel),Object.assign({},styleExtra,{roles:roles,fonts:getFontMarks(view),sizes:getSizeMarks(view)}));
+}
+// The repair panel
+function showRepair(r){
+  tpRepair=r;
+  $('tpfixNotes').innerHTML=r.notes.map(function(n){return '<li>'+esc(n)+'</li>'}).join('');
+  $('tpfixRaw').textContent=r.raw;$('tpfixNew').textContent=r.fixed;
+  $('tpfixd').hidden=false;
+}
+$('tpfixGo').onclick=function(){
+  var r=tpRepair;if(!r)return;$('tpfixd').hidden=true;tpRepair=null;
+  // the file as it is on disk stays the reference (so saving doesn't take the fix for someone else's change); a backup of it
+  // was made when it opened
+  if(rolesHere()){var orig=diskText;setScript(fileRel,r.text,autoNamed);diskText=orig;dirty=true;queueSave()}
+  else{var sp=splitMeta(r.text);meta=liftSubtitle(sp.meta);metaBlocks=sp.blocks;resetDoc(view,sp.body,'fountain');sync(view.state);setMetaInputs();queueSave()}
+  toast(rolesHere()?'Title page fixed. The way it was is in Backups (⋯ › Compare with a backup…).':'Title page fixed.',5000);
+};
+$('tpfixX').onclick=function(){
+  var r=tpRepair;$('tpfixd').hidden=true;tpRepair=null;
+  if(r){var ex=titleAns();ex.tpFixSkip=hashStr(r.raw);saveTitleAnswers(ex).catch(function(){})}
+};
+// Text above the title page, folded: it stays at the top of the file; the title page under it goes into the header
+function foldAbove(ta,src){
+  var lines=src.replace(/\r\n?/g,'\n').split('\n'),pre=lines.slice(0,ta.from).join('\n')+'\n';
+  var block=lines.slice(ta.from,ta.to+1).join('\n'),rest=lines.slice(ta.to+1);
+  while(rest.length&&!rest[0].trim())rest.shift();
+  var s=splitMeta(block+'\n\n');meta=liftSubtitle(s.meta);metaBlocks=s.blocks;
+  resetDoc(view,pre+rest.join('\n'),'fountain');sync(view.state);setMetaInputs();showDraft();
+  var ex=titleAns();setTitleFlags(view,{pre:pre.length,offer:false,ignore:Array.isArray(ex.notTitle)?ex.notTitle:[]});
+  view.dispatch({selection:{anchor:Math.min(pre.length,view.state.doc.length)}});        // the caret below the fold, so it stays folded
+}
+// The ⚠ flags
+window.addEventListener('intext:titleflag',function(e){
+  var d=e.detail||{};
+  if(d.kind==='above'){
+    ask({title:'Text above the title page',message:'The first '+(textAbove(composeText())||{lines:0}).lines+' lines come before the title page and aren’t part of the screenplay. Collapse them? They stay at the top of the file, folded to one line here, and the title page goes into the header.',
+      choices:[{label:'Collapse it',value:'fold'},{label:'Leave it as it is',value:'no'}],ok:'OK'}).then(function(v){
+      if(!v)return;
+      var ex=titleAns();ex.above=v;saveTitleAnswers(ex).catch(failed);
+      if(v==='fold'){var t=composeText(),ta=textAbove(t);if(ta)foldAbove(ta,t)}
+      else setTitleFlags(view,{offer:false});
+    });
+    return;
+  }
+  if(d.kind==='lone'){
+    var ln=view.state.doc.line(d.line+1),text=ln.text.trim();
+    ask({title:'Is this the title page?',message:'“'+text+'” is on its own in the script, away from any other title page lines. Is it meant to be the title page?',
+      choices:[{label:'Yes: put it on the title page',value:'yes'},{label:'No: it belongs in the script',value:'no'}],ok:'OK'}).then(function(v){
+      if(v==='no'){
+        var ex=titleAns();ex.notTitle=(Array.isArray(ex.notTitle)?ex.notTitle:[]).concat([text]);
+        saveTitleAnswers(ex).catch(failed);setTitleFlags(view,{ignore:ex.notTitle});
+      }
+      if(v!=='yes')return;
+      // the line, and any indented lines under it (a title over several lines), move into the header's title page
+      // the lines straight under it come too, up to a blank line or the script ("Written by", a name...), sorted out the way
+      // the repair panel would (titlepage.js repairTop)
+      var doc=view.state.doc,last=ln.number;
+      while(last<doc.lines&&doc.line(last+1).text.trim()&&!scriptLike(doc.line(last+1).text))last++;
+      var lines=[];for(var k=ln.number;k<=last;k++)lines.push(doc.line(k).text);
+      var fx=repairTop(lines.join('\n')+'\n\nINT. X');if(fx)lines=fx.fixed.split('\n');
+      var m=blockMeta(lines),was=oneLine(mget('Title'));
+      Object.keys(m).forEach(function(k){var name=k==='draft date'?'Draft date':k.charAt(0).toUpperCase()+k.slice(1);mset(name,m[k])});
+      var from=ln.from,to=doc.line(last).to;
+      if(last<doc.lines&&!doc.line(last+1).text.trim())to=doc.line(last+1).to+1>doc.length?doc.length:doc.line(last+1).to+1;   // and the blank line after it
+      else if(ln.number>1&&!doc.line(ln.number-1).text.trim())from=doc.line(ln.number-1).from;
+      view.dispatch({changes:{from:from,to:Math.min(to,doc.length),insert:''}});
+      setMetaInputs();queueSave();
+      toast(was&&was!==oneLine(mget('Title'))?'The title page’s title was “'+was+'”; it’s now “'+oneLine(mget('Title'))+'”.':'Moved to the title page.',5000);
+    });
+  }
+});
+
+/* --- Character roles (Characters tab) --- */
+// Main, Supporting, Guest or Extra, chosen by the writer for each character (the chip beside the name, or right-click › Role).
+// Lead is added by itself to whoever speaks most (most speeches; the one in more scenes if that's a tie), whatever their role.
+// Roles are kept with the screenplay: in its file in the Binder's .binder/styles, beside its fonts and text sizes, so they
+// follow it when it's moved or renamed and travel with the Binder. (In the browser with one screenplay: this browser's storage.)
+var ROLES=[['main','Main'],['supporting','Supporting'],['guest','Guest'],['extra','Extra']],roles={};
+var roleLabel=function(r){var x=ROLES.filter(function(p){return p[0]===r})[0];return x?x[1]:''};
+function rolesHere(){return native&&filePath&&!mdMode}
+function loadRoles(){
+  if(rolesHere()){var r=styleExtra.roles;roles=r&&typeof r==='object'&&!Array.isArray(r)?Object.assign({},r):{}}
+  else{try{roles=JSON.parse(store('fountain:roles')||'{}')||{}}catch(e){roles={}}}
+}
+async function saveRoles(){
+  if(!rolesHere()){store('fountain:roles',JSON.stringify(roles));return}
+  styleExtra.roles=Object.assign({},roles);
+  await ensureDir(bpath('styles'));
+  await writeJson(styleFile(fileRel),Object.assign({},styleExtra,{fonts:getFontMarks(view),sizes:getSizeMarks(view)}));
+}
+function setRole(name,role){
+  if(role)roles[name]=role;else delete roles[name];
+  saveRoles().catch(failed);if(tab==='c')renderDrawer();
+  syncCardRole(name).catch(function(){});
+}
+// A character's card (Characters/<Name>.md in this Binder, if it's this screenplay's) shows the role chosen here: its Role
+// line follows changes. A card of the same name from another screenplay of the Binder is left alone.
+async function syncCardRole(name){
+  if(!rolesHere()||!binder||loose)return;
+  var p=join(join(binder,'Characters'),characterFile({name:name}));
+  if(!await exists(p))return;
+  var md=await readText(p),title=screenplayTitle({title:mget('Title')},baseName(fileRel));
+  if(cardFact(md,'Screenplay')!==title)return;
+  var ld=leadCharacter(charactersOf(items,aliases)),lead=!!ld&&ld.name===name;
+  var next=setCardRole(md,[lead?'Lead':'',roleLabel(roles[name])].filter(Boolean).join(', '));
+  if(next!==md)await writeText(p,next);
+}
+function roleItems(name){
+  return ROLES.map(function(r){return {label:(roles[name]===r[0]?'✓ ':'')+r[1],run:function(){setRole(name,r[0])}}})
+    .concat([{sep:1},{label:'No role',disabled:!roles[name],run:function(){setRole(name,null)}}]);
+}
+// Who's the Lead: the most speeches, then the most scenes. Nobody, until someone speaks.
+function leadOf(list){
+  var best=null;list.forEach(function(c){if(c.lines&&(!best||c.lines>best.lines||(c.lines===best.lines&&c.sc.length>best.sc.length)))best=c});
+  return best&&best.name;
 }
 // After Replace all on a character's name: merges follow the new name, so merged spellings stay together
 function charRenamed(old,nw){
   var NEW=(nw||'').replace(/\s+/g,' ').trim().toUpperCase();if(!NEW||NEW===old)return;
   Object.keys(aliases).forEach(function(k){if(aliases[k]===old)aliases[k]=NEW});
   if(aliases[old]!==undefined){var to=aliases[old];delete aliases[old];if(to!==NEW)aliases[NEW]=to}
+  if(roles[old]){roles[NEW]=roles[NEW]||roles[old];delete roles[old];saveRoles().catch(function(){})}   // the role follows the new name
   saveAl();if(body.classList.contains('open')&&tab==='c')renderDrawer();
 }
 
@@ -2478,6 +2898,7 @@ document.addEventListener('keydown',function(e){
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
+  else if(matches(e,'help')){e.preventDefault();if($('helpd').hidden)openHelp();else $('helpd').hidden=true}
   else if(!mdMode&&!mobile&&matches(e,'foldScene')){e.preventDefault();toggleScene(view)}
   else if(!mdMode&&!mobile&&matches(e,'foldAll')){e.preventDefault();collapseAll(view)}
   else if(!mdMode&&!mobile&&matches(e,'unfoldAll')){e.preventDefault();expandAll(view)}
@@ -2508,29 +2929,29 @@ view=createEditor(ed,{
   onBlur:function(){setTimeout(function(){if(!view.hasFocus)body.classList.remove('typing')},150)}
 });
 applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
+if(!native)setTimeout(function(){titleChecks()},0);     // without files: the title page checks (with files they run as a screenplay opens)
 $('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);
 initUi();
-initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the sidebar
+initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the infobar
 // The Draft date box sits to the left of the page's scrollbar, whatever its width (about 15px for classic scrollbars, 0 for overlay ones)
 function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}
 if(window.ResizeObserver){var ro=new ResizeObserver(updateSbw);ro.observe($('sc'));ro.observe(ed)}
 window.addEventListener('resize',updateSbw);updateSbw();
 setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
-if(!native){loadDicts();warmSpell()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
+if(!native){loadDicts();warmSpell();loadRoles()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
-  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=mobile||!tauri;showSplash();
+  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=!tauri||(mobile&&!isAndroid());showSplash();
   if(webApp){
     $('spUpd').hidden=true;$('mTrash').hidden=false;
     registerWorker();
     if(server)serverStart();
-    root.classList.toggle('disk',hasDiskFolders());                        // the splash note mentions folders on this computer
     // Safari in a tab (not installed to the Home Screen or Dock) may clear the storage after a week without a visit: say so
     var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
     root.classList.toggle('evict',!standalone&&/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|Android/.test(navigator.userAgent));
     keepStorage().catch(function(){});                                     // ask the browser not to clear its storage when space runs low
   }
   // phones and tablets: no scene collapsing and no full screen, so Appearance → View offers neither (Focus mode stays)
-  if(mobile){$('spUpd').hidden=true;['foldall','unfoldall','full'].forEach(function(m){var b=document.querySelector('#lookd [data-m="'+m+'"]');if(b)b.hidden=true})}
+  if(mobile){$('spUpd').hidden=!isAndroid();['foldall','unfoldall','full'].forEach(function(m){var b=document.querySelector('#lookd [data-m="'+m+'"]');if(b)b.hidden=true})}
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
   // Back from an update: reopen the binder (or loose screenplay) that was open, instead of stopping at the splash screen
   var resume=null;try{resume=JSON.parse(store('fountain:resume')||'null')}catch(e){}

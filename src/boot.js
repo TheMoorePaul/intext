@@ -2,11 +2,14 @@
 // usable, then loads the rest of InText (main.js, the editor, the spell checker ...) in the background behind it.
 // A button pressed before the app is ready is remembered and pressed again as soon as it is.
 import {shelf,shelfHtml,scanShelf,setFound} from './shelf.js';
+import {quoteHtml} from './quotes.js';
 
 // native: InText has files (the installed app, or the web app with the browser's storage); index.html set the class before first paint
 const root=document.documentElement,native=root.classList.contains('native'),tauri='__TAURI_INTERNALS__' in window;
 let pending=null;
 
+// A screenwriter's line on the start screen, a different one (at random) each time InText opens
+try{document.getElementById('spQuote').innerHTML=quoteHtml()}catch(e){}
 // The version under the splash text (set at build time by vite.config.js)
 try{document.getElementById('spVer').textContent='Version '+__APP_VERSION__}catch(e){}
 

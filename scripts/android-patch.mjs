@@ -10,6 +10,10 @@
 // 3. InText's screen stays clear of the status bar, a camera notch or cut-out, the navigation buttons at the bottom and the
 //    on-screen keyboard: the activity pads its content by exactly the space they take, and paints those strips in the page's
 //    background colour (MainActivity.paintBars, told the colour by the page through InTextBars).
+// 4. InTextLinks lets the page open a web page in the phone's browser, but only InText's own pages on GitHub (a new version's
+//    download, the guide, a problem report). Any other address is ignored.
+// 5. Release builds (release.yml): when the workflow has written keystore.properties from the release key's secrets, the
+//    release build is signed with that key. Test builds (android.yml) don't have it and are signed with the test key as before.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -97,8 +101,18 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun set(color: String, dark: Boolean) { runOnUiThread { paintBars(color, dark) } }
   }
+  // Opens one of InText's own pages on GitHub in the phone's browser (Check for updates, Help › The full guide, Report a problem).
+  // The address must start with InText's repository; anything else is ignored, so the page can't send you somewhere else.
+  inner class Links {
+    @JavascriptInterface
+    fun open(url: String): Boolean {
+      if (!url.startsWith("https://github.com/TheMoorePaul/intext/")) return false
+      return try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); true } catch (e: Exception) { false }
+    }
+  }
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(Bars(), "InTextBars")
+    webView.addJavascriptInterface(Links(), "InTextLinks")
   }
 
   private fun askForStorageOnce() {
@@ -119,4 +133,31 @@ class MainActivity : TauriActivity() {
   }
 }
 `);
-console.log('Android project patched: storage permissions, first-launch request, clear of system bars ('+path.relative('.',act)+')');
+console.log('Android project patched: storage permissions, first-launch request, clear of system bars, InText links ('+path.relative('.',act)+')');
+
+// 5. The release key. keystore.properties (storeFile, password, keyAlias) is written by release.yml from the repository's secrets,
+// next to the generated project, and never committed. The release build type then signs with it. (A PKCS12 keystore, as
+// keytool makes by default, uses one password for the store and the key.)
+const props='src-tauri/gen/android/keystore.properties',gradle='src-tauri/gen/android/app/build.gradle.kts';
+if(fs.existsSync(props)){
+  let g=fs.readFileSync(gradle,'utf8');
+  for(const imp of ['import java.io.FileInputStream','import java.util.Properties'])if(!g.includes(imp))g=imp+'\n'+g;
+  if(!g.includes('signingConfigs')){
+    g=g.replace(/\n(\s*)buildTypes\s*\{/,(m,ind)=>`
+${ind}signingConfigs {
+${ind}    create("release") {
+${ind}        val keys = Properties()
+${ind}        keys.load(FileInputStream(rootProject.file("keystore.properties")))
+${ind}        keyAlias = keys["keyAlias"] as String
+${ind}        keyPassword = keys["password"] as String
+${ind}        storeFile = file(keys["storeFile"] as String)
+${ind}        storePassword = keys["password"] as String
+${ind}    }
+${ind}}
+${ind}buildTypes {`);
+    g=g.replace(/getByName\("release"\)\s*\{/,m=>m+'\n            signingConfig = signingConfigs.getByName("release")');
+  }
+  if(!/signingConfig = signingConfigs\.getByName\("release"\)/.test(g)||!g.includes('create("release")'))throw new Error('Could not add the release signing to '+gradle);
+  fs.writeFileSync(gradle,g);
+  console.log('Release builds are signed with the release key ('+gradle+')');
+}

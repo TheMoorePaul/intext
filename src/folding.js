@@ -1,7 +1,7 @@
 // Collapsing and expanding scenes in the editor. A scene folds from the end of its heading to its last line of text before the next
 // scene heading or # section, so a collapsed scene shows just its heading and a "⋯" you can click to open it again. A small ▾/▸
 // beside each heading (in the left margin, hidden in Focus mode) does the same. Folding only hides lines on screen: the file, the
-// PDF and the sidebar's counts are unchanged.
+// PDF and the infobar's counts are unchanged.
 import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {foldService,codeFolding,foldEffect,unfoldEffect,foldedRanges,foldAll,unfoldAll} from '@codemirror/language';
 import {sceneSpan} from './scenes.js';

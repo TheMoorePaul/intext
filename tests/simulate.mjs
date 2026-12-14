@@ -154,6 +154,7 @@ const nfs={
   readBytes:async p=>new Uint8Array(fs.readFileSync(p)),writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
   appConfigPath:async()=>cfg,documentPath:async()=>docs,
   pathKind:async p=>{if(!fs.existsSync(p))return null;return fs.statSync(p).isDirectory()?'dir':'file'},listDir:async p=>fs.readdirSync(p,{withFileTypes:true}).map(e=>({name:e.name,dir:e.isDirectory()})),
+  readTreeRaw:(r,rel)=>nfs.readTree(r,rel),                  // main.js orders it (orderTree)
   readTree:async function rt(r,rel=''){const out=[];for(const e of fs.readdirSync(rel?path.join(r,rel):r,{withFileTypes:true})){if(e.name.startsWith('.'))continue;const x=rel?rel+'/'+e.name:e.name;
     if(e.isDirectory())out.push({name:e.name,rel:x,dir:true,children:await rt(r,x)});else if(/\.(fountain|md|markdown|txt)$/i.test(e.name))out.push({name:e.name,rel:x,dir:false})}
     return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name))},
@@ -170,13 +171,15 @@ const fontStubs={
   installGoogle:async(d,f)=>{ctx.fonts.push({family:f,file:f+'.woff2',source:{type:'google',family:f}});fontsInstalled.push(f+':google');return f},
   removeFont:async()=>{},searchFontsource:async()=>[],fontBytes:async()=>new Uint8Array([1,2,3]),
 };
+const tpStub=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);   // title page checks (main.js titleChecks)
+const cardsStub=await import(pathToFileURL(path.join(root,'src/cards.js')).href);   // the card list and board helpers main.js uses
 const ctx=vm.createContext(Object.assign({
   console,setTimeout,clearTimeout,Date,JSON,Promise,Object,Array,Set,Map,String,Math,Error,RegExp,Uint8Array,File,
   $:el,ed:el('ed'),body:{classList:mkcl()},root:{classList:mkcl(),dataset:{}},document:{querySelectorAll:()=>[],querySelector:q=>el('q:'+q),addEventListener(){},hidden:false,createElement:tag=>tag==='canvas'?{getContext:()=>({measureText:s=>({width:6*String(s).length})})}:el('tmp'+Math.random())},window:{addEventListener(){}},getComputedStyle:()=>({fontWeight:'400',fontSize:'12px',fontFamily:'x'}),
   KEY:'k',TKEY:'t',mobile:false,items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
-  wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);return answers.length?answers.shift():null},
+  ...cardsStub,...tpStub,getPreamble:()=>null,setTitleFlags(){},wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);return answers.length?answers.shift():null},
   isNative:()=>true,isTauri:()=>true,isWeb:()=>false,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
@@ -411,6 +414,11 @@ section('Markdown notes: open, edit, save, rename');
 {
   fs.writeFileSync(path.join(tmp,'Ideas.md'),'Title: not a title page\n\n# Plan\n\nSome *text*.\n');fs.writeFileSync(path.join(tmp,'old.txt'),'plain text\n');
   const names=JSON.stringify(await nfs.readTree(tmp));ok(names.includes('Ideas.md')&&names.includes('old.txt'),'the Scripts tab lists .md and .txt files');
+  {const ob=fs.mkdtempSync(path.join(os.tmpdir(),'intext-order-'));
+   for(const f of ['Notes.md','Episode.fountain','Episode 10.fountain','Characters/Maya.md','Characters/Zed.fountain','Characters/Old.fountain','Episode 2.fountain','zzz.txt','Act One/x.md'])
+     {fs.mkdirSync(path.dirname(path.join(ob,f)),{recursive:true});fs.writeFileSync(path.join(ob,f),'x')}
+   const t=await ctx.readTree(ob),names=ns=>ns.map(n=>n.name).join('|');
+   ok(names(t)==='Episode.fountain|Episode 2.fountain|Episode 10.fountain|Act One|Characters|Notes.md|zzz.txt'&&names(t.find(n=>n.name==='Characters').children)==='Old.fountain|Zed.fountain|Maya.md','the Binder tab lists screenplays first (2 before 10), then folders, then notes, in every folder');}
   await call("openScript('Ideas.md')");await sleep(20);
   ok(C('mdMode')===true&&edMode==='md','a .md file opens in the Markdown editor variant');
   ok(docText==='Title: not a title page\n\n# Plan\n\nSome *text*.\n','nothing is split off: a note has no title page, even if it starts like one');
@@ -578,7 +586,7 @@ section('Binders found on this computer, and the All binders view');
   const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
   ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
   const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, report_problem)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, report_problem)?(, open_guide)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
   // the app's view of the shelf and the All binders view
   const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
   fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');
@@ -770,7 +778,7 @@ section('Android');
     const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),edj=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
     ok(/setOnApplyWindowInsetsListener/.test(patch)&&/displayCutout\(\)/.test(patch)&&/Type\.ime\(\)/.test(patch)&&/html\.android\{--sat:0px;--sab:0px\}/.test(css),'Android: the screen is padded clear of the status bar, notch, navigation buttons and keyboard (and the page doesn\'t pad twice)');
     ok(/@media \(orientation:landscape\)\{\s*\.mobile #sc\{padding:0/.test(css)&&/max-width:753px\)\{[^}]*\}\s*\/\*[^*]*\*\/\s*#sc\{padding:0/.test(css.replace(/\/\*[^]*?\*\//g,m=>m.includes('No page edges')?'/* x */':m)),'Phones, and tablets held sideways: no page margins or edges');
-    ok(/#draft\{display:none!important\}/.test(css)&&/id="stDraft"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/max-height:220px\)\{\s*\.mobile header\{display:none\}/.test(css)&&/\.cflag::after\{content:"";position:absolute;inset:-14px/.test(css)&&/\.sn-on #ed \.cm-line\.scene\[data-sn\]::before\{position:static/.test(css),'Phones: the draft date moves to the sidebar, scene numbers sit in front of the heading, the header gives way to the keyboard sideways, comment flags are easy to tap');
+    ok(/#draft\{display:none!important\}/.test(css)&&/id="stDraft"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/max-height:220px\)\{\s*\.mobile header\{display:none\}/.test(css)&&/\.cflag::after\{content:"";position:absolute;inset:-14px/.test(css)&&/\.sn-on #ed \.cm-line\.scene\[data-sn\]::before\{position:static/.test(css),'Phones: the draft date moves to the infobar, scene numbers sit in front of the heading, the header gives way to the keyboard sideways, comment flags are easy to tap');
     ok(/if\(!mobile\)items\.push\(\{label:'Collapse or expand scene'/.test(mjs)&&/\.mobile \.sfold\{display:none\}/.test(css)&&/if\(mobile\)return;\s+\/\/ no collapsing/.test(mjs)&&/\['foldall','unfoldall','full'\].forEach[^\n]*#lookd/.test(mjs)&&/if\(mobile\)return items;/.test(mjs),'Phones and tablets: no collapsing scenes, and no Cut/Copy/Paste duplicating Android\'s text toolbar');
     ok(!/fine\(\)\?newlines/.test(edj)&&/bind\('para',v=>newlines\(enterBreaks/.test(edj),'Enter follows the screenplay rules on touch screens too');
   }
@@ -1047,8 +1055,138 @@ section('The web app (PWA): files, Trash, offline, self-hosting');
   ok(/intext-data:\/data/.test(cp)&&/127\.0\.0\.1:8080:8080/.test(cp)&&/INTEXT_PASSWORD: \$\{INTEXT_PASSWORD:\?/.test(cp),'compose.yaml keeps Binders in a volume, publishes to this machine only, and won\'t start without a password');
   ok(!/require\(|from '(?!node:)[^']+'/.test(srv),'the server uses only Node\'s own modules');
   ok(/import \* as S from '\.\/serverfs\.js'/.test(wfs)&&(wfs.match(/if\(SRV\)return/g)||[]).length>=16,'in the server version every file function goes to the server (serverfs.js)');
+  {const rel=rd('.github/workflows/release.yml'),feed=rd('scripts/updater-feed.mjs');
+   const names={mac:'InText_0.35.1_mac_aarch64.app.tar.gz',mac2:'InText_0.35.1_mac_x64.app.tar.gz',win:'InText_0.35.1_win_x64-setup.exe',linux:'InText_0.35.1_linux_amd64.AppImage'};
+   const res=[...feed.matchAll(/\['[\w-]+',\/(.+?)\/,/g)].map(m=>new RegExp(m[1]));
+   ok(/os: mac \}[\s\S]*os: mac \}[\s\S]*os: win \}[\s\S]*os: linux \}/.test(rel)&&/releaseAssetNamePattern: '\[name\]_\[version\]_\$\{\{ matrix\.os \}\}_\[arch\]\[setup\]\[ext\]'/.test(rel)&&res.length===4&&Object.values(names).every((n,i)=>res[i].test(n)),'release files say which system they are for (mac, win, linux), and the update feed still finds each one');}
+  {const {QUOTES,quoteHtml}=await import(pathToFileURL(path.join(root,'src/quotes.js')).href);
+   const all=new Set(Array.from({length:QUOTES.length},(_,i)=>quoteHtml((i+.5)/QUOTES.length)));
+   ok(QUOTES.length>=8&&QUOTES.every(x=>x.q&&x.by&&x.from)&&all.size===QUOTES.length&&/<blockquote>Nobody knows anything\.<\/blockquote><figcaption>William Goldman <cite>Adventures in the Screen Trade, 1983<\/cite>/.test(quoteHtml(0)),'the start screen\'s quotes: each with who said it and where it comes from, and every one can come up');
+   ok(!/A Binder is a folder\./.test(rd('index.html').split('id="splash"')[1].split('</div>\n</div>')[0])&&/id="spQuote"/.test(rd('index.html'))&&/quoteHtml\(\)/.test(rd('src/boot.js')),'the start screen has a quote instead of the explanation of Binders (that\'s in Help now)');}
+  ok(/\.sp-upd\[hidden\]\{display:none\}/.test(rd('src/style.css')),'the phone apps really hide Check for updates on the start screen (its display rule no longer overrides hidden)');
   ok(/tests\/webapp\.mjs/.test(rd('.github/workflows/tests.yml'))&&/intext-web-\$v\.zip/.test(rd('.github/workflows/release.yml')),'the web app is tested on every push, and each release gets intext-web-<version>.zip');
 }
+section('Character Cards and Scene Cards');
+{
+  const C=await import(pathToFileURL(path.join(root,'src/cards.js')).href);
+  const its=parser.parse(`Title: **Night Shift**
+
+INT. DINER - NIGHT #4A#
+
+= Maya closes up; Sam won't leave.
+
+MAYA
+We close at two.
+
+SAM (V.O.)
+I know.
+
+WAITRESS
+More coffee?
+
+EXT. ROOF - DAWN
+
+MAYA (CONT'D)
+Again?
+
+COP #2
+Freeze.
+
+DETECTIVE O'BRIEN
+Easy.
+
+OLD MAN
+Hm.
+
+MCKAY ^
+Hey.
+`.split('\n'));
+  const common=new Set(['waitress','cop','old','man','detective']),isC=w=>common.has(w.toLowerCase());
+  const cs=C.charactersOf(its,{}),by=n=>cs.find(c=>c.name===n);
+  {const P2=parser.parse('INT. DINER - NIGHT\n\nMAYA (30s) wipes the counter. She rose to leave.\n\nSAM\nHey. Where\'s Maya?\n\nEXT. ROOF - DAWN\n\nMaya smokes alone.\n\nINT. CAR - DAY\n\nSAM\nGo.\n\nINT. HALL - DAY\n\nMAYA\nOkay.'.split('\n')),cz=C.charactersOf(P2,{}),m=cz.find(c=>c.name==='MAYA'),s2=cz.find(c=>c.name==='SAM');
+   ok(C.sceneMarks(m)==='1, 2, 4ˢ'&&m.first.num==='1'&&C.sceneMarks(s2)==='1ˢ, 3ˢ'&&m.speeches===1,'a character\'s scenes include the ones whose action names them (MAYA, or Maya), with ˢ where they speak; being talked about in dialogue doesn\'t count; First appears goes by both');
+   const sm2=C.cardSummary(C.characterCard(m,{title:'NS'}));
+   ok(JSON.stringify(sm2.facts[0])==='["First appears","SCN 1, INT. DINER - NIGHT"]'&&JSON.stringify(C.cardSummary('# A\n\n- **First appears:** Scene 4A, INT. X\n').facts[0])==='["First appears","SCN 4A, INT. X"]','First appears says SCN (and cards made before say Scene, shown as SCN on the grid)');
+   ok(JSON.stringify(sm2.facts.find(f=>f[0]==='Scenes'))==='["Scenes","1, 2, 4ˢ"]'&&!sm2.facts.some(f=>f[0]==='Speeches'),'the card has one Scenes line (no Speeches); the grid drops the "(ˢ speaks)" key, since it explains ˢ itself');}
+  ok(by('MAYA')&&by('MAYA').speeches===2&&by('MAYA').scenes.join()==='4A,2'&&by('SAM')&&!by('SAM (V.O.)')&&cs[0].name==='MAYA','characters: (V.O.) and (CONT\'D) are the same person; scenes by their own number (#4A#) or their place; most present first');
+  ok(C.isProperName('MAYA',isC)&&C.isProperName("DETECTIVE O'BRIEN",isC)&&!C.isProperName('WAITRESS',isC)&&!C.isProperName('OLD MAN',isC)&&!C.isProperName('COP #2',isC)&&!C.isProperName('BOTH',isC),'proper names: a name the dictionary doesn\'t know as an ordinary word; descriptions, numbers and groups are not');
+  ok(C.titleCase("DETECTIVE O'BRIEN")==="Detective O'Brien"&&C.titleCase('MCKAY')==='McKay'&&C.titleCase('JEAN-LUC')==='Jean-Luc'&&C.characterFile(by('MAYA'))==='Maya.md','names read naturally: Maya, Detective O\'Brien, McKay, Jean-Luc');
+  const al=C.charactersOf(its,{'SAM':'MAYA'});
+  ok(al.find(c=>c.name==='MAYA').alts.includes('SAM')&&!al.find(c=>c.name==='SAM'),'merged names (Characters tab) count as one character, with the other spelling noted');
+  const sc=C.scenesOf(its),t=C.screenplayTitle(its.meta,'Draft.fountain');
+  ok(t==='Night Shift'&&C.screenplayTitle({},'Draft 2.fountain')==='Draft 2','the title comes from the title page, without its ** marks; else the file name');
+  ok(sc.length===2&&C.sceneFile(sc[0],t)==='Night Shift Scene 4A.md'&&C.sceneFile(sc[1],t)==='Night Shift Scene 2.md'&&sc[0].heading==='INT. DINER - NIGHT','scene cards are named <title> Scene <scene number>');
+  const cc=C.characterCard(by('MAYA'),{title:t}),scc=C.sceneCard(sc[0],{title:t});
+  ok(/^# Maya\n\n- \*\*Screenplay:\*\* Night Shift\n- \*\*First appears:\*\* SCN 4A, INT\. DINER - NIGHT\n- \*\*Scenes:\*\* 4Aˢ, 2ˢ  \(ˢ speaks\)\n\n/.test(cc)&&/\n\n## Who are they\?\n\n\n## What do they want\?\n\n\n## What’s keeping them from getting it\?\n\n\n## What must they do to get what they want \(or do they\)\?\n\n\n## Notes\n\n\n#character\n$/.test(cc),'a character card: the facts from the screenplay, then the four questions to answer, Notes, tagged #character');
+  ok(/^# Night Shift Scene 4A: INT\. DINER - NIGHT\n[\s\S]*- \*\*Characters:\*\* Maya, Sam, Waitress\n\n## Synopsis\n\nMaya closes up; Sam won't leave\.\n/.test(scc)&&/#scene\n$/.test(scc),'a scene card: who speaks in it and its synopsis lines, tagged #scene');
+  {const L=C.cardList(null,{heading:'Character Cards',cards:[{label:'Maya',file:'Maya.md'},{label:"Detective O'Brien",file:"Detective O'Brien.md"}]});
+   ok(C.isCardList(L)&&/^# Character Cards\n/.test(L)&&/\n- \[Maya\]\(<Maya\.md>\)\n- \[Detective O'Brien\]\(<Detective O'Brien\.md>\)\n\n#cards\n$/.test(L),'the list of cards: a heading, a Markdown link per card, and the #cards tag');
+   ok(JSON.stringify(C.listLinks(L).map(l=>l.href))==='["Maya.md","Detective O\'Brien.md"]'&&C.listLinks('[x](http://a.md) [y](notes.md)').length===1,'its links are read back in order (web addresses are not cards)');
+   const mine=L.replace("- [Detective O'Brien]","- [Detective O'Brien]").replace('- [Maya](<Maya.md>)\n','')+'';
+   const moved=mine.replace('#cards','- [Maya](<Maya.md>)\n- a line of my own\n\n#cards').replace(/\n\n\n/g,'\n\n');
+   const up=C.cardList(moved,{cards:[{label:'Maya',file:'Maya.md'},{label:'Sam',file:'Sam.md'}]});
+   ok(/O'Brien[\s\S]*Maya[\s\S]*a line of my own\n- \[Sam\]\(<Sam\.md>\)\n\n#cards\n$/.test(up)&&(up.match(/Maya\.md/g)||[]).length===1,'made again: new cards are added at the end; the writer\'s order and own lines stay, nothing is listed twice');
+   const sm=C.cardSummary('# Maya\n\n- **Screenplay:** NS\n- **Role:** Lead, Main\n- **Scenes:** 1, 3\n\n## Description\n\nTired, funny.\n\n## Notes\n\n#character\n');
+   ok(sm.title==='Maya'&&JSON.stringify(sm.role)==='["Lead","Main"]'&&JSON.stringify(sm.facts)==='[["Scenes","1, 3"]]'&&sm.text==='Tired, funny.','a card in the grid shows its title with its role beside it, its facts and the start of what\'s written in it');
+   {const base='# Maya\n\n- **Screenplay:** NS\n- **Scenes:** 1\n\n## Who are they?\n\n- **Role:** not a fact\n';
+    const a=C.setCardRole(base,'Lead, Main'),b2=C.setCardRole(a,'Supporting'),c=C.setCardRole(b2,'');
+    ok(a==='# Maya\n\n- **Screenplay:** NS\n- **Role:** Lead, Main\n- **Scenes:** 1\n\n## Who are they?\n\n- **Role:** not a fact\n'&&C.cardFact(b2,'role')==='Supporting'&&c===base&&C.setCardRole('# Mine\n\nhello\n','Main')==='# Mine\n\nhello\n','a card\'s Role line follows the Characters tab: added under Screenplay, changed, or taken out; the writer\'s own text and notes that aren\'t cards are left alone');}
+   {const cq=C.characterCard({name:'MAYA',first:null,scenes:[],speeches:0,alts:[]},{title:'NS'}).replace('## Who are they?\n\n','## Who are they?\n\nA night-shift   waitress\nwho paints.\n').replace('## What do they want?\n\n',"## what do they want\n\nOut.\n");
+    const qs=C.cardSummary(cq);
+    ok(JSON.stringify(qs.qa)===JSON.stringify([['Who are they?','A night-shift waitress who paints.'],['What do they want?','Out.'],['What’s keeping them from getting it?',''],['What must they do to get what they want (or do they)?','']])&&qs.text==='','a Character Card\'s tile shows the four questions and their answers (unanswered ones too); a retyped question still counts');
+    const more=C.addQuestions(cq);
+    ok(C.isCharacterCard(cq)&&C.missingQuestions(cq).length===9&&more.includes('A night-shift   waitress\nwho paints.')&&/must they do to get what they want \(or do they\)\?\n\n\n## How do they see themselves\?\n\n\n[\s\S]*## What is their biggest fear\?\n\n\n## Notes\n\n\n#character\n$/.test(more),'More questions adds the other nine after the four, before Notes, leaving what\'s written alone');
+    const one=more.replace('## Who is their best friend?\n\n\n','');
+    ok(C.addQuestions(more)===null&&JSON.stringify(C.missingQuestions(one))==='["Who is their best friend?"]'&&C.addQuestions('# X\n\nhi\n')==='# X\n\nhi\n\n## How do they see themselves?\n\n\n'+C.MORE_QUESTIONS.slice(1).map(q=>'## '+q+'\n\n\n').join(''),'it adds only the ones missing (none when it has them all); a card with no Notes gets them at the end');}
+   ok(C.cardSummary('# Night Shift Scene 4A: INT. DINER - NIGHT\n\n- **Scene:** 4A\n').title==='INT. DINER - NIGHT','a scene\'s tile is titled with its heading (the scene number is one of its facts)');
+   ok(C.sceneListFile('Night Shift')==='Night Shift-scncards.md'&&C.characterListFile('Pilot')==='Pilot-charcards.md'&&C.characterListFile('a/b:c')==='abc-charcards.md'&&C.oldListFile('characters')==='Character Cards.md'&&C.oldListFile('scenes','Night Shift')==='Night Shift Scene Cards.md','the lists are <Binder>-charcards.md and <Title>-scncards.md (the old names are known, to rename them)');}
+  ok(C.leadCharacter(cs)===by('MAYA')&&C.leadCharacter([])===null,'the Lead is whoever speaks most');
+  ok(/- \*\*Role:\*\* Lead, Main\n/.test(C.characterCard(by('MAYA'),{title:t,role:'Main',lead:true}))&&!/Role/.test(C.characterCard(by('WAITRESS'),{title:t})),'a character card says the role (and Lead), when there is one');
+  {const m=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+   ok(/styleExtra\.roles=Object\.assign\(\{\},roles\)/.test(m)&&/if\(k!=='fonts'&&k!=='sizes'\)styleExtra\[k\]=d\[k\]/.test(m),'roles are kept in the screenplay\'s styles file in .binder (kept when fonts and sizes are saved)');
+   ok(/if\(!roles\[t\]\)rest\.some/.test(m)&&/roles\[NEW\]=roles\[NEW\]\|\|roles\[old\]/.test(m),'merging characters keeps a role; renaming one (Replace all) moves its role to the new name');}
+  const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(await exists\(p\)\)\{kept\+\+;todo\[i\]\.have=true;continue\}/.test(mjs)&&/c\.have=x;if\(x\)c\.on=false/.test(mjs),'a card that already exists is never written over');
+  ok(!/cardsOk/.test(mjs)&&/return b\?'<button class="mo bmo"/.test(mjs),'Create Cards is in every version, the Android app too');
+}
+
+section('Title pages: any capitalization, repairs, title pages further down, text above');
+{
+  const T=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);
+  const pdfM=await import(pathToFileURL(path.join(root,'src/pdf.js')).href),fdxM=await import(pathToFileURL(path.join(root,'src/fdx.js')).href);
+  // capitalization
+  const up=meta.splitMeta('TITLE: Night Shift\nCREDIT: Written by\nAUTHOR: Paul\nDRAFT DATE: 1/2/2026\n\nINT. DINER - NIGHT');
+  ok(Object.keys(up.meta).join()==='TITLE,CREDIT,AUTHOR,DRAFT DATE'&&up.body==='INT. DINER - NIGHT'&&T.canonKey('TITLE').key==='Title'&&T.canonKey('title').how==='same','"TITLE:", "title:" and "Title:" are the same key');
+  const its=parser.parse('TITLE: Night Shift\nAUTHOR: Paul\n\nINT. DINER'.split('\n'));
+  ok(its.meta.title==='Night Shift'&&its.meta.author==='Paul'&&pdfM.renderPages(its,{})[0].some(o=>o.t==='NIGHT SHIFT'),'a title page in capitals prints like any other');
+  // repairs
+  let r=T.repairTop('Title: NIGHT SHIFT\nWritten by\nPaul Moore\n\nINT. DINER - NIGHT');
+  ok(r&&r.fixed==='Title: NIGHT SHIFT\nCredit: Written by\nAuthor: Paul Moore'&&/read as part of the title/.test(r.notes[0])&&r.text.endsWith('\n\nINT. DINER - NIGHT'),'"Written by" and a name under the title become the Credit and the Author');
+  r=T.repairTop('Tittle: Night Shift\nAuther: Paul\nAuthor(s): Sam\nEmail: p@x.com\nINT. DINER - NIGHT\n\nMAYA\nHi.');
+  ok(r&&r.fixed==='Tittle: Night Shift'.replace('Tittle','Title')+'\nAuthor:\n    Paul\n    Sam\nContact: p@x.com'&&r.notes.some(n=>/no blank line/.test(n))&&/\n\nINT\. DINER - NIGHT\n\nMAYA\nHi\.$/.test(r.text),'misspelled and other names for keys (Tittle, Auther, Author(s), Email), two Authors combined, a blank line before the script');
+  r=T.repairTop('Title: Night Shift\n\nCredit: Written by\n\nAuthor: Paul\n\nINT. DINER');
+  ok(r&&r.fixed==='Title: Night Shift\nCredit: Written by\nAuthor: Paul'&&/Blank lines split/.test(r.notes.join()),'blank lines splitting the title page are taken out');
+  r=T.repairTop('Title: X\nWritten by: Paul Moore\npaul@x.com\n12/1/2026\n\nINT.');
+  ok(r&&r.fixed==='Title: X\nCredit: Written by\nAuthor: Paul Moore\nContact: paul@x.com\nDraft date: 12/1/2026','"Written by: Paul" is a Credit and an Author; an email and a date go under Contact and Draft date');
+  ok(T.repairTop('Title: Night Shift\nCredit: Written by\nAuthor: Paul\n\nINT. DINER')===null&&T.repairTop('INT. DINER')===null&&T.repairTop('TITLE: X\nAUTHOR: Y\n\nINT.')===null,'a title page that\'s fine (in any capitalization), or none at all, has nothing to fix');
+  // further down
+  const body='INT. DINER - NIGHT\n\nRain.\n\nTitle: Episode Two\nCredit: Written by\nAuthor: Sam\n\nEXT. ROOF - DAWN\n\nWind.\n\nTitle: The Long Night\n\nMAYA\nHi.',bi=parser.parse(body.split('\n'));
+  ok(bi[4].type==='tp'&&bi[5].type==='tp'&&bi[6].type==='tp'&&JSON.stringify(bi[4].tpMeta)==='{"title":"Episode Two","credit":"Written by","author":"Sam"}','a title page in the middle of the script is recognized as one (its lines, its keys)');
+  ok(bi[12].lone&&!bi[4].lone,'a "Title:" on its own, more than two lines from any other title page line, is flagged');
+  bi.meta={title:'Night Shift',author:'Paul'};
+  const pgs=pdfM.renderPages(bi,{}),txt=p=>p.filter(o=>o.t).map(o=>o.t).join(' ');
+  ok(pgs.length===4&&/EPISODE TWO/.test(txt(pgs[2]))&&!/\d\.$/.test(txt(pgs[2]))&&/ 2\.$/.test(txt(pgs[3])),'the PDF prints it as a title page of its own, between page breaks, unnumbered; the script\'s page numbers carry on');
+  ok(parser.pageCount(bi)===parser.pageCount(parser.parse(body.replace(/Title: Episode Two\nCredit: Written by\nAuthor: Sam\n\n/,'').split('\n'))),'it isn\'t counted as script in the page count');
+  const fx=fdxM.fountainToFdx('Title: Night Shift\nAuthor: Paul\n\n'+body),tpSec=fx.split('<TitlePage>')[1]||'';
+  ok(/EPISODE TWO/.test(tpSec)&&/StartsNewPage="Yes"/.test(tpSec)&&!/Episode Two/.test(fx.split('<TitlePage>')[0]),'Final Draft export moves it into the title page section, on a page of its own');
+  // text above
+  const ta=T.textAbove('fix act 2 before Friday\ncall Sam\n\nTitle: Night Shift\nAuthor: Paul\n\nINT. DINER');
+  ok(ta&&ta.from===3&&ta.to===4&&T.textAbove('INT. DINER\n\nTitle: X\nAuthor: Y')===null&&T.textAbove('MAYA\nHi.\n\nTitle: X\nAuthor: Y')===null,'text above a title page is found, unless it\'s screenplay (a scene heading, a character)');
+  const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(p\)return d\.slice\(0,p\)\.replace\(\/\\n\*\$\/,'\\n'\)\+joinMeta\(meta,/.test(mjs)&&/it\[k\]=Object\.assign\(\{\},it\[k\],\{type:'note'\}\)/.test(mjs),'folded text above the title page stays at the top of the file when saved, and doesn\'t print');
+  ok(/var orig=diskText;setScript\(fileRel,r\.text,autoNamed\);diskText=orig;dirty=true;queueSave\(\)/.test(mjs),'fixing a title page saves the fix the usual way (the file as it was is in Backups)');
+}
+
 console.log('\n'+passes+' passed, '+fails+' failed');
 console.log('(temp folders: '+tmp+')');
 process.exit(fails?1:0);

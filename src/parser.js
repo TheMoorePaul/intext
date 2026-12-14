@@ -1,9 +1,10 @@
 // Fountain parser: one entry per source line (type, display text, force flag, dual flag).
+import {blockEnd,blockMeta,loneTitle} from './titlepage.js';
 /* ---------- Fountain parser: one entry per line ---------- */
 export function parse(lines){
   // State carried from line to line: dlg = we are inside a speech, bone = inside a /* boneyard */, curG/curC = the dual-dialogue
   // group and column of the current speech, sizes = how many blocks each group already has.
-  var out=[],meta={},i=0,dlg=false,bone=false,last=null,curG=null,curC=0,gid=0,sizes={};
+  var out=[],meta={},i=0,e,dlg=false,bone=false,last=null,curG=null,curC=0,gid=0,sizes={};
   // Title page: 'Key: value' lines at the very top, ended by the first blank line. Indented lines continue the previous value.
   // The first line must look like a key, otherwise an ordinary first line of action would be swallowed.
   if(/^[A-Za-z ]+:/.test(lines[0]||'')){
@@ -23,6 +24,13 @@ export function parse(lines){
     if(bone){ty='bone';if(t.indexOf('*/')>-1)bone=false}
     else if(t.indexOf('/*')===0){ty='bone';bone=t.indexOf('*/')<0}
     else if(t===''){ty='blank';dlg=false;curG=null}
+    // A title page further down the script (two or more title page keys together, titlepage.js): its lines are 'tp', and the
+    // first carries the page's keys (tpMeta). The editor hides it behind a marker; the PDF prints it as a title page.
+    else if(pb&&!dlg&&(e=blockEnd(lines,i))>=0){
+      const tpm=blockMeta(lines.slice(i,e+1));
+      for(let k=i;k<=e;k++)out.push(Object.assign({type:'tp',text:lines[k],f:false,dual:false,g:undefined,col:0},k===i?{tpMeta:tpm,tpEnd:e}:{}));
+      i=e;last=null;continue;
+    }
     // [[Notes]] are tested before the speech branch so a note in the middle of dialogue doesn't end the speech.
     // [[image: name.png]] is a picture kept in .binder/images. It is a Fountain note, so other apps simply ignore it.
     else if(/^\[\[image:\s*.+?\s*\]\]$/i.test(t)){ty='image';txt=t.match(/^\[\[image:\s*(.+?)\s*\]\]$/i)[1];dlg=false}
@@ -63,7 +71,9 @@ export function parse(lines){
     else ty='action';
     // g/col say which dual-dialogue group and column a line belongs to; they stay undefined for every other line, so
     // the editor and the PDF writer can tell grouped lines apart with a single check.
-    out.push({type:ty,text:txt,f:f,dual:d,g:/^(char|dia|par|lyric)$/.test(ty)&&curG!==null?curG:undefined,col:curC});
+    // a "Title:" line on its own, far from any other title page key: the editor asks whether it's meant to be the title page
+    const lone=ty!=='bone'&&ty!=='note'&&loneTitle(lines,i);
+    out.push({type:ty,text:txt,f:f,dual:d,lone:lone||undefined,g:/^(char|dia|par|lyric)$/.test(ty)&&curG!==null?curG:undefined,col:curC});
   }
   out.meta=meta;return out;
 }
@@ -72,7 +82,7 @@ export function parse(lines){
 export function pageCount(items){
   var n=0,w={dia:35,par:25,lyric:35};
   items.forEach(function(it){
-    if(/^(blank|meta|note|syn|sec|pb|bone|image)$/.test(it.type))return;
+    if(/^(blank|meta|note|syn|sec|pb|bone|image|tp)$/.test(it.type))return;     // (a title page further down isn't script)
     n+=Math.max(1,Math.ceil(it.text.length/(w[it.type]||60)));
     if(!/^(dia|par|lyric)$/.test(it.type))n++;
   });

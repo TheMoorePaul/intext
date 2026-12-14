@@ -492,6 +492,7 @@ html.native #splash .sp-in{padding-top:56px}
 .sp-upd{display:block;margin:10px auto 0;padding:4px 10px;font-size:12px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
 .sp-upd:hover{color:var(--fg);border-color:var(--line)}
 html:not(.native) .sp-upd{display:none}
+.sp-upd[hidden]{display:none}       /* the phone apps hide it (they're updated by installing the new version); display:block above would win */
 /* Messages and dialogs must show above the splash screen too (an update found from the splash asks there) */
 /* Stacking, bottom to top: page < title panel < dialogs (PDF, fonts, packs) < menus < messages and questions (#ask) < toasts <
    window buttons. A message or question always appears over whatever opened it, even another dialog or the splash screen. */
@@ -879,9 +880,6 @@ body.md-mode #stDraft{display:none!important}
 .modal{padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
 
 /* ---- The web app ---- */
-/* The splash note says where Binders live: folders on a computer (the app), or the browser's storage (the web app) */
-.sp-note.sp-web,html.web .sp-note.sp-app,html.web:not(.disk) .sp-disk{display:none}
-html.web .sp-note.sp-web{display:block}
 /* no window to drag and no window buttons to clear: the splash starts nearer the top */
 html.web #splash .sp-in{padding-top:max(24px,var(--sat))}
 html.web .sp-upd{display:none}                                   /* the web app updates itself (sw.js) */
@@ -895,6 +893,149 @@ html.web .sp-upd{display:none}                                   /* the web app 
 }
 .sp-note.sp-evict{display:none;color:var(--fg)}
 html.web.evict .sp-note.sp-evict{display:block}
-/* The server version: its own note on the splash; the browser-storage notes don't apply */
-.sp-note.sp-srv,html.server .sp-note.sp-web,html.server .sp-note.sp-evict{display:none}
-html.server .sp-note.sp-srv{display:block}
+/* The server version: Binders are on the server, so Safari's storage clearing doesn't touch them */
+html.server .sp-note.sp-evict{display:none}
+
+/* ---- Help ---- */
+#helpd .dlg{width:min(560px,100%);height:min(640px,100%)}          /* one height for every tab, like Appearance */
+#helpd .pbody{flex:1}
+.hp p{margin:6px 0 10px;font-size:14px;line-height:1.5}
+.hp .lbl{padding:14px 0 2px}
+.hp code{font:13px var(--mono);background:color-mix(in srgb,var(--line) 60%,transparent);padding:0 .3em;border-radius:var(--r)}
+.hp kbd{font:12px var(--mono);padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r);white-space:nowrap}
+.hp kbd[hidden]{display:none}
+.hk{display:grid;grid-template-columns:minmax(0,auto) 1fr;gap:6px 14px;margin:8px 0 12px;font-size:14px;line-height:1.45}
+.hk dt{font-weight:600}.hk dt code{font-weight:400;white-space:nowrap}
+.hk dd{margin:0;color:var(--mute)}
+@media (max-width:520px){.hk{grid-template-columns:1fr;gap:2px}.hk dd{margin-bottom:8px}}
+.hp .hver{margin-top:18px;color:var(--mute);font-size:12px}
+/* what shows in which version: the installed app, the web app, the server version, or the browser with one screenplay */
+html.web .hl-app,html:not(.web) .hl-web,html.server .hl-web:not(.hl-srv),html:not(.server) .hl-srv:not(.hl-web),html:not(.native) .hl-files,html.native .hl-nofiles,html:not(.kfocus) .hl-kfocus{display:none}
+html.web .hl-desk,html.android .hl-desk,html:not(.android) .hl-droid{display:none}   /* deleting: desktop (system Trash) or Android (.binder/trash) */
+html:not(.mobile) .hl-touch{display:none}
+html.android .hl-nodroid{display:none}
+/* The start screen's quote: a quiet line under the Shelf, not a banner */
+.sp-quote{margin:26px auto 0;max-width:440px;text-align:center;color:var(--mute)}
+.sp-quote blockquote{margin:0;font:italic 15px/1.5 var(--mono);color:var(--fg)}
+.sp-quote blockquote::before{content:"“"}.sp-quote blockquote::after{content:"”"}
+.sp-quote figcaption{margin-top:6px;font-size:12px}
+.sp-quote figcaption::before{content:"— "}
+.sp-quote cite{display:block;font-style:normal;font-size:11px;opacity:.85}
+
+/* ---- Create Character Cards / Create Scene Cards ---- */
+#cardd .dlg{width:min(520px,100%);height:min(640px,100%)}
+#cardd .pbody{flex:1;display:flex;flex-direction:column}
+#cardM{margin:4px 0 10px;line-height:1.45}
+.cfield{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:14px}
+.cfield[hidden]{display:none}
+.cfield select{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--fg);font:inherit}
+.cardopts{padding:6px 0 4px}
+.cardopts[hidden]{display:none}
+#cardd .lbl{align-items:center;padding-top:10px}
+.lk{background:none;border:0;padding:2px 0;color:var(--accent);font-size:12px;font-weight:600;text-transform:none;letter-spacing:0}
+.lk[hidden]{display:none}
+.cardlist{flex:1;min-height:120px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r);padding:4px 0;margin:4px 0 8px}
+.cardlist label{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;font-size:14px}
+.cardlist label:hover{background:var(--line)}
+.cardlist input{accent-color:var(--accent);flex:none}
+.cardlist span{flex:1;min-width:0;display:flex;gap:10px;align-items:baseline;white-space:pre}
+.cardlist em{margin-left:auto;font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
+.cardlist label.have{cursor:default;color:var(--mute)}
+/* a Binder's ⋯ in the infobar's Binder tab */
+.bh .bmo,#list .hint .bmo{margin-left:auto;padding:0 6px;color:var(--mute);opacity:.7;flex:none}
+.bh .bmo:hover,#list .hint .bmo:hover{opacity:1}
+.bh em+.bmo{margin-left:4px}
+
+/* ---- Character roles (Characters tab) ---- */
+.chh .lead{flex:none;font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  padding:1px 6px;border-radius:var(--r);background:var(--accent);color:var(--paper)}
+.chh .role{flex:none;font-size:11px;font-weight:600;padding:1px 7px;border-radius:var(--r);border:1px solid var(--line);color:var(--fg);background:var(--paper)}
+.chh .role.none{color:var(--mute);border-style:dashed;opacity:0;transition:opacity .15s}
+.ch:hover .role.none,.chh .role.none:focus-visible,.mobile .chh .role.none{opacity:1}
+.chh .role.r-main{border-color:var(--accent);color:var(--accent)}
+.chh .role.r-supporting{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.chh .role.r-extra{color:var(--mute)}
+
+/* ---- The board: a list of cards shown as a grid of index cards ---- */
+#board{position:absolute;inset:0;overflow-y:auto;padding:0 20px 40px}
+#board[hidden]{display:none}
+.bbar{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;gap:12px;max-width:1100px;margin:0 auto;padding:22px 2px 14px;
+  background:color-mix(in srgb,var(--bg) 90%,#000)}
+.bbar h2{margin:0;font-size:18px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bbar span{color:var(--mute);font-size:13px;flex:1}
+.bbar button,#boardShow{padding:6px 12px;border-radius:var(--r);background:var(--paper);border:1px solid var(--line);font-size:13px;font-weight:600;flex:none}
+#boardShow{position:absolute;top:12px;right:22px;z-index:3;box-shadow:0 2px 8px #0002}
+#boardShow[hidden]{display:none}
+/* More questions on an open Character Card: same quiet button, same corner */
+#cardMore{position:absolute;top:12px;right:22px;z-index:3;padding:6px 12px;border-radius:var(--r);background:var(--paper);border:1px solid var(--line);
+  font-size:13px;font-weight:600;box-shadow:0 2px 8px #0002}
+#cardMore[hidden]{display:none}
+/* a Character Card's tile: its four questions, each with its answer */
+.fc .qa{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.4}
+.fc .qa .q{color:var(--mute);margin-top:4px}
+.fc .qa .q:first-child{margin-top:0}
+.fc .qa .a{overflow-wrap:anywhere}
+.fc .qa .na{color:var(--mute);font-style:italic;opacity:.7}
+.bgrid{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+/* one card: a 5x3 index card, with the ruled line under the title in the accent colour */
+.fc{display:flex;flex-direction:column;gap:8px;min-height:160px;padding:14px 16px 16px;text-align:left;background:var(--paper);color:var(--fg);
+  border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px #0001;transition:transform .15s ease,box-shadow .15s ease}
+button.fc{cursor:pointer}
+button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}
+.fc h3{margin:0;padding-bottom:7px;border-bottom:2px solid var(--accent);font:700 14px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.02em}
+.fc h3{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.fc h3 .nm{margin-right:auto}
+/* the character's role beside the name, like the chips in the Characters tab */
+.fc .crole{flex:none;font:600 10px/1.5 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;padding:0 6px;border-radius:var(--r);
+  border:1px solid var(--accent);color:var(--accent)}
+.fc .crole.lead{background:var(--accent);color:var(--paper)}
+.fc dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px;line-height:1.4}
+.fc dt{color:var(--mute)}
+.fc dd{margin:0;overflow-wrap:anywhere}
+.fc p{margin:0;font-size:13px;line-height:1.45;color:var(--fg);opacity:.85}
+.fc.gone{opacity:.6;border-style:dashed}
+.fc.gone p{color:var(--mute)}
+.mobile #board{padding:0 10px 30px}
+.mobile .bgrid{grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.mobile .bgrid{grid-template-columns:1fr}}
+.bgrid.one .fc h3{cursor:pointer}
+.bgrid.one .fc h3::after{content:'▾';flex:none;margin-left:2px;color:var(--mute);font:12px system-ui,sans-serif}
+.bgrid.one .fc.fold h3::after{content:'▸'}
+.bgrid.one .fc.fold{min-height:0;gap:0;aspect-ratio:auto}
+.bgrid.one .fc.fold h3{padding-bottom:0;border-bottom:0}
+.bgrid.one .fc.fold>:not(h3){display:none}
+.fc sup{font-size:.7em;line-height:0;margin-left:1px;color:var(--accent);font-weight:700}
+/* Wider screens: landscape index cards (5x3, taller only when a card needs it), the facts on the left and the questions,
+   synopsis or notes on the right. Narrow screens keep the cards portrait, one thing under another. */
+@media (min-width:760px){
+  .bgrid,.mobile .bgrid{grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:18px}
+  .fc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto 1fr;align-content:start;gap:10px 18px;
+    aspect-ratio:5/3;min-height:0}
+  .fc h3{grid-column:1/-1}
+  .fc dl,.fc .qa{align-self:start;align-content:start}
+  .fc h3+:last-child{grid-column:1/-1}                     /* only facts, or only text: the full width */
+  /* each question on one line and its answer on two at most, so a card stays a card; the whole answer is on the card itself */
+  .fc .qa .q{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fc .qa .a{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .fc p{display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
+}
+
+/* ---- Title pages that need a hand ---- */
+#tpfixd .dlg{width:min(720px,100%)}
+.tpnotes{margin:4px 0 12px;padding-left:18px;font-size:13px;line-height:1.5}
+.tpnotes li{margin:3px 0}
+.tpcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tpcols pre{margin:4px 0 0;padding:10px 12px;min-height:80px;max-height:40vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);
+  font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:560px){.tpcols{grid-template-columns:1fr}}
+/* a title page further down the script: hidden behind one quiet marker (its lines show while the caret is in them) */
+#ed .tp-mark{margin:1.2em 0;padding:.5em .8em;border:1px dashed var(--line);border-radius:var(--r);color:var(--mute);font:600 12px system-ui,sans-serif;
+  text-align:center;cursor:pointer;letter-spacing:.02em}
+#ed .tp-mark:hover{color:var(--fg);border-color:var(--accent)}
+#ed .cm-line.tp{color:var(--mute)}
+/* text above the title page, folded */
+#ed .pre-fold{margin:0 0 1em;padding:.35em .6em;border-left:2px solid var(--line);color:var(--mute);font:12px system-ui,sans-serif;cursor:pointer}
+#ed .pre-fold:hover{color:var(--fg);border-left-color:var(--accent)}
+/* a ⚠ flag at the end of a line InText has a question about */
+#ed .tflag{margin-left:.6em;padding:0 .35em;border:1px solid color-mix(in srgb,#c2410c 50%,var(--line));border-radius:var(--r);background:color-mix(in srgb,#c2410c 10%,var(--paper));
+  color:#c2410c;font:12px system-ui,sans-serif;line-height:1.4;cursor:pointer;vertical-align:middle}

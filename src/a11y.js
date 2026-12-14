@@ -4,7 +4,7 @@
 // a screen reader needs, in one place:
 //   - dialogs: focus moves into a dialog when it opens, Tab stays inside it, Escape closes it, and focus goes back to where it was;
 //   - menus (⋯ and the right-click menu): arrow keys, Home and End move through the items; Escape closes and returns focus;
-//   - the sidebar: its tabs are real tabs, and every scene, character and file in its list can be reached with Tab and opened with
+//   - the infobar: its tabs are real tabs, and every scene, character and file in its list can be reached with Tab and opened with
 //     Enter or Space (Shift+F10 or the Menu key opens a file's actions);
 //   - roles and states screen readers announce: which tab is selected, whether a menu or a folder is open.
 const $=id=>document.getElementById(id);
@@ -13,7 +13,7 @@ const shown=el=>!!el&&!el.hidden&&el.getClientRects().length>0&&getComputedStyle
 const items=box=>[...box.querySelectorAll(FOCUSABLE)].filter(shown);
 
 // Which button closes each dialog when Escape is pressed (the others close on Escape by themselves)
-const CLOSE={packd:'packX',fontd:'fclose',lookd:'lookX',expd:'expX',updd:'updX'};
+const CLOSE={packd:'packX',fontd:'fclose',lookd:'lookX',expd:'expX',updd:'updX',helpd:'helpX',cardd:'cardX',tpfixd:'tpfixX'};
 
 export function initA11y({editor}){
   // ---- dialogs ----
@@ -84,9 +84,9 @@ export function initA11y({editor}){
     }
   });
 
-  // ---- the sidebar ----
+  // ---- the infobar ----
   const tabs=document.querySelector('#panel .tabs'),list=$('list'),scenesBtn=$('bScenes');
-  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Sidebar');
+  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Infobar');
   list.setAttribute('role','tabpanel');
   const syncTabs=()=>tabs.querySelectorAll('button').forEach(b=>{b.setAttribute('role','tab');b.setAttribute('aria-selected',String(b.classList.contains('on')));b.setAttribute('aria-controls','list')});
   syncTabs();new MutationObserver(syncTabs).observe(tabs,{attributes:true,subtree:true,attributeFilter:['class']});
@@ -124,7 +124,7 @@ export function initA11y({editor}){
       if(n){e.preventDefault();n.focus()}
     }
   });
-  // Opening the sidebar from the keyboard puts focus on its selected tab; Escape closes it and returns to the ≡ button
+  // Opening the infobar from the keyboard puts focus on its selected tab; Escape closes it and returns to the ≡ button
   scenesBtn.setAttribute('aria-controls','panel');
   new MutationObserver(()=>{
     const open=document.body.classList.contains('open');

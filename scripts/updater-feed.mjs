@@ -28,8 +28,8 @@ for(let page=1;!rel&&page<=5;page++){
 }
 if(!rel){console.error('No release for '+tag);process.exit(1)}
 
-// Which asset is each platform's update bundle. The names come from tauri-action; matching on the ending keeps working if it
-// adds or drops the version in a file name.
+// Which asset is each platform's update bundle. The names come from tauri-action (InText_<version>_<os>_<arch>…, see the
+// releaseAssetNamePattern in release.yml); matching on the ending keeps working whatever comes before it.
 const PLAT=[
   ['darwin-aarch64',/aarch64\.app\.tar\.gz$/,['darwin-aarch64-app']],
   ['darwin-x86_64',/x64\.app\.tar\.gz$/,['darwin-x86_64-app']],

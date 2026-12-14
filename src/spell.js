@@ -42,6 +42,9 @@ export function isMisspelled(word){
   }
   return bad;
 }
+// Is this an ordinary word when written in lower case (waitress, rose), as opposed to a name the dictionary only knows
+// capitalized (Maya, Harris) or doesn't know at all? Used by Character Cards to tell names from descriptions (cards.js).
+export function isCommonWord(word){return !!engine&&engine.correct(String(word).replace(/’/g,"'").toLowerCase())}
 export const suggest=w=>engine?engine.suggest(w.replace(/’/g,"'")).slice(0,5):[];
 
 // User dictionaries hold lower-case words. Callers redraw the underlines (refreshSpell) after a change.

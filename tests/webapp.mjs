@@ -73,7 +73,8 @@ try{
   console.log('\nThe web app in a real browser ('+path.basename(chrome)+')');
   await load();
   ok(await js(`document.documentElement.classList.contains('web')&&!document.getElementById('splash').classList.contains('closed')`),'it starts at the Shelf, like the installed app (the browser\'s own storage is there)');
-  ok(await js(`getComputedStyle(document.querySelector('.sp-web')).display!=='none'&&getComputedStyle(document.querySelector('.sp-app')).display==='none'&&getComputedStyle(document.getElementById('spUpd')).display==='none'`),'the splash says Binders are kept in this browser, and has no Check for updates');
+  ok(await js(`getComputedStyle(document.getElementById('spUpd')).display==='none'`),'the splash has no Check for updates (the web app updates itself)');
+  ok(await js(`(()=>{const f=document.getElementById('spQuote');return !!f.querySelector('blockquote').textContent.trim()&&!!f.querySelector('cite').textContent.trim()})()`),'the splash shows a screenwriter\'s line, with who said it and where');
   ok(Object.keys(HEADERS).length>=4&&await js(`window.__csp.length===0`),'nothing is blocked by the security headers a self-hosted copy sends'+(await js(`window.__csp.join(', ')`)?': '+await js(`window.__csp.join(', ')`):''));
   ok(await js(`fetch('manifest.webmanifest').then(r=>r.json()).then(m=>m.name==='InText'&&m.display==='standalone'&&m.icons.some(i=>i.purpose==='maskable'))`),'it can be installed: a manifest with a name, its own window and home-screen icons');
 
@@ -114,6 +115,106 @@ try{
   await click('#askL button');await sleep(300);if(await js(`!document.getElementById('ask').hidden`))await click('#askOk');await sleep(1500);
   ok((await stored()).includes('Pilot/Untitled.fountain'),'and puts it back where it was');
 
+  // Character Cards and Scene Cards, from the Binder's ⋯ in the infobar's Binder tab
+  await js(`document.getElementById('sh').click()`);await sleep(300);
+  await click('.cm-content');await js(`(()=>{const v=document.querySelector('.cm-content');v.focus()})()`);
+  await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});
+  await send('Input.insertText',{text:'\n\nINT. DINER - NIGHT\n\nMAYA\nWe close at two.\n\nWAITRESS\nMore coffee?\n\nEXT. ROOF - DAWN\n\nMAYA (CONT\'D)\nAgain?\n'});await sleep(2500);
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  const scriptRel=await js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);   // the screenplay just written in
+  await click('#list .hint .bmo');await sleep(200);
+  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards… and Create Scene Cards…');
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Character/.test(b.textContent)).click()`);
+  await until(`!document.getElementById('cardd').hidden`);await sleep(400);
+  const pick=await js(`[...document.querySelectorAll('#cardList label')].map(l=>l.querySelector('span').firstChild.textContent+':'+l.querySelector('input').checked).join(',')`);
+  ok(/Maya:true/.test(pick)&&/Waitress:false/.test(pick),'it lists the characters, with only proper names ticked (Maya yes, Waitress no): '+pick);
+  await click('#cardGo');await sleep(2000);
+  let st=await stored();
+  ok(st.includes('Pilot/Characters/Pilot-charcards.md'),'it also makes the list of cards, named after the Binder: Characters › Pilot-charcards.md');
+  ok(await js(`!document.getElementById('board').hidden&&document.getElementById('sc').hidden&&!document.body.classList.contains('open')&&[...document.querySelectorAll('#boardGrid .fc h3 .nm')].some(h=>h.textContent==='Maya')`),'the list opens in the main window as a grid of cards, the infobar out of the way (Maya\'s is there)');
+  await click('#boardEdit');await sleep(400);
+  ok(await js(`document.getElementById('board').hidden&&!document.getElementById('sc').hidden&&!document.getElementById('boardShow').hidden&&/cards/.test(document.querySelector('.cm-content').textContent)&&/Maya\.md/.test(document.querySelector('.cm-content').textContent)`),'Edit list shows it as text, a link per card');
+  await click('#boardShow');await sleep(500);
+  ok(await js(`(()=>{const t=[...document.querySelectorAll('#boardGrid .fc')].find(c=>c.querySelector('h3 .nm').textContent==='Maya');return t&&[...t.querySelectorAll('.qa .q')].map(q=>q.textContent).join('|')==='Who are they?|What do they want?|What’s keeping them from getting it?|What must they do to get what they want (or do they)?'&&t.querySelectorAll('.qa .na').length===4&&[...t.querySelectorAll('h3 .crole')].map(r=>r.textContent).join()==='Lead'&&![...t.querySelectorAll('dt')].some(d=>d.textContent==='Role')})()`),'a Character Card\'s tile shows the role beside the name, and its four questions, not answered yet');
+  // one column (a phone): tapping a card's header folds it; tapping it again unfolds it
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:800,deviceScaleFactor:1,mobile:true});await sleep(700);
+  ok(await js(`document.getElementById('boardGrid').classList.contains('one')`),'on a phone the cards stand in one column');
+  await click('#boardGrid [data-card="Characters/Maya.md"] h3');await sleep(300);
+  ok(await js(`(()=>{const c=document.querySelector('#boardGrid [data-card="Characters/Maya.md"]');return c.classList.contains('fold')&&getComputedStyle(c.querySelector('.qa')).display==='none'&&!document.getElementById('board').hidden})()`),'tapping a card\'s header folds it to the header (and doesn\'t open it)');
+  await click('#boardGrid [data-card="Characters/Maya.md"] h3');await sleep(300);
+  ok(await js(`!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]').classList.contains('fold')`),'tapping it again unfolds it');
+  await send('Emulation.clearDeviceMetricsOverride');await sleep(700);
+  ok(await js(`!document.getElementById('boardGrid').classList.contains('one')`),'side by side again on a wide screen, where headers don\'t fold');
+  await click('#boardGrid [data-card="Characters/Maya.md"]');await sleep(1200);
+  ok(await js(`document.getElementById('board').hidden&&/Maya/.test(document.querySelector('.cm-content').innerText)&&!document.getElementById('cardMore').hidden`),'clicking a card opens it, with More questions');
+  await click('#cardMore');await sleep(1800);
+  const maya=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`);
+  ok(/## How do they see themselves\?[\s\S]*## What is their biggest fear\?\n\n\n## Notes/.test(maya)&&await js(`document.getElementById('cardMore').hidden`),'More questions adds the other nine to the card (and goes once it has them all)');
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  ok(st.includes('Pilot/Characters/Maya.md')&&!st.some(p=>/Waitress/.test(p)),'Create makes Pilot › Characters › Maya.md, and nothing for the unticked Waitress');
+  ok(/^# Maya\n[\s\S]*Scenes:\*\* 1ˢ, 2ˢ  \(ˢ speaks\)\n[\s\S]*#character/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`)),'the card holds what the screenplay says about Maya (two speeches), tagged #character');
+  await click('#list .hint .bmo');await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Scene/.test(b.textContent)).click()`);
+  await until(`!document.getElementById('cardd').hidden`);await sleep(400);
+  ok(await js(`document.getElementById('cardH').textContent==='Create Scene Cards'&&document.querySelectorAll('#cardList input:checked').length>=2&&document.getElementById('cardProperL').hidden`),'Create Scene Cards lists every scene, all ticked');
+  await click('#cardGo');await sleep(2000);
+  st=await stored();
+  ok(st.some(p=>/^Pilot\/Scenes\/.+-scncards\.md$/.test(p))&&await js(`document.querySelectorAll('#boardGrid .fc').length>=2`),'Scene Cards get their list too (<title>-scncards.md), shown as a grid');
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  ok(st.some(p=>/^Pilot\/Scenes\/.+ Scene 1\.md$/.test(p))&&st.some(p=>/^Pilot\/Scenes\/.+ Scene 2\.md$/.test(p)),'and makes Pilot › Scenes › <title> Scene 1.md, <title> Scene 2.md …');
+  await click('#list .hint .bmo');await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Character/.test(b.textContent)).click()`);
+  await until(`!document.getElementById('cardd').hidden`);await sleep(400);
+  ok(await js(`(()=>{const l=[...document.querySelectorAll('#cardList label')].find(l=>/Maya/.test(l.textContent));return l&&l.querySelector('input').disabled&&/already has a card/.test(l.textContent)})()`),'opened again, Maya shows "already has a card": an existing card is never written over');
+  // a list made under the old name (Character Cards.md) is renamed, with the writer's changes, the next time cards are made
+  await js(`(async()=>{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('Characters');const t=await (await (await d.getFileHandle('Pilot-charcards.md')).getFile()).text();await d.removeEntry('Pilot-charcards.md');const w=await (await d.getFileHandle('Character Cards.md',{create:true})).createWritable();await w.write(t.replace('#cards','my own line\\n\\n#cards'));await w.close();await d.removeEntry('Maya.md')})()`);
+  await click('#cardX');await sleep(200);
+  await click('#list .hint .bmo');await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Character/.test(b.textContent)).click()`);
+  await until(`!document.getElementById('cardd').hidden`);await sleep(400);
+  await click('#cardGo');await sleep(2000);
+  {const st2=await stored();ok(st2.includes('Pilot/Characters/Pilot-charcards.md')&&!st2.includes('Pilot/Characters/Character Cards.md')&&/my own line/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Pilot-charcards.md')).then(f=>f.getFile()).then(f=>f.text())`)),'a list under the old name, Character Cards.md, becomes Pilot-charcards.md, keeping what was added to it');}
+  await js(`document.getElementById('sh').click()`);await sleep(300);
+  // a character's role is kept with the screenplay, in the Binder's .binder/styles (back to the screenplay first)
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(300);
+  await click('#list .fr[data-rel="'+scriptRel+'"]');await sleep(1200);
+  await click('#bScenes');await sleep(300);await click('.tabs [data-t="c"]');await sleep(300);
+  await click('#list .role[data-role="MAYA"]');await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Main').click()`);await sleep(800);
+  ok(await js(`(async()=>{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder');const st=await d.getDirectoryHandle('styles');for await(const [n,h] of st.entries()){const j=JSON.parse(await (await h.getFile()).text());if(j.roles&&j.roles.MAYA==='main')return true}return false})()`),'a role (Maya: Main) is kept in the Binder, in .binder/styles beside the screenplay\'s fonts and sizes');
+  await sleep(600);
+  ok(/\n- \*\*Role:\*\* Lead, Main\n/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`)),'and Maya\'s card follows: Role: Lead, Main');
+  await js(`document.getElementById('sh').click()`);await sleep(300);
+
+  // Title pages: a malformed one gets the repair panel; a lone "Title:" and text above a title page get ⚠ flags
+  const put=(name,text)=>js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle(${JSON.stringify(name)},{create:true})).createWritable();await w.write(${JSON.stringify(text)});await w.close();return true})()`);
+  const read=name=>js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle(${JSON.stringify(name)})).then(f=>f.getFile()).then(f=>f.text())`);
+  const choose=label=>js(`(()=>{const b=[...document.querySelectorAll('#ask button')].find(b=>b.textContent===${JSON.stringify(label)});if(!b)return false;b.click();return true})()`);
+  const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list .fr[data-rel="'+name+'"]');await sleep(1500)};
+  await put('Broken.fountain','  title: Night Shift\nWritten by\nPaul Moore\n\nINT. DINER - NIGHT\n\nRain.\n\nTitle: The Long Night\n\nMAYA\nHi.\n');
+  await openFile('Broken.fountain');
+  ok(await js(`(()=>{const r=[...document.querySelectorAll('#list .fr')].map(e=>e.dataset.rel).filter(x=>!x.includes('/'));const k=r.findIndex(x=>!/\.fountain$/.test(x));return k>0&&r.slice(k).every(x=>!/\.fountain$/.test(x))&&r[0]==='Broken.fountain'})()`),'in the Binder tab, the screenplays come first, above the folders');
+  ok(await until(`!document.getElementById('tpfixd').hidden`)&&await js(`document.getElementById('tpfixRaw').textContent.startsWith('  title: Night Shift')&&document.getElementById('tpfixNew').textContent===${JSON.stringify('title: Night Shift\nCredit: Written by\nAuthor: Paul Moore')}&&document.querySelectorAll('#tpfixNotes li').length>=2`),'a title page that can\'t be sorted out opens the repair panel: as it is, and fixed, with what\'s wrong');
+  await click('#tpfixGo');await sleep(1800);
+  ok(/^title: Night Shift\nCredit: Written by\nAuthor: Paul Moore\n[\s\S]*\n\nINT\. DINER - NIGHT/.test(await read('Broken.fountain'))&&await js(`document.getElementById('tTitle').textContent==='Night Shift'`),'"Fix the title page" saves it fixed, and the header shows it');
+  ok(await js(`document.querySelectorAll('#ed .tflag').length===1`),'the "Title:" on its own further down has a ⚠ flag');
+  await js(`document.querySelector('#ed .tflag').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))`);
+  await until(`!document.getElementById('ask').hidden`);await choose('No: it belongs in the script');await sleep(900);
+  ok(await js(`document.querySelectorAll('#ed .tflag').length===0`),'answered "No", the flag goes');
+  await openFile('Broken.fountain');
+  ok(await js(`document.getElementById('tpfixd').hidden&&document.querySelectorAll('#ed .tflag').length===0`),'and it stays gone: opened again, no flag and no panel');
+  await put('Above.fountain','fix act 2 by Friday\ncall Sam\n\nTitle: Above It All\nAuthor: Paul\n\nINT. ROOF - DAY\n\nWind.\n\nTitle: Episode Two\nCredit: Written by\nAuthor: Sam\n\nEXT. STREET - NIGHT\n\nRain.\n');
+  await openFile('Above.fountain');
+  ok(await js(`document.querySelectorAll('#ed .tflag').length===1&&document.querySelectorAll('#ed .tp-mark').length===2&&/Episode Two/.test(document.querySelectorAll('#ed .tp-mark')[1].textContent)`),'text above the title page gets a ⚠ flag; a title page further down is one small marker');
+  await js(`document.querySelector('#ed .tflag').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))`);
+  await until(`!document.getElementById('ask').hidden`);await choose('Collapse it');await sleep(1500);
+  ok(await js(`!!document.querySelector('#ed .pre-fold')&&/2 lines above/.test(document.querySelector('#ed .pre-fold').textContent)&&document.getElementById('tTitle').textContent==='Above It All'&&document.querySelectorAll('#ed .tflag').length===0`),'"Collapse it" folds it to one line; the title page goes into the header');
+  await js(`(()=>{const c=document.querySelector('.cm-content');c.focus()})()`);await send('Input.insertText',{text:''});
+  await js(`window.dispatchEvent(new Event('blur'))`);await sleep(1500);
+  await openFile('Above.fountain');
+  ok(/^fix act 2 by Friday\ncall Sam\n\nTitle: Above It All\nAuthor: Paul\n\n/.test(await read('Above.fountain'))&&await js(`!!document.querySelector('#ed .pre-fold')`),'the file keeps the text at the top, above the title page; opened again it\'s still folded');
+  await click('#bScenes');await sleep(200);await js(`document.getElementById('sh').click()`);await sleep(300);
+
   // Offline: the service worker has stored the whole app
   ok(await until(`navigator.serviceWorker.controller!==null||navigator.serviceWorker.ready.then(r=>!!r.active)`),'the offline service worker is running');
   ok(await js(`caches.keys().then(async k=>k.length===1&&/^intext-/.test(k[0])&&(await (await caches.open(k[0])).keys()).length>5)`),'it has stored this version\'s files');
@@ -127,6 +228,9 @@ try{
   online=true;
 
   ok(await js(`window.__csp.length===0`),'still nothing blocked after using it (Binders, the Trash, the service worker)'+(await js(`window.__csp.join(', ')`).then(x=>x?': '+x:'')));
+  // anything marked hidden really is hidden (a display rule in the stylesheet can override the hidden attribute; modals fade out instead)
+  const shown=await js(`[...document.querySelectorAll('[hidden]')].filter(e=>!e.classList.contains('modal')&&!e.closest('.modal[hidden]')&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden').map(e=>e.id||e.className)`);
+  ok(shown.length===0,'nothing marked hidden is still showing'+(shown.length?': '+shown.join(', '):''));
   ok(problems.length===0,'no errors in the page'+(problems.length?': '+problems.slice(0,3).join(' | '):''));
 }catch(e){fails++;console.log('  FAIL (stopped) '+(e&&e.stack||e))}
 finally{

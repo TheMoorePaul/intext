@@ -6,6 +6,7 @@
 #   1. test        runs the simulation suite, then the real editor and the web app in Chrome (tests/editor.mjs, webapp.mjs);
 #                  nothing is built if any of them fails
 #      web         the web app for self-hosting, zipped (intext-web-<version>.zip), added to the same draft
+#      android     the Android app signed with the release key (InText_<version>_droid_aarch64.apk), added to the same draft
 #   2. build       one job per platform: macOS (Apple silicon and Intel), Windows, Linux, at the same time. tauri-action builds
 #                  the installers, signs the update bundles with TAURI_SIGNING_PRIVATE_KEY, and uploads them with their
 #                  signatures to a DRAFT GitHub release named after the version. Each job uploads only its own files, so they
@@ -18,7 +19,8 @@
 # Third-party actions are pinned to an exact commit (the comment says which release it is), so a changed or hijacked tag can't
 # change what runs here with the signing key. To update one, look up the new release's commit and change both.
 #
-# Secrets (Settings > Secrets and variables > Actions): TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+# Secrets (Settings > Secrets and variables > Actions): TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, and for
+# the Android app ANDROID_RELEASE_KEYSTORE, ANDROID_RELEASE_KEYSTORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS.
 # Optional, for builds the operating systems trust without warnings: the Apple signing / notarisation secrets and a Windows
 # code-signing certificate (see the Tauri distribution guides). The update signature works with or without them.
 name: Release
@@ -81,6 +83,92 @@ jobs:
             --data-binary @"intext-web-$v.zip" \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=intext-web-$v.zip" > /dev/null
 
+  # The Android app, signed with the release key, added to the same draft as InText_<version>_droid_aarch64.apk (64-bit ARM:
+  # nearly every Android phone of the last several years). Installed copies find it through Check for updates, and can install it
+  # over themselves because every release is signed with the same key.
+  # Secrets: ANDROID_RELEASE_KEYSTORE (the keystore file, base64), ANDROID_RELEASE_KEYSTORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS.
+  # Without them this job says so and adds nothing; the desktop release goes ahead either way.
+  android:
+    needs: [test, draft]
+    runs-on: ubuntu-22.04
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_RELEASE_KEYSTORE != '' }}
+    steps:
+      - name: Check out
+        shell: bash
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        if: env.HAS_KEY == 'true'
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880   # v6.3.0
+        if: env.HAS_KEY == 'true'
+        with: { distribution: temurin, java-version: '17' }
+      - name: Android NDK
+        if: env.HAS_KEY == 'true'
+        shell: bash
+        run: |
+          if [ -d "${ANDROID_NDK_LATEST_HOME:-}" ]; then ndk="$ANDROID_NDK_LATEST_HOME"
+          else
+            (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" || true
+            ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          fi
+          test -d "$ndk" || { echo "No Android NDK found"; exit 1; }
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1   # the stable branch, December 2026
+        if: env.HAS_KEY == 'true'
+        with: { toolchain: stable, targets: aarch64-linux-android }
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2.9.3
+        if: env.HAS_KEY == 'true'
+        with: { workspaces: './src-tauri -> target' }
+      - name: No release key
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::No ANDROID_RELEASE_KEYSTORE secret, so this release has no Android app."
+      - name: Libraries exactly as locked
+        if: env.HAS_KEY == 'true'
+        run: |
+          npm ci
+          cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+      # The key goes into a file outside the repository folder, for this run only; keystore.properties points the build at it
+      # (scripts/android-patch.mjs reads it). Neither is ever committed or uploaded.
+      - name: Create the Android project, with the release key
+        if: env.HAS_KEY == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE }}
+          KEYPASS: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KEYALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+        shell: bash
+        run: |
+          npx tauri android init --ci
+          npx tauri icon public/favicon.svg
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/intext-release.jks"
+          KEYPASS="${KEYPASS//\\/\\\\}"                  # a backslash in the password must be doubled in a .properties file
+          { echo "storeFile=$RUNNER_TEMP/intext-release.jks"; echo "password=$KEYPASS"; echo "keyAlias=${KEYALIAS:-intext}"; } > src-tauri/gen/android/keystore.properties
+          node scripts/android-patch.mjs
+      - name: Build the signed APK
+        if: env.HAS_KEY == 'true'
+        run: npx tauri android build --apk --target aarch64 --ci
+      # Refuse to publish anything that isn't signed with the release key
+      - name: Check the signature, and add it to the draft
+        if: env.HAS_KEY == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+        shell: bash
+        run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' ! -name '*unsigned*' | head -1)
+          test -n "$apk" || { echo "No signed release APK was built"; find src-tauri/gen/android/app/build/outputs -name '*.apk'; exit 1; }
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$signer" verify --print-certs "$apk" | grep -i "certificate SHA-256" || { echo "The APK isn't signed"; exit 1; }
+          v=$(node -p "require('./package.json').version")
+          name="InText_${v}_droid_aarch64.apk"
+          curl -sSf -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"$apk" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name" > /dev/null
+          echo "Added $name"
+      - name: Forget the key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/intext-release.jks" src-tauri/gen/android/keystore.properties
+
   # One draft release for this version, made before the builds start, so all four upload to the same one (see
   # scripts/draft-release.mjs: when each build made its own, two could appear at once and split the files between them).
   draft:
@@ -110,10 +198,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: macos-latest, args: '--target aarch64-apple-darwin' }
-          - { platform: macos-latest, args: '--target x86_64-apple-darwin' }
-          - { platform: windows-latest, args: '--bundles nsis' }     # one Windows installer, the one the updater uses (see updaterJsonPreferNsis)
-          - { platform: ubuntu-22.04, args: '--bundles appimage' }   # Linux ships as an AppImage (runs on most distributions)
+          # os: the word in each file's name that says which system it's for (InText_0.35.1_mac_aarch64.dmg, ..._win_x64-setup.exe,
+          # ..._linux_..AppImage), so the right download is easy to spot on the release page
+          - { platform: macos-latest, args: '--target aarch64-apple-darwin', os: mac }
+          - { platform: macos-latest, args: '--target x86_64-apple-darwin', os: mac }
+          - { platform: windows-latest, args: '--bundles nsis', os: win }     # one Windows installer, the one the updater uses (see updaterJsonPreferNsis)
+          - { platform: ubuntu-22.04, args: '--bundles appimage', os: linux }   # Linux ships as an AppImage (runs on most distributions)
     runs-on: ${{ matrix.platform }}
     env:
       # Update bundles are signed only when the signing key has been added to the repository's secrets. Without it the
@@ -162,6 +252,9 @@ jobs:
           # The signatures (.sig) are uploaded here; the feed is made from them.
           uploadUpdaterJson: false
           uploadUpdaterSignatures: true
+          # InText_<version>_<os>_<arch>, then -setup for the Windows installer, then the file type. The update feed
+          # (scripts/updater-feed.mjs) finds each platform's file by how its name ends, which this keeps the same.
+          releaseAssetNamePattern: '[name]_[version]_${{ matrix.os }}_[arch][setup][ext]'
           retryAttempts: 2
           # tauri.updater.conf.json turns on the signed update bundles (only when the key is there, see SIGN_UPDATES), so
           # local `tauri build` and key-less runs work without the private key

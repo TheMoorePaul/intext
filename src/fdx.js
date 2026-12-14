@@ -43,12 +43,13 @@ function para(type,text,attrs){
 
 // The title page, laid out as Final Draft does it: title, credit and author centred about a third of the way down, contact
 // details and the like at the bottom left. Final Draft positions everything with empty paragraphs.
-function titlePage(meta){
+// One title page's paragraphs (a mid-script title page's first paragraph starts a new page)
+function titleParas(meta){
   const get=k=>{const key=Object.keys(meta).find(x=>x.toLowerCase()===k);return key?String(meta[key]||'').trim():''};
   const lines=v=>v?v.split('\n').map(l=>l.trim()).filter(Boolean):[];
   const author=get('author')||get('authors');
   const mid=[...lines(get('title')).map(t=>t.toUpperCase()),...lines(get('subtitle'))];
-  if(!mid.length&&!author)return '';
+  if(!mid.length&&!author)return [];
   const P=[],blank=()=>P.push('    <Paragraph Alignment="Center"><Text></Text></Paragraph>'),c=t=>P.push('    <Paragraph Alignment="Center">'+runs(t).map(x=>'<Text'+(x.style?' Style="'+x.style+'"':'')+'>'+esc(x.text)+'</Text>').join('')+'</Paragraph>');
   for(let i=0;i<17;i++)blank();
   mid.forEach(c);
@@ -59,12 +60,20 @@ function titlePage(meta){
     for(let i=P.length;i<50-foot.length;i++)blank();
     foot.forEach(t=>P.push('    <Paragraph Alignment="Left">'+runs(t).map(x=>'<Text'+(x.style?' Style="'+x.style+'"':'')+'>'+esc(x.text)+'</Text>').join('')+'</Paragraph>'));
   }
+  return P;
+}
+// Final Draft has one title page section. The file's own title page comes first; title pages found further down the script
+// (titlepage.js) are moved here, each starting a page of its own, since Final Draft keeps title pages out of the script.
+function titlePage(metas){
+  const pages=metas.map(titleParas).filter(p=>p.length);
+  if(!pages.length)return '';
+  const P=pages.map((p,k)=>k?[p[0].replace('<Paragraph ','<Paragraph StartsNewPage="Yes" '),...p.slice(1)]:p).flat();
   return '  <TitlePage>\n   <Content>\n'+P.join('\n')+'\n   </Content>\n  </TitlePage>\n';
 }
 
 // text: the whole .fountain file (title page and script). Returns the .fdx file as a string.
 export function fountainToFdx(text){
-  const {meta,body}=splitMeta(text),items=parse(body.split('\n')),out=[];
+  const {meta,body}=splitMeta(text),items=parse(body.split('\n')),out=[],more=items.filter(it=>it.tpMeta).map(it=>it.tpMeta);
   let newPage=false;
   for(let i=0;i<items.length;i++){
     const it=items[i];
@@ -96,5 +105,5 @@ export function fountainToFdx(text){
     return para(TYPE[it.type],t,attrs);
   }
   return '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n<FinalDraft DocumentType="Script" Template="No" Version="3">\n'+
-    '  <Content>\n'+out.join('\n')+'\n  </Content>\n'+titlePage(liftSubtitle(meta))+'</FinalDraft>\n';
+    '  <Content>\n'+out.join('\n')+'\n  </Content>\n'+titlePage([liftSubtitle(meta),...more])+'</FinalDraft>\n';
 }

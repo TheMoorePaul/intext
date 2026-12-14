@@ -1,0 +1,188 @@
+// Title pages that aren't quite right, and title pages in unusual places. Plain functions on text, used by the parser (title
+// pages in the middle of a screenplay, a lone "Title:" line), the editor (their flags and markers) and main.js (the repair panel).
+//
+// What InText understands as a title page key: Fountain's own keys in any capitalization (Title, TITLE, title), the common
+// other names for them (Writer, Written by, Based on, Email ...), and small misspellings (Tittle, Auther, Contakt).
+
+// The keys of a title page, in the usual order, as they're written when InText has to choose the spelling
+export const KEYS=['Title','Subtitle','Credit','Author','Authors','Source','Draft date','Contact','Copyright','Notes'];
+const CANON=new Map(KEYS.map(k=>[k.toLowerCase(),k]));
+// Other names people (and other apps) use for the same things
+const SYN={
+  'writer':'Author','writers':'Author','author(s)':'Author','writer(s)':'Author','authored by':'Author',
+  'written by':'Author','screenplay by':'Author','teleplay by':'Author','by':'Author',
+  'based on':'Source','story by':'Source','adapted from':'Source','original story':'Source',
+  'date':'Draft date','draft':'Draft date','draftdate':'Draft date','revision date':'Draft date','draft dt':'Draft date',
+  'email':'Contact','e-mail':'Contact','phone':'Contact','tel':'Contact','telephone':'Contact','address':'Contact','agent':'Contact',
+  'manager':'Contact','representation':'Contact','rep':'Contact','contact info':'Contact','contact information':'Contact','contacts':'Contact',
+  '(c)':'Copyright','©':'Copyright','copyright ©':'Copyright','note':'Notes','wga':'Notes','wga registration':'Notes','registration':'Notes',
+  'sub title':'Subtitle','sub-title':'Subtitle','tagline':'Subtitle'
+};
+// Keys whose value is a credit line ("Written by: Paul Moore"): the words become the Credit, the value the Author
+const CREDIT_KEYS=new Set(['written by','screenplay by','teleplay by','by']);
+
+// The distance between two short words (letters added, removed, changed or swapped), stopping early past `max`
+function dist(a,b,max){
+  if(Math.abs(a.length-b.length)>max)return max+1;
+  const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?0:j}
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+  }
+  return d[a.length][b.length];
+}
+// Which title page key a written key means: {key, how} with how = 'same' (any capitalization), 'other' (another name for it)
+// or 'typo' (a small misspelling); null if it isn't one
+export function canonKey(raw){
+  const k=String(raw).trim().replace(/\s+/g,' ').toLowerCase();
+  if(CANON.has(k))return {key:CANON.get(k),how:'same'};
+  if(SYN[k])return {key:SYN[k],how:'other',credit:CREDIT_KEYS.has(k)};
+  if(k.length>=4&&/^[a-z ]+$/.test(k))for(const c of CANON.keys()){
+    const max=c.length>=7?2:1;
+    if(dist(k,c,max)<=max)return {key:CANON.get(c),how:'typo'};
+  }
+  return null;
+}
+
+// "Key: value" (key at most 3 spaces in, as Fountain's continuation lines are indented further): {key, value, indent} or null.
+// Keys may carry the odd punctuation people use (Author(s), E-mail, ©).
+const KEY_LINE=/^([ \t]{0,3})([A-Za-z©(][A-Za-z ()'\/.©&-]{0,30}?)\s*:\s*(.*)$/;
+export function keyLine(line){
+  const m=KEY_LINE.exec(line);if(!m||/^\s*(INT|EXT|EST|I\/E)\b/i.test(line))return null;
+  return {key:m[2].trim(),value:m[3].trim(),indent:m[1].length};
+}
+// A key line whose key is a title page key (Title, TITLE, Writer, Tittle ...)
+export function knownKeyLine(line){const k=keyLine(line);if(!k)return null;const c=canonKey(k.key);return c?Object.assign(k,{canon:c}):null}
+
+// Lines that are clearly screenplay, not title page: a scene heading, a transition, a forced element, a section, a page break
+const SCRIPTY=/^\s*((INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]|\.[^.]|FADE (IN|OUT)|[A-Z ]+TO:\s*$|>|!|@|~|=|#|\[\[|\/\*|===)/;
+export const scriptLike=l=>SCRIPTY.test(l);
+const isCreditPhrase=l=>/^(written|screenplay|teleplay|story|created|adapted)(\s+and\s+\w+)?\s+by$|^by$/i.test(l.trim());
+const looksContact=l=>/@|\+?\d[\d ().-]{6,}\d|\b(street|st\.|avenue|ave\.|road|rd\.|suite|p\.?o\.? box)\b/i.test(l);
+const looksDate=l=>/^((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2})$/i.test(l.trim());
+
+// ---- the title page at the top of the file ----
+// Reads the title page as the writer meant it, and says what was wrong with it as written. Returns null when the file has no
+// title page at the top, or nothing to fix; otherwise {raw, fixed, notes, text}: the title page as it is, as it would be, the
+// fixes in plain words, and the whole file with the fix.
+export function repairTop(text){
+  const all=String(text).replace(/^﻿/,'').replace(/\r\n?/g,'\n').split('\n');
+  if(!all.length||!keyLine(all[0].replace(/^\s+/,'')))return null;       // no title page at the top
+  const notes=[],entries=[];let cur=null,i=0,end=0,blankInside=false;
+  const add=(key,first,raw)=>{cur={key,lines:first?[first]:[],raw};entries.push(cur);return cur};
+  if(/^\s+/.test(all[0])){notes.push('The first line starts with spaces, so other apps don’t see a title page. The spaces are taken out.')}
+  for(;i<all.length;i++){
+    const line=i===0?all[0].replace(/^\s+/,''):all[i];
+    if(line.trim()===''){
+      // a blank line ends the title page, unless more title page keys follow straight after it
+      let k=i;while(k<all.length&&all[k].trim()==='')k++;
+      if(k<all.length&&knownKeyLine(all[k])&&!scriptLike(all[k])){blankInside=true;continue}
+      break;
+    }
+    if(scriptLike(line)&&entries.length){notes.push('The script starts right after the title page, with no blank line between them (at “'+line.trim().slice(0,40)+'”). A blank line is added, so it’s read as script.');break}
+    const k=keyLine(line);
+    if(k&&k.indent<3){
+      const c=canonKey(k.key);
+      if(c&&c.how==='typo')notes.push('“'+k.key+':” looks like '+c.key+'.');
+      if(c&&c.how==='other'&&!c.credit&&c.key!==k.key)notes.push('“'+k.key+':” is read as '+c.key+'.');
+      if(c&&c.credit){                                                    // "Written by: Paul Moore"
+        notes.push('“'+k.key+': '+k.value+'” becomes the Credit (“'+k.key+'”) and the Author (“'+k.value+'”).');
+        add('Credit',k.key);add('Author',k.value,k.key);continue;
+      }
+      add(c?(c.how==='same'?k.key:c.key):k.key,k.value,k.key);continue;
+    }
+    // a line under a key
+    const t=line.trim();
+    if(cur&&/^title$/i.test(cur.key)&&isCreditPhrase(t)){
+      notes.push('“'+t+'” was read as part of the title. It becomes the Credit, and the name under it the Author.');
+      add('Credit',t);add('Author','');continue;
+    }
+    if(cur&&!/^contact$/i.test(cur.key)&&looksContact(t)&&cur.lines.length){
+      notes.push('“'+t+'” looks like contact details, under '+cur.key+'. It goes under Contact.');
+      const c=entries.find(e=>/^contact$/i.test(e.key))||add('Contact','');c.lines.push(t);continue;
+    }
+    if(cur&&!/^draft date$/i.test(cur.key)&&looksDate(t)&&cur.lines.length){
+      notes.push('“'+t+'” looks like the draft date, under '+cur.key+'. It becomes the Draft date.');
+      const d=entries.find(e=>/^draft date$/i.test(e.key))||add('Draft date','');d.lines.push(t);continue;
+    }
+    if(cur)cur.lines.push(t);
+  }
+  end=i;
+  if(blankInside)notes.push('Blank lines split the title page, so the keys after them were read as script. They’re joined back together.');
+  // the same key twice (in any capitalization): one key with every value
+  const merged=[];
+  for(const e of entries){
+    const same=merged.find(m=>m.key.toLowerCase()===e.key.toLowerCase());
+    if(same){same.lines.push(...e.lines);if(e.lines.some(Boolean))notes.push('Two '+same.key+' lines are combined into one.')}
+    else merged.push({key:e.key,lines:e.lines.slice()});
+  }
+  const uniq=[...new Set(notes)];
+  if(!uniq.length)return null;
+  const fixedLines=[];
+  for(const e of merged){
+    const v=[...new Set(e.lines.map(l=>l.trim()).filter(Boolean))];if(!v.length)continue;     // a line written twice, once
+    if(v.length===1)fixedLines.push(e.key+': '+v[0]);else fixedLines.push(e.key+':',...v.map(l=>'    '+l));
+  }
+  const raw=all.slice(0,end).join('\n').replace(/\n+$/,''),fixed=fixedLines.join('\n');
+  let rest=all.slice(end);while(rest.length&&rest[0].trim()==='')rest.shift();
+  return {raw,fixed,notes:uniq,text:fixed+'\n\n'+rest.join('\n')};
+}
+
+// ---- title pages further down ----
+// A title page block in the script: a run of lines with at least two title page keys, none more than two lines from the next
+// (indented lines under a key belong to it). Returns its last line's index, or -1 if line i doesn't start one.
+export function blockEnd(lines,i){
+  if(!knownKeyLine(lines[i]||''))return -1;
+  let keys=1,last=i,k=i+1;
+  for(;k<lines.length;k++){
+    const l=lines[k];
+    if(l.trim()==='')continue;
+    if(k-last>2)break;                                   // more than two lines from the last key
+    if(knownKeyLine(l)){keys++;last=k;continue}
+    if(/^(\s{2,}|\t)\S/.test(l)&&k===last+1){last=k;continue}   // an indented line straight under a key
+    break;
+  }
+  return keys>=2?last:-1;
+}
+// A lone "Title:" line: no other title page key within two lines of it
+export function loneTitle(lines,i){
+  const k=knownKeyLine(lines[i]||'');if(!k||k.canon.key!=='Title')return false;
+  for(let j=Math.max(0,i-2);j<=Math.min(lines.length-1,i+2);j++)if(j!==i&&knownKeyLine(lines[j]))return false;
+  return true;
+}
+// A block's keys and values, as the PDF and FDX writers read a title page: {title, credit, author, ...} (lower case, Fountain's
+// own key names, values over several lines joined by newlines)
+export function blockMeta(lines){
+  const m={};let key=null;
+  for(const l of lines){
+    if(!l.trim())continue;
+    const k=knownKeyLine(l);
+    if(k&&k.indent<3){
+      key=k.canon.key.toLowerCase();if(key==='authors')key='author';
+      if(k.canon.credit){m.credit=k.key;key='author'}
+      m[key]=(m[key]?m[key]+'\n':'')+k.value;
+    }else if(key)m[key]=(m[key]?m[key]+'\n':'')+l.trim();
+  }
+  for(const k of Object.keys(m))m[k]=m[k].replace(/^\n+/,'');
+  return m;
+}
+
+// ---- text above a title page ----
+// A few lines at the very top that aren't screenplay (a note to self, a pasted email header), then a title page. Returns
+// {lines: how many lines come before the title page, from, to: the title page's lines} or null.
+export function textAbove(text){
+  const lines=String(text).replace(/\r\n?/g,'\n').split('\n');
+  if(!lines.length||keyLine(lines[0]))return null;                     // a title page at the very top: nothing above it
+  let seen=0;
+  for(let i=0;i<lines.length&&i<60;i++){
+    const l=lines[i];
+    if(!l.trim())continue;
+    const end=blockEnd(lines,i);
+    if(end>=0)return seen?{lines:i,from:i,to:end}:null;
+    if(scriptLike(l))return null;                                       // screenplay before it: it's a title page mid-script
+    // a character cue (capitals, with a line straight under it) is screenplay too
+    if(l.trim()===l.trim().toUpperCase()&&/[A-Z]/.test(l)&&(lines[i+1]||'').trim()&&l.trim().length<40)return null;
+    if(++seen>25)return null;
+  }
+  return null;
+}

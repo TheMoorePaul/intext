@@ -16,6 +16,7 @@ export const ACTIONS=[
   {id:'findPrev',label:'Find previous',def:'Mod-Shift-g'},
   {id:'fullscreen',label:'Full screen',def:isMac?'Ctrl-Mod-f':'F11'},
   {id:'focus',label:'Focus mode',def:''},
+  {id:'help',label:'Help',def:'F1'},
   {id:'foldScene',label:'Collapse or expand this scene',def:'',where:'screenplays'},
   {id:'foldAll',label:'Collapse all scenes',def:'',where:'screenplays'},
   {id:'unfoldAll',label:'Expand all scenes',def:'',where:'screenplays'},

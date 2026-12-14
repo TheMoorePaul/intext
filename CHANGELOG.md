@@ -8,6 +8,56 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.36.0] - 2026-12-13
+> **Beta 1: the first feature-filled beta.** Everything planned for InText's first public version is in: Binders and the
+> Shelf, the desktop apps, Android, the web app and the self-hosted server, title pages that fix themselves, Character Cards
+> and Scene Cards, and Help. From here until 1.0 the work is testing, fixes and polish. Please report anything that goes
+> wrong (⋯ › Help… › Report a problem).
+
+### Added
+- Character Cards and Scene Cards (in every version, the Android app too): ⋯ beside a Binder's name in the infobar's Binder tab, or a right-click
+  on it, › Create Character Cards… or Create Scene Cards…. Each makes a note for every character, or every scene, of one of
+  the Binder's screenplays, in its Characters or Scenes folder. Character cards (Maya.md) list the screenplay, the first
+  scene and the scenes they're in (1ˢ, 4, 7ˢ: scenes whose action names them count too, and a small S marks the ones
+  where they speak), then four questions to answer (Who are they? What do they want? What's
+  keeping them from getting it? What must they do to get what they want, or do they?), shown with their answers on the grid.
+  More questions, on an open Character Card, adds nine more (how they see themselves and the world, how they think the world
+  sees them, likes, dislikes, best friend, worst enemy, happy place, biggest fear). Scene cards (Night Shift Scene 12.md) list the heading,
+  who speaks and any synopsis lines. "Only characters with proper names" leaves out descriptions like WAITRESS or COP #2,
+  and every name has its own checkbox. Cards that already exist are never written over.
+  Each run also keeps a list of the cards in the folder (Pilot-charcards.md, named after the Binder, or Night Shift-scncards.md, after the screenplay), which InText opens
+  in the main window as a grid of index cards (landscape on wider screens, the facts beside the questions; one column on phones, where tapping a card's header folds it down to its header): each card's title, its facts and the start of what's written in it. Click a card
+  to open it. Edit list shows the list as text, to reorder or remove cards. Elsewhere it's a plain Markdown list of links.
+- The Android app comes with each release, signed with InText's release key (InText_<version>_droid_aarch64.apk). Check for
+  updates… on Android finds a newer one and downloads it in your browser, to install over this copy. Help's full guide and
+  Report a problem now open in the phone's browser.
+- Character roles in the Characters tab: Main, Supporting, Guest or Extra, from the chip beside a name (or right-click › Role).
+  Lead is added by itself to whoever speaks most. Roles are kept with the screenplay in its Binder, follow merges and renames,
+  and appear on Character Cards, beside the name on the grid. Changing a role in the Characters tab updates the character's
+  card too.
+- Title page repair: a screenplay whose title page InText can't sort out (spaces before the first line, misspelled or other
+  names for keys like Tittle: or Email:, "Written by" and a name under the title, blank lines in it, the script straight after it)
+  opens with a panel showing the title page as it is and as it would be fixed, and what's wrong, to fix or leave.
+- A "Title:" on its own in the script gets a ⚠ flag: is it the title page? Yes moves it (and the lines under it) to the title
+  page; No stops asking. Notes above the title page get a ⚠ offering to fold them away: they stay at the top of the file,
+  folded to one line, and don't print or export.
+- A title page in the middle of the screenplay (a second episode) stays where it is, hidden behind a small marker. PDF export
+  prints it as a title page of its own between page breaks; Final Draft export moves it into the title page.
+### Changed
+- The Binder tab lists screenplays first, in every folder, then folders, then notes (Episode 2 before Episode 10).
+- Title page keys can be in any capitals: TITLE:, title: and Title: are the same.
+- The left sidebar is now called the infobar.
+- A Help panel (⋯ › Help…, or F1): how InText works, in four tabs: Getting started (Binders, the Shelf, saving), Writing
+  (the Fountain elements, Enter and Tab, the title page, comments and notes), Tools (the infobar, right-click, find, Focus mode,
+  backups, exporting) and Get help (Keyboard shortcuts, Report a problem, the full guide). It describes the version you're
+  using, and shows your shortcuts as you've set them. Report a problem has moved into it.
+- The start screen shows a line from a screenwriter (Billy Wilder, William Goldman, Nora Ephron, Charlie Kaufman, Andrew
+  Stanton), or Ernest Hemingway on first drafts, a different one each time InText opens, in place of the explanation of Binders, which is in Help now.
+- The downloads on each release say which system they're for: mac, win or linux in the file name
+  (InText_0.36.0_mac_aarch64.dmg, InText_0.36.0_win_x64-setup.exe, InText_0.36.0_linux_amd64.AppImage).
+### Fixed
+- Android: the start screen's Check for updates button did nothing. It now looks for a new version (above).
+
 ## [0.35.0] - 2026-12-13
 ### Added
 - InText as a web app you can host yourself (docs/SELF-HOSTING.md): the same editor with Binders, the Shelf, backups, pictures,

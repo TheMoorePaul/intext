@@ -35,7 +35,11 @@
 <!-- Window buttons for the frameless desktop window (Windows and Linux). Fixed to the top right, so they also work over the splash screen. -->
 <div id="winCtl" aria-label="Window"><button data-w="min" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button><button data-w="max" aria-label="Maximize"><svg viewBox="0 0 12 12"><rect class="mx" x="2" y="2" width="8" height="8"/><path class="rs" d="M4 2h6v6M2 4h6v6H2z"/></svg></button><button data-w="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
 
-<main><div id="sc"><div id="ed"></div></div></main>
+<main><div id="sc"><div id="ed"></div></div>
+<!-- A list of cards (a note with the #cards tag, made by Create Character Cards / Create Scene Cards) shown as a grid (main.js) -->
+<section id="board" hidden aria-labelledby="boardH"><div class="bbar"><h2 id="boardH"></h2><span id="boardN"></span><button id="boardEdit">Edit list</button></div><div id="boardGrid" class="bgrid"></div></section>
+<button id="boardShow" hidden>Show as cards</button>
+<button id="cardMore" hidden title="Add more questions about this character to the card, to answer whenever you like">More questions</button></main>
 
 <div id="sh"></div>
 <aside id="panel"><div class="tabs"><button class="on" data-t="s">Scenes</button><button data-t="c">Characters</button><button data-t="f" id="tabF" hidden>Binder</button></div><div id="list"></div>
@@ -55,7 +59,8 @@
   <button data-m="update" id="mUpd" hidden>Check for updates…</button>
   <!-- The web app has no system Trash: what InText removes goes to its own, and comes back from here -->
   <button data-m="trash" id="mTrash" hidden>Restore from Trash…</button>
-  <button data-m="report">Report a problem…</button>
+  <!-- How InText works, with Keyboard shortcuts and Report a problem inside (the Help panel) -->
+  <button data-m="help">Help…</button>
   <!-- The server version, when InText itself signs people in -->
   <button data-m="signout" id="mOut" hidden>Sign out</button>
 
@@ -133,6 +138,100 @@
   </div>
   <div class="dbtns"><button id="lookX" class="pri">Done</button></div>
 </div></div>
+<!-- Help: how to use InText, by topic, with Keyboard shortcuts and Report a problem. Lines marked hl-app, hl-web, hl-srv or
+     hl-files show only in that version (see the CSS); <kbd data-k> boxes show the shortcut as it is set now (main.js openHelp). -->
+<div id="helpd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="helpH">
+  <h2 id="helpH">Help</h2>
+  <div class="ptabs" role="tablist" aria-label="Help">
+    <button role="tab" data-ht="start" class="on" aria-selected="true" aria-controls="ht-start" id="htb-start">Getting started</button><button role="tab" data-ht="write" aria-selected="false" aria-controls="ht-write" id="htb-write">Writing</button><button role="tab" data-ht="tools" aria-selected="false" aria-controls="ht-tools" id="htb-tools">Tools</button><button role="tab" data-ht="help" aria-selected="false" aria-controls="ht-help" id="htb-help">Get help</button>
+  </div>
+  <div class="pbody hp">
+    <section id="ht-start" role="tabpanel" aria-labelledby="htb-start">
+      <div class="lbl hl-files">Binders</div>
+      <p class="hl-files">A <b>Binder</b> is a folder for one project. Each screenplay in it is a <code>.fountain</code> file and each note a <code>.md</code> or <code>.txt</code> file, in any sub-folders you like. InText keeps its own things (backups, fonts, pictures, your dictionary) in a hidden <code>.binder</code> folder inside it.</p>
+      <p class="hl-files hl-app">Binders are ordinary folders on your device, so a sync service (Dropbox, iCloud Drive, Syncthing…) can share them. If a file changes elsewhere while you have unsaved edits, InText asks which to keep.</p>
+      <p class="hl-files hl-web">Binders are kept in this browser’s own storage, on this device. Use Export (Yeet Binder) to take a screenplay elsewhere.</p>
+      <p class="hl-files hl-srv">Binders are kept on your InText server, so they’re the same on every device you sign in from.</p>
+      <div class="lbl hl-files">The Shelf</div>
+      <p class="hl-files">The start screen. <b>Open Binder</b> and <b>Create Binder</b> start a project; <b>New Screenplay</b> and <b>Open Screenplay</b> work with a single file outside any Binder. Your Binders and recent screenplays stand on the Shelf: click one to open it. Click the <b>InText</b> name in the header to come back here.</p>
+      <div class="lbl">Saving</div>
+      <p class="hl-files">There’s nothing to remember: InText saves about a second after you stop typing, and keeps a backup copy every 15 minutes. If it ever can’t save (a full disk<span class="hl-srv">, no connection to the server</span>), it says so, keeps your text and keeps trying.</p>
+      <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
+      <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good.</p>
+    </section>
+    <section id="ht-write" role="tabpanel" aria-labelledby="htb-write" hidden>
+      <p>InText writes <b>Fountain</b>: plain text that becomes a properly formatted screenplay. Type it the way it looks, and InText recognizes each element.</p>
+      <dl class="hk">
+        <dt><code>INT. DINER - NIGHT</code></dt><dd>A scene heading: starts with INT., EXT., INT./EXT. or EST.</dd>
+        <dt><code>Rain on the glass.</code></dt><dd>Action: anything that isn’t another element.</dd>
+        <dt><code>MAYA</code></dt><dd>A character: a line in capitals, with dialogue right below it.</dd>
+        <dt><code>(quietly)</code></dt><dd>A parenthetical, under the character or inside dialogue.</dd>
+        <dt><code>SAM ^</code></dt><dd>Dual dialogue: a ^ after the second speaker’s name puts the two speeches side by side.</dd>
+        <dt><code>CUT TO:</code></dt><dd>A transition: capitals, ending in TO:</dd>
+        <dt><code>&gt; THE END &lt;</code></dt><dd>Centered text.</dd>
+        <dt><code>*italic* **bold** _underline_</code></dt><dd>Emphasis. The marks hide except on the line you’re editing.</dd>
+        <dt><code>===</code></dt><dd>A page break.</dd>
+      </dl>
+      <p>When a line isn’t recognized the way you meant, right-click it › <b>Force element</b>.</p>
+      <div class="lbl">Enter and Tab</div>
+      <p><kbd data-k="para"></kbd> starts a new paragraph with a blank line before it, or a single line break after a scene heading, a character or a parenthetical, where the next element follows directly. <kbd data-k="lineBreak"></kbd> is always a single line break. <kbd data-k="nextEl"></kbd> and <kbd data-k="prevEl"></kbd> change the current line’s element: scene heading, action, character, parenthetical, dialogue.</p>
+      <div class="lbl">Title page</div>
+      <p>Click the title in the header, or the title page above the script, to fill in the title, credit, author and contact details. Empty fields are left off; the draft date updates itself. Keys can be in any capitals (<code>TITLE:</code> is <code>Title:</code>).</p>
+      <p>If a screenplay opens with a title page InText can’t sort out, it shows it as it is and as it would be fixed, and asks. A ⚠ beside a line is a question: a <code>Title:</code> on its own in the script (is it the title page?), or notes above the title page (fold them away?). A title page further down the script shows as one small marker, and prints as a title page of its own.</p>
+      <div class="lbl">Comments<span class="hl-files">, pictures and notes</span></div>
+      <p>Right-click › <b>Add comment</b> puts a note to yourself beside the page. In the file it’s an ordinary Fountain note, <code>[[like this]]</code>, which other apps ignore.<span class="hl-files"> Right-click › <b>Insert picture here</b> adds an image to a screenplay.</span></p>
+      <p class="hl-files">Notes (<code>.md</code>, <code>.txt</code>) are for everything that isn’t script: research, outlines, character bios. <code># Heading</code> makes a heading, listed in the infobar, and <code>#tag</code> (no space) tags a note.</p>
+    </section>
+    <section id="ht-tools" role="tabpanel" aria-labelledby="htb-tools" hidden>
+      <div class="lbl">The infobar</div>
+      <p>Open it with ≡ at the top left.</p>
+      <dl class="hk">
+        <dt>Scenes</dt><dd>Every scene with its length and the running time. Click one to go there; drag one to move the whole scene.</dd>
+        <dt>Characters</dt><dd>Everyone who speaks and the scenes they’re in. The chip beside a name gives them a role (Main, Supporting, Guest or Extra), and whoever speaks most is marked <b>Lead</b>. Right-click a name to rename the character everywhere.</dd>
+        <dt class="hl-files">Binder</dt><dd class="hl-files">The files in your Binder: new screenplays, notes and folders; ⋯ or right-click a file to rename, duplicate, move or delete it, or drag it somewhere else.<span> The ⋯ beside the Binder’s name makes <b>Character Cards</b> or <b>Scene Cards</b>: a note for each character or scene of a screenplay, in the Binder’s Characters or Scenes folder, with a list that opens as a grid of cards. Character Cards ask four questions about the character; <b>More questions</b> on an open card adds nine more.</span></dd>
+      </dl>
+      <div class="lbl">Right-click</div>
+      <p><span class="hl-touch">On a touch screen, press and hold. </span>In the text: spelling suggestions, Force element, comments<span class="hl-files">, Change font… and Text size for a word or a line, pictures</span>.</p>
+      <div class="lbl">Find and focus</div>
+      <p><kbd data-k="find"></kbd> finds and replaces (“keep capitalization” renames ROY and Roy alike). <b>Focus mode</b> (⋯ › Appearance… › View<span class="hl-kfocus">, or <kbd data-k="focus"></kbd></span>) dims everything but the line you’re writing.</p>
+      <div class="lbl hl-files">Backups</div>
+      <p class="hl-files">⋯ › <b>Compare with a backup…</b> shows what changed since any backup, and can restore it.</p>
+      <div class="lbl">Exporting</div>
+      <p>⋯ › <b>Export…</b>: a PDF, emailing the PDF, Final Draft (FDX), a Carbon Copy, or the Fountain text. <b>Yeet Binder</b> packs a screenplay with its fonts and styling for another InText user.</p>
+    </section>
+    <section id="ht-help" role="tabpanel" aria-labelledby="htb-help" hidden>
+      <button class="row" data-m="keys"><span>Keyboard shortcuts…<small>See every shortcut, and change any of them.</small></span></button>
+      <button class="row" data-m="report"><span>Report a problem…<small>Opens a new report on GitHub, filled in with your version and system. You can read everything before sending it.</small></span></button>
+      <button class="row" data-m="guide"><span>The full guide<small>InText’s README on GitHub: everything in more detail.</small></span></button>
+      <p class="hver" id="helpVer"></p>
+    </section>
+  </div>
+  <div class="dbtns"><button id="helpX" class="pri">Done</button></div>
+</div></div>
+<!-- Create Character Cards / Create Scene Cards: a note for each character or scene of a screenplay, in the Binder's Characters
+     or Scenes folder (main.js openCards, cards.js). Chosen from a Binder's menu in the infobar's Binder tab. -->
+<div id="cardd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="cardH">
+  <h2 id="cardH">Create Character Cards</h2>
+  <div class="pbody">
+    <p id="cardM" class="hint"></p>
+    <label class="cfield" id="cardScriptL"><span>Screenplay</span><select id="cardScript"></select></label>
+    <div class="opts cardopts" id="cardProperL"><label><input type="checkbox" id="cardProper" checked><span>Only characters with proper names<small>Leaves out descriptions like WAITRESS, OLD MAN or COP #2. It’s a guess, so tick or untick any name below.</small></span></label></div>
+    <div class="lbl"><span id="cardCount"></span><button id="cardAll" class="lk" type="button">Select all</button></div>
+    <div id="cardList" class="cardlist" role="group" aria-labelledby="cardCount"></div>
+  </div>
+  <div class="dbtns"><button id="cardX">Cancel</button><button id="cardGo" class="pri">Create</button></div>
+</div></div>
+<!-- A title page InText can't sort into the header: as it is, and as InText would fix it (main.js showRepair, titlepage.js) -->
+<div id="tpfixd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="tpfixH">
+  <h2 id="tpfixH">This title page needs a hand</h2>
+  <div class="pbody">
+    <p class="hint">Some of these lines can’t be sorted into the title page as they’re written. InText can fix them:</p>
+    <ul id="tpfixNotes" class="tpnotes"></ul>
+    <div class="tpcols"><div><div class="lbl">As it is</div><pre id="tpfixRaw"></pre></div><div><div class="lbl">Fixed</div><pre id="tpfixNew"></pre></div></div>
+    <p class="hint">Only the title page changes. The rest of the screenplay stays as it is.</p>
+  </div>
+  <div class="dbtns"><button id="tpfixX">Leave it as it is</button><button id="tpfixGo" class="pri">Fix the title page</button></div>
+</div></div>
 <!-- Updates: every published version, newest first and chosen by default; any of them can be installed (src/main.js) -->
 <div id="updd" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="updH">
   <h2 id="updH">Update InText</h2>
@@ -194,11 +293,10 @@
     <div id="spRecent"></div>
     <!-- Small on purpose: useful now and then, never the point of the splash screen -->
     <button id="spUpd" class="sp-upd">Check for updates</button>
-    <p class="sp-note sp-srv">Your Binders are kept on your InText server, so they’re the same on every device you sign in from. If the connection drops, keep writing: InText holds on to your changes and saves them when the server is back. Install InText from the browser’s menu to keep it in your dock or on your home screen.</p>
-    <p class="sp-note sp-web">InText is running in your browser. Binders are kept in this browser’s own storage on this device, so they don’t sync to your other devices: use Yeet Binder or Export to take a screenplay elsewhere.<span class="sp-disk"> In Chrome and Edge you can also keep a Binder in a folder on this computer.</span> Install InText from the browser’s menu to keep it in your dock or on your home screen and to use it offline.</p>
+    <!-- A line from a screenwriter, picked at random each time InText opens (src/quotes.js, boot.js). How Binders work is in Help. -->
+    <figure class="sp-quote" id="spQuote"></figure>
     <!-- Safari (not installed): it clears a site's storage after 7 days of browsing without a visit. Installed, it doesn't. -->
     <p class="sp-note sp-evict"><b>Using Safari?</b> Add InText to your Home Screen (Share › Add to Home Screen) or Dock (File › Add to Dock) and open it from there. In a Safari tab, Safari may clear InText’s storage, Binders included, after seven days without a visit.</p>
-    <p class="sp-note sp-app">A Binder is a folder. Each screenplay is a .fountain file inside it, and each note a .md or .txt file (sub-folders are fine), all saved automatically. A hidden .binder folder inside it keeps InText’s own files: timecoded backups every 15 minutes, your dictionary and your fonts. A screenplay opened on its own keeps those in InText’s central .binder instead; new ones are saved in Documents/InText.</p>
     <p class="sp-ver" id="spVer"></p>
   </div>
 </div>

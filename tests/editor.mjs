@@ -50,7 +50,7 @@ const send=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id
 const js=async expr=>{const r=await send('Runtime.evaluate',{expression:expr,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
 
 // ---- input, the way a person makes it ----
-const KEYS={Enter:[13,'Enter','\r'],Backspace:[8,'Backspace'],Escape:[27,'Escape'],ArrowUp:[38,'ArrowUp'],ArrowDown:[40,'ArrowDown'],Home:[36,'Home'],End:[35,'End'],a:[65,'KeyA','a'],z:[90,'KeyZ','z'],f:[70,'KeyF','f'],Tab:[9,'Tab'],F10:[121,'F10'],ArrowRight:[39,'ArrowRight'],' ':[32,'Space',' ']};
+const KEYS={Enter:[13,'Enter','\r'],Backspace:[8,'Backspace'],Escape:[27,'Escape'],ArrowUp:[38,'ArrowUp'],ArrowDown:[40,'ArrowDown'],Home:[36,'Home'],End:[35,'End'],a:[65,'KeyA','a'],z:[90,'KeyZ','z'],f:[70,'KeyF','f'],Tab:[9,'Tab'],F10:[121,'F10'],F1:[112,'F1'],ArrowRight:[39,'ArrowRight'],' ':[32,'Space',' ']};
 const MOD={Alt:1,Control:2,Meta:4,Shift:8};
 async function key(name,mods=[]){
   const [code,c,text]=KEYS[name],m=mods.reduce((s,x)=>s|MOD[x],0);
@@ -162,12 +162,25 @@ try{
   ok(await js(`!document.getElementById('ctx').hidden&&document.activeElement.getAttribute('role')==='menuitem'`),'Shift+F10 opens the right-click menu at the caret, with focus on its first item');
   await key('Escape');await sleep(150);ok(await js(`document.getElementById('ctx').hidden&&document.activeElement.classList.contains('cm-content')`),'Escape closes it and returns to the text');
   await js(`document.getElementById('bScenes').focus()`);await key('Enter');await sleep(400);
-  ok(await js(`document.activeElement.getAttribute('role')==='tab'&&document.activeElement.getAttribute('aria-selected')==='true'`),'the sidebar opens from the keyboard onto its selected tab');
+  ok(await js(`document.activeElement.getAttribute('role')==='tab'&&document.activeElement.getAttribute('aria-selected')==='true'`),'the infobar opens from the keyboard onto its selected tab');
   const rows=await js(`document.querySelectorAll('#list [role=button][tabindex="0"]').length`);
-  ok(rows>0,'every scene in the sidebar can be reached with Tab ('+rows+')');
-  await key('ArrowRight');await sleep(200);ok(await js(`document.activeElement.dataset.t==='c'&&document.activeElement.getAttribute('aria-selected')==='true'`),'Left and Right move between the sidebar tabs');
-  await key('Escape');await sleep(200);ok(await js(`!document.body.classList.contains('open')`)&&await focused()==='bScenes','Escape closes the sidebar and returns to its button');
+  ok(rows>0,'every scene in the infobar can be reached with Tab ('+rows+')');
+  await key('ArrowRight');await sleep(200);ok(await js(`document.activeElement.dataset.t==='c'&&document.activeElement.getAttribute('aria-selected')==='true'`),'Left and Right move between the infobar tabs');
+  await key('Escape');await sleep(200);ok(await js(`!document.body.classList.contains('open')`)&&await focused()==='bScenes','Escape closes the infobar and returns to its button');
   ok(await js(`document.getElementById('toast').getAttribute('role')==='status'`),'messages are announced (the message area is a status region)');
+
+  // -- Character roles: Lead by itself on whoever speaks most; Main, Supporting, Guest or Extra from the role chip
+  await click('#bScenes');await sleep(300);await click('.tabs [data-t="c"]');await sleep(300);
+  ok(await js(`document.querySelectorAll('#list .chh .lead').length===1`),'one character is marked Lead (the one who speaks most)');
+  const who=await js(`document.querySelector('#list .ch .role').dataset.role`);
+  await click('#list .ch .role');await sleep(200);
+  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Main|Supporting|Guest|Extra|No role'`),'the role chip offers Main, Supporting, Guest, Extra (and No role)');
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Supporting').click()`);await sleep(200);
+  ok(await js(`(()=>{const c=document.querySelector('#list .role[data-role="${who}"]');return c&&c.textContent==='Supporting'&&c.classList.contains('r-supporting')&&JSON.parse(localStorage.getItem('fountain:roles'))['${who}']==='supporting'})()`),'choosing one shows it beside the name, and keeps it ('+who+': Supporting)');
+  await click('#list .role[data-role="'+who+'"]');await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='No role').click()`);await sleep(200);
+  ok(await js(`document.querySelector('#list .role[data-role="${who}"]').classList.contains('none')&&!JSON.parse(localStorage.getItem('fountain:roles'))['${who}']`),'No role takes it off again');
+  await js(`document.getElementById('sh').click()`);await sleep(250);
 
   // -- the menu, the wordmark, and Location
   ok(await js(`!document.querySelector('[data-m="newnote"]')&&!document.querySelector('[data-m="binder"]')&&!!document.querySelector('[data-m="new"]')`),'the menu has no New note or Change Binder (the browser version keeps New screenplay: it has no Binder tab)');
@@ -201,9 +214,19 @@ try{
   ok(await js(`JSON.parse(localStorage.getItem('fountain:location')).mode==='tz'&&document.getElementById('locS').textContent==='Time zone'`),'Time zone goes back to the estimate');
   await doneLook();
 
+  // -- Help: ⋯ › Help… (or F1); its tabs, the shortcuts as they are set, and Report a problem inside it
+  await click('#bMenu');await click('#menu [data-m="help"]');await sleep(250);
+  ok(await js(`!document.getElementById('helpd').hidden&&!document.getElementById('ht-start').hidden&&!document.querySelector('#menu [data-m="report"]')`),'⋯ › Help… opens the Help panel on Getting started (Report a problem has moved into it)');
+  await click('#helpd [data-ht="write"]');
+  ok(await js(`!document.getElementById('ht-write').hidden&&document.getElementById('ht-start').hidden&&document.querySelector('#ht-write kbd[data-k="nextEl"]').textContent==='Tab'`),'its tabs switch, and shortcuts are shown as they are set (Tab)');
+  ok(await js(`getComputedStyle(document.querySelector('#ht-start .hl-nofiles')).display!=='none'&&getComputedStyle(document.querySelector('#ht-start p.hl-files')).display==='none'`),'it describes the version in use (here: the browser with one screenplay, no Binders)');
+  await key('Escape');await sleep(150);
+  ok(await js(`document.getElementById('helpd').hidden`),'Escape closes it');
+  await key('F1');await sleep(250);
+  ok(await js(`!document.getElementById('helpd').hidden`),'F1 opens it');
   // -- Report a problem (the browser version opens GitHub's form in a new tab; the address is checked, nothing is opened)
   await js(`window.__opened=null;window.open=(u)=>{window.__opened=u;return null}`);
-  await menu('report');
+  await click('#helpd [data-ht="help"]');await click('#helpd [data-m="report"]');await sleep(200);
   const rep=await js(`window.__opened`)||'';
   ok(rep.startsWith('https://github.com/TheMoorePaul/intext/issues/new?')&&decodeURIComponent(rep).includes('**What happened?**')&&/InText \d+\.\d+\.\d+ · \w+ · web browser/.test(decodeURIComponent(rep)),'Report a problem opens a new GitHub issue with a short form and InText\'s version and system filled in');
 

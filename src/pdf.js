@@ -131,6 +131,8 @@ export function layout(items,opts={}){
     const it=items[i],prev=items[i-1],ty=it.type;
     ff=fontData[lineFonts[i]]?lineFonts[i]:null;
     if(ty==='blank'){closeBlk();closeAct();continue}          // a blank line always ends a speech
+    // A title page further down the script: a title page of its own, on its own page, with page breaks around it
+    if(ty==='tp'){if(it.tpMeta){closeBlk();closeAct();rows.push({brk:true,segs:[]},{tpage:it.tpMeta,segs:[]},{brk:true,segs:[]})}continue}
     if(/^(meta|note|syn|sec|bone)$/.test(ty))continue;  // never printed
     if(!/^(par|dia|lyric)$/.test(ty))closeBlk();
     if(ty!=='action')closeAct();
@@ -215,6 +217,7 @@ export function paginate(rows,opts={}){
   const place=r=>{pages[pages.length-1].push({r,ln});ln+=r.h||1};     // a picture row is several lines tall
   rows.forEach((r,i)=>{
     if(r.brk){if(ln)next();return}
+    if(r.tpage){if(ln)next();pages[pages.length-1].push({r,ln:0});next();return}   // a title page fills its page
     if(r.blank){if(ln)ln++;return}                 // blank lines at the very top of a page are dropped, as word processors do
     if(ln&&ln+(r.img?0:(r.h||1))>LINES)next();     // the row has to fit (bigger text makes a row taller than one line)
     if(r.img&&ln&&ln+r.h>LINES)next();                // a picture that doesn't fit in what's left of the page moves to the next one
@@ -281,14 +284,17 @@ const op=(g,x,ln)=>({f:FACE[(g.st||0)&3],x,ln,t:g.t,u:!!((g.st||0)&U),z:g.z||1,f
 export function renderPages(items,opts={}){
   const meta=items.meta||{},pageOps=[];
   if(meta.title||meta.author)pageOps.push(titleOps(meta));
-  paginate(layout(items,opts),opts).forEach((p,i)=>{
-    const ops=[];
+  let n=0;                                           // script pages so far (title pages aren't numbered or counted)
+  paginate(layout(items,opts),opts).forEach(p=>{
+    if(!p.length)return;                             // (an empty page left after a title page at the very end)
+    if(p.length===1&&p[0].r.tpage){pageOps.push(titleOps(p[0].r.tpage));return}
+    const i=n++,ops=[];
     p.forEach(({r,ln})=>{
       if(r.img)ops.push({img:r.img,x:X0+(COLS*CW-r.img.w)/2,ln,w:r.img.w,h:r.img.h});         // centred between the margins
       else r.segs.forEach(g=>ops.push(op(g,X0+g.col*CW,ln)));
     });
     // Script page 1 is unnumbered; later pages get "N." flush with the right margin (so the period ends at 7.5 in).
-    if(i>0){const n=(i+1)+'.';ops.push({f:'F1',x:X0+COLS*CW-n.length*CW,y:HEADER_Y,t:n})}
+    if(i>0){const num=(i+1)+'.';ops.push({f:'F1',x:X0+COLS*CW-num.length*CW,y:HEADER_Y,t:num})}
     pageOps.push(ops);
   });
   return pageOps;
@@ -297,13 +303,14 @@ export function renderPages(items,opts={}){
 // Where an instruction lands on the page, in points from the top-left (for the HTML preview).
 export const PAGE={W,H};
 
-// Where every scene falls on the printed pages, and how long the script runs: for the sidebar's scene lengths (in eighths of a
+// Where every scene falls on the printed pages, and how long the script runs: for the infobar's scene lengths (in eighths of a
 // page, as shooting schedules count them) and running time (about a minute a page). Measured on the real pagination, with the
-// same options as the PDF, so what the sidebar says is what prints.
+// same options as the PDF, so what the infobar says is what prints.
 // Returns {scenes:[{i: item index of the heading, at: printed line where it starts, eighths}], lines: printed lines in total,
 // pages: total length in pages (fractional)}. Positions count every page as LINES lines.
 export function sceneLengths(items,opts={}){
-  const pages=paginate(layout(items,opts),opts),scenes=[];let end=0;
+  // (a title page further down the script isn't part of any scene's length, or of the running time)
+  const pages=paginate(layout(items,opts),opts).filter(p=>!(p.length===1&&p[0].r.tpage)),scenes=[];let end=0;
   pages.forEach((p,pi)=>p.forEach(({r,ln})=>{
     if(r.src!==undefined)scenes.push({i:r.src,at:pi*LINES+ln});
     end=Math.max(end,pi*LINES+ln+(r.h||1));

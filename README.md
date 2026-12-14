@@ -106,13 +106,36 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
-- The Binder tab in the sidebar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
+- The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
+- **Character Cards and Scene Cards** (every version, the Android app too): ⋯ beside the Binder's name (or right-click it) › Create Character
+  Cards… makes a note for each character of a screenplay in the Binder's `Characters` folder (`Maya.md`): the screenplay, the
+  first scene and the scenes they're in (`1ˢ, 4, 7ˢ`: a scene whose action names them counts, and ˢ marks the ones where
+  they speak), then four questions to answer whenever you like: Who are they? What do
+  they want? What's keeping them from getting it? What must they do to get what they want (or do they)? The grid shows each
+  card's questions with your answers. An open Character Card has a **More questions** button that adds nine more (how they see
+  themselves, the world, and how the world sees them; what they like and dislike; best friend, worst enemy, happy place,
+  biggest fear) without touching what you've written. A character's role (and Lead) shows beside their name on the grid, and
+  follows changes in the Characters tab. Create Scene Cards… does the same for each scene
+  in `Scenes` (`Night Shift Scene 12.md`), with who speaks and the synopsis lines. "Only characters with proper names" leaves out
+  WAITRESS, OLD MAN and COP #2 (it asks the spelling dictionary, so tick or untick anyone it gets wrong), and a card that's
+  already there is never written over.
+  Each run also keeps a list of the cards in that folder (`Pilot-charcards.md`, named after the Binder, or `Night Shift-scncards.md`, after the screenplay; a list made under the old names, `Character Cards.md` or `Night Shift Scene Cards.md`, is renamed the next time): a Markdown list of
+  links with a `#cards` tag. InText opens any note with that tag as a grid of index cards (title, facts and the first lines of
+  each card; click one to open it; where the cards stand in one column, as on a phone, tapping a card's header folds it), and **Edit list** shows it as text, to reorder or remove cards. A new run adds the new cards
+  to the end and leaves your changes alone.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
   decided to update itself. I've been there. Never again.
 - **The title page** is edited from the title box in the header. Click it and you get a panel with Title, Subtitle, Credit, Author,
   Source, Contact, Copyright and Notes (plus any other fields the file already has). Empty fields are left out; multi-line values keep
   Fountain's indented form. The title page is written back to the top of the file on every save, with `Draft date` set to today,
-  exactly where Fountain expects it.
+  exactly where Fountain expects it. Keys can be in any capitals: `TITLE:`, `title:` and `Title:` are the same.
+- **Title pages that need a hand.** If a screenplay opens with a title page InText can't sort into the header (spaces before the
+  first line, `Tittle:` or `Email:`, "Written by" and a name typed under the title, blank lines in the middle, the script starting
+  with no blank line after it), a panel shows it as it is and as it would be, and asks before fixing it. A `Title:` on its own in
+  the script gets a ⚠ asking whether it's the title page; "No" and it stops asking. Notes above the title page get a ⚠ offering
+  to fold them away: they stay at the top of the file, folded to one line in the editor, and don't print. A whole title page
+  further down the script (a second episode, say) stays where it is, hidden behind a small marker; the PDF prints it as a
+  title page of its own, and Final Draft export moves it to the title page.
 - The central dictionary lives in the app's configuration folder (one per user); each Binder's dictionary lives in
   `.binder/dictionary.json`.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
@@ -216,7 +239,7 @@ Right-click a word, a selection or a line for **Change font…** and **Text size
 `.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.
 Both print in the PDF: custom fonts are embedded (fitted to the Courier layout, so the format's margins and indents hold), and
 text sizes print at their size. The first time you change a size, InText warns that the PDF's page count won't be standard; the
-sidebar's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
+infobar's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
 a shortcut in Keyboard shortcuts.
 
 Appearance… → Page → Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
@@ -232,7 +255,9 @@ In notes, a `#word` with no space after the # is a **tag** (`# Word`, with the s
 listed with their counts at the bottom of the Outline tab, and searchable: click one in the Outline tab, or Ctrl/Cmd+click it in the
 text, to find it in the note.
 
-The Characters tab lists everyone who speaks, with the scenes they're in. Right-click a name for Find and replace: it opens with
+The Characters tab lists everyone who speaks, with the scenes they're in. The chip beside a name gives a character a role: Main,
+Supporting, Guest or Extra. Whoever speaks most gets a **Lead** tag by itself. Roles are kept with the screenplay (in its
+`.binder/styles` file, so they move with it), and Character Cards include them. Right-click a name for Find and replace: it opens with
 that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in
 cues, Roy becomes Drew in action). Names spelled two ways can be merged into one character, and the merged spellings work the
 same way. The "keep capitalization" checkbox is in the Find and replace panel for any other search too.
@@ -258,7 +283,7 @@ browser and Tauri are stood in for.
 
 Opens the built app in a real Chrome and uses it the way you would, with real key presses: typing and Enter, dual dialogue and the
 arrow keys, Focus mode, Undo, find and replace, saving and reopening, PDF and Final Draft export, and getting around with the
-keyboard alone (menus, dialogs, the sidebar).
+keyboard alone (menus, dialogs, the infobar).
 
     npm run build && npm run test:web        # node tests/webapp.mjs
 
@@ -274,8 +299,8 @@ every push (the Tests workflow) and again before every release.
 ## Accessibility
 
 Everything works from the keyboard: ⋯ and the right-click menu (the Menu key or Shift+F10 opens it at the caret) move with the arrow
-keys, dialogs keep the focus inside until they close and then hand it back, and every scene, character and file in the sidebar can
-be reached with Tab and opened with Enter (←/→ switch the sidebar's tabs). Screen readers get names for every button, real tabs and
+keys, dialogs keep the focus inside until they close and then hand it back, and every scene, character and file in the infobar can
+be reached with Tab and opened with Enter (←/→ switch the infobar's tabs). Screen readers get names for every button, real tabs and
 menus, and messages read out as they appear. The light theme's text colours meet WCAG AA contrast, and "Reduce motion" in your
 system settings turns off InText's animations.
 
@@ -304,7 +329,7 @@ system, and the last few error messages (paths shortened so your user name isn't
 
 ## Planned
 
-Stuff that's been picked for a later round. Same rules as everything else: quiet, lives in the left sidebar, no pop-ups.
+Stuff that's been picked for a later round. Same rules as everything else: quiet, lives in the left infobar, no pop-ups.
 
 - **Character facts:** lines, words, share of the dialogue, first appearance, and the scenes two characters share. For when you
   suspect your lead has fewer lines than the funny neighbor. (They do.)
@@ -332,7 +357,7 @@ the tests and the changelog are there so that handing it over to people is easy 
 
 Its whole job is to get out of the way:
 
-- **The page comes first.** Nothing should compete with the words. New features live in menus, the sidebar or the right-click menu,
+- **The page comes first.** Nothing should compete with the words. New features live in menus, the infobar or the right-click menu,
   never in some toolbar that's always on screen, and Focus mode should always be able to strip everything else away.
 - **No interruptions.** No pop-ups, badges, streaks, nags or notifications while someone's writing. I get enough of that from my
   phone. Anything the app needs to say waits for a pause, or for you to ask (updates are offered, never forced).

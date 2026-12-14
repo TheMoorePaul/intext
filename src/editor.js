@@ -69,6 +69,46 @@ let imageHost={url:()=>null,width:()=>4};
 export const setImageHost=h=>{imageHost=h};
 // Dispatch this when a picture finished loading or its width changed, so the widgets are rebuilt.
 export const refreshImages=StateEffect.define();
+// Title page flags and the folded text above a title page (main.js sets them; see the model below)
+export const titleFlags=StateEffect.define();
+export function setTitleFlags(v,o){v.dispatch({effects:titleFlags.of(o)})}
+export function getPreamble(v){const m=v.state.field(model,false);return m&&m.tf.pre!=null?m.tf.pre:null}
+// The marker that stands in for a title page further down the script. A click shows its lines (the caret goes into them).
+class TitlePageWidget extends WidgetType{
+  constructor(meta){super();this.meta=meta}
+  eq(o){return JSON.stringify(o.meta)===JSON.stringify(this.meta)}
+  toDOM(view){
+    const w=document.createElement('div');w.className='tp-mark';w.title='A title page, here in the script. It prints as a title page of its own. Click to see its lines.';
+    const t=String(this.meta.title||'').split('\n')[0].replace(/[*_]/g,''),by=String(this.meta.author||'').split('\n')[0];
+    w.textContent='Title page'+(t?' · '+t:'')+(by?' · '+by:'');
+    w.addEventListener('mousedown',e=>{if(e.button!==0)return;e.preventDefault();view.dispatch({selection:{anchor:view.posAtDOM(w)}});view.focus()});
+    return w;
+  }
+  ignoreEvent(){return true}
+}
+// The folded text above a title page
+class FoldedWidget extends WidgetType{
+  constructor(n){super();this.n=n}
+  eq(o){return o.n===this.n}
+  toDOM(view){
+    const w=document.createElement('div');w.className='pre-fold';w.textContent='▸ '+this.n+(this.n===1?' line':' lines')+' above the title page';
+    w.title='Kept at the top of the file, above the title page. Click to see it.';
+    w.addEventListener('mousedown',e=>{if(e.button!==0)return;e.preventDefault();view.dispatch({selection:{anchor:0}});view.focus()});
+    return w;
+  }
+  ignoreEvent(){return true}
+}
+// A ⚠ at the end of a line that InText has a question about. main.js asks the question (intext:titleflag).
+class FlagWidget extends WidgetType{
+  constructor(kind,line,tip){super();this.kind=kind;this.line=line;this.tip=tip}
+  eq(o){return o.kind===this.kind&&o.line===this.line}
+  toDOM(){
+    const b=document.createElement('button');b.className='tflag';b.type='button';b.textContent='⚠';b.title=this.tip;b.setAttribute('aria-label',this.tip);
+    b.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();window.dispatchEvent(new CustomEvent('intext:titleflag',{detail:{kind:this.kind,line:this.line}}))});
+    return b;
+  }
+  ignoreEvent(){return true}
+}
 class ImageWidget extends WidgetType{
   constructor(name){super();this.name=name;this.url=imageHost.url(name);this.w=imageHost.width(name)}
   // Same picture, same size, same loaded state: keep the existing DOM (otherwise the image would flash on every keystroke elsewhere).
@@ -92,18 +132,36 @@ class ImageWidget extends WidgetType{
 // A caret move then only rebuilds the handful of widgets, instead of walking every line of the script again.
 function widgetSpots(items){
   const groups=new Map(),pics=[];
+  const tps=[],lone=[];
   items.forEach((it,i)=>{
+    if(it.tpMeta){tps.push({a:i,b:it.tpEnd,meta:it.tpMeta});return}
+    if(it.lone)lone.push({i,text:String(it.text).trim()});
     if(it.type==='image'){pics.push({i,name:it.text});return}
     if(it.g==null)return;
     let g=groups.get(it.g);if(!g)groups.set(it.g,g={a:i,b:i,cols:[]});
     g.b=i;(g.cols[it.col]=g.cols[it.col]||[]).push({c:KIND[it.type],t:it.text,l:i+1});
   });
-  return {groups:[...groups.values()],pics};
+  return {groups:[...groups.values()],pics,tps,lone};
 }
 // One widget per dual-dialogue group and per picture, except where the selection is: a widget can't be edited in place, so the
 // raw lines show there instead.
-function widgetDeco(spots,doc,sel){
+function widgetDeco(spots,doc,sel,tf){
   const out=[];
+  // A title page further down the script: one small marker (the raw lines show while the caret is in them)
+  for(const t of spots.tps||[]){
+    const from=doc.line(t.a+1).from,to=doc.line(Math.min(t.b+1,doc.lines)).to;
+    if(sel.from<=to&&sel.to>=from)continue;
+    out.push(Decoration.replace({widget:new TitlePageWidget(t.meta),block:true}).range(from,to));
+  }
+  // The text above the title page, folded (the writer chose to collapse it): one line saying so, open while the caret is in it
+  if(tf&&tf.pre){
+    const end=Math.max(0,tf.pre-1),last=doc.lineAt(end);
+    let n=last.number;while(n>1&&!doc.line(n).text.trim())n--;          // the count leaves out the blank line before the title page
+    if(!(sel.from<=last.to))out.push(Decoration.replace({widget:new FoldedWidget(n),block:true}).range(0,last.to));
+  }
+  // ⚠ flags: a lone "Title:" (unless the writer said it isn't the title page), and text above a title page that could be collapsed
+  if(tf)for(const l of spots.lone||[])if(!tf.ignore.includes(l.text)&&l.i<doc.lines)out.push(Decoration.widget({widget:new FlagWidget('lone',l.i,'Is this the title page?'),side:1}).range(doc.line(l.i+1).to));
+  if(tf&&tf.offer&&!tf.pre&&doc.lines)out.push(Decoration.widget({widget:new FlagWidget('above',0,'Text above the title page: collapse it?'),side:1}).range(doc.line(1).to));
   for(const g of spots.groups){
     const from=doc.line(g.a+1).from,to=doc.line(g.b+1).to;
     if(sel.from<=to&&sel.to>=from)continue;
@@ -114,20 +172,25 @@ function widgetDeco(spots,doc,sel){
     if(sel.from<=l.to&&sel.to>=l.from)continue;
     out.push(Decoration.replace({widget:new ImageWidget(p.name),block:true}).range(l.from,l.to));
   }
-  return Decoration.set(out,true);                                   // sorts the two kinds of widget into one set
+  // a folded block can contain other widgets' lines: the fold wins
+  const pre=tf&&tf.pre&&!(sel.from<=doc.lineAt(Math.max(0,tf.pre-1)).to)?doc.lineAt(Math.max(0,tf.pre-1)).to:-1;
+  return Decoration.set(pre<0?out:out.filter(d=>d.from===0&&d.to===pre||d.from>pre),true);                                   // sorts the two kinds of widget into one set
 }
 
 // Parsed lines plus the widgets, kept in one field so both stay in sync. Reading the new doc/selection from the transaction
 // (rather than tr.state) avoids asking for a state that is still being built. doc.toJSON() hands over CodeMirror's own line
 // array, which is cheaper than joining the whole script into one string and splitting it again on every keystroke.
+// tf: the title page flags. pre = where the folded text above the title page ends (moved along as the text changes), offer =
+// show the flag offering to collapse it, ignore = lone "Title:" lines the writer said aren't the title page.
 const model=StateField.define({
-  create(s){const items=parse(s.doc.toJSON()),spots=widgetSpots(items);return {items,spots,deco:widgetDeco(spots,s.doc,s.selection.main)}},
+  create(s){const items=parse(s.doc.toJSON()),spots=widgetSpots(items),tf={pre:null,offer:false,ignore:[]};return {items,spots,tf,deco:widgetDeco(spots,s.doc,s.selection.main,tf)}},
   update(v,tr){
-    const pics=tr.effects.some(e=>e.is(refreshImages));
-    if(!tr.docChanged&&!tr.selection&&!pics)return v;
-    let {items,spots}=v;
-    if(tr.docChanged){items=parse(tr.newDoc.toJSON());spots=widgetSpots(items)}
-    return {items,spots,deco:widgetDeco(spots,tr.newDoc,tr.newSelection.main)};
+    const pics=tr.effects.some(e=>e.is(refreshImages)),fx=tr.effects.filter(e=>e.is(titleFlags));
+    if(!tr.docChanged&&!tr.selection&&!pics&&!fx.length)return v;
+    let {items,spots,tf}=v;
+    if(tr.docChanged){items=parse(tr.newDoc.toJSON());spots=widgetSpots(items);if(tf.pre!=null)tf=Object.assign({},tf,{pre:tr.changes.mapPos(tf.pre,-1)})}
+    for(const e of fx)tf=Object.assign({},tf,e.value);
+    return {items,spots,tf,deco:widgetDeco(spots,tr.newDoc,tr.newSelection.main,tf)};
   },
   provide:f=>EditorView.decorations.from(f,v=>v.deco)
 });

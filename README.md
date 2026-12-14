@@ -119,10 +119,15 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   in `Scenes` (`Night Shift Scene 12.md`), with who speaks and the synopsis lines. "Only characters with proper names" leaves out
   WAITRESS, OLD MAN and COP #2 (it asks the spelling dictionary, so tick or untick anyone it gets wrong), and a card that's
   already there is never written over.
-  Each run also keeps a list of the cards in that folder (`Pilot-charcards.md`, named after the Binder, or `Night Shift-scncards.md`, after the screenplay; a list made under the old names, `Character Cards.md` or `Night Shift Scene Cards.md`, is renamed the next time): a Markdown list of
+  Each run also keeps a list of the cards in the Binder's `.binder/cards` folder (`Pilot-charcards.md`, named after the Binder,
+  or `Night Shift-scncards.md`, after the screenplay; a list from an earlier version, still in Characters or Scenes, moves
+  there by itself): a Markdown list of
   links with a `#cards` tag. InText opens any note with that tag as a grid of index cards (title, facts and the first lines of
   each card; click one to open it; where the cards stand in one column, as on a phone, tapping a card's header folds it), and **Edit list** shows it as text, to reorder or remove cards. A new run adds the new cards
   to the end and leaves your changes alone.
+  In the Binder tab, **Characters** and **Scenes** show as card folders: one row each with its own icon (a stack of cards, a
+  person or a film frame on the front) and no files under it, since every card is on its grid. Double-click one (Enter, or a
+  tap on a touch screen) to open its grid; Scenes with several screenplays' cards opens the one you're working on, or asks.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
   decided to update itself. I've been there. Never again.
 - **The title page** is edited from the title box in the header. Click it and you get a panel with Title, Subtitle, Credit, Author,

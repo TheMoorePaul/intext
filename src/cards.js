@@ -181,8 +181,35 @@ export const isCardList=text=>/^#cards[ \t]*$/m.test(String(text||''));
 // can't be mistaken for each other once they're open, searched for or copied somewhere else.
 export const characterListFile=binderName=>(safe(binderName)||'Binder')+'-charcards.md';
 export const sceneListFile=title=>(safe(title)||'Screenplay')+'-scncards.md';
-// What the lists were called before: an existing one is renamed the next time cards are made
-export const oldListFile=(kind,title)=>kind==='characters'?'Character Cards.md':(safe(title)||'Screenplay')+' Scene Cards.md';
+// Where the lists live: in the Binder's .binder folder, out of the Binder tab (the Characters and Scenes folders open them).
+// Their links lead back to the cards from there (../../Characters/Maya.md), so they still work as plain Markdown elsewhere.
+export const CARDS_DIR='.binder/cards';
+export const CARD_FOLDERS={characters:'Characters',scenes:'Scenes'};
+export const cardHref=file=>'../../'+file;                       // file: Characters/Maya.md, from the Binder's top
+export const listKind=name=>/-charcards\.md$/i.test(name)?'characters':/-scncards\.md$/i.test(name)?'scenes':null;
+// Lists made before they moved to .binder: in the cards' own folder, under the current name or the first one
+// (Character Cards.md, <Title> Scene Cards.md). Returns the kind and the name it gets in .binder/cards.
+export function legacyList(name,binderName){
+  if(/-charcards\.md$/i.test(name))return {kind:'characters',to:name};
+  if(/^Character Cards\.md$/i.test(name))return {kind:'characters',to:characterListFile(binderName)};
+  if(/-scncards\.md$/i.test(name))return {kind:'scenes',to:name};
+  const m=name.match(/^(.+) Scene Cards\.md$/i);if(m)return {kind:'scenes',to:sceneListFile(m[1])};
+  return null;
+}
+// A list's links rewritten for its new place in .binder/cards: Maya.md (beside it, in Characters) -> ../../Characters/Maya.md.
+// Web addresses, and links that already go up a level, stay as they are.
+export function relinkList(text,folder){
+  return String(text).replace(/\]\(\s*(?:<([^>]+)>|([^)\s]+))\s*\)/g,(m,a,b)=>{
+    const h=a||b;if(/^[a-z]+:/i.test(h)||/^\.\.\//.test(h)||/^\//.test(h))return m;
+    return '](<'+cardHref(folder+'/'+h)+'>)';
+  });
+}
+// A link followed from a note in dir: "../../Characters/Maya.md" from ".binder/cards" is "Characters/Maya.md"
+export function resolveRel(dir,href){
+  const out=dir?dir.split('/'):[];
+  for(const p of String(href).split('/')){if(p==='..')out.pop();else if(p&&p!=='.')out.push(p)}
+  return out.join('/');
+}
 
 // The links in a list note, in order: [label](<file.md>) or [label](file.md)
 export function listLinks(text){

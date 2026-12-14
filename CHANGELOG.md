@@ -14,6 +14,9 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   (12% to start). The preview shows it exactly as it prints.
 - Create Binder… at the end of On Your Shelf in the infobar's Binder tab, the same as the start screen's Create Binder.
 ### Changed
+- Card lists live in the Binder's .binder/cards folder (lists made before move there by themselves, links rewritten, your
+  changes kept). In the Binder tab, Characters and Scenes are card folders: one row each with its own icon and no files under
+  it; double-click one (Enter, or a tap on a touch screen) to open its grid.
 - Notes hide their Markdown the way screenplays hide force flags: # > ** _ ` and a link's brackets and address are hidden on
   lines you're not editing (grey on the line you are), and a list's - shows as a bullet. Numbered lists keep their numbers.
 

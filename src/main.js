@@ -16,7 +16,7 @@ import {esc} from './html.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
-import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,oldListFile,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
+import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
@@ -153,6 +153,11 @@ $('bHome').onclick=function(){if(isNative())flush().then(showSplash).catch(faile
 if(!isNative()){$('bHome').disabled=true;$('bHome').removeAttribute('title');$('bHome').setAttribute('aria-label','InText')}
 $('bScenes').onclick=function(){updateStats(true);merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
 $('sh').onclick=function(){body.classList.remove('open')};
+// A double-click on a card folder (Characters, Scenes) in the Binder tab opens its grid
+$('list').addEventListener('dblclick',function(e){
+  var r=e.target.closest&&e.target.closest('.fr[data-cards]');if(!r||e.target.closest('.mo'))return;
+  e.preventDefault();openCardFolder(r.dataset.cards).catch(failed);
+});
 $('list').addEventListener('click',function(e){
   var tg=e.target.closest&&e.target.closest('.tagb');if(tg){findTag(view,tg.dataset.tag);return}
   var b=e.target.closest('button');
@@ -965,7 +970,58 @@ function stem(n){return n.dir?n.name:n.name.replace(/\.[^.]+$/,'')}
 function cmpName(a,b){return a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'})
 }
 async function readTree(root,rel){return orderTree(await readTreeRaw(root,rel))}
-async function scanTree(){return loose?(fileRel?[{name:baseName(fileRel),rel:fileRel,dir:false}]:[]):readTree(binder)}
+async function scanTree(){
+  if(loose)return fileRel?[{name:baseName(fileRel),rel:fileRel,dir:false}]:[];
+  var t=await readTree(binder);
+  cardKinds=await cardListsIn(binder).catch(function(){return {characters:[],scenes:[]}});
+  return t;
+}
+/* --- Card folders: Characters and Scenes in the Binder tab ---
+   The folders Create Character Cards and Create Scene Cards fill show as one row each, with their own icon and no files
+   under them (every card is on its grid). Double-click (Enter, or a tap on a touch screen) opens the grid: the list in
+   .binder/cards. Scenes can hold several screenplays' cards: the open screenplay's list, or a choice of them. */
+var cardKinds={characters:[],scenes:[]};                      // the lists in this Binder's .binder/cards, by kind
+// Moves lists made before they lived in .binder (still in Characters or Scenes) into .binder/cards, links rewritten; then
+// says which lists there are. A move, not a deletion: the file and everything the writer added to it go along.
+async function cardListsIn(b){
+  var dir=join(b,CARDS_DIR);
+  for(var kind in CARD_FOLDERS){
+    var folder=CARD_FOLDERS[kind],fp=join(b,folder),ents;
+    try{ents=await listDir(fp)}catch(e){continue}            // no such folder
+    for(var en of ents){
+      var lg=!en.dir&&legacyList(en.name,baseName(b));if(!lg||lg.kind!==kind)continue;
+      var from=join(fp,en.name),text=await readText(from).catch(function(){return null});
+      if(text===null||!isCardList(text))continue;              // the writer's own note with a list-like name: theirs
+      var to=join(dir,lg.to);if(await exists(to))continue;     // one is already there: leave this one be
+      await ensureDir(dir);await renameFile(from,to);await writeText(to,relinkList(text,folder));
+      if(fileRel===folder+'/'+en.name&&b===binder)fileRel=CARDS_DIR+'/'+lg.to;   // it was open: it's the same note, moved
+    }
+  }
+  var out={characters:[],scenes:[]};
+  try{(await listDir(dir)).forEach(function(en){var k=!en.dir&&listKind(en.name);if(k)out[k].push(CARDS_DIR+'/'+en.name)})}catch(e){}
+  return out;
+}
+// Is this row a card folder? Only Characters or Scenes at the top of the Binder, and only once it has a list
+function cardFolderKind(n,depth){
+  if(!n.dir||depth)return null;
+  for(var k in CARD_FOLDERS)if(n.name===CARD_FOLDERS[k]&&cardKinds[k].length)return k;
+  return null;
+}
+async function openCardFolder(kind){
+  var lists=cardKinds[kind]||[];if(!lists.length)return;
+  var pick=lists[0];
+  if(lists.length>1){
+    // the open screenplay's Scene Cards if it has them; otherwise ask which
+    var mine=CARDS_DIR+'/'+sceneListFile(screenplayTitle({title:mget('Title')},baseName(fileRel||'')));
+    if(!mdMode&&lists.indexOf(mine)>-1)pick=mine;
+    else{
+      pick=await ask({title:'Which Scene Cards?',message:'This Binder has Scene Cards for more than one screenplay.',
+        choices:lists.map(function(l){return {label:baseName(l).replace(/-scncards\.md$/i,''),value:l}}),ok:'Open'});
+      if(!pick)return;
+    }
+  }
+  body.classList.remove('open');await openScript(pick);
+}
 function dirPart(p){return String(p).replace(/[\\\/][^\\\/]*$/,'')}
 // "Name.ext", or "Name 2.ext" ... in any folder (uniqueRel does the same inside the open binder)
 async function uniqueIn(dir,base,ext){var n=1,nm;do{nm=base+(n>1?' '+n:'')+ext;n++}while(await exists(join(dir,nm)));return nm}
@@ -1149,6 +1205,10 @@ async function moveToBinderAsk(rel){
 // icon's shape), a page with a folded corner for a note. Drawn in currentColor, so they follow the theme.
 var ICON_SCRIPT='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5h11v7h-11z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2.3 6.3 2 3.4l11-1.6.4 2.9z" fill="currentColor"/><path d="M5 2.9 6.9 5.2M8.6 2.4l1.9 2.3" style="stroke:var(--paper)" stroke-width="1.1"/></svg>';
 var ICON_NOTE='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M5.5 8h5M5.5 10.5h5" stroke="currentColor" stroke-width="1.1"/></svg>';
+// Card folders (Characters, Scenes): a stack of index cards, with a person on the front one or a film frame, for the scenes
+var ICON_CARDS_BACK='<path d="M4.5 2.5h9v7" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" opacity=".55"/>';
+var ICON_CHARCARDS='<svg viewBox="0 0 16 16" aria-hidden="true">'+ICON_CARDS_BACK+'<rect x="1.5" y="4.5" width="10" height="9" rx=".8" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="6.5" cy="7.6" r="1.6" fill="currentColor"/><path d="M3.6 12.6c.4-1.8 1.6-2.6 2.9-2.6s2.5.8 2.9 2.6" fill="currentColor"/></svg>';
+var ICON_SCNCARDS='<svg viewBox="0 0 16 16" aria-hidden="true">'+ICON_CARDS_BACK+'<rect x="1.5" y="4.5" width="10" height="9" rx=".8" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="4" y="7" width="5" height="4" fill="currentColor"/><path d="M2.9 6.6v.8M2.9 8.6v.8M2.9 10.6v.8M10.1 6.6v.8M10.1 8.6v.8M10.1 10.6v.8" stroke="currentColor" stroke-width=".9"/></svg>';
 // Names sync services give the copy they make when two versions clash: Dropbox and Nextcloud ("conflicted copy"), Syncthing
 // (".sync-conflict-"), Resilio and others ("(conflict)", ".conflict")
 var CONFLICT=/conflicted copy|\.sync-conflict-\d|\(conflict(ed)?\)|\.conflict\b/i;
@@ -1156,6 +1216,13 @@ function fileIcon(name){var n=isNoteName(name);return '<span class="ficon '+(n?'
 function treeHtml(nodes,depth){
   return nodes.map(function(n){
     var pad='padding-left:'+(4+depth*14)+'px',a=' data-rel="'+esc(n.rel)+'" draggable="true"';
+    var ck=cardFolderKind(n,depth);
+    if(ck){
+      // a card folder: its own icon, no files under it; the row is marked while its grid is open
+      var on=!!fileRel&&fileRel.indexOf(CARDS_DIR+'/')===0&&listKind(baseName(fileRel))===ck;
+      return '<div class="fr dir cardf'+(on?' cur':'')+'"'+a+' data-dir="1" data-cards="'+ck+'" style="'+pad+'" title="Double-click to open the '+(ck==='characters'?'Character':'Scene')+' Cards"><span class="tg"></span>'
+        +'<span class="ficon cards" title="'+(ck==='characters'?'Character Cards':'Scene Cards')+'">'+(ck==='characters'?ICON_CHARCARDS:ICON_SCNCARDS)+'</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>';
+    }
     if(n.dir){
       var open=!!expanded[n.rel];
       // A folder's children are always in the page, just collapsed, so opening and closing can animate (see .kids in the CSS).
@@ -1282,23 +1349,21 @@ $('cardGo').onclick=async function(){
       if(await exists(p)){kept++;todo[i].have=true;continue}   // made meanwhile (another device, a sync service): left alone
       await writeText(p,todo[i].text);made++;todo[i].have=true;
     }
-    // The list of cards (<Binder>-charcards.md, or <Title>-scncards.md): every card of this screenplay that exists now, in
-    // order. New ones are added to an existing list; what the writer changed in it stays. A note of the writer's own that
-    // happens to have that name (no #cards tag) is left alone.
-    var listRel=folder+'/'+(cards.kind==='characters'?characterListFile(baseName(b)):sceneListFile(cards.title)),lp=listRel.split('/').reduce(join,b);
-    // a list under its old name (Character Cards.md, <Title> Scene Cards.md) takes the new one, keeping the writer's changes
-    var op=join(join(b,folder),oldListFile(cards.kind,cards.title));
-    if(!await exists(lp)&&await exists(op)&&isCardList(await readText(op)))await renameFile(op,lp);
+    // The list of cards (<Binder>-charcards.md, or <Title>-scncards.md, in .binder/cards): every card of this screenplay that
+    // exists now, in order. New ones are added to an existing list; what the writer changed in it stays. A list from before
+    // the move to .binder is moved there first (cardListsIn). A note of the writer's own with that name (no #cards tag) stays.
+    await cardListsIn(b);
+    var listRel=CARDS_DIR+'/'+(cards.kind==='characters'?characterListFile(baseName(b)):sceneListFile(cards.title)),lp=listRel.split('/').reduce(join,b);
     var old=await exists(lp)?await readText(lp):null,listed=null;
     if(old===null||isCardList(old)){
       var next=cardList(old,{heading:cards.kind==='characters'?'Character Cards':cards.title+': Scene Cards',
-        cards:cards.list.filter(function(c){return c.have}).map(function(c){return {label:c.name,file:c.file.split('/').pop()}})});
-      if(next!==old)await writeText(lp,next);
+        cards:cards.list.filter(function(c){return c.have}).map(function(c){return {label:c.name,file:cardHref(c.file)}})});
+      if(next!==old){await ensureDir(join(b,CARDS_DIR));await writeText(lp,next)}
       listed=listRel;
     }
   }finally{$('cardGo').disabled=false}
   $('cardd').hidden=true;
-  if(b===binder&&!loose){expanded[folder]=true;saveExpanded();tree=await scanTree()}else delete otherTrees[b];
+  if(b===binder&&!loose){tree=await scanTree()}else delete otherTrees[b];
   renderDrawer();
   toast('Made '+made+(made===1?' card':' cards')+' in '+baseName(b)+' › '+folder+(kept?' ('+kept+' already there, left as they were)':'')+'.',4500);
   if(listed&&b===binder&&!loose){body.classList.remove('open');await openScript(listed)}   // show them: the list opens as a grid of cards
@@ -1336,7 +1401,7 @@ async function renderBoard(){
   $('boardH').textContent=((text.match(/^#\s+(.+)$/m)||[])[1]||baseName(fileRel).replace(SCRIPTX,'')).trim();
   $('boardN').textContent=links.length+(links.length===1?' card':' cards');
   var tiles=await Promise.all(links.map(async function(l){
-    var rel=(dir?dir+'/':'')+l.href;
+    var rel=resolveRel(dir,l.href);                                  // from .binder/cards: ../../Characters/Maya.md
     try{return {rel:rel,sum:cardSummary(await readText(absPath(rel)))}}catch(e){return {rel:rel,gone:true,label:l.label||l.href}}
   }));
   if(run!==boardRun)return;                                   // a newer render (or another file) took over
@@ -1384,8 +1449,11 @@ async function openInBinder(b,rel){
 }
 function rowMenu(rel,isDir){
   var go=function(act){return function(){fileAction(act,rel,isDir).catch(failed)}};
+  // a card folder (Characters, Scenes) offers its grid first
+  var ck=isDir&&!rel.includes('/')&&Object.keys(CARD_FOLDERS).find(function(k){return CARD_FOLDERS[k]===rel&&cardKinds[k].length});
+  var cardsOpen=ck?[{label:'Open '+(ck==='characters'?'Character':'Scene')+' Cards',run:function(){openCardFolder(ck).catch(failed)}},{sep:1}]:[];
   return isDir
-    ?[{label:'New screenplay here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}]
+    ?cardsOpen.concat([{label:'New screenplay here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}])
     :loose?[{label:'Rename…',run:go('rename')},{label:'Move to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
     :[{label:'Open',run:go('open')},{label:'Rename…',run:go('rename')},{label:'Duplicate',run:go('duplicate')}].concat(isNoteName(rel)?[{label:'Make a screenplay copy',run:go('toscreenplay')}]:[],[{label:'Move to…',run:go('move')},{label:'Move to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]);
 }
@@ -1405,6 +1473,13 @@ function treeClick(e){
   if(row.classList.contains('ro'))return true;              // a folder row in the All binders view: display only
   var rel=row.dataset.rel,isDir=!!row.dataset.dir;
   if(e.target.closest('.mo')){var r=e.target.getBoundingClientRect();showCtx(r.left,r.bottom,rowMenu(rel,isDir));return true}
+  // a card folder opens its grid on a double-click (dblclick, below); Enter (a click with no mouse, e.detail 0) and a tap of a
+  // finger or pen open it at once (the click says what made it; older browsers don't, so a phone counts as a tap)
+  if(row.dataset.cards){
+    var tap=e.pointerType?e.pointerType!=='mouse':root.classList.contains('mobile');
+    if(e.detail===0||tap)openCardFolder(row.dataset.cards).catch(failed);
+    return true;
+  }
   if(isDir){
     expanded[rel]=!expanded[rel];saveExpanded();
     row.classList.toggle('open',!!expanded[rel]);             // toggling classes instead of re-rendering is what lets the CSS animate it

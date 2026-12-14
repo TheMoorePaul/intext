@@ -379,6 +379,9 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 .md-q{border-left:3px solid var(--line);padding-left:12px;color:var(--mute)}
 /* a list's - * + marker, shown as a bullet on lines not being edited (editor.js mdFormat) */
 .md-bullet{color:var(--mute)}
+/* Card folders (Characters, Scenes) in the Binder tab: their own icon, in the accent colour, and no files under them */
+#list .fr.cardf .ficon.cards{color:var(--accent)}
+#list .fr.cardf{cursor:default}
 /* On Your Shelf's Create Binder: a quiet row under the Binders, styled like them */
 #list .newbinder{display:block;width:100%;margin:6px 0 2px;padding:7px 10px;border:1px dashed var(--line);border-radius:var(--r);background:none;
   color:var(--mute);font:600 12px system-ui,sans-serif;text-align:left;cursor:pointer}

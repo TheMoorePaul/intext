@@ -63,7 +63,7 @@ async function answer(text){                                   // InText's own q
 }
 const load=async()=>{await send('Page.navigate',{url:site});await until(`document.documentElement.classList.contains('booted')`,15000);await sleep(800)};
 // Everything in the browser's storage, as paths (InText's own .binder and .config folders not opened up)
-const stored=()=>js(`(async()=>{const out=[];async function w(d,p){for await(const [n,h] of d.entries()){out.push(p+n+(h.kind==='directory'?'/':''));if(h.kind==='directory'&&n!=='.binder'&&n!=='.config')await w(h,p+n+'/')}}await w(await navigator.storage.getDirectory(),'');return out.sort()})()`);
+const stored=()=>js(`(async()=>{const out=[];async function w(d,p){for await(const [n,h] of d.entries()){out.push(p+n+(h.kind==='directory'?'/':''));if(h.kind==='directory'&&n!=='.binder'&&n!=='.config')await w(h,p+n+'/');else if(n==='.binder')for await(const [m,g] of h.entries())if(m==='cards'&&g.kind==='directory'){out.push(p+n+'/cards/');for await(const [k] of g.entries())out.push(p+n+'/cards/'+k)}}}await w(await navigator.storage.getDirectory(),'');return out.sort()})()`);
 const shelf=()=>js(`[...document.querySelectorAll('#spRecent .rc')].map(b=>b.dataset.p)`);
 const files=()=>js(`[...document.querySelectorAll('#list .fr')].map(r=>r.dataset.rel)`);
 
@@ -130,7 +130,7 @@ try{
   ok(/Maya:true/.test(pick)&&/Waitress:false/.test(pick),'it lists the characters, with only proper names ticked (Maya yes, Waitress no): '+pick);
   await click('#cardGo');await sleep(2000);
   let st=await stored();
-  ok(st.includes('Pilot/Characters/Pilot-charcards.md'),'it also makes the list of cards, named after the Binder: Characters › Pilot-charcards.md');
+  ok(st.includes('Pilot/.binder/cards/Pilot-charcards.md')&&!st.some(p=>/^Pilot\/Characters\/.*charcards/.test(p)),'it also makes the list of cards, named after the Binder, in .binder/cards (out of the Binder tab): Pilot-charcards.md');
   ok(await js(`!document.getElementById('board').hidden&&document.getElementById('sc').hidden&&!document.body.classList.contains('open')&&[...document.querySelectorAll('#boardGrid .fc h3 .nm')].some(h=>h.textContent==='Maya')`),'the list opens in the main window as a grid of cards, the infobar out of the way (Maya\'s is there)');
   await click('#boardEdit');await sleep(400);
   ok(await js(`document.getElementById('board').hidden&&!document.getElementById('sc').hidden&&!document.getElementById('boardShow').hidden&&/cards/.test(document.querySelector('.cm-content').textContent)&&/•.Maya/.test(document.querySelector('.cm-content').textContent)`),'Edit list shows it as text, a line per card (the link\'s address hidden, as Markdown is)');
@@ -159,7 +159,7 @@ try{
   ok(await js(`document.getElementById('cardH').textContent==='Create Scene Cards'&&document.querySelectorAll('#cardList input:checked').length>=2&&document.getElementById('cardProperL').hidden`),'Create Scene Cards lists every scene, all ticked');
   await click('#cardGo');await sleep(2000);
   st=await stored();
-  ok(st.some(p=>/^Pilot\/Scenes\/.+-scncards\.md$/.test(p))&&await js(`document.querySelectorAll('#boardGrid .fc').length>=2`),'Scene Cards get their list too (<title>-scncards.md), shown as a grid');
+  ok(st.some(p=>/^Pilot\/\.binder\/cards\/.+-scncards\.md$/.test(p))&&await js(`document.querySelectorAll('#boardGrid .fc').length>=2`),'Scene Cards get their list too (<title>-scncards.md), shown as a grid');
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
   ok(st.some(p=>/^Pilot\/Scenes\/.+ Scene 1\.md$/.test(p))&&st.some(p=>/^Pilot\/Scenes\/.+ Scene 2\.md$/.test(p)),'and makes Pilot › Scenes › <title> Scene 1.md, <title> Scene 2.md …');
   await click('#list .hint .bmo');await sleep(200);
@@ -167,13 +167,28 @@ try{
   await until(`!document.getElementById('cardd').hidden`);await sleep(400);
   ok(await js(`(()=>{const l=[...document.querySelectorAll('#cardList label')].find(l=>/Maya/.test(l.textContent));return l&&l.querySelector('input').disabled&&/already has a card/.test(l.textContent)})()`),'opened again, Maya shows "already has a card": an existing card is never written over');
   // a list made under the old name (Character Cards.md) is renamed, with the writer's changes, the next time cards are made
-  await js(`(async()=>{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('Characters');const t=await (await (await d.getFileHandle('Pilot-charcards.md')).getFile()).text();await d.removeEntry('Pilot-charcards.md');const w=await (await d.getFileHandle('Character Cards.md',{create:true})).createWritable();await w.write(t.replace('#cards','my own line\\n\\n#cards'));await w.close();await d.removeEntry('Maya.md')})()`);
+  // (as earlier versions made it: in the Characters folder, its links beside it)
+  await js(`(async()=>{const p=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot'),cd=await (await p.getDirectoryHandle('.binder')).getDirectoryHandle('cards'),d=await p.getDirectoryHandle('Characters');const t=await (await (await cd.getFileHandle('Pilot-charcards.md')).getFile()).text();await cd.removeEntry('Pilot-charcards.md');const w=await (await d.getFileHandle('Character Cards.md',{create:true})).createWritable();await w.write(t.split('../../Characters/').join('').replace('#cards','my own line\\n\\n#cards'));await w.close();await d.removeEntry('Maya.md')})()`);
   await click('#cardX');await sleep(200);
   await click('#list .hint .bmo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Character/.test(b.textContent)).click()`);
   await until(`!document.getElementById('cardd').hidden`);await sleep(400);
   await click('#cardGo');await sleep(2000);
-  {const st2=await stored();ok(st2.includes('Pilot/Characters/Pilot-charcards.md')&&!st2.includes('Pilot/Characters/Character Cards.md')&&/my own line/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Pilot-charcards.md')).then(f=>f.getFile()).then(f=>f.text())`)),'a list under the old name, Character Cards.md, becomes Pilot-charcards.md, keeping what was added to it');}
+  {const st2=await stored(),lt=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(d=>d.getFileHandle('Pilot-charcards.md')).then(f=>f.getFile()).then(f=>f.text())`);
+   ok(st2.includes('Pilot/.binder/cards/Pilot-charcards.md')&&!st2.includes('Pilot/Characters/Character Cards.md')&&/my own line/.test(lt)&&/\]\(<\.\.\/\.\.\/Characters\/Maya\.md>\)/.test(lt),'a list from before (Characters › Character Cards.md) moves to .binder/cards as Pilot-charcards.md, its links rewritten, keeping what was added to it');}
+  // the Binder tab: Characters and Scenes are card folders, one row each with its own icon and no files under it
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  ok(await js(`(()=>{const c=document.querySelector('#list .fr[data-rel="Characters"]'),s=document.querySelector('#list .fr[data-rel="Scenes"]');return c&&s&&c.dataset.cards==='characters'&&s.dataset.cards==='scenes'&&c.querySelector('.ficon.cards svg')&&s.querySelector('.ficon.cards svg')&&c.querySelector('.ficon').innerHTML!==s.querySelector('.ficon').innerHTML&&!document.querySelector('#list .fr[data-rel^="Characters/"]')&&!document.querySelector('#list .fr[data-rel^=".binder"]')})()`),'Characters and Scenes show as card folders, each with its own icon, their cards and lists not listed');
+  await click('#list .fr[data-rel$=".fountain"]');await sleep(1200);                    // a screenplay open (Create left the grid open)
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await click('#list .fr[data-rel="Characters"]');await sleep(500);
+  ok(await js(`document.getElementById('board').hidden`),'a single click (with a mouse) doesn\'t open it');
+  await js(`document.querySelector('#list .fr[data-rel="Characters"] .fn').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);await sleep(1500);
+  ok(await js(`!document.getElementById('board').hidden&&document.getElementById('boardH').textContent==='Character Cards'&&!!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]')`),'a double-click opens the Character Cards grid, its cards found through the rewritten links');
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  ok(await js(`document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('cur')`),'while its grid is open, the folder is marked as the open one');
+  await js(`document.querySelector('#list .fr[data-rel="Scenes"] .fn').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);await sleep(1500);
+  ok(await js(`!document.getElementById('board').hidden&&/Scene Cards/.test(document.getElementById('boardH').textContent)`),'and Scenes opens the Scene Cards');
   await js(`document.getElementById('sh').click()`);await sleep(300);
   // a character's role is kept with the screenplay, in the Binder's .binder/styles (back to the screenplay first)
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(300);

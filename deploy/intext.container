@@ -1,0 +1,22 @@
+# The InText server as a Podman Quadlet: Podman's own way to run a container as a systemd service (Podman 4.4 or newer).
+#   1. build the image:   podman build --format docker -t localhost/intext .
+#   2. copy this file to ~/.config/containers/systemd/ (rootless) or /etc/containers/systemd/ (rootful)
+#   3. put the password in a Podman secret:   printf '%s' 'your long password' | podman secret create intext_password -
+#   4. systemctl --user daemon-reload && systemctl --user start intext     (no --user when rootful)
+[Unit]
+Description=InText server
+
+[Container]
+Image=localhost/intext
+ContainerName=intext
+PublishPort=127.0.0.1:8080:8080
+Volume=intext-data:/data
+Secret=intext_password,type=mount,target=/run/secrets/intext_password
+Environment=INTEXT_PASSWORD_FILE=/run/secrets/intext_password
+HealthCmd=node -e "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

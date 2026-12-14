@@ -8,6 +8,24 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.35.0] - 2026-12-13
+### Added
+- InText as a web app you can host yourself (docs/SELF-HOSTING.md): the same editor with Binders, the Shelf, backups, pictures,
+  fonts and every export, in the browser. It installs to the dock or home screen and works offline. Binders are kept in the
+  browser's own storage on that device, or, in Chrome and Edge on a computer, in a real folder. Screenplays never reach the server.
+- The web app's own Trash: what's removed there can be put back from ⋯ > Restore from Trash…. Nothing is deleted for good.
+- Each release includes intext-web-<version>.zip, plus a Dockerfile and nginx and Caddy setups with strict security headers.
+- The InText server (docs/SERVER.md): one writer's InText in Docker or Podman, with Binders kept as ordinary folders on the server
+  and the same on every device. It has a password sign-in, or can leave sign-in to a reverse proxy. When the connection drops,
+  writing goes on and is saved when the server is back. Comes with compose.yaml and a Podman Quadlet. It uses only Node.js's own
+  standard library, runs unprivileged, keeps every path inside its data folder, and saves and removes the same safe way as the app.
+- In a Safari tab, the start screen recommends installing InText, because Safari may clear a site's storage after a week without
+  a visit.
+### Changed
+- The folder chooser (Android and the web app) keeps its buttons on one line on a phone.
+### Fixed
+- Clicking the InText wordmark in the header goes back to the start screen again. Since 0.32.0 it had been switched off by mistake.
+
 ## [0.34.1] - 2026-12-13
 ### Changed
 - Export to PDF and Email PDF are laid out like the other panels: the options down the left, the preview beside them, big

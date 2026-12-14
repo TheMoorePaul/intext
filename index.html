@@ -6,11 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>InText</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<!-- The web app: installable (manifest), with its home-screen icons. The installed app ignores these. -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="InText">
 <!-- Linked here instead of imported from JS so the browser has the styles before first paint (no flash of unstyled page). -->
 <!-- Platform classes, set before the first paint: native (the app, not a browser), android (the activity keeps the page clear of the system bars), mobile (the Android/iOS app: no window frame,
      no in-app updates, those come from the app store or a new APK), mac (keeps the system traffic lights over the header),
      frameless (Windows/Linux: InText draws its own title bar and window buttons) -->
-<script>(function(c){if('__TAURI_INTERNALS__' in window){c.add('native');var u=navigator.userAgent||'';if(/Android/.test(u))c.add('android');c.add(/Android|iPhone|iPad/.test(u)?'mobile':/Mac/.test(navigator.platform||u)?'mac':'frameless')}})(document.documentElement.classList)</script>
+<!-- Before first paint: which InText this is (classes on <html>; see the file) -->
+<script src="/early.js"></script>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -46,7 +53,11 @@
   <button data-m="look">Appearance…</button>
   <button data-m="keys">Keyboard shortcuts…</button>
   <button data-m="update" id="mUpd" hidden>Check for updates…</button>
+  <!-- The web app has no system Trash: what InText removes goes to its own, and comes back from here -->
+  <button data-m="trash" id="mTrash" hidden>Restore from Trash…</button>
   <button data-m="report">Report a problem…</button>
+  <!-- The server version, when InText itself signs people in -->
+  <button data-m="signout" id="mOut" hidden>Sign out</button>
 
 </div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -183,7 +194,11 @@
     <div id="spRecent"></div>
     <!-- Small on purpose: useful now and then, never the point of the splash screen -->
     <button id="spUpd" class="sp-upd">Check for updates</button>
-    <p class="sp-note">A Binder is a folder. Each screenplay is a .fountain file inside it, and each note a .md or .txt file (sub-folders are fine), all saved automatically. A hidden .binder folder inside it keeps InText’s own files: timecoded backups every 15 minutes, your dictionary and your fonts. A screenplay opened on its own keeps those in InText’s central .binder instead; new ones are saved in Documents/InText.</p>
+    <p class="sp-note sp-srv">Your Binders are kept on your InText server, so they’re the same on every device you sign in from. If the connection drops, keep writing: InText holds on to your changes and saves them when the server is back. Install InText from the browser’s menu to keep it in your dock or on your home screen.</p>
+    <p class="sp-note sp-web">InText is running in your browser. Binders are kept in this browser’s own storage on this device, so they don’t sync to your other devices: use Yeet Binder or Export to take a screenplay elsewhere.<span class="sp-disk"> In Chrome and Edge you can also keep a Binder in a folder on this computer.</span> Install InText from the browser’s menu to keep it in your dock or on your home screen and to use it offline.</p>
+    <!-- Safari (not installed): it clears a site's storage after 7 days of browsing without a visit. Installed, it doesn't. -->
+    <p class="sp-note sp-evict"><b>Using Safari?</b> Add InText to your Home Screen (Share › Add to Home Screen) or Dock (File › Add to Dock) and open it from there. In a Safari tab, Safari may clear InText’s storage, Binders included, after seven days without a visit.</p>
+    <p class="sp-note sp-app">A Binder is a folder. Each screenplay is a .fountain file inside it, and each note a .md or .txt file (sub-folders are fine), all saved automatically. A hidden .binder folder inside it keeps InText’s own files: timecoded backups every 15 minutes, your dictionary and your fonts. A screenplay opened on its own keeps those in InText’s central .binder instead; new ones are saved in Documents/InText.</p>
     <p class="sp-ver" id="spVer"></p>
   </div>
 </div>
@@ -195,12 +210,13 @@
   <div id="cmpOut" class="cmpout" tabindex="0"></div>
   <div class="dbtns"><button id="cmpRestore">Restore this backup…</button><button id="cmpX" class="pri">Done</button></div>
 </div></div>
-<!-- Android: choosing a folder (main.js browseFolder), since the system picker doesn't give folder paths -->
+<!-- Choosing a folder in the Android app and the web app (main.js browseFolder): Android's system picker doesn't give folder
+     paths, and a browser's own storage has no picker at all -->
 <div id="fbd" class="modal" hidden><div class="dlg sm" role="dialog" aria-label="Choose a folder">
   <h2>Choose a folder</h2>
   <div class="fbbar"><button id="fbUp" aria-label="Up one folder">↑</button><code id="fbPath"></code></div>
   <div id="fbList" class="fblist"></div>
-  <div class="dbtns"><button id="fbNew">New folder</button><span class="grow"></span><button id="fbX">Cancel</button><button id="fbUse" class="pri">Use this folder</button></div>
+  <div class="dbtns"><button id="fbNew">New folder</button><button id="fbDisk" hidden>Folder on this computer…</button><span class="grow"></span><button id="fbX">Cancel</button><button id="fbUse" class="pri">Use this folder</button></div>
 </div></div>
 <div id="pdfd" class="modal" hidden>
   <!-- Laid out like the other panels: the options down the left, the pages they produce on the right (stacked on narrow screens) -->

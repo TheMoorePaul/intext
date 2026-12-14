@@ -18,6 +18,10 @@ Go to [Releases](../../releases), download the installer for your system, run it
 
 - **macOS**: there are builds for Apple silicon and Intel Macs.
 - **Windows** and **Linux**: one installer each.
+- **In a browser**: InText also runs as a web app you can host yourself, for you or a whole writers' room. It installs to
+  your dock or home screen, works offline, and keeps Binders in the browser. See [Hosting InText yourself](docs/SELF-HOSTING.md).
+- **On your server**: run InText in Docker or Podman, with your Binders kept on the server and the same on every device you sign
+  in from. See [The InText server](docs/SERVER.md).
 
 Once it's installed, InText keeps itself up to date. A few seconds after launch it checks for a newer version, and if there is one it
 *asks* before doing anything. Every update is signed, and the app won't install anything whose signature doesn't match. Depending on
@@ -254,7 +258,18 @@ browser and Tauri are stood in for.
 
 Opens the built app in a real Chrome and uses it the way you would, with real key presses: typing and Enter, dual dialogue and the
 arrow keys, Focus mode, Undo, find and replace, saving and reopening, PDF and Final Draft export, and getting around with the
-keyboard alone (menus, dialogs, the sidebar). Both suites run on every push (the Tests workflow) and again before every release.
+keyboard alone (menus, dialogs, the sidebar).
+
+    npm run build && npm run test:web        # node tests/webapp.mjs
+
+Runs the web app in the same Chrome, with the security headers a self-hosted copy sends: making a Binder in the browser's
+storage, writing, reopening after a reload, the Trash, and opening again with the server switched off.
+
+    npm run test:server                      # node tests/server.mjs
+
+Starts the InText server (the Docker/Podman version) and tries to get past it: signing in, wrong passwords, paths that try to
+leave the data folder, requests from other sites, saving, the Trash, proxy sign-in. All four suites run on
+every push (the Tests workflow) and again before every release.
 
 ## Accessibility
 

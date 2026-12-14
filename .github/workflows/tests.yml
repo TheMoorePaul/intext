@@ -1,7 +1,9 @@
 # Tests on every push to any branch (and by hand from the Actions tab), so a problem shows up the day it's made instead of at
-# release time. The same two suites run again before every release (release.yml).
+# release time. The same suites run again before every release (release.yml).
 #   tests/simulate.mjs  the logic: parsing, saving, Binders, recovery, exports ...
 #   tests/editor.mjs    the real editor in the runner's Google Chrome: typing, Enter, dual dialogue, Focus mode, find, exports ...
+#   tests/webapp.mjs    the web app in the same Chrome: Binders in the browser's storage, the Trash, working offline
+#   tests/server.mjs    the server version (Docker/Podman): sign-in, what the file API refuses, safe saving, the Trash
 name: Tests
 
 on:
@@ -22,6 +24,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
         with: { node-version: 22, cache: npm }
       - run: node tests/simulate.mjs
+      - run: node tests/server.mjs
       - run: npm ci
       - run: npm run build
       - run: node tests/editor.mjs
+      - run: node tests/webapp.mjs

@@ -3,7 +3,9 @@
 # Not on tag pushes: publishing a release on GitHub creates its tag, and a tag trigger would then start a second build of the
 # same version and leave an extra, empty draft behind (that's where the duplicate drafts came from, up to 0.34.0).
 #
-#   1. test        runs the simulation suite, then the real editor in Chrome (tests/editor.mjs); nothing is built if either fails
+#   1. test        runs the simulation suite, then the real editor and the web app in Chrome (tests/editor.mjs, webapp.mjs);
+#                  nothing is built if any of them fails
+#      web         the web app for self-hosting, zipped (intext-web-<version>.zip), added to the same draft
 #   2. build       one job per platform: macOS (Apple silicon and Intel), Windows, Linux, at the same time. tauri-action builds
 #                  the installers, signs the update bundles with TAURI_SIGNING_PRIVATE_KEY, and uploads them with their
 #                  signatures to a DRAFT GitHub release named after the version. Each job uploads only its own files, so they
@@ -46,11 +48,38 @@ jobs:
           grep -q "\"version\": \"$v\"" src-tauri/tauri.conf.json || { echo "tauri.conf.json is not at $v"; exit 1; }
           grep -q "^version = \"$v\"" src-tauri/Cargo.toml || { echo "Cargo.toml is not at $v"; exit 1; }
       - run: node tests/simulate.mjs
+      - run: node tests/server.mjs           # the server version: sign-in, file API safety, the Trash
       # The real editor in a real browser (tests/editor.mjs): typing, Enter, dual dialogue, Focus mode, Undo, find and replace,
       # saving and reopening, PDF and Final Draft export. The runner's own Google Chrome runs it; nothing extra is installed.
       - run: npm ci
       - run: npm run build
       - run: node tests/editor.mjs
+      # The web app (tests/webapp.mjs): Binders in the browser's storage, the Trash, and opening with no connection
+      - run: node tests/webapp.mjs
+
+  # The web app for self-hosting (docs/SELF-HOSTING.md): the same build as a zip of plain files, added to the same draft.
+  web:
+    needs: [test, draft]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out
+        shell: bash
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Add intext-web-<version>.zip to the draft
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          (cd dist && zip -qr "../intext-web-$v.zip" .)
+          curl -sSf -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/zip" \
+            --data-binary @"intext-web-$v.zip" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=intext-web-$v.zip" > /dev/null
 
   # One draft release for this version, made before the builds start, so all four upload to the same one (see
   # scripts/draft-release.mjs: when each build made its own, two could appear at once and split the files between them).

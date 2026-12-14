@@ -877,3 +877,24 @@ body.md-mode #stDraft{display:none!important}
 .shelf .rc{-webkit-tap-highlight-color:transparent}
 /* Keep every panel clear of a camera cutout and the system bars (landscape phones have them on the sides) */
 .modal{padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+
+/* ---- The web app ---- */
+/* The splash note says where Binders live: folders on a computer (the app), or the browser's storage (the web app) */
+.sp-note.sp-web,html.web .sp-note.sp-app,html.web:not(.disk) .sp-disk{display:none}
+html.web .sp-note.sp-web{display:block}
+/* no window to drag and no window buttons to clear: the splash starts nearer the top */
+html.web #splash .sp-in{padding-top:max(24px,var(--sat))}
+html.web .sp-upd{display:none}                                   /* the web app updates itself (sw.js) */
+/* The folder chooser on a phone: labels stay on one line; Use this folder gets a row of its own on top */
+#fbd .dbtns button{white-space:nowrap}
+@media (max-width:520px){
+  #fbd .dbtns{flex-wrap:wrap}
+  #fbd .dbtns .grow{display:none}
+  #fbd .dbtns #fbUse{order:-1;flex:1 1 100%}
+  #fbd .dbtns button:not(#fbUse){flex:1 1 auto}
+}
+.sp-note.sp-evict{display:none;color:var(--fg)}
+html.web.evict .sp-note.sp-evict{display:block}
+/* The server version: its own note on the splash; the browser-storage notes don't apply */
+.sp-note.sp-srv,html.server .sp-note.sp-web,html.server .sp-note.sp-evict{display:none}
+html.server .sp-note.sp-srv{display:block}

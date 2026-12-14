@@ -177,7 +177,7 @@ const ctx=vm.createContext(Object.assign({
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
   wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);return answers.length?answers.shift():null},
-  isNative:()=>true,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
+  isNative:()=>true,isTauri:()=>true,isWeb:()=>false,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
   importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
@@ -1025,6 +1025,29 @@ console.log('\nFinal Draft export');
   ok(JSON.stringify(runs('a *b \\* c* d * e'))===JSON.stringify([{text:'a ',style:''},{text:'b * c',style:'Italic'},{text:' d * e',style:''}]),'a lone * stays a character, \\* is literal');
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/data-m="fdx"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/a==='fdx'\)exportFdx\(\)/.test(mjs)&&/uniqueIn\(dir,name,'\.fdx'\)/.test(mjs),'Export > Export to Final Draft (FDX)…: a save dialog on desktop, next to the screenplay on phones (never over another file)');
+}
+section('The web app (PWA): files, Trash, offline, self-hosting');
+{
+  const rd=f=>fs.readFileSync(path.join(root,f),'utf8'),nat=rd('src/native.js'),wfs=rd('src/webfs.js'),mjs=rd('src/main.js'),html=rd('index.html');
+  ok(/export const isNative=\(\)=>isTauri\(\)\|\|web\(\)/.test(nat)&&(nat.match(/if\(!isTauri\(\)\)return/g)||[]).length>=18,'every file function has a web version (native.js passes it to webfs.js)');
+  ok(/if\(!isTauri\(\)\)return \(await W\(\)\)\.toTrash\(path\)/.test(nat)&&!/removeEntry\(name\)/.test(wfs.replace(/async function dropOriginal[\s\S]*?\n/,'')),'in the web app removing goes to InText\'s Trash; nothing else ever removes an entry (only a move\'s old copy)');
+  ok(/if\(tauri&&!root\.classList\.contains\('mobile'\)\)\{await \(await import\('@tauri-apps\/api\/core'\)\)\.invoke\('report_problem'/.test(mjs)&&/if\(!tauri\|\|updBusy\)return/.test(mjs)&&/if\(tauri\)\{var w=await appWindow\(\)/.test(mjs),'the web app never calls what only the installed app has (problem reports, the updater, its window)');
+  ok(/<script src="\/early\.js"><\/script>/.test(html)&&!/<script>/.test(html),'no inline script in the page, so a strict Content-Security-Policy works');
+  const man=JSON.parse(rd('public/manifest.webmanifest'));
+  ok(man.start_url==='./'&&man.scope==='./'&&man.display==='standalone'&&man.icons.length===4&&man.icons.every(i=>fs.existsSync(path.join(root,'public',i.src))),'the manifest uses relative addresses (works in a sub-folder) and its icons exist');
+  const {writeServiceWorker}=await import(pathToFileURL(path.join(root,'scripts/web-sw.mjs')).href);
+  const d=fs.mkdtempSync(path.join(os.tmpdir(),'intext-sw-'));fs.mkdirSync(path.join(d,'assets'));
+  for(const f of ['index.html','assets/a-1x2.js','assets/a-1x2.js.map','early.js'])fs.writeFileSync(path.join(d,f),'x');
+  writeServiceWorker(d,'9.9.9');const sw=fs.readFileSync(path.join(d,'sw.js'),'utf8');
+  ok(/const VERSION="9\.9\.9",FILES=\["\.\/","\.\/assets\/a-1x2\.js","\.\/early\.js","\.\/index\.html"\]/.test(sw),'sw.js lists every file of the build (not source maps, not itself), under this version\'s name');
+  const hdr=rd('deploy/security-headers.conf'),csp=hdr.match(/Content-Security-Policy "([^"]+)"/)[1];
+  ok(rd('deploy/Caddyfile').includes(csp)&&/script-src 'self';/.test(csp)&&/frame-ancestors 'none'/.test(csp),'nginx and Caddy send the same strict Content-Security-Policy');
+  const dk=rd('Dockerfile'),cp=rd('compose.yaml'),srv=rd('server/server.mjs');
+  ok(/FROM nginx[^\n]* AS web/.test(dk)&&/AS server\n[\s\S]*USER node[\s\S]*CMD \["node", "server\/server\.mjs"\]\s*$/.test(dk),'the container: the server version by default (last stage, unprivileged user), the plain web app with --target web');
+  ok(/intext-data:\/data/.test(cp)&&/127\.0\.0\.1:8080:8080/.test(cp)&&/INTEXT_PASSWORD: \$\{INTEXT_PASSWORD:\?/.test(cp),'compose.yaml keeps Binders in a volume, publishes to this machine only, and won\'t start without a password');
+  ok(!/require\(|from '(?!node:)[^']+'/.test(srv),'the server uses only Node\'s own modules');
+  ok(/import \* as S from '\.\/serverfs\.js'/.test(wfs)&&(wfs.match(/if\(SRV\)return/g)||[]).length>=16,'in the server version every file function goes to the server (serverfs.js)');
+  ok(/tests\/webapp\.mjs/.test(rd('.github/workflows/tests.yml'))&&/intext-web-\$v\.zip/.test(rd('.github/workflows/release.yml')),'the web app is tested on every push, and each release gets intext-web-<version>.zip');
 }
 console.log('\n'+passes+' passed, '+fails+' failed');
 console.log('(temp folders: '+tmp+')');

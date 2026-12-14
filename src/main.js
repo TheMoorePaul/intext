@@ -10,10 +10,11 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
+import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {ensureEngine,isMisspelled,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
@@ -143,8 +144,10 @@ function renderDrawer(){
 }
 window.addEventListener('intext:shelf',function(){if(tab==='f'&&treeView==='all'&&body.classList.contains('open'))renderDrawer()});   // the binder search finished
 // The wordmark in the header goes back to the start screen (the Shelf), after saving. The browser version has no start screen.
-$('bHome').onclick=function(){if(native)flush().then(showSplash).catch(failed)};
-if(!native){$('bHome').disabled=true;$('bHome').removeAttribute('title');$('bHome').setAttribute('aria-label','InText')}
+// (isNative() here, not the native variable: this runs before that is set further down, when it was still undefined. That left the
+// wordmark disabled in every version from 0.32.0 to 0.34.1.)
+$('bHome').onclick=function(){if(isNative())flush().then(showSplash).catch(failed)};
+if(!isNative()){$('bHome').disabled=true;$('bHome').removeAttribute('title');$('bHome').setAttribute('aria-label','InText')}
 $('bScenes').onclick=function(){updateStats(true);merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
 $('sh').onclick=function(){body.classList.remove('open')};
 $('list').addEventListener('click',function(e){
@@ -213,6 +216,8 @@ function runAction(a){
   else if(a==='carbon')carbonCopy().catch(failed);
   else if(a==='fdx')exportFdx().catch(failed);
   else if(a==='report')reportProblem().catch(failed);
+  else if(a==='trash')restoreTrash().catch(failed);
+  else if(a==='signout')signOut().catch(failed);
   else if(a==='pdf')openPdfDialog().catch(failed);
   else if(a==='mailpdf')openPdfDialog('email').catch(failed);
   else if(a==='fonts')openFonts();
@@ -285,7 +290,7 @@ function updateIcon(){
     var plain=acc===BRAND&&!dark;                              // exactly the installed icon: nothing to draw
     var link=document.querySelector('link[rel="icon"]');
     if(link){if(favHref===null)favHref=link.getAttribute('href');link.setAttribute('href',plain?favHref:'data:image/svg+xml,'+encodeURIComponent(iconSvg(acc,dark)))}
-    if(!native||(first&&plain))return;                         // at start-up the installed icon is already showing
+    if(!tauri||(first&&plain))return;                          // at start-up the installed icon is already showing (a browser shows the favicon)
     iconPng(acc,256,dark).then(async function(png){
       if(root.classList.contains('mac')){
         var core=await import('@tauri-apps/api/core');
@@ -338,6 +343,9 @@ var t0=Date.now();
 function fmtTime(ms){var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60,p=function(n){return String(n).padStart(2,'0')};return (h?h+':'+p(m):m)+':'+p(r)}
 
 var native=isNative();
+// The installed app (desktop or Android), as opposed to the web app. native is true for both: they have files. Only the installed
+// app has its own window, an updater, the system Trash and email attachments, so those check tauri.
+var tauri=isTauri(),webApp=isWeb(),server=webApp&&onServer();   // server: the server version, Binders on an InText server (docs/SERVER.md)
 var LAST='fountain:last:',RECENT='fountain:recent',EXP='fountain:expanded:';
 var binder=null;        // the folder chosen on the splash screen. Scripts are .fountain files anywhere inside it; InText's own files live in binder/.binder
 var fileRel=null;       // the open script, relative to the binder and always with "/" separators ("Act 1/Opening.fountain")
@@ -908,8 +916,15 @@ async function newLooseScreenplay(){
 // into a new .fountain file in Documents/InText, so the original is never touched.
 async function openScreenplayDialog(){
   var r=await pickFile();if(!r)return;
-  if(SCRIPTX.test(r.path))return openPath(r.path);
-  var im=await importFile(r.file),dir=await looseHome();
+  if(r.path&&SCRIPTX.test(r.path))return openPath(r.path);
+  var dir=await looseHome();
+  // The web app only gets the file, not where it lives: a screenplay or note is copied in as it is (the original is untouched)
+  if(!r.path&&SCRIPTX.test(r.file.name)){
+    var nm=await uniqueIn(dir,cleanName(r.file.name.replace(/\.[^.]+$/,''))||'Imported',extOf(r.file.name).toLowerCase());
+    await writeText(join(dir,nm),new TextDecoder().decode(new Uint8Array(await r.file.arrayBuffer())).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'));
+    return openPath(join(dir,nm));
+  }
+  var im=await importFile(r.file);
   var rel=await uniqueIn(dir,cleanName(r.file.name.replace(/\.[^.]+$/,''))||'Imported','.fountain');
   await writeText(join(dir,rel),im.text);
   await openPath(join(dir,rel));
@@ -1316,7 +1331,7 @@ $('file').addEventListener('change',function(){var f=this.files[0];this.value=''
 async function carbonCopy(){
   if(!mdMode)stampDraft();
   var ext=mdMode?(extOf(fileRel)||'.md').slice(1):'fountain',text=composeText(),name=scriptBase()+' '+stamp()+'.'+ext;
-  if(!native){save(name,text,'text/plain');return}
+  if(!tauri){save(name,text,'text/plain');return}                 // a browser downloads it
   var p=await saveAs({name:name,label:mdMode?'Markdown':'Fountain',ext:ext},text);
   if(p)toast('Carbon copy saved: '+baseName(p));
 }
@@ -1327,13 +1342,13 @@ function problemReport(){
   var ua=navigator.userAgent,os=/Mac/.test(ua)?'macOS':/Windows/.test(ua)?'Windows':/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iOS':/Linux/.test(ua)?'Linux':'unknown';
   var tidy=function(s){return s.replace(/(\/Users\/|\/home\/|[A-Z]:\\Users\\)[^\/\\]+/g,'~')};
   return ['**What happened?**','','','**What did you expect to happen?**','','','**Steps to make it happen again** (if you know them)','1. ','',
-    '---','InText '+__APP_VERSION__+' · '+os+' · '+(native?(root.classList.contains('mobile')?'app (phone/tablet)':'desktop app'):'web browser'),
+    '---','InText '+__APP_VERSION__+' · '+os+' · '+(tauri?(root.classList.contains('mobile')?'app (phone/tablet)':'desktop app'):webApp?'web app':'web browser'),
     recentProblems.length?'Recent messages:\n'+recentProblems.map(function(m){return '- '+tidy(m)}).join('\n'):'No recent error messages.'].join('\n');
 }
 async function reportProblem(){
   var body=problemReport(),title='';
-  if(native&&!root.classList.contains('mobile')){await (await import('@tauri-apps/api/core')).invoke('report_problem',{title:title,body:body});toast('Opened a new problem report in your web browser',4000);return}
-  if(!native){window.open('https://github.com/TheMoorePaul/intext/issues/new?title=&body='+encodeURIComponent(body),'_blank','noopener');return}
+  if(tauri&&!root.classList.contains('mobile')){await (await import('@tauri-apps/api/core')).invoke('report_problem',{title:title,body:body});toast('Opened a new problem report in your web browser',4000);return}
+  if(!tauri){window.open('https://github.com/TheMoorePaul/intext/issues/new?title=&body='+encodeURIComponent(body),'_blank','noopener');return}
   // phones and tablets: no browser to hand it to from here, so the details go to the clipboard
   try{await navigator.clipboard.writeText(body)}catch(e){}
   toast('Copied the details. Report the problem at github.com/TheMoorePaul/intext/issues and paste them in.',8000);
@@ -1343,7 +1358,7 @@ async function reportProblem(){
 async function exportFdx(){
   if(mdMode){toast('Final Draft export is for screenplays. Use Carbon Copy to save a note.',3500);return}
   var xml=await toFdx(composeText()),name=cleanName(scriptBase())||'Screenplay';
-  if(!native){save(name+'.fdx',xml,'application/xml');return}
+  if(!tauri){save(name+'.fdx',xml,'application/xml');return}          // a browser downloads it
   // Phones and tablets: the system's save screen hands back an address the file functions can't write to, so the file goes
   // next to the screenplay instead (or in Documents/InText for a new one), as "Name.fdx", "Name 2.fdx" ... never over another file.
   if(root.classList.contains('mobile')){
@@ -1388,7 +1403,7 @@ async function sharePack(){
   stampDraft();
   var pics=await packImages();
   var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,sizes:native&&filePath?getSizeMarks(view):[],dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.yeetbin';
-  if(!native){save(name,bytes,'application/zip');return true}
+  if(!tauri){save(name,bytes,'application/zip');return true}
   var p=await saveAs({name:name,label:'Yeet Binder',ext:'yeetbin'},bytes);
   if(p)toast('Yeeted: '+baseName(p));
   return !!p;
@@ -1891,7 +1906,7 @@ function pdfKey(){return 'fountain:pdfpath:'+(binder||'')+':'+(fileRel||'')}
 function pdfDefault(){return absPath((dirOf(fileRel||'')?dirOf(fileRel)+'/':'')+(cleanName(scriptBase())||'Screenplay')+'.pdf')}
 function pdfTarget(){return store(pdfKey())||pdfDefault()}
 function showPdfTarget(){
-  if(!native||!binder||!fileRel){$('pdfTo').hidden=true;return}
+  if(!tauri||!binder||!fileRel){$('pdfTo').hidden=true;return}      // a browser downloads the PDF instead
   var p=pdfTarget(),inside=binder&&p.indexOf(binder)===0;
   $('pdfTo').hidden=false;
   $('pdfWhere').textContent=inside?(loose?baseName(p):p.slice(binder.length+1)):p;   // inside the binder: shown relative to it
@@ -1943,7 +1958,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('pdfd').
 async function exportPdf(){
   pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();
   var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=scriptBase()+'.pdf';
-  if(!native){save(name,bytes,'application/pdf');return true}
+  if(!tauri){save(name,bytes,'application/pdf');return true}
   // no binder open (shouldn't happen in the desktop app): ask where
   var p=binder&&fileRel?await writePdf(bytes):await saveAs({name:name,label:'PDF',ext:'pdf'},bytes);
   if(p)toast('Saved '+(binder&&p.indexOf(binder)===0&&!loose?p.slice(binder.length+1):p),4000);
@@ -1961,7 +1976,7 @@ function emailText(){
 async function emailPdf(){
   pdfImgInfo=await pdfImages();
   var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=(cleanName(scriptBase())||'Screenplay')+'.pdf',m=emailText();
-  if(!native){
+  if(!tauri){
     var file=new File([bytes],name,{type:'application/pdf'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
       try{await navigator.share({files:[file],title:m.subject,text:m.body});return true}catch(e){if(e&&e.name==='AbortError')return false}
@@ -2058,57 +2073,138 @@ function centerCaret(smooth){
 // Fullscreen API. The html.full class lets the page drop its own window buttons and the space kept for the macOS traffic lights.
 function setFullUi(on){root.classList.toggle('full',!!on);$('fullS').textContent=on?'On':'Off'}
 async function toggleFull(force){
-  if(native){var w=await appWindow(),on=force!==undefined?force:!(await w.isFullscreen());await w.setFullscreen(on);setFullUi(on);return}
+  if(tauri){var w=await appWindow(),on=force!==undefined?force:!(await w.isFullscreen());await w.setFullscreen(on);setFullUi(on);return}
   if(!document.fullscreenElement&&force!==false)await root.requestFullscreen();
   else if(document.fullscreenElement&&force!==true)await document.exitFullscreen();
 }
 document.addEventListener('fullscreenchange',function(){setFullUi(!!document.fullscreenElement)});
 
-/* --- Choosing a folder on Android --- */
+/* --- Choosing a folder: the Android app, and the web app --- */
 // Android's own folder picker hands back content:// addresses, not folder paths, and every Binder feature works on paths. So on
 // Android "Open Binder" and "Create Binder" use this small folder browser instead: the phone's shared storage, folder by folder,
 // with Binders marked, a New folder button, and "Use this folder". It needs All files access (asked for on the first launch);
 // without it the browser says how to turn it on.
+// The web app uses the same browser for its own storage ("In this browser", webfs.js). In Chrome and Edge on a computer it also
+// offers "Folder on this computer…", the browser's own folder picker.
 var fbState=null,FB_HIDE=['Android','DCIM','Pictures','Movies','Music','Ringtones','Alarms','Notifications','Podcasts','Audiobooks','Recordings'];
+var fbRoot=tauri?ANDROID_STORAGE:WEB_ROOT,fbName=tauri?'Internal storage':server?'On the server':'In this browser';
 function browseFolder(){
-  return new Promise(function(done){fbState={done:done,path:ANDROID_STORAGE+'/Documents'};$('fbd').hidden=false;fbShow().catch(failed)});
+  $('fbDisk').hidden=!(webApp&&hasDiskFolders());
+  return new Promise(function(done){fbState={done:done,path:tauri?ANDROID_STORAGE+'/Documents':WEB_ROOT};$('fbd').hidden=false;fbShow().catch(failed)});
 }
+function fbShown(p){return fbName+p.slice(fbRoot.length)}
 async function fbShow(){
   var p=fbState.path,list=$('fbList');
-  $('fbPath').textContent=p.replace(ANDROID_STORAGE,'Internal storage');
-  $('fbUp').disabled=p===ANDROID_STORAGE;
+  $('fbPath').textContent=fbShown(p);
+  $('fbUp').disabled=p===fbRoot;
   var entries;
   try{entries=await listDir(p)}
   catch(e){
-    list.innerHTML='<div class="fbmsg">InText can’t see the folders here yet. Turn on <b>All files access</b> for InText (Settings > Apps > InText > Permissions, or Settings > Security & privacy > All files access), then come back.</div>';
+    list.innerHTML=tauri?'<div class="fbmsg">InText can’t see the folders here yet. Turn on <b>All files access</b> for InText (Settings > Apps > InText > Permissions, or Settings > Security & privacy > All files access), then come back.</div>'
+      :server?'<div class="fbmsg">'+esc((e&&e.message)||e)+'.</div>'
+      :'<div class="fbmsg">This browser won’t let InText use its storage ('+esc((e&&e.message)||e)+'). A private window often can’t: try a normal one.</div>';
     $('fbUse').disabled=true;return;
   }
   $('fbUse').disabled=false;
   // the system's app data and the media folders are off limits (src-tauri/capabilities/mobile.json), so they aren't offered
-  var dirs=entries.filter(function(e){return e.dir&&e.name[0]!=='.'&&!(p===ANDROID_STORAGE&&FB_HIDE.indexOf(e.name)>-1)}).sort(function(a,b){return a.name.localeCompare(b.name)});
+  var dirs=entries.filter(function(e){return e.dir&&e.name[0]!=='.'&&!(tauri&&p===ANDROID_STORAGE&&FB_HIDE.indexOf(e.name)>-1)}).sort(function(a,b){return a.name.localeCompare(b.name)});
   var marks=await Promise.all(dirs.map(function(d){return exists(join(join(p,d.name),'.binder')).catch(function(){return false})}));
   var here=await exists(join(p,'.binder')).catch(function(){return false});
   $('fbUse').textContent=here?'Open this Binder':'Use this folder';
-  list.innerHTML=dirs.length?dirs.map(function(d,i){return '<button class="fbrow" data-n="'+esc(d.name)+'">'+(marks[i]?'<span class="fbb">Binder</span>':'')+esc(d.name)+'</button>'}).join(''):'<div class="fbmsg">No folders here.</div>';
+  // the web app's storage itself can't be a Binder (its own .config and Trash live there): make a folder in it first
+  $('fbUse').disabled=!tauri&&p===fbRoot;
+  list.innerHTML=dirs.length?dirs.map(function(d,i){return '<button class="fbrow" data-n="'+esc(d.name)+'">'+(marks[i]?'<span class="fbb">Binder</span>':'')+esc(d.name)+'</button>'}).join(''):'<div class="fbmsg">'+(!tauri&&p===fbRoot?'No Binders here yet. Choose New folder to start one.':'No folders here.')+'</div>';
 }
 function fbClose(v){$('fbd').hidden=true;var d=fbState&&fbState.done;fbState=null;if(d)d(v)}
 $('fbList').addEventListener('click',function(e){var b=e.target.closest('.fbrow');if(!b||!fbState)return;fbState.path=join(fbState.path,b.dataset.n);fbShow().catch(failed)});
-$('fbUp').onclick=function(){if(!fbState)return;fbState.path=fbState.path.replace(/\/[^\/]+$/,'')||ANDROID_STORAGE;fbShow().catch(failed)};
+$('fbUp').onclick=function(){if(!fbState)return;fbState.path=fbState.path.replace(/\/[^\/]+$/,'')||fbRoot;if(fbState.path.length<fbRoot.length)fbState.path=fbRoot;fbShow().catch(failed)};
 $('fbNew').onclick=async function(){
   if(!fbState)return;
-  var n=await ask({title:'New folder',message:'In '+fbState.path.replace(ANDROID_STORAGE,'Internal storage'),input:true,ok:'Create'});
+  var n=await ask({title:'New folder',message:'In '+fbShown(fbState.path),input:true,ok:'Create'});
   n=cleanName(n||'');if(!n)return;
   try{await ensureDir(join(fbState.path,n));fbState.path=join(fbState.path,n);await fbShow()}catch(err){failed(err)}
 };
 $('fbUse').onclick=function(){if(fbState)fbClose(fbState.path)};
 $('fbX').onclick=function(){fbClose(null)};
-if(isAndroid())setFolderBrowser(browseFolder);
+$('fbDisk').onclick=function(){pickDiskFolder().then(function(p){if(p)fbClose(p)}).catch(failed)};
+if(isAndroid()||webApp)setFolderBrowser(browseFolder);
+
+/* --- The web app: working offline, and new versions --- */
+// sw.js (built from src/sw-template.js) stores the whole app on the device. When a newer version has been fetched it waits; this
+// says so, and offers to start it now (after saving). Otherwise it starts the next time InText is opened.
+function registerWorker(){
+  if(!('serviceWorker' in navigator)||location.protocol==='file:')return;
+  navigator.serviceWorker.register('./sw.js').then(function(reg){
+    function waiting(w){
+      if(!navigator.serviceWorker.controller)return;                     // the very first install: nothing to replace
+      ask({title:'A new version of InText is ready',message:'It starts the next time you open InText. Start it now? Your work is saved first.',ok:'Start it now'}).then(function(go){
+        if(!go)return;
+        flush().catch(function(){}).then(function(){
+          navigator.serviceWorker.addEventListener('controllerchange',function(){location.reload()},{once:true});
+          w.postMessage('skipWaiting');
+        });
+      });
+    }
+    if(reg.waiting)waiting(reg.waiting);
+    reg.addEventListener('updatefound',function(){
+      var w=reg.installing;if(!w)return;
+      w.addEventListener('statechange',function(){if(w.state==='installed')waiting(w)});
+    });
+    setInterval(function(){reg.update().catch(function(){})},6*60*60*1000);   // long sessions look for a new version now and then
+  }).catch(function(){});
+}
+
+/* --- The server version (docs/SERVER.md) --- */
+// Writing goes on when the server can't be reached: a save that fails keeps the text in the browser and tries again (saveFailedNow),
+// and as soon as the browser is back online it tries at once. If the sign-in has ended, InText offers to sign in again; the
+// unsaved text is kept in the browser meanwhile and offered back when the screenplay opens again.
+function serverStart(){
+  window.addEventListener('online',function(){if(saveFailed)flush().catch(saveFailedNow)});
+  var asked=false;
+  window.addEventListener('intext:signedout',function(){
+    if(asked)return;asked=true;journal();
+    ask({title:'Signed out of InText',message:'Your sign-in on this server has ended. Your unsaved changes are kept in this browser and are offered back when you open the screenplay again.',ok:'Sign in'}).then(function(go){
+      asked=false;if(go)location.href='/login';
+    });
+  });
+  // Sign out (⋯ menu), when InText itself signs people in; with sign-in by a proxy, signing out happens there
+  fetch('api/info',{headers:{'X-InText':'1'},credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(i){
+    if(i&&i.auth==='password')$('mOut').hidden=false;
+  }).catch(function(){});
+}
+async function signOut(){
+  await flush().catch(function(){});
+  // (a request, not a form: the page's security policy allows no form submissions, form-action 'none')
+  await fetch('api/logout',{method:'POST',headers:{'X-InText':'1'},credentials:'same-origin'}).catch(function(){});
+  location.href='/login';
+}
+
+/* --- The web app's Trash --- */
+// A browser can't reach the system Trash, so what InText removes there goes to its own (webfs.js toTrash). This lists it, newest
+// first, and puts the chosen item back where it was. Nothing in it is ever deleted by InText.
+async function restoreTrash(){
+  var items=await trashList();
+  if(!items.length){toast('The InText Trash is empty.',3000);return}
+  var pick=await ask({title:'Restore from Trash',message:'Choose what to put back. It returns to where it was.',
+    choices:items.slice(0,60).map(function(t,i){
+      // where it was, without the storage's own prefix ("Pilot/Act 1", or "In this browser" for the top level)
+      var d=new Date(t.at),from=t.from.replace(/^\/(web|srv)\//,'').replace(/^\/disk\/[^\/]+\//,'').replace(/\/?[^\/]*$/,'')||fbName;
+      return {label:t.name+' — from '+from+', removed '+d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),value:String(i)};
+    }),ok:'Restore'});
+  if(pick===null||pick===undefined)return;
+  var to=await restoreFromTrash(items[+pick]);
+  delete otherTrees[binder];if(binder){tree=await scanTree();renderDrawer()}
+  showSplashIfOpen();
+  toast('Restored '+baseName(to),3500);
+}
+function showSplashIfOpen(){if(!$('splash').classList.contains('closed'))showSplash()}
+
 
 /* --- The window frame (desktop app) --- */
 // Windows and Linux: the window has no system frame; the header is the title bar and these are its buttons.
 // macOS keeps its own traffic lights, drawn over the header (see tauri.macos.conf.json).
 var mobile=root.classList.contains('mobile');      // the Android (later iOS) app: no window frame, no in-app updates
-if(native&&!mobile){
+if(tauri&&!mobile){
   appWindow().then(function(w){
     var sync=function(){Promise.all([w.isMaximized(),w.isFullscreen()]).then(function(r){root.classList.toggle('maxed',r[0]);setFullUi(r[1])}).catch(function(){})};
     w.onResized(sync);sync();                                  // also catches full screen left with the system's own controls
@@ -2138,7 +2234,7 @@ var updBusy=false,updLater=false;
 function notesText(s){s=(s||'').replace(/^#+\s*/gm,'').replace(/`/g,'').trim();return s.length>700?s.slice(0,700).replace(/\s+\S*$/,'')+' …':s}
 async function checkForUpdate(manual){
   if(mobile)return;                                         // phone apps are updated by installing the new version
-  if(!native||updBusy)return;
+  if(!tauri||updBusy)return;                                // the web app updates itself (sw.js)
   if(manual){openUpdates().catch(failed);return}            // Check for updates…: the list of versions to choose from
   if(!manual&&updLater)return;                              // "Later" means not again this session (Check for updates… still works)
   updBusy=true;
@@ -2377,7 +2473,7 @@ document.addEventListener('keydown',function(e){
   if(recording)return;                                      // the Keyboard shortcuts dialog is listening for new keys
   // Full screen: F11 (Windows, Linux) or Ctrl+Cmd+F (macOS) by default. Escape leaves it when nothing else is open to close.
   if(matches(e,'fullscreen')){e.preventDefault();toggleFull().catch(failed);return}
-  if(e.key==='Escape'&&native&&root.classList.contains('full')&&$('menu').hidden&&$('tp').hidden&&$('ctx').hidden&&!document.querySelector('.modal:not([hidden])')){toggleFull(false).catch(failed);return}
+  if(e.key==='Escape'&&tauri&&root.classList.contains('full')&&$('menu').hidden&&$('tp').hidden&&$('ctx').hidden&&!document.querySelector('.modal:not([hidden])')){toggleFull(false).catch(failed);return}
   // Autosave makes a Save command unnecessary, so Save just writes right now (native) or downloads a copy (browser)
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
@@ -2422,7 +2518,17 @@ window.addEventListener('resize',updateSbw);updateSbw();
 setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
 if(!native){loadDicts();warmSpell()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
-  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=mobile;showSplash();
+  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=mobile||!tauri;showSplash();
+  if(webApp){
+    $('spUpd').hidden=true;$('mTrash').hidden=false;
+    registerWorker();
+    if(server)serverStart();
+    root.classList.toggle('disk',hasDiskFolders());                        // the splash note mentions folders on this computer
+    // Safari in a tab (not installed to the Home Screen or Dock) may clear the storage after a week without a visit: say so
+    var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+    root.classList.toggle('evict',!standalone&&/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|Android/.test(navigator.userAgent));
+    keepStorage().catch(function(){});                                     // ask the browser not to clear its storage when space runs low
+  }
   // phones and tablets: no scene collapsing and no full screen, so Appearance → View offers neither (Focus mode stays)
   if(mobile){$('spUpd').hidden=true;['foldall','unfoldall','full'].forEach(function(m){var b=document.querySelector('#lookd [data-m="'+m+'"]');if(b)b.hidden=true})}
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled

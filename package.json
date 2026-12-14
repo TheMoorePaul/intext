@@ -10,6 +10,9 @@
     "tauri": "tauri",
     "test": "node tests/simulate.mjs",
     "test:editor": "node tests/editor.mjs",
+    "test:web": "node tests/webapp.mjs",
+    "test:server": "node tests/server.mjs",
+    "server": "node server/server.mjs",
     "licenses": "node scripts/licenses.mjs",
     "release": "node scripts/release.mjs",
     "updater:setup": "node scripts/updater-setup.mjs"

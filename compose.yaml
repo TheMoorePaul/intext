@@ -1,0 +1,21 @@
+# The InText server with Docker Compose or Podman Compose (docs/SERVER.md):
+#   1. put the password in a file named .env next to this one:   INTEXT_PASSWORD=your long password
+#   2. docker compose up -d        (or: podman compose up -d / podman-compose up -d)
+#   3. put it behind HTTPS (your reverse proxy), then open it and sign in
+# Binders are kept in the "intext-data" volume. It survives updates and rebuilds; back it up like any other volume.
+services:
+  intext:
+    build: .
+    image: intext
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"     # only this machine: your HTTPS proxy reaches it, the network doesn't. Change if you need to.
+    environment:
+      INTEXT_PASSWORD: ${INTEXT_PASSWORD:?Put INTEXT_PASSWORD=... in a .env file next to compose.yaml}
+      # Sign-in by your proxy instead (Authelia, Authentik, Cloudflare Access, Tailscale...): remove INTEXT_PASSWORD and use
+      # INTEXT_AUTH: proxy
+      # INTEXT_PROXY_HEADER: Remote-User   # optional: the header your proxy sets for a signed-in person
+    volumes:
+      - intext-data:/data
+volumes:
+  intext-data:

@@ -79,6 +79,8 @@ const body=t=>t.replace(/^(?:[^\n]+:[^\n]*\n(?:[ \t]+[^\n]*\n)*)+\n/,'');     //
 await send('Runtime.enable');await send('Page.enable');
 // A headless browser has no mouse, so it reports a coarse pointer, and InText's desktop-only touches (smart Enter, the typewriter
 // scroll in Focus mode) look for a fine one. Answer as a desktop with a mouse would, before the page's own code runs.
+// These tests drive the editor in the one-screenplay browser mode ("simple"); the web app with Binders has its own tests (tests/webapp.mjs)
+await send('Page.addScriptToEvaluateOnNewDocument',{source:`try{localStorage.setItem('intext:simple','1')}catch(e){}`});
 await send('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{const mm=window.matchMedia.bind(window);window.matchMedia=q=>/pointer:\\s*fine|hover:\\s*hover/.test(q)?{matches:true,media:q,onchange:null,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}:mm(q)})()`});
 await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads});
 const load=async()=>{await send('Page.navigate',{url:site});for(let i=0;i<100;i++){await sleep(100);if(await js(`!!document.querySelector('.cm-content')&&document.documentElement.classList.contains('ready')||!!document.querySelector('.ready .cm-content')||!!document.querySelector('.cm-content')`))break}await sleep(500)};

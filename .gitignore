@@ -7,3 +7,5 @@ public/third-party-licenses.txt
 *.key
 # the screenplay the test suite runs against stays on the author's machine
 tests/fixtures/SunsetNights.fountain
+# the server version's password (compose.yaml)
+.env

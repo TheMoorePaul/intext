@@ -1,10 +1,14 @@
 import {readFileSync} from 'node:fs';
+import {writeServiceWorker} from './scripts/web-sw.mjs';
 // The app's version, from package.json (kept equal to tauri.conf.json and Cargo.toml by npm run release), built into the code as
 // __APP_VERSION__ so the splash screen can show it without asking anything at run time.
 const version=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
 
 export default {
   define: { __APP_VERSION__: JSON.stringify(version) },
+  // The web app's offline service worker (dist/sw.js), written once the build's files are known. The desktop app never loads it.
+  // (closeBundle: after the build's files and the public folder are all in place)
+  plugins: [(() => { let out; return { name: 'intext-sw', apply: 'build', configResolved(c) { out = c.build.outDir }, closeBundle() { writeServiceWorker(out, version) } } })()],
   base: './',
   // The Tauri window loads exactly this address in development, so the port must never change
   server: {

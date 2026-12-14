@@ -1,10 +1,22 @@
-// Native file access. Inside the Tauri app these use the operating system's own open/save dialogs and write real files.
-// In a plain browser isNative() is false and main.js falls back to <input type=file> and downloads, so one UI works everywhere.
+// File access. Inside the Tauri app (desktop, Android) these use the operating system's own dialogs and write real files.
+// In a browser (the web app, see webfs.js) the same functions work on the browser's private storage, or on a folder the writer
+// chose in Chrome or Edge, so Binders, the Shelf, backups, pictures and fonts all work there too.
+// isNative() means "InText has files to work with". isTauri() means "this is the installed app", for what only it can do (its
+// own window, the updater, the system Trash, email attachments).
+// A browser without private storage (or with "simple" mode set) falls back to one screenplay kept in localStorage, with
+// <input type=file> and downloads; main.js handles that case.
 //
-// The Tauri plugins are imported lazily (only when actually native) so the browser build never loads or calls them.
+// The Tauri plugins and webfs.js are imported lazily, so each version only loads its own.
 
 // Tauri injects this global into its webview; it is absent in a normal browser tab.
-export const isNative=()=>typeof window!=='undefined'&&'__TAURI_INTERNALS__' in window;
+export const isTauri=()=>typeof window!=='undefined'&&'__TAURI_INTERNALS__' in window;
+const simple=()=>{try{return localStorage.getItem('intext:simple')==='1'}catch(e){return false}};
+// the server version (docs/SERVER.md) marks its page; its files are on the server, so the browser's storage isn't needed
+const onServer=()=>typeof document!=='undefined'&&!!document.querySelector('meta[name="intext-server"]');
+const web=()=>!isTauri()&&(onServer()||(typeof navigator!=='undefined'&&!!(navigator.storage&&navigator.storage.getDirectory)&&!simple()));
+export const isWeb=web;
+export const isNative=()=>isTauri()||web();
+const W=()=>import('./webfs.js');
 
 export const baseName=p=>String(p).split(/[\\/]/).pop();
 
@@ -12,7 +24,7 @@ export const baseName=p=>String(p).split(/[\\/]/).pop();
 // a file manager) can see them. Reading and writing there needs "All files access", which the app asks for on first launch
 // (see scripts/android-patch.mjs). The system folder picker returns content:// addresses the file functions can't use as paths,
 // so on Android choosing a folder goes through InText's own folder browser instead (main.js sets it with setFolderBrowser).
-export const isAndroid=()=>typeof navigator!=='undefined'&&/Android/.test(navigator.userAgent||'');
+export const isAndroid=()=>isTauri()&&typeof navigator!=='undefined'&&/Android/.test(navigator.userAgent||'');   // the app, not a browser on a phone
 export const ANDROID_STORAGE='/storage/emulated/0';
 let folderBrowser=null;
 export const setFolderBrowser=fn=>{folderBrowser=fn};
@@ -21,6 +33,7 @@ export const setFolderBrowser=fn=>{folderBrowser=fn};
 // browser File) handle native and browser files through the same code. No type filter: any file stays selectable.
 // filters (optional): [{name,extensions}] so the dialog shows only those kinds of file, e.g. fonts.
 export async function pickFile(filters){
+  if(!isTauri())return pickWebFile(filters);
   const {open}=await import('@tauri-apps/plugin-dialog');
   const {readFile}=await import('@tauri-apps/plugin-fs');
   const path=await open(Object.assign({multiple:false,directory:false},filters?{filters}:{}));
@@ -30,6 +43,7 @@ export async function pickFile(filters){
 
 // Ask where to save and write data (text or bytes). Returns the chosen path, or null if cancelled.
 export async function saveAs({name,label,ext},data){
+  if(!isTauri())return download(name,data);
   const {save}=await import('@tauri-apps/plugin-dialog');
   const {writeFile,writeTextFile}=await import('@tauri-apps/plugin-fs');
   const path=await save({defaultPath:name,filters:[{name:label,extensions:[ext]}]});
@@ -40,8 +54,26 @@ export async function saveAs({name,label,ext},data){
 
 // Ask where a file should go, without writing it yet (the PDF dialog's "Change…"). Returns the path, or null.
 export async function pickSavePath({name,label,ext}){
+  if(!isTauri())return null;                              // a browser can't be told where to save ahead of time
   const {save}=await import('@tauri-apps/plugin-dialog');
   return (await save({defaultPath:name,filters:[{name:label,extensions:[ext]}]}))||null;
+}
+
+// The web app: the browser's own file chooser. It gives the file, not where it lives, so path is null and callers copy it in.
+function pickWebFile(filters){
+  return new Promise(done=>{
+    const i=document.createElement('input');i.type='file';
+    if(filters)i.accept=filters.flatMap(f=>f.extensions.map(x=>'.'+x)).join(',');
+    i.onchange=()=>done(i.files&&i.files[0]?{file:i.files[0],path:null}:null);
+    i.addEventListener('cancel',()=>done(null));
+    i.click();
+  });
+}
+// The web app: save by downloading. Returns the file name, which is all a browser can say about where it went.
+function download(name,data){
+  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data]));
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  return name;
 }
 
 // Overwrite a file we already know the path of (plain Save)
@@ -50,6 +82,7 @@ export async function pickSavePath({name,label,ext}){
 // full disk), the old file is still whole. If the swap itself fails, the ".saving" file is left where it is: it holds the newest
 // text, and the next save reuses it. (Every InText file goes through here: screenplays, notes, and the files in .binder.)
 export async function writeText(path,text){
+  if(!isTauri())return (await W()).writeText(path,text);
   const {writeTextFile,rename}=await import('@tauri-apps/plugin-fs');
   const cut=Math.max(path.lastIndexOf('/'),path.lastIndexOf('\\'))+1;
   const tmp=path.slice(0,cut)+'.'+path.slice(cut)+'.saving';
@@ -69,6 +102,7 @@ export function join(dir,name){
 // Pick a folder. recursive:true grants access to everything inside it; the persisted-scope plugin (see lib.rs) remembers
 // that grant, so a recent binder can be reopened after a restart without asking again.
 export async function pickFolder(){
+  if(!isTauri())return folderBrowser?folderBrowser():null;     // the web app's folder chooser (main.js browseFolder)
   if(isAndroid()&&folderBrowser)return folderBrowser();
   const {open}=await import('@tauri-apps/plugin-dialog');
   const p=await open({directory:true,multiple:false,recursive:true});
@@ -76,18 +110,22 @@ export async function pickFolder(){
 }
 
 export async function readText(path){
+  if(!isTauri())return (await W()).readText(path);
   const {readTextFile}=await import('@tauri-apps/plugin-fs');
   return readTextFile(path);
 }
 export async function exists(path){
+  if(!isTauri())return (await W()).exists(path);
   const {exists}=await import('@tauri-apps/plugin-fs');
   return exists(path);
 }
 export async function ensureDir(path){
+  if(!isTauri())return (await W()).ensureDir(path);
   const {mkdir,exists}=await import('@tauri-apps/plugin-fs');
   if(!(await exists(path)))await mkdir(path,{recursive:true});
 }
 export async function renameFile(from,to){
+  if(!isTauri())return (await W()).renameFile(from,to);
   const {rename}=await import('@tauri-apps/plugin-fs');
   await rename(from,to);
 }
@@ -96,6 +134,7 @@ export async function renameFile(from,to){
 
 // Every folder, .fountain script and .md / .txt note under root, folders first. Names starting with "." (.binder and friends) never show.
 export async function readTree(root,rel=''){
+  if(!isTauri())return (await W()).readTree(root,rel);
   const {readDir}=await import('@tauri-apps/plugin-fs');
   const out=[];
   for(const e of await readDir(rel?rel.split('/').reduce(join,root):root)){
@@ -110,25 +149,30 @@ export async function readTree(root,rel=''){
 // it can be restored. move_to_trash (src-tauri/src/lib.rs) does it, and only for paths inside a binder or InText's own folders.
 // If the system can't take it, the error is passed on and the file stays where it is: there is no permanent fallback.
 export async function removePath(path){
+  if(!isTauri())return (await W()).toTrash(path);           // InText's own Trash: a browser has no access to the system's
   const {invoke}=await import('@tauri-apps/api/core');
   await invoke('move_to_trash',{path});
 }
 // What the system calls it, for messages
-export const trashName=typeof navigator!=='undefined'&&/Win/.test(navigator.platform||navigator.userAgent||'')?'Recycle Bin':'Trash';
+export const trashName=typeof window!=='undefined'&&!('__TAURI_INTERNALS__' in window)?'InText Trash':typeof navigator!=='undefined'&&/Win/.test(navigator.platform||navigator.userAgent||'')?'Recycle Bin':'Trash';
 export async function copyFile(from,to){
+  if(!isTauri())return (await W()).copyFile(from,to);
   const {copyFile}=await import('@tauri-apps/plugin-fs');
   await copyFile(from,to);
 }
 export async function readBytes(path){
+  if(!isTauri())return (await W()).readBytes(path);
   const {readFile}=await import('@tauri-apps/plugin-fs');
   return readFile(path);
 }
 export async function writeBytes(path,bytes){
+  if(!isTauri())return (await W()).writeBytes(path,bytes);
   const {writeFile}=await import('@tauri-apps/plugin-fs');
   await writeFile(path,bytes);
 }
 // The app's own configuration folder (per user, per OS). The Central Dictionary lives here.
 export async function appConfigPath(){
+  if(!isTauri())return (await W()).WEB_ROOT+'/.config';
   const {appConfigDir}=await import('@tauri-apps/api/path');
   return appConfigDir();
 }
@@ -141,18 +185,21 @@ export async function appWindow(){
 
 // The app's cache folder (a PDF being emailed is written there first; the email app attaches it from there)
 export async function cachePath(){
+  if(!isTauri())return (await W()).WEB_ROOT+'/.cache';
   const {appCacheDir}=await import('@tauri-apps/api/path');
   return appCacheDir();
 }
 
 // The user's Documents folder (new loose screenplays go in Documents/InText)
 export async function documentPath(){
+  if(!isTauri())return (await W()).WEB_ROOT+'/Documents';
   if(isAndroid())return ANDROID_STORAGE+'/Documents';         // the shared Documents folder, not the app's private one
   const {documentDir}=await import('@tauri-apps/api/path');
   return documentDir();
 }
 // 'dir', 'file' or null (nothing there). Used by the .binder check to spot a file where a folder should be, and the reverse.
 export async function pathKind(path){
+  if(!isTauri())return (await W()).pathKind(path);
   const {exists,stat}=await import('@tauri-apps/plugin-fs');
   if(!(await exists(path)))return null;
   const s=await stat(path);
@@ -160,6 +207,7 @@ export async function pathKind(path){
 }
 // Names directly inside a folder (files and folders, hidden ones included)
 export async function listDir(path){
+  if(!isTauri())return (await W()).listDir(path);
   const {readDir}=await import('@tauri-apps/plugin-fs');
   return (await readDir(path)).map(e=>({name:e.name,dir:!!e.isDirectory}));
 }

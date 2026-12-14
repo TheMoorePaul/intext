@@ -87,6 +87,18 @@ A few things are settings of the app on one computer, not part of a Binder, so t
 - your Location setting (⋯ → Appearance… → Theme), with the place it found, rounded to about 10 km;
 - the safety copy of unsaved changes (below).
 
+## In the web app
+
+The web app (docs/SELF-HOSTING.md) uses the same files in the same layout: a Binder in the browser's storage holds the same
+`.fountain`, `.md` and `.txt` files and the same `.binder` folder as one on a computer, and Yeet Binder moves it between the two.
+Two things are added:
+
+- `.intext-trash/`: what InText removed, each item in a folder of its own with a small `.json` note of where it was and when.
+  It sits at the top of the browser's storage, or at the top of a folder chosen on the computer (Chrome and Edge). It is
+  InText's own Trash, because a browser can't reach the system's; ⋯ → Restore from Trash… puts things back.
+- The browser's storage also holds `.config` (the central `.binder` for screenplays opened on their own) and `Documents/InText`
+  (where new loose screenplays go), as the app does in its configuration folder and Documents.
+
 ## Getting your work back
 
 InText saves about a second after you stop typing. Things that can still go wrong, and what happens:

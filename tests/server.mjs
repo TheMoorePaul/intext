@@ -67,6 +67,9 @@ try{
   ok((await (await fetch(B+'/api/fs/read?p='+encodeURIComponent('Pilot/Scene 1.fountain'),{headers:C})).text())==='INT. DINER - NIGHT\n','and reads back the same');
   const tree=await (await fetch(B+'/api/fs/tree?p=Pilot',{headers:C})).json();
   ok(tree.length===1&&tree[0].rel==='Scene 1.fountain','the Binder tab\'s tree comes in one request');
+  {const t=await (await fetch(B+'/api/fs/time?p='+encodeURIComponent('Pilot/Scene 1.fountain'),{headers:C})).json(),real=Math.round(fs.statSync(path.join(data,'Pilot/Scene 1.fountain')).mtimeMs);
+   const out=await fetch(B+'/api/fs/time?p='+encodeURIComponent('../intext-outside.txt'),{headers:C}),oj=out.ok?await out.json():{ms:0};
+   ok(t.ms===real&&!oj.ms,'when a file last changed (for the Old Drafts offer); a path outside the data folder tells nothing about the file there');}
   const top=await (await fetch(B+'/api/fs/list?p=',{headers:C})).json();
   ok(!top.some(e=>e.name==='.intext-server'),'the server\'s own folder is never listed');
 

@@ -90,9 +90,10 @@ When you launch it you get a splash screen asking for a **Binder**. A Binder is 
 workspace. Nothing magic, nothing proprietary:
 
     My Binder/
-      Act 1/Opening.fountain        screenplays are ordinary .fountain files, in whatever folder structure you like
-      Notes.fountain
-      Ideas.md                      notes: .md and .txt files open in a Markdown-only editor
+      Pilot.fountain                screenplays are ordinary .fountain files, in whatever folder structure you like
+      Old Drafts/Pilot v1.fountain  older drafts, if you let InText tidy them (below)
+      Notes/Ideas.md                notes: .md and .txt files, which open in a Markdown-only editor, kept in Notes
+      Characters/Maya.md            cards (Create Character Cards / Create Scene Cards)
       .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
         backups/                    timecoded copies, every 15 minutes if the file changed
         fonts/ + fonts.json         custom fonts installed for this Binder
@@ -101,12 +102,20 @@ workspace. Nothing magic, nothing proprietary:
         dictionary.json             this Binder's spelling dictionary
         binder.json                 format version
         binder.md                   a short note explaining what this folder is (written once, never overwritten)
+        cards/                      the lists of Character Cards and Scene Cards that the card folders open
 
 Delete `.binder` and you still have every screenplay and note, untouched. That's on purpose. Every file InText writes, what's in it,
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
+  A folder's marker is a dot beside it: round while it's open, squashed into a short line while it's closed.
+- **Tidying as a Binder opens.** Notes (`.md`, `.markdown`, `.txt`) live in the Binder's **Notes** folder: + Note makes them
+  there, and opening the Binder moves any others into it, from the top or from other folders (`Research/ideas.md` becomes
+  `Notes/Research/ideas.md`, so your grouping stays). Cards stay in Characters and Scenes. Nothing is overwritten (a clash
+  gets " 2") and InText says what it moved. If several screenplays sit at the top of the Binder, InText offers, once as it
+  opens, to keep the most recently changed one there and move the rest into **Old Drafts**: "Not now" asks next time, "Keep
+  them here" stops asking until the screenplays at the top change.
 - **Character Cards and Scene Cards** (every version, the Android app too): ⋯ beside the Binder's name (or right-click it) › Create Character
   Cards… makes a note for each character of a screenplay in the Binder's `Characters` folder (`Maya.md`): the screenplay, the
   first scene and the scenes they're in (`1ˢ, 4, 7ˢ`: a scene whose action names them counts, and ˢ marks the ones where
@@ -127,7 +136,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   to the end and leaves your changes alone.
   In the Binder tab, **Characters** and **Scenes** show as card folders, each with its own icon (a stack of cards, a person or
   a film frame on the front). Click one (Enter, or a tap) to open its grid; Scenes with several screenplays' cards opens the
-  one you're working on, or asks. Click its ▸ arrow, or double-click it (or ⋯ › Show cards), to unfold the cards its list links to, in the list's
+  one you're working on, or asks. Click the dot beside it, or double-click it (or ⋯ › Show cards), to unfold the cards its list links to, in the list's
   order, under it; anything else in the folder stays out of the way.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
   decided to update itself. I've been there. Never again.

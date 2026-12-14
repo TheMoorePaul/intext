@@ -10,7 +10,7 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -919,8 +919,10 @@ async function newScriptIn(dir){
   view.focus();
 }
 // A new empty Markdown note, named Untitled note, Untitled note 2 ...
+// A note made at the top of the Binder goes into its Notes folder, where opening the Binder would move it anyway (sortNotes)
 async function newNoteIn(dir){
   await flush();
+  if(!dir&&!loose){dir=NOTES_DIR;await ensureDir(absPath(dir))}
   var rel=await uniqueRel(dir,'Untitled note','.md');
   await writeText(absPath(rel),'');
   if(dir)expanded[dir]=true;
@@ -948,7 +950,12 @@ async function openBinder(path){
     await loadDicts();
     await loadFonts(bpath());
     await loadImages();
+    // Tidying as it opens: notes into Notes (on its own: it's only moving, and says what it moved)
+    cardKinds=await cardListsIn(path).catch(function(){return cardKinds});
+    var sorted=await sortNotes().catch(function(e){console.warn('sortNotes',e);return []});
+    if(sorted.length){t=tree=await readTree(path)}
     var last=store(LAST+path),all=flatRels(t);
+    sorted.forEach(function(m){if(last===m[0])last=m[1]});
     if(last&&all.indexOf(last)>-1)await openScript(last);
     else if(all.length)await openScript(all[0]);
     else await newScriptIn('');
@@ -957,6 +964,9 @@ async function openBinder(path){
     if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
     // Copies a sync service made when two versions clashed: say so, once per Binder opening (they're marked ! in the Binder tab)
     var clash=all.filter(function(r){return CONFLICT.test(baseName(r))});
+    if(sorted.length&&!fixed.length)toast('Moved '+(sorted.length===1?'a note':sorted.length+' notes')+' into Notes: '+sorted.slice(0,4).map(function(m){return baseName(m[0])}).join(', ')+(sorted.length>4?'…':'')+'.',6000);
+    // and the older screenplays at the top: offered, not done (after the screenplay is open, so the question isn't in the way)
+    offerOldDrafts().catch(failed);
     if(clash.length&&!fixed.length)toast('Your sync service left '+(clash.length>1?clash.length+' conflict copies':'a conflict copy')+' in this Binder (marked ! in the Binder tab): '+clash.map(baseName).join(', ')+'. Open and compare, then keep what you need.',10000);
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
 }
@@ -989,6 +999,57 @@ async function scanTree(){
   cardKinds=await cardListsIn(binder).catch(function(){return {characters:[],scenes:[]}});
   return t;
 }
+/* --- Tidying a Binder as it opens ---
+   Notes (.md, .markdown, .txt) go into the Binder's Notes folder, where + Note makes them: the ones at the top, and the ones in
+   other folders (Research/ideas.md becomes Notes/Research/ideas.md, so their grouping stays). Cards stay where they are: any
+   note in Characters or Scenes that a card list links to, or that is a card (#character, #scene) or a card list. Moved, never
+   deleted, never over another file (a clash gets " 2"); their styling and the open file follow (movePath).
+   Then, if several screenplays sit at the top, InText offers to move all but the most recently changed into Old Drafts. */
+var NOTES_DIR='Notes',OLD_DRAFTS='Old Drafts',NOTE_FILE=/\.(md|markdown|txt)$/i;
+async function sortNotes(){
+  if(loose||!binder)return [];
+  var linked={};for(var k in cardLinks)cardLinks[k].forEach(function(g){g.cards.forEach(function(c){linked[c.rel]=1})});
+  var cardDirs=Object.keys(CARD_FOLDERS).map(function(k){return CARD_FOLDERS[k]}),moves=[];
+  for(var rel of flatRels(tree)){
+    if(!NOTE_FILE.test(rel)||rel.indexOf(NOTES_DIR+'/')===0)continue;
+    if(rel.indexOf('/')>0&&cardDirs.indexOf(rel.split('/')[0])>-1){
+      if(linked[rel])continue;
+      var txt=await readText(absPath(rel)).catch(function(){return ''});
+      if(/(^|\n)#(character|scene)\s*$/m.test(txt)||isCardList(txt))continue;     // a card (or a card list) no list links to yet
+    }
+    moves.push(rel);
+  }
+  var done=[];
+  for(var r of moves){
+    var dest=NOTES_DIR+(dirOf(r)?'/'+dirOf(r):'');
+    await ensureDir(absPath(dest));
+    var to=await uniqueRel(dest,baseName(r).replace(/\.[^.]+$/,''),extOf(r));
+    await movePath(r,to,false);done.push([r,to]);
+  }
+  return done;
+}
+// Several screenplays at the top of the Binder: offer to move all but the newest into Old Drafts. "Not now" asks next time;
+// "Keep them here" stops asking until the screenplays at the top change. Nothing happens if their times can't be told.
+async function offerOldDrafts(){
+  if(loose||!binder)return;
+  var b=binder,roots=flatRels(tree).filter(function(r){return r.indexOf('/')<0&&/\.fountain$/i.test(r)});
+  if(roots.length<2)return;
+  var key=roots.slice().sort().join('\n');if(store('fountain:keepdrafts:'+b)===key)return;
+  var times=await Promise.all(roots.map(function(r){return fileTime(absPath(r))}));
+  if(!times.some(Boolean))return;
+  var ni=times.indexOf(Math.max.apply(null,times)),newest=roots[ni],old=roots.filter(function(r,i){return i!==ni});
+  var nm=function(r){return '“'+r.replace(/\.fountain$/i,'')+'”'};
+  var v=await ask({title:'Move older drafts?',message:'This Binder has '+roots.length+' screenplays at the top. Keep '+nm(newest)+' (changed most recently) here, and move '
+    +(old.length===1?nm(old[0]):'the other '+old.length+' ('+old.map(nm).join(', ')+')')+' into an Old Drafts folder?',
+    choices:[{label:'Move to Old Drafts',value:'move'},{label:'Not now',value:'later'},{label:'Keep them here',value:'keep'}],ok:'OK'});
+  if(b!==binder)return;                                      // another Binder opened meanwhile
+  if(v==='keep'){store('fountain:keepdrafts:'+b,key);return}
+  if(v!=='move')return;
+  await ensureDir(absPath(OLD_DRAFTS));expanded[OLD_DRAFTS]=expanded[OLD_DRAFTS]||false;
+  for(var r of old){var to=await uniqueRel(OLD_DRAFTS,r.replace(/\.fountain$/i,''),'.fountain');await movePath(r,to,false)}
+  toast('Moved '+(old.length===1?'1 screenplay':old.length+' screenplays')+' into Old Drafts.',4500);
+}
+
 /* --- Card folders: Characters and Scenes in the Binder tab ---
    The folders Create Character Cards and Create Scene Cards fill show as one row each, with their own icon. A click (Enter,
    a tap) opens the grid: the list in .binder/cards. A double-click (or ⋯ › Show cards) unfolds the cards the list links to,
@@ -1257,14 +1318,14 @@ function treeHtml(nodes,depth){
     if(ck){
       // a card folder: its own icon; the row is marked while its grid is open. Unfolded, its cards (not its files) are under it.
       var on=!!fileRel&&fileRel.indexOf(CARDS_DIR+'/')===0&&listKind(baseName(fileRel))===ck,cop=!!expanded[n.rel],kn=ck==='characters'?'Character':'Scene';
-      return '<div class="fr dir cardf'+(on?' cur':'')+(cop?' open':'')+'"'+a+' data-dir="1" data-cards="'+ck+'" style="'+pad+'" title="Click to open the '+kn+' Cards; the arrow or a double-click shows or hides them here"><span class="tg" title="Show or hide the cards here">▸</span>'
+      return '<div class="fr dir cardf'+(on?' cur':'')+(cop?' open':'')+'"'+a+' data-dir="1" data-cards="'+ck+'" style="'+pad+'" title="Click to open the '+kn+' Cards; the arrow or a double-click shows or hides them here"><span class="tg" title="Show or hide the cards here"></span>'
         +'<span class="ficon cards" title="'+kn+' Cards">'+(ck==='characters'?ICON_CHARCARDS:ICON_SCNCARDS)+'</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
         +'<div class="kids'+(cop?' open':'')+'"><div class="ki">'+cardKidsHtml(ck,n,depth)+'</div></div>';
     }
     if(n.dir){
       var open=!!expanded[n.rel];
       // A folder's children are always in the page, just collapsed, so opening and closing can animate (see .kids in the CSS).
-      return '<div class="fr dir'+(open?' open':'')+'"'+a+' data-dir="1" style="'+pad+'"><span class="tg">▸</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
+      return '<div class="fr dir'+(open?' open':'')+'"'+a+' data-dir="1" style="'+pad+'"><span class="tg"></span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
         +'<div class="kids'+(open?' open':'')+'"><div class="ki">'+treeHtml(n.children,depth+1)+'</div></div>';
     }
     var cf=CONFLICT.test(n.name)?'<span class="cfl" title="A sync service made this copy when two versions clashed. Open it and compare, then keep what you need.">!</span>':'';
@@ -1284,7 +1345,7 @@ function otherHtml(b,nodes,depth){
   return nodes.map(function(n){
     var pad='padding-left:'+(18+depth*14)+'px';
     var a=' data-ob="'+esc(b)+'" data-orel="'+esc(n.rel)+'" draggable="true" style="'+pad+'"';
-    if(n.dir)return '<div class="fr dir open ro"'+a+' data-dir="1"><span class="tg">▸</span><span class="fn">'+esc(n.name)+'</span></div>'+otherHtml(b,n.children,depth+1);
+    if(n.dir)return '<div class="fr dir open ro"'+a+' data-dir="1"><span class="tg"></span><span class="fn">'+esc(n.name)+'</span></div>'+otherHtml(b,n.children,depth+1);
     return '<div class="fr ro'+(b===binder&&n.rel===fileRel?' cur':'')+'"'+a+'><span class="tg"></span>'+fileIcon(n.name)+'<span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span></div>';
   }).join('');
 }
@@ -1296,7 +1357,7 @@ function allBindersHtml(){
   return list.map(function(b){
     var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
     var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this Binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
-    return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg">▸</span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
+    return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg"></span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
   }).join('')+add;
 }
 /* --- A Binder's own menu (⋯ beside its name in the infobar's Binder tab, or a right-click on the name) --- */
@@ -1518,7 +1579,7 @@ function treeClick(e){
   if(row.dataset.cards){
     var tap=e.pointerType?e.pointerType!=='mouse':root.classList.contains('mobile'),kind=row.dataset.cards;
     clearTimeout(cardClickT);
-    // the ▸ arrow unfolds or folds it at once, as on any folder (a double-click there counts once: its second click is skipped)
+    // the marker (the dot beside it) unfolds or folds it at once, as on any folder (a double-click there counts once: its second click is skipped)
     if(e.target.closest('.tg')){if(e.detail<2)toggleCardFolder(row).catch(failed);return true}
     if(e.detail===0||tap)openCardFolder(kind).catch(failed);
     else if(e.detail===1)cardClickT=setTimeout(function(){openCardFolder(kind).catch(failed)},260);

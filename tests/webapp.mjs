@@ -218,16 +218,25 @@ try{
   const put=(name,text)=>js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle(${JSON.stringify(name)},{create:true})).createWritable();await w.write(${JSON.stringify(text)});await w.close();return true})()`);
   const read=name=>js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle(${JSON.stringify(name)})).then(f=>f.getFile()).then(f=>f.text())`);
   const choose=label=>js(`(()=>{const b=[...document.querySelectorAll('#ask button')].find(b=>b.textContent===${JSON.stringify(label)});if(!b)return false;b.click();return true})()`);
-  const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list .fr[data-rel="'+name+'"]');await sleep(1500)};
+  // (a file in a folder: the folder is unfolded first, as a writer would)
+  // two screenplays at the top of Pilot: opening it offers Old Drafts; these tests keep them where they are
+  let draftsAsked=0;
+  const keepDrafts=async()=>{if(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Move older drafts?'`)){await js(`[...document.querySelectorAll('#ask button')].find(b=>b.textContent==='Keep them here').click()`);draftsAsked++;await sleep(300)}};
+  const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await keepDrafts();await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+    if(name.includes('/')){const d=name.split('/')[0];if(!(await js(`document.querySelector('#list .fr[data-rel="${d}"]').classList.contains('open')`))){await click('#list .fr[data-rel="'+d+'"]');await sleep(500)}}
+    await click('#list .fr[data-rel="'+name+'"]');await sleep(1500)};
   // Notes hide their Markdown like force flags: hidden on other lines, grey on the line being edited
   await put('Hide.md','# Heading\n\nSome **bold** and _italic_ and `code`, a [link](https://example.com).\n\n> A quote\n\n- one\n- two\n\n1. first\n\nhttps://bare.example.com\n');
-  await openFile('Hide.md');
+  await openFile('Notes/Hide.md');
+  ok((await stored()).includes('Pilot/Notes/Hide.md')&&!(await stored()).includes('Pilot/Hide.md'),'opening the Binder moved the note from its top into Notes');
+  ok(draftsAsked===1&&(await stored()).includes('Pilot/Untitled.fountain')&&(await stored()).includes('Pilot/Untitled 2.fountain'),'with two screenplays at its top, opening it offered Old Drafts; "Keep them here" left them');
   const vis=()=>js(`[...document.querySelectorAll('#ed .cm-line')].map(l=>l.innerText.replace(/\\u00a0/g,' ').replace(/\\n/g,'')).join('|')`);
   await js(`document.activeElement&&document.activeElement.blur()`);await sleep(400);
   {const t=await vis();ok(t.startsWith('Heading||Some bold and italic and code, a link.||A quote||• one|• two||1. first||https://bare.example.com'),'a note shows no Markdown symbols on lines not being edited (a list\'s - is a bullet; numbers and bare URLs stay): '+t.slice(0,140));}
   await js(`(()=>{const v=document.querySelector('.cm-content');v.focus();const l=document.querySelectorAll('#ed .cm-line')[2];const r=document.createRange();r.setStart(l.firstChild||l,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)})()`);await sleep(400);
   {const t=await vis();ok(/Some \*\*bold\*\* and _italic_ and `code`, a \[link\]\(https:\/\/example\.com\)\./.test(t)&&/^Heading\|/.test(t)&&await js(`[...document.querySelectorAll('#ed .cm-line')[2].querySelectorAll('.md-m')].length>=8`),'the line being edited shows them, in grey; the others stay hidden');}
 
+  {const before=draftsAsked;await openFile('Notes/Hide.md');ok(draftsAsked===before,'and opening it again doesn\'t ask (same screenplays)');}
   await put('Broken.fountain','  title: Night Shift\nWritten by\nPaul Moore\n\nINT. DINER - NIGHT\n\nRain.\n\nTitle: The Long Night\n\nMAYA\nHi.\n');
   await openFile('Broken.fountain');
   ok(await js(`(()=>{const r=[...document.querySelectorAll('#list .fr')].map(e=>e.dataset.rel).filter(x=>!x.includes('/'));const k=r.findIndex(x=>!/\.fountain$/.test(x));return k>0&&r.slice(k).every(x=>!/\.fountain$/.test(x))&&r[0]==='Broken.fountain'})()`),'in the Binder tab, the screenplays come first, above the folders');

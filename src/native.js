@@ -200,6 +200,11 @@ export async function pathKind(path){
   const s=await stat(path);
   return s.isDirectory?'dir':s.isFile?'file':null;
 }
+// When a file last changed, in ms since 1970 (0 if it can't be told). Opening a Binder uses it to tell the newest screenplay.
+export async function fileTime(path){
+  if(!isTauri())return (await W()).fileTime(path);
+  try{const {stat}=await import('@tauri-apps/plugin-fs');const s=await stat(path);return s.mtime?new Date(s.mtime).getTime():0}catch(e){return 0}
+}
 // Names directly inside a folder (files and folders, hidden ones included)
 export async function listDir(path){
   if(!isTauri())return (await W()).listDir(path);

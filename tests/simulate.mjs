@@ -148,7 +148,7 @@ const el=id=>els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',hidden:f
   setAttribute(){},focus(){},click(){},closest(){return null},querySelector(){return null},contains(){return false},getBoundingClientRect(){return {left:0,bottom:0}}});
 const nfs={
   join:(a,b)=>path.join(a,b),baseName:p=>path.basename(p),
-  exists:async p=>fs.existsSync(p),readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
+  exists:async p=>fs.existsSync(p),fileTime:async p=>{try{return fs.statSync(p).mtimeMs}catch(e){return 0}},readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
   ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),renameFile:async(a,b)=>fs.renameSync(a,b),removePath:async p=>{trashed.push(p);fs.mkdirSync(trashDir,{recursive:true});fs.renameSync(p,path.join(trashDir,trashed.length+' '+path.basename(p)))},trashName:'Trash',copyFile:async(a,b)=>fs.copyFileSync(a,b),
   readJson:async(p,fb)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return fb}},writeJson:async(p,o)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(o,null,2))},
   readBytes:async p=>new Uint8Array(fs.readFileSync(p)),writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
@@ -428,7 +428,7 @@ section('Markdown notes: open, edit, save, rename');
   answers.length=0;answers.push('Plans');await call("renameItem('Ideas.md',false)");
   ok(has('Plans.md')&&!has('Ideas.md')&&C('fileRel')==='Plans.md','renaming a note keeps its .md extension');
   await call("duplicateItem('Plans.md')");ok(has('Plans copy.md'),'duplicating keeps the extension');
-  await call("newNoteIn('')");ok(has('Untitled note.md')&&C('mdMode')===true,'New note creates Untitled note.md');
+  await call("newNoteIn('')");ok(has('Notes/Untitled note.md')&&C('fileRel')==='Notes/Untitled note.md'&&C('mdMode')===true,'New note at the top of the Binder makes Notes › Untitled note.md');
   await call("toScreenplay('Plans.md')");await sleep(20);
   ok(has('Plans.fountain')&&C('mdMode')===false&&edMode==='fountain'&&has('Plans.md'),'"Make a screenplay copy" writes a .fountain and switches back to the screenplay editor, leaving the note alone');
   await call('loadFile(new File(["# Hi there\\n"],"Imported.md"))');await sleep(30);
@@ -1158,6 +1158,34 @@ Hey.
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(await exists\(p\)\)\{kept\+\+;todo\[i\]\.have=true;continue\}/.test(mjs)&&/c\.have=x;if\(x\)c\.on=false/.test(mjs),'a card that already exists is never written over');
   ok(!/cardsOk/.test(mjs)&&/return b\?'<button class="mo bmo"/.test(mjs),'Create Cards is in every version, the Android app too');
+}
+
+section('Opening a Binder: notes into Notes, older drafts offered into Old Drafts');
+{
+  const tb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-tidy-')),W=(f,t)=>{fs.mkdirSync(path.dirname(path.join(tb,f)),{recursive:true});fs.writeFileSync(path.join(tb,f),t)};
+  W('Pilot v1.fountain','INT. A - DAY\n\nOld.');W('Pilot v2.fountain','INT. A - DAY\n\nNewer.');W('Pilot v3.fountain','INT. A - DAY\n\nNewest.');
+  W('Ideas.md','# Ideas');W('todo.txt','fix act 2');W('Research/Diners.md','# Diners');W('Research/Pilot draft.fountain','INT. B - DAY');
+  W('Characters/Maya.md','# Maya\n\n- **Screenplay:** X\n\n## Notes\n\n\n#character\n');W('Characters/stray.md','not a card');
+  W('Notes/Ideas.md','already here');W('Notes/Old/keep.md','stays');
+  const day=86400;fs.utimesSync(path.join(tb,'Pilot v1.fountain'),Date.now()/1000-3*day,Date.now()/1000-3*day);
+  fs.utimesSync(path.join(tb,'Pilot v3.fountain'),Date.now()/1000-2*day,Date.now()/1000-2*day);         // v2 is the newest (now)
+  asked.length=0;answers.length=0;answers.push('move');
+  await call('openBinder('+JSON.stringify(tb)+')');await sleep(150);
+  const ex=f=>fs.existsSync(path.join(tb,f));
+  ok(ex('Notes/Ideas 2.md')&&ex('Notes/todo.txt')&&ex('Notes/Research/Diners.md')&&!ex('Ideas.md')&&!ex('todo.txt')&&fs.readFileSync(path.join(tb,'Notes/Ideas.md'),'utf8')==='already here'&&ex('Notes/Old/keep.md'),'notes move into Notes (from the top and from other folders, keeping their folder), never over one already there');
+  ok(ex('Characters/Maya.md')&&!ex('Characters/stray.md')&&ex('Notes/Characters/stray.md')&&ex('Research/Pilot draft.fountain'),'cards stay in their card folder (a note there that isn\'t a card moves); screenplays don\'t move');
+  ok(asked.includes('Move older drafts?')&&ex('Pilot v2.fountain')&&ex('Old Drafts/Pilot v1.fountain')&&ex('Old Drafts/Pilot v3.fountain')&&!ex('Pilot v1.fountain'),'several screenplays at the top: InText offers to keep the most recently changed (Pilot v2) and move the rest into Old Drafts');
+  ok(toasts.some(t=>/^Moved 4 notes into Notes: /.test(t)&&['Ideas.md','todo.txt','Diners.md','stray.md'].every(n=>t.includes(n))),'and says which notes it moved');
+  // "Keep them here" stops asking until the screenplays at the top change
+  W('Pilot v4.fountain','INT. A - DAY');asked.length=0;answers.push('keep');
+  await call('openBinder('+JSON.stringify(tb)+')');await sleep(120);
+  ok(asked.includes('Move older drafts?')&&ex('Pilot v4.fountain')&&ex('Pilot v2.fountain'),'"Keep them here" leaves them');
+  asked.length=0;await call('openBinder('+JSON.stringify(tb)+')');await sleep(120);
+  ok(!asked.includes('Move older drafts?'),'and isn\'t asked again for the same screenplays');
+  W('Pilot v5.fountain','INT. A - DAY');asked.length=0;answers.push('later');
+  await call('openBinder('+JSON.stringify(tb)+')');await sleep(120);
+  ok(asked.includes('Move older drafts?')&&ex('Pilot v5.fountain'),'a new screenplay at the top: it asks again ("Not now" moves nothing)');
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
 }
 
 section('Title pages: any capitalization, repairs, title pages further down, text above');

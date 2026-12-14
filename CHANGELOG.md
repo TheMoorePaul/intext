@@ -9,8 +9,15 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Opening a Binder moves its notes (.md, .markdown, .txt) into a Notes folder, from the top or from other folders (keeping
+  their folder inside Notes); cards stay in Characters and Scenes. + Note at the top makes new notes there too.
+- Opening a Binder with several screenplays at its top offers to keep the most recently changed one there and move the rest
+  into Old Drafts (Move / Not now / Keep them here, which stops asking until those screenplays change).
 ### Changed
-- Characters and Scenes in the Binder tab: a single click opens the grid (Enter and taps too); a click on the ▸ arrow, a
+- A folder's marker in the Binder tab no longer turns: it's a dot that stays put, round while the folder is open and
+  squashed into a short line while it's closed.
+- Characters and Scenes in the Binder tab: a single click opens the grid (Enter and taps too); a click on the dot beside it, a
   double-click or ⋯ › Show cards unfolds the cards the list links to, in the list's order, under the folder. Several screenplays' Scene Cards are
   grouped under each screenplay's name.
 

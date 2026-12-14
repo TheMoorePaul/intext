@@ -210,6 +210,8 @@ async function api(req,res,url){
   }
   if(op==='fs/write'&&m==='PUT'){const p=await safe(q.get('p'),{write:true});await atomicWrite(p.abs,await readBody(req));json(res,{ok:true});return}
   if(op==='fs/kind'&&m==='GET'){const p=await safe(q.get('p'),{allowRoot:true});json(res,{kind:await kindOf(p.abs)});return}
+  // when a file last changed (the Old Drafts offer keeps the newest screenplay where it is)
+  if(op==='fs/time'&&m==='GET'){const p=await safe(q.get('p'));let ms=0;try{ms=(await fsp.stat(p.abs)).mtimeMs}catch(e){}json(res,{ms:Math.round(ms)});return}
   if(op==='fs/list'&&m==='GET'){
     const p=await safe(q.get('p'),{allowRoot:true});if((await kindOf(p.abs))!=='dir')throw httpErr(404,'Not found');
     json(res,(await fsp.readdir(p.abs,{withFileTypes:true})).filter(e=>!(p.rel===''&&e.name===STATE)).map(e=>({name:e.name,dir:e.isDirectory()})));return;

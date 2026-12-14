@@ -12,6 +12,10 @@ listed here first.
   inside it. Delete `.binder` and you lose only the extras (fonts, text sizes, backups ...), never a word of your writing.
 - **Nothing is deleted behind your back.** Anything InText removes goes to your computer's Trash / Recycle Bin, after asking you.
   Files InText finds damaged are moved aside into `.binder/repaired`, not deleted.
+- **Where InText moves files on its own.** Opening a Binder moves notes into its `Notes` folder (keeping any folder they were in:
+  `Research/ideas.md` becomes `Notes/Research/ideas.md`); cards stay in `Characters` and `Scenes`. Only moved, never over another
+  file (a clash gets " 2"), and InText says what it moved. Older screenplays at the top of a Binder go into `Old Drafts` only if
+  you say yes when it offers.
 
 ## Screenplays (`.fountain`)
 

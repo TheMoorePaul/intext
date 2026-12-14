@@ -87,6 +87,9 @@ export async function readBytes(p){
   if(SRV)return S.readBytes(p);return new Uint8Array(await (await (await fileAt(p)).getFile()).arrayBuffer())}
 export async function readText(p){
   if(SRV)return S.readText(p);return dec.decode(await readBytes(p))}
+// When a file last changed (ms since 1970; 0 if it can't be told), as native.js fileTime
+export async function fileTime(p){
+  if(SRV)return S.fileTime(p);try{return (await (await fileAt(p)).getFile()).lastModified||0}catch(e){return 0}}
 // Saving: createWritable where the browser has it; Safari's private storage only through the worker below
 export async function writeBytes(p,data){
   if(SRV)return S.writeBytes(p,data);

@@ -338,8 +338,14 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 .kids>.ki{overflow:hidden;min-height:0}
 .kids[hidden]{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease,visibility 0s .22s}
 .kids:not(.open){grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s .22s}
-.fr .tg{display:inline-block;transition:transform .2s ease}
-.fr.dir.open .tg{transform:rotate(90deg)}
+.fr .tg{display:inline-block}
+/* A folder's open/closed marker, drawn here (the span is empty): a dot that stays put, squashed flat into a short line while
+   the folder is closed and round while it's open, easing between the two. Folders, card folders and the Binders on the Shelf. */
+.fr.dir .tg,.bh .tg{position:relative;align-self:stretch;flex:none;width:16px}
+.fr.dir .tg::before,.bh .tg::before{content:'';position:absolute;left:4px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;
+  background:currentColor;transform:scaleY(.22);transition:transform .2s ease}
+.fr.dir.open .tg::before,.bh.open .tg::before{transform:none}
+@media (prefers-reduced-motion:reduce){.fr.dir .tg::before,.bh .tg::before{transition:none}}
 
 
 /* Theme choice: four buttons, the current one filled */
@@ -497,7 +503,6 @@ html.native #splash .sp-in{padding-top:56px}
 .bh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bh em{margin-left:auto;font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 .bh .tg{transition:transform .15s ease;color:var(--mute)}
-.bh.open .tg{transform:rotate(90deg)}
 .fr.ro{cursor:pointer}
 .fr.ro.dir{cursor:default}
 .empty.sm{padding:4px 22px;font-size:12px}

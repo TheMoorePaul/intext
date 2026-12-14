@@ -8,7 +8,7 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
-## [Unreleased]
+## [0.37.0] - 2026-12-14
 ### Added
 - PDF watermark (Export to PDF › Watermark): custom text repeated across every page at 50°, over the script, at 10-15% opacity
   (12% to start). The preview shows it exactly as it prints.

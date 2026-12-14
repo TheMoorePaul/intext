@@ -1,6 +1,6 @@
 [package]
 name = "intext"
-version = "0.36.0"
+version = "0.36.1"
 edition = "2021"
 license = "MIT"
 
@@ -51,3 +51,8 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
+
+# The objc crate's msg_send!/class! macros (the macOS Dock icon, lib.rs) test a "cargo-clippy" feature that Rust no longer
+# expects, so every macOS build printed 21 warnings about it. Declaring the value keeps the build log to real warnings.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }

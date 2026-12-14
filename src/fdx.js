@@ -9,7 +9,7 @@ import {parse} from './parser.js';
 import {splitMeta,liftSubtitle} from './meta.js';
 
 const TYPE={scene:'Scene Heading',action:'Action',center:'Action',char:'Character',par:'Parenthetical',dia:'Dialogue',lyric:'Dialogue',tr:'Transition'};
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+import {esc} from './html.js';
 
 // Fountain emphasis to Final Draft text runs: [{text, style}] where style is e.g. "Bold+Italic". A marker only counts when it has a
 // partner later in the line (like Fountain), so a lone * or _ stays a plain character. \* and \_ are literal.

@@ -61,7 +61,7 @@ export function parse(lines){
         k=j;while(k>=0&&/^(dia|par|lyric)$/.test(out[k].type))k--;
         if(k>=0&&j>=0&&out[k].type==='char'){
           var g=out[k].g;
-          if(g==null){g=++gid;sizes[g]=1;for(var m=k;m<=j;m++){out[m].g=g;out[m].col=0;out[m].dual=true}}
+          if(g==null){g=++gid;sizes[g]=1;for(var x=k;x<=j;x++){out[x].g=g;out[x].col=0;out[x].dual=true}}
           if(sizes[g]<2){d=true;curG=g;curC=sizes[g]++;txt=txt.replace(/\s*\^$/,'')}
         }
       }

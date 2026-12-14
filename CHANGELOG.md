@@ -8,6 +8,15 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [0.36.1] - 2026-12-13
+### Fixed
+- Email PDF failed ("InText only attaches its own files") when Export to PDF had been pointed at a folder outside the Binder.
+  The PDF for the email now goes next to the screenplay in that case.
+### Changed
+- Code tidy-up, with nothing to see: one shared HTML-escaping helper instead of five copies, unused code removed (an old cache
+  folder lookup, an unused storage check, leftover variables), 30 style declarations that later rules always overrode, and
+  the 21 harmless macOS build warnings from the Objective-C library.
+
 ## [0.36.0] - 2026-12-13
 > **Beta 1: the first feature-filled beta.** Everything planned for InText's first public version is in: Binders and the
 > Shelf, the desktop apps, Android, the web app and the self-hosted server, title pages that fix themselves, Character Cards

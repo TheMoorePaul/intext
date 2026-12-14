@@ -21,7 +21,6 @@ const SRV=onServer();
 export const WEB_ROOT=SRV?S.ROOT:'/web';
 export const DISK_ROOT='/disk';
 export const hasDiskFolders=()=>!SRV&&typeof window!=='undefined'&&'showDirectoryPicker' in window&&!/Android|iPhone|iPad/.test(navigator.userAgent||'');
-export const webFsAvailable=()=>typeof navigator!=='undefined'&&!!(navigator.storage&&navigator.storage.getDirectory);
 
 const segs=p=>String(p).split('/').filter(Boolean);
 const enc=new TextEncoder(),dec=new TextDecoder();

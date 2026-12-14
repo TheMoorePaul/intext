@@ -300,7 +300,7 @@ const before=toasts.length;await call('checkExternal()');ok(toasts.length===befo
   ok(toasts[toasts.length-1]==='Saved'&&fs.readFileSync(sp,'utf8').includes('FULL DISK')&&!C('store')(jk),'when saving works again it says Saved and clears the journal');
   // "keep the file as it is": the unsaved text goes to Backups instead
   docText+='\nNOT WANTED.\n';await call('sync();queueSave();journal();clearTimeout(saveT);dirty=false');
-  const nb=ls('.binder/backups').length;answers.push('keep');await call("setScript('Archive/SunsetNights.fountain',"+JSON.stringify(fs.readFileSync(sp,'utf8'))+",false)");await sleep(40);
+  answers.push('keep');await call("setScript('Archive/SunsetNights.fountain',"+JSON.stringify(fs.readFileSync(sp,'utf8'))+",false)");await sleep(40);
   ok(!docText.includes('NOT WANTED.')&&ls('.binder/backups').some(f=>/unsaved/.test(f))&&!C('store')(jk),'"Keep the file as it is" leaves the file alone and keeps the unsaved text in Backups');
 }
 // -- sync conflict copies
@@ -1184,6 +1184,7 @@ section('Title pages: any capitalization, repairs, title pages further down, tex
   ok(ta&&ta.from===3&&ta.to===4&&T.textAbove('INT. DINER\n\nTitle: X\nAuthor: Y')===null&&T.textAbove('MAYA\nHi.\n\nTitle: X\nAuthor: Y')===null,'text above a title page is found, unless it\'s screenplay (a scene heading, a character)');
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(p\)return d\.slice\(0,p\)\.replace\(\/\\n\*\$\/,'\\n'\)\+joinMeta\(meta,/.test(mjs)&&/it\[k\]=Object\.assign\(\{\},it\[k\],\{type:'note'\}\)/.test(mjs),'folded text above the title page stays at the top of the file when saved, and doesn\'t print');
+  ok(/if\(forEmail&&!loose&&binder&&p\.indexOf\(binder\+'\/'\)!==0&&p\.indexOf\(binder\+'\\\\'\)!==0\)p=pdfDefault\(\)/.test(mjs)&&/var p=await writePdf\(bytes,true\)/.test(mjs),'Email PDF saves next to the screenplay when the export folder is outside the Binder (the email app is only handed files inside it)');
   ok(/var orig=diskText;setScript\(fileRel,r\.text,autoNamed\);diskText=orig;dirty=true;queueSave\(\)/.test(mjs),'fixing a title page saves the fix the usual way (the file as it was is in Backups)');
 }
 

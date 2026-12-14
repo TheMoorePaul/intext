@@ -183,13 +183,6 @@ export async function appWindow(){
   return getCurrentWindow();
 }
 
-// The app's cache folder (a PDF being emailed is written there first; the email app attaches it from there)
-export async function cachePath(){
-  if(!isTauri())return (await W()).WEB_ROOT+'/.cache';
-  const {appCacheDir}=await import('@tauri-apps/api/path');
-  return appCacheDir();
-}
-
 // The user's Documents folder (new loose screenplays go in Documents/InText)
 export async function documentPath(){
   if(!isTauri())return (await W()).WEB_ROOT+'/Documents';

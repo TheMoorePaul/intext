@@ -1,13 +1,13 @@
 // "On Your Shelf": the binders and loose screenplays opened recently, newest first. Kept in localStorage.
-// This module is tiny and imports nothing at start-up, because boot.js uses it to draw the splash screen before the rest of the
+// This module is tiny and imports only html.js (three lines) at start-up, because boot.js uses it to draw the splash screen before the rest of the
 // app has loaded.
+import {esc} from './html.js';
 export const RECENT='fountain:recent';
 export const FOUND='fountain:found';      // binders found by the launch-time search (find_binders in src-tauri/src/lib.rs)
 const SCRIPTX=/\.(fountain|md|markdown|txt)$/i;
 export const isScriptPath=p=>SCRIPTX.test(p);
 const base=p=>String(p).split(/[\\/]/).pop();
 const join=(d,n)=>{const sep=d.includes('\\')&&!d.includes('/')?'\\':'/';return d.replace(/[\\/]+$/,'')+sep+n};
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}};
 // Everything on the shelf: what was opened recently (newest first), then the other binders found on this computer (by name)

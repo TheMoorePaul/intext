@@ -10,12 +10,13 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,cachePath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
-import {splitMeta,joinMeta,draftDate,draftDateLike,plain,liftSubtitle} from './meta.js';
+import {esc} from './html.js';
+import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
-import {cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,oldListFile,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
+import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,oldListFile,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
@@ -54,7 +55,6 @@ var SAMPLE=['Title: Night Shift','Credit: Written by','Author: Your Name','',
 // localStorage can throw (private mode, quota), so every read/write goes through here and quietly degrades.
 function store(k,v){try{if(v==null)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 // Escape text before it goes into innerHTML. Quotes too, because names are also used inside attributes.
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 
 /* ---------- Scenes drawer ---------- */
 // Drawer state. Merged-character aliases are saved apart from the script so the script text is never altered by a merge.
@@ -64,8 +64,6 @@ function AKEY(){return 'fountain:aliases'+(filePath||'')}
 function loadAl(){try{aliases=JSON.parse(store(AKEY())||'{}')||{}}catch(e){aliases={}}}
 loadAl();
 function saveAl(){store(AKEY(),JSON.stringify(aliases))}
-// Normalise a character cue for grouping: drop dual-dialogue ^ and extensions like (V.O.) so MARY and MARY (V.O.) are one person.
-function cname(t){return t.replace(/\^$/,'').replace(/\s*\(.*?\)/g,'').trim().toUpperCase()}
 // Follow alias links to the surviving name. The step limit guards against an accidental cycle.
 function canon(n){var k=0;while(aliases[n]&&k++<20)n=aliases[n];return n}
 /* Speaking characters grouped by merged name, with the scene numbers they appear in */
@@ -75,7 +73,7 @@ function analyze(){
   items.forEach(function(it,i){
     if(it.type==='scene'){sn++;idx[sn]=i}
     else if(it.type==='char'){
-      var raw=cname(it.text);if(!raw)return;
+      var raw=cueName(it.text);   // MARY and MARY (V.O.) are one person (cards.js)if(!raw)return;
       var n=canon(raw),o=g[n];
       if(!o){o=g[n]={name:n,sc:[],alts:[],lines:0};order.push(o)}
       o.lines++;if(raw!==n&&o.alts.indexOf(raw)<0)o.alts.push(raw);
@@ -178,7 +176,7 @@ $('mx').onclick=function(){merging=false;sel=[];renderDrawer()};
 $('mgo').onclick=function(){
   if(sel.length<2)return;
   var t=sel[0],rest=sel.slice(1);
-  if(!roles[t])rest.some(function(n){if(roles[n]){roles[t]=roles[n];return true}});   // the merged character keeps a role
+  if(!roles[t])rest.some(function(n){if(roles[n]){roles[t]=roles[n];return true}return false});   // the merged character keeps a role
   rest.forEach(function(n){delete roles[n]});saveRoles().catch(function(){});
   rest.forEach(function(n){aliases[n]=t});
   Object.keys(aliases).forEach(function(k){if(rest.indexOf(aliases[k])>-1)aliases[k]=t});
@@ -1457,7 +1455,6 @@ async function deleteItem(rel,isDir){
   // Always asked first, and never permanent: it goes to the Trash / Recycle Bin, where it can be restored
   var ok=await ask({title:'Move “'+baseName(rel)+'” to the '+trashName+'?',message:(isDir?'The folder and everything in it go to the '+trashName+'. ':'')+'You can restore it from there. Backups in .binder are kept.',ok:'Move to '+trashName,danger:true});
   if(!ok)return;
-  var gone=isDir?flatRels(tree).filter(function(r){return r.indexOf(rel+'/')===0}):[rel];
   var wasOpen=fileRel&&(fileRel===rel||fileRel.indexOf(rel+'/')===0);
   if(wasOpen){clearTimeout(saveT);clearTimeout(renameT);dirty=false;fileRel=filePath=null}    // so autosave can't bring it back
   await removePath(absPath(rel));
@@ -1798,11 +1795,9 @@ function forceItems(line){
     view.dispatch({changes:{from:l.from,to:l.to,insert:r.t},selection:{anchor:l.from+r.col},scrollIntoView:true,userEvent:'input'});view.focus();
   }}});
 }
-var isMac=/Mac/.test(navigator.platform||navigator.userAgent);
 function editorMenu(pos){
   var st=view.state,sel=st.selection.main,line=st.doc.lineAt(pos),off=pos-line.from,items=[];
   var tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
-  var inSel=!sel.empty&&pos>=sel.from&&pos<=sel.to;
   if(tok){
     var w=tok.word,a=line.from+tok.from,z=line.from+tok.to;
     if(isMisspelled(w)){
@@ -2171,8 +2166,11 @@ $('pdfWhereBtn').onclick=function(){
   }).catch(failed);
 };
 // Write the PDF where it belongs. If that place can't be written (moved, or access was lost), ask where instead.
-async function writePdf(bytes){
+// forEmail: the email app can only be handed a file inside the Binder (lib.rs email_file attaches nothing else on the computer),
+// so a PDF for an email goes next to the screenplay when the chosen export folder is somewhere else
+async function writePdf(bytes,forEmail){
   var p=pdfTarget();
+  if(forEmail&&!loose&&binder&&p.indexOf(binder+'/')!==0&&p.indexOf(binder+'\\')!==0)p=pdfDefault();
   try{await writeBytes(p,bytes);return p}
   catch(e){
     var alt=await saveAs({name:baseName(p),label:'PDF',ext:'pdf'},bytes);
@@ -2238,7 +2236,7 @@ async function emailPdf(){
     toast('The PDF was downloaded. Attach it to the new email.',6000);return true;
   }
   // the PDF is saved like an export (next to the script, or where the writer chose), and attached from there
-  var p=await writePdf(bytes);if(!p)return false;name=baseName(p);
+  var p=await writePdf(bytes,true);if(!p)return false;name=baseName(p);
   try{
     var how=await (await import('@tauri-apps/api/core')).invoke('email_file',{path:p,subject:m.subject,body:m.body});
     // "manual": the email app can't take attachments from other apps (Windows Mail, the new Outlook), so a new email opened and

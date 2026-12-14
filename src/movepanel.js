@@ -3,9 +3,9 @@
 // because moving files on a single stray click would be too easy. Double-clicking a cover is the shortcut.
 // chooseBinder(name, binders) resolves to the chosen Binder's path, '?' for "Choose a folder…", or null when cancelled.
 import {shelfHtml,wireShelf} from './shelf.js';
+import {esc} from './html.js';
 
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const base=p=>String(p).split(/[\\/]/).pop();
 let finish=null,chosen=null,wired=false;
 

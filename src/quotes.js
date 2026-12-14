@@ -1,6 +1,8 @@
 // One of these is shown on the start screen, picked at random each time InText opens (boot.js). Every quote was checked
 // against the book, talk or transcript it comes from (the "from" line), not taken from a quotation website, because famous
 // lines about writing are very often misattributed. Add to the list the same way: a source you can point to.
+import {esc} from './html.js';
+
 export const QUOTES=[
   {q:'Nobody knows anything.',by:'William Goldman',from:'Adventures in the Screen Trade, 1983'},
   {q:'Screenplays are structure.',by:'William Goldman',from:'Adventures in the Screen Trade, 1983'},
@@ -18,6 +20,5 @@ export const QUOTES=[
 // A random quote, drawn as a figure: the line, then who said it and where
 export function quoteHtml(pick=Math.random()){
   const x=QUOTES[Math.floor(pick*QUOTES.length)%QUOTES.length];
-  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   return '<blockquote>'+esc(x.q)+'</blockquote><figcaption>'+esc(x.by)+' <cite>'+esc(x.from)+'</cite></figcaption>';
 }

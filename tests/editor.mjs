@@ -139,6 +139,13 @@ try{
   // -- exports
   await exportAs('pdf');await sleep(1500);
   ok(await js(`!document.getElementById('pdfd').hidden&&document.querySelectorAll('#pdfPrev .pg').length>0`),'Export to PDF opens with a preview of the pages');
+  ok(await js(`document.getElementById('wmOpts').hidden&&!document.querySelector('#pdfPrev .wm')`),'no watermark until Watermark is ticked');
+  await click('#oWm');await sleep(200);await send('Input.insertText',{text:'FOR ALEX ONLY'});await sleep(500);
+  ok(await js(`(()=>{const w=document.querySelectorAll('#pdfPrev .pg .wm');const s=w[0]&&w[0].querySelector('span');return w.length===document.querySelectorAll('#pdfPrev .pg').length&&s&&s.textContent==='FOR ALEX ONLY'&&s.style.transform.includes('rotate(-50deg)')&&getComputedStyle(w[0]).opacity==='0.12'&&!document.getElementById('wmOpts').hidden})()`),'ticked, its text shows on every page of the preview, at 50° and 12%');
+  await js(`(()=>{const r=document.getElementById('oWmOp');r.value='15';r.dispatchEvent(new Event('input'))})()`);await sleep(300);
+  ok(await js(`getComputedStyle(document.querySelector('#pdfPrev .wm')).opacity==='0.15'&&document.getElementById('oWmOpV').textContent==='15%'&&document.getElementById('oWmOp').min==='10'&&document.getElementById('oWmOp').max==='15'`),'the opacity slider goes from 10% to 15%');
+  await click('#oWm');await sleep(300);
+  ok(await js(`!document.querySelector('#pdfPrev .wm')`),'unticked, it\'s gone');
   await key('Escape');await sleep(200);
   await exportAs('fdx');let fdx=null;
   for(let i=0;i<40&&!fdx;i++){await sleep(100);const f=fs.readdirSync(downloads).find(n=>/\.fdx$/.test(n));if(f)fdx=fs.readFileSync(path.join(downloads,f),'utf8')}

@@ -1184,17 +1184,18 @@ function otherHtml(b,nodes,depth){
   }).join('');
 }
 // The "On Your Shelf" side of the Binder tab: every Binder on the Shelf, each one opening in place to show its files
+// Create Binder at the end: the same as on the start screen (the folder chooser; a new folder made there becomes the Binder)
 function allBindersHtml(){
-  var list=shelfBinders();
-  if(!list.length)return '<div class="empty">No Binders on your Shelf yet.</div>';
+  var list=shelfBinders(),add='<button class="newbinder" data-newbinder>+ Create Binder…</button>';
+  if(!list.length)return '<div class="empty">No Binders on your Shelf yet.</div>'+add;
   return list.map(function(b){
     var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
     var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this Binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
     return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg">▸</span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
-  }).join('');
+  }).join('')+add;
 }
 /* --- A Binder's own menu (⋯ beside its name in the infobar's Binder tab, or a right-click on the name) --- */
-// Character Cards and Scene Cards, for now on the desktop and in the web app (not the phone app).
+// Create Character Cards and Create Scene Cards, in every version (Android too)
 function binderMo(b){return b?'<button class="mo bmo" data-bm="'+esc(b)+'" aria-label="Actions for the Binder '+esc(baseName(b))+'" title="Binder actions">⋯</button>':''}
 function binderMenu(b){
   return [{header:baseName(b)},
@@ -1394,6 +1395,7 @@ function treeClick(e){
   var bm=e.target.closest('[data-bm]');
   if(bm){var br=bm.getBoundingClientRect();showCtx(br.left,br.bottom,binderMenu(bm.dataset.bm));return true}   // a Binder's ⋯
   if(tv){treeView=tv.dataset.tv;if(treeView==='all'){otherTrees={}}renderDrawer();return true}   // re-read other binders each time the view opens
+  if(e.target.closest('[data-newbinder]')){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed);return true}   // Create Binder…
   var bh=e.target.closest('[data-bh]');if(bh){toggleOtherBinder(bh.dataset.bh).catch(failed);return true}
   var ob=e.target.closest('[data-ob]');if(ob&&ob.dataset.dir)return true;
   if(ob){body.classList.remove('open');openInBinder(ob.dataset.ob,ob.dataset.orel).catch(failed);return true}
@@ -2171,7 +2173,8 @@ $('cmpRestore').onclick=async function(){
 };
 
 /* --- PDF export dialog --- */
-var pdfOpts={contd:false,sceneNums:false,split:true};     // (CONT'D) off by default; lines may break across pages by default
+// watermark: off until ticked; its text and opacity (10-15%) are remembered for the next export
+var pdfOpts={contd:false,sceneNums:false,split:true,wm:false,wmText:'',wmOp:12};
 try{Object.assign(pdfOpts,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}
 // The preview is built from the same drawing instructions the PDF uses, drawn at real page size (612x792) and scaled to fit.
 function renderPrev(){
@@ -2189,11 +2192,21 @@ function renderPrev(){
       if(o.img){var inf=pdfImgInfo[o.img.name];return '<img src="'+esc(inf&&inf.url||'')+'" style="left:'+o.x.toFixed(1)+'px;top:'+q.top+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px">'}
       // Bold, italic and underline exactly as the PDF prints them
       return '<span style="left:'+q.x.toFixed(1)+'px;top:'+q.top+'px'+(q.z!==1?';font-size:'+(12*q.z).toFixed(1)+'px':'')+(q.ff?";font-family:'"+q.ff.replace(/['\"\\\\]/g,'')+"',var(--mono)":'')+(q.it?';font-style:italic':'')+(q.b?';font-weight:700':'')+(q.u?';text-decoration:underline':'')+'">'+esc(q.t)+'</span>';
-    }).join('')+'</div></div>';
+    }).join('')+wmPreview()+'</div></div>';
   }).join('');
 }
 // The page options plus the picture data prepared for this export
-function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo,sizes:lineSizes(),fonts:pdfFontInfo.fonts,fontData:pdfFontInfo.data})}
+function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo,sizes:lineSizes(),fonts:pdfFontInfo.fonts,fontData:pdfFontInfo.data,watermark:wmChosen()})}
+// The watermark to print, or null (not ticked, or no text yet)
+function wmChosen(){return pdfOpts.wm&&String(pdfOpts.wmText||'').trim()?{text:pdfOpts.wmText,opacity:pdfOpts.wmOp/100}:null}
+// The preview's watermark: the same tiles as the PDF (pdf.js watermarkTiles). A span's top-left sits on the text's baseline,
+// then it's turned about that point; translateY lifts the letters onto the line first (Courier's capitals are ~0.8 em tall).
+function wmPreview(){
+  var w=wmChosen(),t=w&&pdfMod.watermarkTiles(w.text);if(!t)return '';
+  return '<div class="wm" style="opacity:'+pdfMod.wmOpacity(w.opacity)+';font-size:'+t.size.toFixed(1)+'px">'+t.tiles.map(function(p){
+    return '<span style="left:'+p.x.toFixed(1)+'px;top:'+(pdfMod.PAGE.H-p.y).toFixed(1)+'px;transform:rotate(-'+pdfMod.WM_ANGLE+'deg) translateY(-.8em)">'+esc(t.text)+'</span>';
+  }).join('')+'</div>';
+}
 // ---- where a PDF is saved ----
 // By default next to the script, inside its binder ("Act 1/Sunset Nights.pdf"). "Change…" picks any other place; that choice is
 // remembered for this script (the exact file the system's save dialog gave permission to write).
@@ -2237,6 +2250,7 @@ async function openPdfDialog(mode){
   showPdfTarget();
   await loadPdf();pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();fontNote();
   $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
+  $('oWm').checked=!!pdfOpts.wm;$('oWmText').value=pdfOpts.wmText||'';$('oWmOp').value=pdfOpts.wmOp;$('oWmOpV').textContent=pdfOpts.wmOp+'%';$('wmOpts').hidden=!pdfOpts.wm;
   $('pdfd').hidden=false;renderPrev();
 }
 // Under the preview: which custom fonts will print in Courier instead, and why
@@ -2248,6 +2262,16 @@ function closePdfDialog(){$('pdfd').hidden=true;$('pdfPrev').innerHTML=''}
 [['oContd','contd'],['oNums','sceneNums'],['oSplit','split']].forEach(function(p){
   $(p[0]).addEventListener('change',function(){pdfOpts[p[1]]=this.checked;store('fountain:pdf',JSON.stringify(pdfOpts));renderPrev()});
 });
+// The watermark: ticking it shows its text and opacity (and puts the caret in the text); the preview follows as they change
+function saveWm(){store('fountain:pdf',JSON.stringify(pdfOpts));renderPrev()}
+// (on a phone the options scroll in a short box: bring the text and the slider into view together)
+$('oWm').addEventListener('change',function(){
+  pdfOpts.wm=this.checked;$('wmOpts').hidden=!this.checked;
+  if(this.checked){$('oWmText').focus({preventScroll:true});$('wmOpts').scrollIntoView({block:'nearest'})}
+  saveWm();
+});
+$('oWmText').addEventListener('input',function(){pdfOpts.wmText=this.value;saveWm()});
+$('oWmOp').addEventListener('input',function(){pdfOpts.wmOp=Math.min(15,Math.max(10,+this.value||12));$('oWmOpV').textContent=pdfOpts.wmOp+'%';saveWm()});
 $('pdfX').onclick=closePdfDialog;
 $('pdfd').addEventListener('click',function(e){if(e.target===this)closePdfDialog()});
 window.addEventListener('resize',function(){if(!$('pdfd').hidden)renderPrev()});

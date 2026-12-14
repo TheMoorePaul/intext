@@ -136,12 +136,16 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   to fold them away: they stay at the top of the file, folded to one line in the editor, and don't print. A whole title page
   further down the script (a second episode, say) stays where it is, hidden behind a small marker; the PDF prints it as a
   title page of its own, and Final Draft export moves it to the title page.
+- **Watermark** (Export to PDF): your text (CONFIDENTIAL, a reader's name) repeated across every page at 50°, on top of the
+  script, at 10-15% opacity: faint enough to read through, impossible to crop out. The preview shows it as it will print.
 - The central dictionary lives in the app's configuration folder (one per user); each Binder's dictionary lives in
   `.binder/dictionary.json`.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
   Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
 - **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,
-  emphasis, code, quotes, lists, links). The raw text is never changed. Notes have no title page, force flags or PDF; the first
+  emphasis, code, quotes, lists, links). The raw text is never changed. Like force flags in a screenplay, the Markdown symbols
+  (`#`, `>`, `**`, `_`, `` ` ``, a link's brackets and address) are hidden except on the line you're editing, where they show in
+  grey; a list's `-` shows as a bullet. Notes have no title page, force flags or PDF; the first
   drawer tab becomes an outline of your headings. "Make a screenplay copy" (the file's ⋯ menu in the Binder tab) turns a note into a screenplay, for when
   the 2am idea turns out to be good.
 - **Pictures**: right-click in a screenplay > Insert picture here. A picture is one line, `[[image: name.png]]`, which is just an
@@ -191,6 +195,8 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
   added to the app's file access, which is remembered.
 - Every launch, the Shelf is also checked: a Binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
   dropped from "On Your Shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
+- The infobar's Binder tab has its own **On Your Shelf** view (every Binder, each opening in place), ending in **Create Binder…**,
+  the same as the start screen's.
 - Every time a Binder opens, its `.binder` folder gets a checkup and any repairs it needs: unreadable JSON files are rebuilt
   (dictionary words are rescued from a broken file), a file sitting where a folder belongs (or the reverse) is fixed, invalid entries
   in `fonts.json`, `images.json` and the styling files are dropped, and styling left over from deleted screenplays and notes is cleared. **Nothing is

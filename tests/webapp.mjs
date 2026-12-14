@@ -133,7 +133,7 @@ try{
   ok(st.includes('Pilot/Characters/Pilot-charcards.md'),'it also makes the list of cards, named after the Binder: Characters › Pilot-charcards.md');
   ok(await js(`!document.getElementById('board').hidden&&document.getElementById('sc').hidden&&!document.body.classList.contains('open')&&[...document.querySelectorAll('#boardGrid .fc h3 .nm')].some(h=>h.textContent==='Maya')`),'the list opens in the main window as a grid of cards, the infobar out of the way (Maya\'s is there)');
   await click('#boardEdit');await sleep(400);
-  ok(await js(`document.getElementById('board').hidden&&!document.getElementById('sc').hidden&&!document.getElementById('boardShow').hidden&&/cards/.test(document.querySelector('.cm-content').textContent)&&/Maya\.md/.test(document.querySelector('.cm-content').textContent)`),'Edit list shows it as text, a link per card');
+  ok(await js(`document.getElementById('board').hidden&&!document.getElementById('sc').hidden&&!document.getElementById('boardShow').hidden&&/cards/.test(document.querySelector('.cm-content').textContent)&&/•.Maya/.test(document.querySelector('.cm-content').textContent)`),'Edit list shows it as text, a line per card (the link\'s address hidden, as Markdown is)');
   await click('#boardShow');await sleep(500);
   ok(await js(`(()=>{const t=[...document.querySelectorAll('#boardGrid .fc')].find(c=>c.querySelector('h3 .nm').textContent==='Maya');return t&&[...t.querySelectorAll('.qa .q')].map(q=>q.textContent).join('|')==='Who are they?|What do they want?|What’s keeping them from getting it?|What must they do to get what they want (or do they)?'&&t.querySelectorAll('.qa .na').length===4&&[...t.querySelectorAll('h3 .crole')].map(r=>r.textContent).join()==='Lead'&&![...t.querySelectorAll('dt')].some(d=>d.textContent==='Role')})()`),'a Character Card\'s tile shows the role beside the name, and its four questions, not answered yet');
   // one column (a phone): tapping a card's header folds it; tapping it again unfolds it
@@ -191,6 +191,15 @@ try{
   const read=name=>js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle(${JSON.stringify(name)})).then(f=>f.getFile()).then(f=>f.text())`);
   const choose=label=>js(`(()=>{const b=[...document.querySelectorAll('#ask button')].find(b=>b.textContent===${JSON.stringify(label)});if(!b)return false;b.click();return true})()`);
   const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list .fr[data-rel="'+name+'"]');await sleep(1500)};
+  // Notes hide their Markdown like force flags: hidden on other lines, grey on the line being edited
+  await put('Hide.md','# Heading\n\nSome **bold** and _italic_ and `code`, a [link](https://example.com).\n\n> A quote\n\n- one\n- two\n\n1. first\n\nhttps://bare.example.com\n');
+  await openFile('Hide.md');
+  const vis=()=>js(`[...document.querySelectorAll('#ed .cm-line')].map(l=>l.innerText.replace(/\\u00a0/g,' ').replace(/\\n/g,'')).join('|')`);
+  await js(`document.activeElement&&document.activeElement.blur()`);await sleep(400);
+  {const t=await vis();ok(t.startsWith('Heading||Some bold and italic and code, a link.||A quote||• one|• two||1. first||https://bare.example.com'),'a note shows no Markdown symbols on lines not being edited (a list\'s - is a bullet; numbers and bare URLs stay): '+t.slice(0,140));}
+  await js(`(()=>{const v=document.querySelector('.cm-content');v.focus();const l=document.querySelectorAll('#ed .cm-line')[2];const r=document.createRange();r.setStart(l.firstChild||l,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)})()`);await sleep(400);
+  {const t=await vis();ok(/Some \*\*bold\*\* and _italic_ and `code`, a \[link\]\(https:\/\/example\.com\)\./.test(t)&&/^Heading\|/.test(t)&&await js(`[...document.querySelectorAll('#ed .cm-line')[2].querySelectorAll('.md-m')].length>=8`),'the line being edited shows them, in grey; the others stay hidden');}
+
   await put('Broken.fountain','  title: Night Shift\nWritten by\nPaul Moore\n\nINT. DINER - NIGHT\n\nRain.\n\nTitle: The Long Night\n\nMAYA\nHi.\n');
   await openFile('Broken.fountain');
   ok(await js(`(()=>{const r=[...document.querySelectorAll('#list .fr')].map(e=>e.dataset.rel).filter(x=>!x.includes('/'));const k=r.findIndex(x=>!/\.fountain$/.test(x));return k>0&&r.slice(k).every(x=>!/\.fountain$/.test(x))&&r[0]==='Broken.fountain'})()`),'in the Binder tab, the screenplays come first, above the folders');
@@ -226,6 +235,18 @@ try{
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list .fr[data-rel="Untitled.fountain"]');await sleep(1500);
   ok(/INT\. DINER - NIGHT/.test(await js(`document.querySelector('.cm-content').innerText`)),'and the Binder and its screenplays open, offline');
   online=true;
+
+  // On Your Shelf: Create Binder, the same folder chooser as the start screen's
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await click('#list [data-tv="all"]');await sleep(500);
+  ok(await js(`!!document.querySelector('#list [data-newbinder]')`),'On Your Shelf ends with Create Binder');
+  await click('#list [data-newbinder]');
+  ok(await until(`!document.getElementById('fbd').hidden`),'which opens the folder chooser');
+  await js(`(async()=>{while(!document.getElementById('fbUp').disabled){document.getElementById('fbUp').click();await new Promise(r=>setTimeout(r,300))}})()`);await sleep(400);
+  await click('#fbNew');await answer('Second');await sleep(400);
+  await click('#fbUse');await sleep(2000);
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list [data-tv="all"]');await sleep(600);
+  ok((await stored()).includes('Second/.binder/')&&await js(`!!document.querySelector('#list [data-bh="/web/Second"].here')&&!!document.querySelector('#list [data-bh="/web/Pilot"]')`),'a new folder made there becomes a Binder, opened, and on the Shelf beside the others');
 
   ok(await js(`window.__csp.length===0`),'still nothing blocked after using it (Binders, the Trash, the service worker)'+(await js(`window.__csp.join(', ')`).then(x=>x?': '+x:'')));
   // anything marked hidden really is hidden (a display rule in the stylesheet can override the hidden attribute; modals fade out instead)

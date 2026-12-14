@@ -8,6 +8,15 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [Unreleased]
+### Added
+- PDF watermark (Export to PDF › Watermark): custom text repeated across every page at 50°, over the script, at 10-15% opacity
+  (12% to start). The preview shows it exactly as it prints.
+- Create Binder… at the end of On Your Shelf in the infobar's Binder tab, the same as the start screen's Create Binder.
+### Changed
+- Notes hide their Markdown the way screenplays hide force flags: # > ** _ ` and a link's brackets and address are hidden on
+  lines you're not editing (grey on the line you are), and a list's - shows as a bullet. Numbered lists keep their numbers.
+
 ## [0.36.1] - 2026-12-13
 ### Fixed
 - Email PDF failed ("InText only attaches its own files") when Export to PDF had been pointed at a folder outside the Binder.

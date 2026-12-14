@@ -270,7 +270,7 @@ const emCache=new Map();
 const emMark=st=>{if(!emCache.has(st))emCache.set(st,Decoration.mark({class:((st&1?' em-b':'')+(st&2?' em-i':'')+(st&4?' em-u':'')).trim()}));return emCache.get(st)};
 
 // Styling for Markdown mode: a class per line (md-h1, md-q ...) and a mark per inline piece (bold, italic, code, link, grey syntax).
-const mdMarks={t:Decoration.mark({class:'md-tag'}),m:Decoration.mark({class:'md-m'}),b:Decoration.mark({class:'md-b'}),i:Decoration.mark({class:'md-i'}),c:Decoration.mark({class:'md-c'}),a:Decoration.mark({class:'md-a'}),u:Decoration.mark({class:'md-u'})};
+const mdMarks={t:Decoration.mark({class:'md-tag'}),m:Decoration.mark({class:'md-m'}),b:Decoration.mark({class:'md-b'}),i:Decoration.mark({class:'md-i'}),c:Decoration.mark({class:'md-c'}),a:Decoration.mark({class:'md-a'}),u:Decoration.mark({class:'md-u'}),lu:Decoration.mark({class:'md-u'})};
 // Ctrl/Cmd+click on a #tag finds it in the note (Find and replace, whole words); a plain click just places the caret, for editing
 const tagClick=EditorView.domEventHandlers({mousedown(e,v){
   if(!(e.metaKey||e.ctrlKey))return false;
@@ -278,25 +278,46 @@ const tagClick=EditorView.domEventHandlers({mousedown(e,v){
   e.preventDefault();findText(v,t.textContent,{wholeWord:true});return true;
 }});
 export const findTag=(v,tag)=>findText(v,tag,{wholeWord:true});
+// A "- " / "* " / "+ " list marker, drawn as a bullet on lines not being edited
+class BulletWidget extends WidgetType{
+  eq(){return true}
+  toDOM(){const s=document.createElement('span');s.className='md-bullet';s.textContent='•\u00a0';return s}
+}
+const bullet=Decoration.replace({widget:new BulletWidget()});
+// Notes hide their Markdown the way screenplays hide force flags: on lines not being edited the # of a heading, the > of a
+// quote, the ** _ ` around styled text and a link's brackets and address are hidden (a list's - becomes a bullet), so the note
+// reads as it's meant to. The line with the caret shows them all, in grey, to edit. Numbered lists keep their numbers (they're
+// content), and code blocks and setext underlines (=== under a heading) stay as written.
 const mdFormat=ViewPlugin.fromClass(class{
-  constructor(v){this.deco=this.build(v)}
-  update(u){if(u.docChanged||u.viewportChanged)this.deco=this.build(u.view)}
+  constructor(v){this.build(v)}
+  update(u){if(u.docChanged||u.viewportChanged||u.selectionSet||u.focusChanged)this.build(u.view)}
   build(v){
-    const s=v.state,b=new RangeSetBuilder(),items=s.field(mdModel).items;
+    const s=v.state,all=[],hid=[],items=s.field(mdModel).items,cur=v.hasFocus?s.doc.lineAt(s.selection.main.head).number-1:-1;
     eachVisibleLine(v,i=>{                                       // only what is on screen, as in the screenplay editor
       const it=items[i];if(!it)return;
-      const l=s.doc.line(i+1);
-      b.add(l.from,l.from,Decoration.line({class:'md-'+it.type+(it.lvl?' md-h'+it.lvl:'')}));
-      if(it.type==='hmark'){if(l.to>l.from)b.add(l.from,l.to,mdMarks.m);return}
+      const l=s.doc.line(i+1),act=i===cur;
+      all.push(Decoration.line({class:'md-'+it.type+(it.lvl?' md-h'+it.lvl:'')}).range(l.from));
+      if(it.type==='hmark'){if(l.to>l.from)all.push(mdMarks.m.range(l.from,l.to));return}
       if(it.type==='code'||it.type==='hr'||it.type==='blank')return;
-      // The leading # / > / bullet is syntax: grey it, then style the rest of the line inline.
-      let p=0;const pm=l.text.match(it.type==='h'?/^ {0,3}#{1,6}\s*/:it.type==='q'?/^\s*(>\s?)+/:it.type==='li'?/^\s*([-*+]|\d{1,9}[.)])\s+/:null);
-      if(pm){p=pm[0].length;b.add(l.from,l.from+p,mdMarks.m)}
-      mdInline(l.text.slice(p)).forEach(r=>b.add(l.from+p+r.from,l.from+p+r.to,mdMarks[r.cls]));
+      // syntax: grey on the line being edited, hidden (and skipped by the caret) elsewhere
+      const syn=(a,b,d)=>{if(b<=a)return;if(act){all.push(mdMarks.m.range(a,b));return}all.push((d||hide).range(a,b));hid.push(hide.range(a,b))};
+      // The leading # / > / list marker is syntax, then the rest of the line is styled inline
+      let p=0;const pm=l.text.match(it.type==='h'?/^ {0,3}#{1,6}\s*/:it.type==='q'?/^\s*(>\s?)+/:it.type==='li'?/^(\s*)([-*+]|\d{1,9}[.)])\s+/:null);
+      if(pm){
+        p=pm[0].length;
+        if(it.type!=='li')syn(l.from,l.from+p);
+        else if(/\d/.test(pm[2]))all.push(mdMarks.m.range(l.from,l.from+p));          // 1. 2. 3. stay: they're content
+        else syn(l.from+pm[1].length,l.from+p,bullet);                                  // the indent stays, so nesting shows
+      }
+      mdInline(l.text.slice(p)).forEach(r=>{
+        const a=l.from+p+r.from,b=l.from+p+r.to;
+        if(r.cls==='m'||r.cls==='lu'){if(act)all.push(mdMarks[r.cls].range(a,b));else syn(a,b)}
+        else all.push(mdMarks[r.cls].range(a,b));
+      });
     });
-    return b.finish();
+    this.deco=Decoration.set(all,true);this.atomic=Decoration.set(hid,true);
   }
-},{decorations:v=>v.deco});
+},{decorations:v=>v.deco,provide:p=>EditorView.atomicRanges.of(v=>(v.plugin(p)||{}).atomic||Decoration.none)});
 
 // Editor setup. lineWrapping because screenplay lines are paragraphs; history/keymap come from CodeMirror so undo, redo,
 // IME composition and mobile selection work without custom code.

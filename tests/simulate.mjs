@@ -385,7 +385,7 @@ section('Markdown tokenizer (standard Markdown only)');
   const t='A **bold** and *it* with `co*de*` and [lnk](http://a.b "t") snake_case_name _ok_ https://x.y/z',r=mdm.mdInline(t),cls=c=>r.filter(x=>x.cls===c).map(x=>t.slice(x.from,x.to));
   ok(cls('b')[0]==='bold'&&cls('i').join()==='it,ok'&&cls('c')[0]==='co*de*','bold, italic and code found; nothing inside code is emphasis');
   ok(!r.some(x=>t.slice(x.from,x.to).includes('case')&&x.cls==='i'),'underscores inside a word are not emphasis');
-  ok(cls('a')[0]==='lnk'&&cls('u').some(u=>u.startsWith('http://a.b'))&&cls('u').includes('https://x.y/z'),'link text, link address and bare URLs');
+  ok(cls('a')[0]==='lnk'&&cls('lu').some(u=>u.startsWith('http://a.b'))&&cls('u').includes('https://x.y/z')&&!cls('u').some(u=>u.startsWith('http://a.b')),'link text, link address (lu: hidden with the brackets off the line being edited) and bare URLs (u: always shown)');
   ok(r.every((x,i)=>i===0||r[i-1].to<=x.from),'ranges are sorted and never overlap');
   ok(mdm.mdSkip(t).map(x=>t.slice(x.from,x.to)).includes('co*de*'),'spell check skips code and addresses');
   const readme=fs.readFileSync(path.join(root,'README.md'),'utf8').split('\n'),rb=mdm.mdBlocks(readme);
@@ -467,6 +467,14 @@ const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
   ok(/\/Filter \/DCTDecode/.test(txt)&&/\/Im1 Do/.test(txt)&&/\/Im2 Do/.test(txt),'both pictures are embedded as JPEG image objects');
   let chk='';try{chk=execFileSync('qpdf',['--check',pdfFile]).toString()}catch(e){chk=String(e.stdout||e)}
   ok(/No syntax or stream encoding errors/.test(chk),'qpdf accepts the PDF with pictures');
+  {// watermark: repeated at 50° over every page, 10-15% opacity, on top of the text; the PDF stays valid
+   const wb=pdf.buildPdf(its,{images:info,watermark:{text:'CONFIDENTIAL — Paul (draft)',opacity:.12}}),wf=path.join(work,'wm.pdf');fs.writeFileSync(wf,wb);
+   const wt=Buffer.from(wb).toString('latin1'),pages=(wt.match(/\/Type \/Page /g)||[]).length,tiles=pdf.watermarkTiles('CONFIDENTIAL — Paul (draft)');
+   let wc='';try{wc=execFileSync('qpdf',['--check',wf]).toString()}catch(e){wc=String(e.stdout||e)}
+   const ang=Math.atan2(tiles.sin,tiles.cos)*180/Math.PI;
+   ok(/No syntax or stream encoding errors/.test(wc)&&(wt.match(/\/ExtGState << \/WM \d+ 0 R >>/g)||[]).length===pages&&/\/Type \/ExtGState \/ca 0\.120 \/CA 0\.120/.test(wt)&&(wt.match(/\(CONFIDENTIAL \x97 Paul \\\(draft\\\)\) Tj/g)||[]).length===tiles.tiles.length*pages&&Math.round(ang)===50,'a watermark is drawn on every page ('+tiles.tiles.length+' copies a page) at 50°, at 12% opacity, its text escaped; qpdf accepts the PDF');
+   ok(pdf.wmOpacity(.5)===.15&&pdf.wmOpacity(.01)===.1&&pdf.wmOpacity(undefined)===.12&&pdf.watermarkTiles('   ')===null&&!/ExtGState/.test(Buffer.from(pdf.buildPdf(its,{images:info,watermark:{text:' ',opacity:.12}})).toString('latin1')),'its opacity stays between 10% and 15%; blank text prints no watermark');
+   const first=wt.slice(wt.indexOf('stream\n'),wt.indexOf('endstream'));ok(/(Tj ET|Do Q)\n[\s\S]*q \/WM gs/.test(first)&&!/q \/WM gs[\s\S]*(Do Q)/.test(first),'it goes on top of the page (drawn after the script and its pictures)');}
   const filler=Array.from({length:22},(_,i)=>'Action line '+i).join('\n\n')+'\n\n[[image: Sunset beach.jpg]]\n',fi=parser.parse(filler.split('\n'));fi.meta={};
   const fp=pdf.renderPages(fi,{images:info});
   ok(fp.length===2&&fp[1].some(o=>o.img&&o.ln===0),'a picture that does not fit in the rest of a page starts the next one');

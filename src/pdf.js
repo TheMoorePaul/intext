@@ -364,8 +364,36 @@ function text(o,cf){
 }
 // The PDF file itself, written by hand (see the top of this file): the pages from renderPages, any of the Binder's fonts the
 // text uses (embedded, so it prints the same everywhere) and the pictures, each stored once however often it's used
+// ---- Watermark ----
+// Custom text repeated over every page at 50° (rising left to right), in Courier Bold, black at 10-15% opacity: light enough to
+// read the script through, impossible to crop out. Tiled like bricks (every other row shifted half a tile) so no column of
+// the page is left clear. watermarkTiles is shared by the PDF and the Export panel's preview, so both place it identically.
+export const WM_ANGLE=50,WM_MIN=.10,WM_MAX=.15;
+export const wmOpacity=o=>Math.min(WM_MAX,Math.max(WM_MIN,+o||.12));
+export function watermarkTiles(text){
+  const t=String(text||'').replace(/\s+/g,' ').trim();if(!t)return null;
+  const diag=Math.hypot(W,H),a=WM_ANGLE*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  // 40 pt, smaller for long text so a copy still fits across the page (Courier: every character is 0.6 em wide)
+  const size=Math.max(14,Math.min(40,diag*.7/(.6*t.length))),tw=.6*size*t.length;
+  const stepU=tw+size*3,stepV=size*4,n=Math.ceil(diag/Math.min(stepU,stepV))+1,tiles=[];
+  for(let v=-n;v<=n;v++)for(let u=-n;u<=n;u++){
+    const along=u*stepU+(v&1?stepU/2:0)-tw/2,across=v*stepV;
+    const x=W/2+along*c-across*s,y=H/2+along*s+across*c;      // where the text starts (its baseline, left end)
+    const mx=x+tw/2*c,my=y+tw/2*s;                             // and its middle: kept if any of it can touch the page
+    if(mx>-tw/2&&mx<W+tw/2&&my>-tw/2&&my<H+tw/2)tiles.push({x,y});
+  }
+  return {text:t,size,cos:c,sin:s,tiles};
+}
+// The watermark's drawing instructions for one page: on top of everything, through the /WM transparency setting
+function watermarkStream(wm){
+  if(!wm)return '';
+  const f=v=>v.toFixed(2),body=enc(clean(wm.text));
+  return 'q /WM gs 0 g BT /F3 '+f(wm.size)+' Tf\n'+wm.tiles.map(p=>f(wm.cos)+' '+f(wm.sin)+' '+f(-wm.sin)+' '+f(wm.cos)+' '+f(p.x)+' '+f(p.y)+' Tm ('+body+') Tj\n').join('')+'ET Q\n';
+}
+
 export function buildPdf(items,opts={}){
   const meta=items.meta||{},pageOps=renderPages(items,opts),imgs=opts.images||{};
+  const wm=opts.watermark?watermarkTiles(opts.watermark.text):null;
   // Pictures used anywhere in the document, each embedded once and named /Im1, /Im2 ...
   const names=[];pageOps.forEach(ops=>ops.forEach(o=>{if(o.img&&!names.includes(o.img.name))names.push(o.img.name)}));
   const imName=n=>'Im'+(names.indexOf(n)+1);
@@ -375,19 +403,21 @@ export function buildPdf(items,opts={}){
   const cf={};fams.forEach((f,k)=>{cf[f]={res:'C'+(k+1),font:opts.fontData[f]}});
   const streams=pageOps.map(ops=>ops.map(o=>o.img
     ?'q '+o.w.toFixed(2)+' 0 0 '+o.h.toFixed(2)+' '+o.x.toFixed(2)+' '+(H-TOP-o.ln*LH-o.h).toFixed(2)+' cm /'+imName(o.img.name)+' Do Q\n'     // draw the picture scaled into its box
-    :text(o,cf)).join(''));
+    :text(o,cf)).join('')+watermarkStream(wm));
 
   // Assemble the file by hand. Object numbers: 1 catalog, 2 page tree, 3-6 the four Courier faces, then (page, content) pairs, then info, then pictures.
   const n=streams.length,objs=[],P=7,info=P+2*n,imgObj=k=>info+1+k;
   const xo=names.length?' /XObject << '+names.map((m,k)=>'/'+imName(m)+' '+imgObj(k)+' 0 R').join(' ')+' >>':'';
   // each custom font takes three objects after the pictures: the font, its descriptor and the embedded font file
   const fObj=k=>info+names.length+1+3*k,cfRes=fams.map((f,k)=>' /'+cf[f].res+' '+fObj(k)+' 0 R').join('');
+  // the watermark's transparency (one object, after the fonts; every page refers to it)
+  const gsObj=info+names.length+3*fams.length+1,gs=wm?' /ExtGState << /WM '+gsObj+' 0 R >>':'';
   objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
   objs[2]='<< /Type /Pages /Count '+n+' /Kids ['+streams.map((_,i)=>(P+2*i)+' 0 R').join(' ')+'] >>';
   // All four are standard PDF fonts, so nothing is embedded and every reader has them.
   ['Courier','Courier-Oblique','Courier-Bold','Courier-BoldOblique'].forEach((f,k)=>{objs[3+k]='<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>'});
   streams.forEach((s,i)=>{
-    objs[P+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R'+cfRes+' >>'+xo+' >> /Contents '+(P+1+2*i)+' 0 R >>';
+    objs[P+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R'+cfRes+' >>'+xo+gs+' >> /Contents '+(P+1+2*i)+' 0 R >>';
     objs[P+1+2*i]='<< /Length '+s.length+' >>\nstream\n'+s+'endstream';
   });
   objs[info]='<< /Title ('+enc(clean(meta.title||'Screenplay'))+') /Producer (InText) >>';
@@ -408,7 +438,8 @@ export function buildPdf(items,opts={}){
     objs[o+2]='<< '+(d.cff?'/Subtype /Type1C ':'/Length1 '+bin.length+' ')+'/Length '+bin.length+' >>\nstream\n'+bin+'\nendstream';
   });
   // The cross-reference table lists each object's byte offset. Every character is <= 0xFF, so string length == byte length.
-  const last=info+names.length+3*fams.length;
+  if(wm){const a=wmOpacity(opts.watermark.opacity).toFixed(3);objs[gsObj]='<< /Type /ExtGState /ca '+a+' /CA '+a+' >>'}
+  const last=info+names.length+3*fams.length+(wm?1:0);
   let out='%PDF-'+ver+'\n';const off=[];
   for(let k=1;k<=last;k++){off[k]=out.length;out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'}
   const x=out.length;

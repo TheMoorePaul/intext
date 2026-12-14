@@ -68,12 +68,13 @@ export function mdInline(text){
     const a=m.index,n=m[1].length;
     if(claim(a,a+m[0].length,'c')){out.push({from:a,to:a+n,cls:'m'},{from:a+m[0].length-n,to:a+m[0].length,cls:'m'})}
   }
-  // ![alt](url "title") and [text](url "title"): the text is link text, the brackets and address are syntax
+  // ![alt](url "title") and [text](url "title"): the text is link text, the brackets and address are syntax. The address is
+  // 'lu' (not 'u', a URL written out on its own): it's hidden with the brackets on lines not being edited (editor.js mdFormat).
   const link=/(!?)\[([^\]\n]*)\]\(([^)\n]*)\)/g;
   while((m=link.exec(text))){
     const a=m.index,bang=m[1].length,tx=a+bang+1,te=tx+m[2].length;
     if(!claim(a,a+m[0].length,'a'))continue;
-    out.push({from:a,to:tx,cls:'m'},{from:te,to:te+2,cls:'m'},{from:te+2,to:a+m[0].length-1,cls:'u'},{from:a+m[0].length-1,to:a+m[0].length,cls:'m'});
+    out.push({from:a,to:tx,cls:'m'},{from:te,to:te+2,cls:'m'},{from:te+2,to:a+m[0].length-1,cls:'lu'},{from:a+m[0].length-1,to:a+m[0].length,cls:'m'});
   }
   // <https://autolink>
   const auto=/<(https?:\/\/[^>\s]+)>/g;

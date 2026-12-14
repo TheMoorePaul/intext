@@ -12,6 +12,7 @@ const version=process.argv[2]||JSON.parse(fs.readFileSync(new URL('../package.js
 const repo=process.env.GITHUB_REPOSITORY,token=process.env.GITHUB_TOKEN;
 if(!repo||!token){console.error('GITHUB_REPOSITORY and GITHUB_TOKEN are needed');process.exit(1)}
 const api='https://api.github.com/repos/'+repo,hdr={Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28','User-Agent':'intext-release'};
+// A GitHub API call with the workflow's token
 async function gh(url,opt={}){
   const r=await fetch(url.startsWith('http')?url:api+url,{...opt,headers:{...hdr,Accept:'application/vnd.github+json',...(opt.headers||{})}});
   if(!r.ok)throw new Error(r.status+' '+url+': '+await r.text());

@@ -266,6 +266,7 @@ function eachVisibleLine(v,fn){
   }
 }
 const emCache=new Map();
+// One mark per combination of bold, italic and underline (st is a bit set), made once and reused: every line asks for them
 const emMark=st=>{if(!emCache.has(st))emCache.set(st,Decoration.mark({class:((st&1?' em-b':'')+(st&2?' em-i':'')+(st&4?' em-u':'')).trim()}));return emCache.get(st)};
 
 // Styling for Markdown mode: a class per line (md-h1, md-q ...) and a mark per inline piece (bold, italic, code, link, grey syntax).
@@ -422,6 +423,8 @@ export function enterBreaks(state){
   const prevBlank=line.number===1||!state.doc.line(line.number-1).text.trim();
   return enterBreaksFor(line.text,pos-line.from,getItems(state)[line.number-1],prevBlank);
 }
+// The new-paragraph and line-break keys (Enter and Shift+Enter unless changed): n new lines at the caret, recorded as
+// typing (one Undo step, like any keystroke)
 const newlines=n=>v=>{v.dispatch(v.state.replaceSelection('\n'.repeat(n)),{scrollIntoView:true,userEvent:'input'});return true};
 
 // The writer's shortcuts (keys.js, changed in Menu > Keyboard shortcuts…). In a compartment so a change applies at once.

@@ -3,7 +3,7 @@
 // Plain functions on a parsed screenplay (parser.js), so they can be tested without the app around them.
 
 // A cue as a person's name: (V.O.), (CONT'D) and the dual-dialogue ^ dropped, so MAYA and MAYA (V.O.) are one character.
-// Same rule as the Characters tab (main.js cname).
+// The Characters tab (main.js analyze) uses this one too, so a card and the tab always agree on who's who.
 export const cueName=t=>String(t).replace(/\^$/,'').replace(/\s*\(.*?\)/g,'').replace(/^@/,'').trim().toUpperCase();
 
 // A scene heading's own number (#12A# at its end) if it has one, else its place in the screenplay, as the Scenes tab, the
@@ -25,8 +25,9 @@ export function scenesOf(items){
   return out;
 }
 
-// The characters who speak, most present first (as in the Characters tab): name, the scenes they speak in, how many times
-// they speak, and the first scene. aliases: the screenplay's merged names (Characters tab › Merge), spelling → name kept.
+// The characters who speak, most present first (as in the Characters tab): name, the scenes they speak in (scenes) and how
+// many times (speeches, which picks the Lead), every scene they're in (appears: the ones whose action names them too), and
+// the first of those. aliases: the screenplay's merged names (Characters tab › Merge), spelling → name kept.
 export function charactersOf(items,aliases={}){
   const canon=n=>{let k=0;while(aliases[n]&&k++<20)n=aliases[n];return n};
   const by=new Map();let sn=null;const scenes=scenesOf(items),at=new Map(scenes.map(s=>[s.i,s]));
@@ -79,6 +80,7 @@ const ROLES=new Set(('the a an his her my our your their mr mrs ms miss man men 
   'son daughter wife husband girlfriend boyfriend friend friends uncle aunt grandma grandpa grandmother grandfather '+
   'voice narrator crowd thug thugs gunman robber prisoner inmate passenger tourist vendor janitor maid butler mayor '+
   'president king queen prince princess sheriff deputy ranger farmer fisherman bouncer dealer man\'s').split(/\s+/));
+// MAYA, DETECTIVE HARRIS: yes. WAITRESS, OLD MAN, COP #2, CROWD: no (see the note above GROUPS)
 export function isProperName(name,isCommon){
   const n=String(name).trim();
   if(!n||/\d|#/.test(n)||GROUPS.test(n))return false;
@@ -137,6 +139,8 @@ export function addQuestions(md){
   lines.splice(at,0,...block);
   return lines.join('\n')+'\n';
 }
+// A new Character Card: the facts from the screenplay (cards made before are never rewritten, only their Role line follows
+// the Characters tab), then the four questions and Notes. The #character tag at the end is how InText knows it's a card.
 export function characterCard(c,{title,role='',lead=false}){
   const L=['# '+titleCase(c.name),'',
     '- **Screenplay:** '+title,
@@ -148,6 +152,7 @@ export function characterCard(c,{title,role='',lead=false}){
   L.push('## Notes','','','#character','');
   return L.join('\n');
 }
+// A new Scene Card: the heading, who speaks and the scene's synopsis lines (= lines in Fountain), then Notes
 export function sceneCard(s,{title}){
   const L=['# '+title+' Scene '+s.num+': '+s.heading,'',
     '- **Screenplay:** '+title,
@@ -204,8 +209,8 @@ export function cardList(existing,{heading,cards}){
     ...cards.map(c=>link(c.label,c.file)),'',CARDS_TAG,''].join('\n');
 }
 
-// What a card shows in the grid: its title, its facts (the "- **Name:** value" lines) and the start of the first section
-// that has writing in it (Description, Synopsis…)
+// What a card shows in the grid: its title, its role (shown beside the name), its other facts (the "- **Name:** value" lines),
+// and then a Character Card's four questions with their answers, or another card's first lines of writing (a synopsis...)
 export function cardSummary(md){
   const lines=String(md||'').split('\n'),title=(lines.find(l=>/^#\s/.test(l))||'').replace(/^#\s+/,'').trim();
   const facts=[];let text='',inSec=false;

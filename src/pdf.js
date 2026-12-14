@@ -339,6 +339,7 @@ export function jpegInfo(b){
   }
   return null;
 }
+// Where a PDF text operation sits on a page in screen pixels (the Export panel's preview draws the pages from the same ops)
 export const opPos=o=>({x:o.x,top:o.y!==undefined?H-o.y-9:TOP+o.ln*LH,t:o.t,it:o.f==='F2'||o.f==='F4',b:o.f==='F3'||o.f==='F4',u:!!o.u,z:o.z||1,ff:o.ff||null});
 
 // opts: contd (add (CONT'D), default off), sceneNums (print scene numbers), split (break lines across pages, default on),
@@ -361,6 +362,8 @@ function text(o,cf){
   if(o.u&&o.t.trim())s+='0.6 w '+x.toFixed(2)+' '+(y-1.5).toFixed(2)+' m '+(x+[...o.t].length*CW*z).toFixed(2)+' '+(y-1.5).toFixed(2)+' l S\n';
   return s;
 }
+// The PDF file itself, written by hand (see the top of this file): the pages from renderPages, any of the Binder's fonts the
+// text uses (embedded, so it prints the same everywhere) and the pictures, each stored once however often it's used
 export function buildPdf(items,opts={}){
   const meta=items.meta||{},pageOps=renderPages(items,opts),imgs=opts.images||{};
   // Pictures used anywhere in the document, each embedded once and named /Im1, /Im2 ...

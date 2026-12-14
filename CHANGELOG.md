@@ -12,10 +12,17 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 ### Fixed
 - Email PDF failed ("InText only attaches its own files") when Export to PDF had been pointed at a folder outside the Binder.
   The PDF for the email now goes next to the screenplay in that case.
+- Opening a Binder whose styling file for a screenplay had a damaged font or size entry repaired it by rewriting the file
+  with fonts and sizes only, losing that screenplay's character roles and title page answers. Now only the bad entries go.
+- After "Install and restart" on an update, a failed download or install left "Downloading update…" on screen with no
+  explanation. It now says the update couldn't be installed and that InText is still the version you had.
+- Create Cards: choosing another screenplay in the panel twice quickly could fill the list with the wrong one's characters.
 ### Changed
 - Code tidy-up, with nothing to see: one shared HTML-escaping helper instead of five copies, unused code removed (an old cache
   folder lookup, an unused storage check, leftover variables), 30 style declarations that later rules always overrode, and
   the 21 harmless macOS build warnings from the Objective-C library.
+- Comments brought up to date with the code (notes on what each part does and why, added where they were missing and
+  corrected where they no longer matched), and an obsolete iPhone-only style setting removed.
 
 ## [0.36.0] - 2026-12-13
 > **Beta 1: the first feature-filled beta.** Everything planned for InText's first public version is in: Binders and the

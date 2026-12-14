@@ -52,6 +52,8 @@ export function mdTags(lines,items){
   });
   return [...count.values()].sort((a,b)=>b.n-a.n||a.tag.localeCompare(b.tag));
 }
+// The inline styling of one Markdown line, in order: `code` (nothing inside it is styled), links and pictures, <autolinks>,
+// bold and italic, bare URLs, #tags. Each character can be claimed once, so overlapping marks can't nest wrongly.
 export function mdInline(text){
   const taken=new Array(text.length).fill(false),out=[];
   const claim=(from,to,cls)=>{

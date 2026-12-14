@@ -20,6 +20,8 @@ const SRV=onServer();
 
 export const WEB_ROOT=SRV?S.ROOT:'/web';
 export const DISK_ROOT='/disk';
+// Real folders on the computer (File System Access): Chrome and Edge on a desktop only; phones, Safari and Firefox keep
+// Binders in the browser's own storage
 export const hasDiskFolders=()=>!SRV&&typeof window!=='undefined'&&'showDirectoryPicker' in window&&!/Android|iPhone|iPad/.test(navigator.userAgent||'');
 
 const segs=p=>String(p).split('/').filter(Boolean);
@@ -37,6 +39,7 @@ async function mountHandle(id){
   if(!mounts.has(id)){const h=await idb('readonly',s=>s.get(id));if(!h)throw new Error('InText no longer knows that folder. Choose it again.');mounts.set(id,h)}
   return mounts.get(id);
 }
+// Folders the writer chose before (their handles are kept in IndexedDB), so they come back on the Shelf after a reload
 export async function knownDiskFolders(){
   if(SRV)return [];
   const out=[];try{await idb('readonly',s=>{const q=s.openCursor();q.onsuccess=()=>{const c=q.result;if(c){out.push({id:c.key,handle:c.value});c.continue()}};return null})}catch(e){}
@@ -69,6 +72,7 @@ async function base(p){
   if(s[0]==='disk'&&s.length>=3){const h=await mountHandle(s[1]);await allowed(h);return {dir:h,rest:s.slice(3),root:'/'+s.slice(0,3).join('/')}}
   throw new Error('Not a place InText can reach in a browser: '+p);
 }
+// The folder handle for a path, walked one name at a time (create: make the missing ones)
 async function dirAt(p,create){
   const b=await base(p);let d=b.dir;
   for(const n of b.rest)d=await d.getDirectoryHandle(n,{create:!!create});
@@ -83,6 +87,7 @@ export async function readBytes(p){
   if(SRV)return S.readBytes(p);return new Uint8Array(await (await (await fileAt(p)).getFile()).arrayBuffer())}
 export async function readText(p){
   if(SRV)return S.readText(p);return dec.decode(await readBytes(p))}
+// Saving: createWritable where the browser has it; Safari's private storage only through the worker below
 export async function writeBytes(p,data){
   if(SRV)return S.writeBytes(p,data);
   const bytes=typeof data==='string'?enc.encode(data):data instanceof Uint8Array?data:new Uint8Array(data);
@@ -101,6 +106,7 @@ function writeInWorker(p,bytes){
   const s=segs(p);if(s[0]!=='web')return Promise.reject(new Error('This browser can only save to its own storage'));
   return new Promise((ok,no)=>{const id=++wid;waiting.set(id,{ok,no});worker.postMessage({id,path:s.slice(1),bytes},[bytes.buffer.slice(0)])});
 }
+// 'file', 'dir' or null (nothing there): the browser has no stat, so it asks for a file, then a folder, of that name
 export async function pathKind(p){
   if(SRV)return S.pathKind(p);
   const s=segs(p);if((s[0]==='web'&&s.length===1))return 'dir';
@@ -117,6 +123,7 @@ export async function ensureDir(p){
   if(SRV)return S.ensureDir(p);await dirAt(p,true)}
 export async function listDir(p){
   if(SRV)return S.listDir(p);const out=[];for await(const [name,h] of (await dirAt(p)).entries())out.push({name,dir:h.kind==='directory'});return out}
+// The Binder's folders and files (screenplays and notes only), as native.js readTree; main.js orders them (orderTree)
 export async function readTree(rootPath,rel=''){
   if(SRV)return S.readTree(rootPath,rel);
   const out=[];

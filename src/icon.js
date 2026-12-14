@@ -40,6 +40,7 @@ function toOklch(hex){
   const L=.2104542553*l+.793617785*m-.0040720468*s,A=1.9779984951*l-2.428592205*m+.4505937099*s,B=.0259040371*l+.7827717662*m-.808675766*s;
   return {L,C:Math.hypot(A,B),h:Math.atan2(B,A)};
 }
+// Back from OKLCH to linear sRGB: the inverse of toOklch above
 function fromOklch(L,C,h){
   const A=C*Math.cos(h),B=C*Math.sin(h);
   const l=(L+.3963377774*A+.2158037573*B)**3,m=(L-.1055613458*A-.0638541728*B)**3,s=(L-.0894841775*A-1.291485548*B)**3;

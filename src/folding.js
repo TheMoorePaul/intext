@@ -6,6 +6,7 @@ import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {foldService,codeFolding,foldEffect,unfoldEffect,foldedRanges,foldAll,unfoldAll} from '@codemirror/language';
 import {sceneSpan} from './scenes.js';
 
+// Is the scene starting at r.from folded right now?
 const folded=(state,r)=>{let on=false;foldedRanges(state).between(r.from,r.from+1,(a,b)=>{if(a===r.from)on=true});return on};
 
 class Toggle extends WidgetType{

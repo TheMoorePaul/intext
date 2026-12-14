@@ -59,6 +59,7 @@ const SCRIPTY=/^\s*((INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]|\.[^.]|FADE (IN|OUT)|[A-Z
 export const scriptLike=l=>SCRIPTY.test(l);
 const isCreditPhrase=l=>/^(written|screenplay|teleplay|story|created|adapted)(\s+and\s+\w+)?\s+by$|^by$/i.test(l.trim());
 const looksContact=l=>/@|\+?\d[\d ().-]{6,}\d|\b(street|st\.|avenue|ave\.|road|rd\.|suite|p\.?o\.? box)\b/i.test(l);
+// A line that's only a date (December 13, 2026 · 12/13/2026 · 2026-12-13): a Draft date
 const looksDate=l=>/^((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2})$/i.test(l.trim());
 
 // ---- the title page at the top of the file ----

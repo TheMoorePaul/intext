@@ -16,6 +16,7 @@ function locate(name,from){
     if(d===root||d===path.dirname(d))return null;
   }
 }
+// Every package the app ships with, found through package.json dependencies (not devDependencies, which aren't shipped)
 function walk(name,from){
   const dir=locate(name,from);
   if(!dir){console.warn('licenses: '+name+' is not installed (run npm install)');return}

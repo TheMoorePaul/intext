@@ -54,6 +54,8 @@ const checkbox=ViewPlugin.fromClass(class{
   }
 });
 
+// What InText adds to the editor's search panel: Keep case, and telling main.js about a character renamed by Replace all
+// (so merges and roles follow the new name)
 export const findExtras=onRenamed=>[findField,keepCaseFilter,checkbox,
   EditorView.updateListener.of(u=>{
     const f=u.startState.field(findField);

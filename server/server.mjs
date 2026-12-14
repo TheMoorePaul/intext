@@ -100,6 +100,7 @@ function loginPage(res,msg,status=200){
     '<button type="submit">Sign in</button></form></body></html>';
   res.writeHead(status,Object.assign({'content-type':'text/html; charset=utf-8','cache-control':'no-store'},LOGIN_HEADERS));res.end(html);
 }
+// The sign-in form's answer: a session cookie and on to the app, or the form again (a second's wait for every wrong password)
 async function login(req,res){
   if(locked()){loginPage(res,'Too many wrong passwords. Try again in a few minutes.',429);return}
   const body=String(await readBody(req,4096));
@@ -142,6 +143,7 @@ async function atomicWrite(abs,bytes){
   try{await fh.writeFile(bytes);await fh.sync()}finally{await fh.close()}
   await fsp.rename(tmp,abs);
 }
+// Copies a file, or a folder with everything in it (Duplicate in the Binder tab)
 async function copyAny(from,to){
   const s=await fsp.stat(from);
   if(s.isDirectory()){await fsp.mkdir(to,{recursive:true});for(const n of await fsp.readdir(from))await copyAny(path.join(from,n),path.join(to,n))}
@@ -172,6 +174,7 @@ async function trashList(){
   for(const n of names)if(n.endsWith('.json')&&!n.startsWith('.'))try{out.push(Object.assign(JSON.parse(await fsp.readFile(path.join(DATA,TRASH,n),'utf8')),{id:n.slice(0,-5)}))}catch(e){}
   return out.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
 }
+// Takes an item out of the Trash, back where it was; if something has that name now, beside it as "<name> (restored)"
 async function restore(id){
   if(!/^[a-z0-9]+$/.test(id||''))throw httpErr(400,'Not in the Trash');
   const note=JSON.parse(await fsp.readFile(path.join(DATA,TRASH,id+'.json'),'utf8'));
@@ -191,6 +194,8 @@ function readBody(req,limit=MAX_BODY){
     req.on('end',()=>ok(Buffer.concat(parts)));req.on('error',no)});
 }
 const json=(res,obj,status=200)=>{res.writeHead(status,Object.assign({'content-type':'application/json','cache-control':'no-store'},HEADERS));res.end(JSON.stringify(obj))};
+// The file API the app uses (src/serverfs.js). Every path goes through safe(); writes are atomic; removing is only ever
+// moving to the Trash.
 async function api(req,res,url){
   const q=url.searchParams,op=url.pathname.slice(5),m=req.method;
   if(op==='health'){json(res,{ok:true});return}

@@ -271,6 +271,7 @@ function openHelp(tab){
   $('helpVer').textContent='InText '+__APP_VERSION__+' · '+(tauri?(mobile?'Android app':'desktop app'):server?'server version':webApp?'web app':'in a web browser');
   showHelpTab(tab||'start');$('helpd').hidden=false;
 }
+// Help's tabs: one panel shown at a time, the tab marked for screen readers too, and back to the top of the new panel
 function showHelpTab(t){
   Array.prototype.forEach.call(document.querySelectorAll('#helpd [data-ht]'),function(b){var on=b.dataset.ht===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
   Array.prototype.forEach.call(document.querySelectorAll('#helpd [role=tabpanel]'),function(s){s.hidden=s.id!=='ht-'+t});
@@ -470,6 +471,8 @@ function tpLine(v,upper){
     return '<div'+(st?' style="'+st+'"':'')+'>'+esc(upper?p.text.toUpperCase():p.text)+'</div>';
   }).join('');
 }
+// The title page above the script, laid out the way it prints (made once, then refreshed whenever a field changes). Click it
+// to edit it.
 function renderTitlePage(){
   var el=$('tpage');
   if(!el){el=document.createElement('div');el.id='tpage';el.title='Click to edit the title page';ed.insertBefore(el,ed.firstChild);el.onclick=openTitlePanel}
@@ -500,6 +503,8 @@ function setMetaInputs(){
   $('ttlBox').title=(t||'Untitled')+(sub?' - '+sub:'')+'\nClick to edit the title page';
   renderTitlePage();
 }
+// The title page panel's fields: the usual ones in their usual order, then any other keys the file already has, so nothing in
+// the file is hidden from the writer
 function fillTitlePanel(){
   wraps={};
   var known=TPF.map(function(f){return f[0].toLowerCase()}).concat(['authors','draft date']);
@@ -511,6 +516,7 @@ function fillTitlePanel(){
     return '<label><span>'+esc(k)+'</span>'+(f[1]?'<textarea rows="'+Math.max(1,p.text.split('\n').length)+'"'+a+'>'+esc(p.text)+'</textarea>':'<input'+a+' value="'+esc(p.text)+'">')+'</label>';
   }).join('');
 }
+// Opens the title page panel under the title box in the header
 function openTitlePanel(){
   closeMenu();fillTitlePanel();
   var r=$('ttlBox').getBoundingClientRect(),tp=$('tp');
@@ -630,6 +636,8 @@ async function checkUnsaved(p,disk){
     clearJournal(p);toast('Kept the unsaved text in Backups (Compare with a backup can show it)',4000);
   }
 }
+// Saves now (autosave calls this a second after typing stops; switching files, closing and exporting call it first so nothing
+// is lost). It never overwrites a change someone else made to the file: see resolveConflict.
 async function flush(){
   clearTimeout(saveT);
   if(!native||!filePath||!dirty)return;
@@ -734,6 +742,7 @@ var FOUND='fountain:found';
 function shelfAll(){var r=recents(),f=[];try{f=JSON.parse(store(FOUND)||'[]')}catch(e){}return r.concat(f.filter(function(p){return r.indexOf(p)<0}))}
 function shelfBinders(){return shelfAll().filter(function(p){return !SCRIPTX.test(p)})}
 function addRecent(p){store(RECENT,JSON.stringify([p].concat(recents().filter(function(x){return x!==p})).slice(0,6)))}
+// Back to the start screen with the Shelf (the last screenplay was closed, or none could be opened)
 function showSplash(){
   var r=shelfAll();
   // The Shelf: binders and loose screenplays opened recently, newest first
@@ -856,7 +865,8 @@ async function repairBinder(d,scripts){
     // sizes are optional (files from before text sizes have none); a size is a multiple of the page's text size, 0.25 to 4
     var sizes=(isObj(v)&&Array.isArray(v.sizes)?v.sizes:[]).filter(function(m){return span(m)&&typeof m.size==='number'&&isFinite(m.size)&&m.size>=.25&&m.size<=4});
     if(!isObj(v)||!Array.isArray(v.fonts)||marks.length!==v.fonts.length||(v.sizes!==undefined&&(!Array.isArray(v.sizes)||sizes.length!==v.sizes.length))){
-      await writeJson(p,{fonts:marks,sizes:sizes});fixed.push('invalid styling entries ('+e.name+')');
+      // only the bad entries go: the rest of the file (roles, title page answers, anything a newer InText added) stays
+      await writeJson(p,Object.assign(isObj(v)?v:{},{fonts:marks,sizes:sizes}));fixed.push('invalid styling entries ('+e.name+')');
     }
   }
   return fixed;
@@ -881,6 +891,7 @@ async function openScript(rel){
   setScript(rel,await readText(absPath(rel)),false);
   store(LAST+binder,rel);renderDrawer();
 }
+// A new, empty screenplay in a folder of the Binder, named Untitled (Untitled 2... if that's taken), opened at once
 async function newScriptIn(dir){
   await flush();
   var rel=await uniqueRel(dir,'Untitled');
@@ -906,6 +917,7 @@ async function toScreenplay(rel){
   tree=await scanTree();await openScript(nrel);toast('Created “'+baseName(nrel)+'”');
 }
 async function refreshScripts(){tree=await scanTree();renderDrawer()}
+// Opens a Binder: repairs its .binder folder if needed, then opens the screenplay used last (or the first one, or a new one)
 async function openBinder(path){
   try{
     await flush();
@@ -1059,10 +1071,10 @@ async function moveFileAcross(srcB,rel,dest,destDir){
   await writeText(join(ddir,nm),text);
   // the original goes to the Trash / Recycle Bin (not deleted): if anything went wrong with the copy, it can be restored
   if(srcB===binder&&rel===fileRel){clearTimeout(saveT);clearTimeout(renameT);dirty=false}   // autosave mustn't recreate the original
-  try{if(await exists(c.styleOf(rel)))await removePath(c.styleOf(rel),false)}catch(err){}
+  try{if(await exists(c.styleOf(rel)))await removePath(c.styleOf(rel))}catch(err){}
   // A loose screenplay can live anywhere (the Desktop, say), and InText only sends its own folders' files to the Trash. Then the
   // original simply stays where it was: the copy in the binder is the one InText uses from now on.
-  try{await removePath(src,false)}
+  try{await removePath(src)}
   catch(err){if(!(loose&&srcB===binder))throw err;toast('Copied into the Binder. The original is still at '+src+'; remove it yourself if you like.',8000)}
   return nrel;
 }
@@ -1109,9 +1121,9 @@ async function moveAcross(srcB,rel,isDir,dest,destDir){
     for(var f of files){
       var sub=top+dirOf(f).slice(rel.length);
       if(SCRIPTX.test(f)){var nr=await moveFileAcross(srcB,f,dest,sub);if(srcB===binder&&f===fileRel)follow=nr}
-      else{var to=sub.split('/').reduce(join,dest);await ensureDir(to);await writeBytes(join(to,baseName(f)),await readBytes(join(srcB,f)));await removePath(join(srcB,f),false)}
+      else{var to=sub.split('/').reduce(join,dest);await ensureDir(to);await writeBytes(join(to,baseName(f)),await readBytes(join(srcB,f)));await removePath(join(srcB,f))}
     }
-    await removePath(rel.split('/').reduce(join,srcB),true);       // empty by now
+    await removePath(rel.split('/').reduce(join,srcB));            // empty by now (to the Trash, like every removal)
   }
   addRecent(dest);delete otherTrees[srcB];delete otherTrees[dest];
   if(follow!==null){store(LAST+dest,follow);fileRel=filePath=null;await openBinder(dest)}   // the open script moved: go with it
@@ -1171,6 +1183,7 @@ function otherHtml(b,nodes,depth){
     return '<div class="fr ro'+(b===binder&&n.rel===fileRel?' cur':'')+'"'+a+'><span class="tg"></span>'+fileIcon(n.name)+'<span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span></div>';
   }).join('');
 }
+// The "On Your Shelf" side of the Binder tab: every Binder on the Shelf, each one opening in place to show its files
 function allBindersHtml(){
   var list=shelfBinders();
   if(!list.length)return '<div class="empty">No Binders on your Shelf yet.</div>';
@@ -1213,8 +1226,10 @@ async function openCards(kind,b){
 }
 // Read the chosen screenplay (the open one as it is on screen, with its merged names; another one from its file) and list
 // its characters or scenes
+// Reads happen while the panel is open: switching screenplays twice quickly starts two, and only the latest may fill the list
+var cardsRun=0;
 async function loadCards(rel){
-  var b=cards.binder,path=rel.split('/').reduce(join,b),isOpen=b===binder&&!loose&&rel===fileRel,its,al={};
+  var run=++cardsRun,b=cards.binder,path=rel.split('/').reduce(join,b),isOpen=b===binder&&!loose&&rel===fileRel,its,al={};
   var rl={};
   if(isOpen){its=getItems(view.state);its.meta=its.meta||{};al=aliases;rl=roles}
   else{
@@ -1223,6 +1238,7 @@ async function loadCards(rel){
     var sf=await readJson(join(join(join(b,'.binder'),'styles'),rel.replace(/\//g,'__')+'.json'),null);   // its roles, kept with its styles
     if(sf&&sf.roles&&typeof sf.roles==='object')rl=sf.roles;
   }
+  if(run!==cardsRun)return;                                  // another screenplay was chosen meanwhile
   var title=screenplayTitle(isOpen?{title:mget('Title')}:its.meta,baseName(rel));
   cards.rel=rel;cards.title=title;
   var common=function(w){return isCommonWord(w)};
@@ -1231,9 +1247,11 @@ async function loadCards(rel){
     :scenesOf(its).map(function(x){return {key:x.num,label:x.num+'  '+x.heading,name:'Scene '+x.num+': '+x.heading,sub:'',file:'Scenes/'+sceneFile(x,title),text:sceneCard(x,{title:title}),proper:true,on:true}});
   // which cards are already there (they stay as they are)
   await Promise.all(cards.list.map(function(c){return exists(c.file.split('/').reduce(join,b)).then(function(x){c.have=x;if(x)c.on=false}).catch(function(){})}));
+  if(run!==cardsRun)return;
   if(cards.kind==='characters'&&!$('cardProper').checked)cards.list.forEach(function(c){if(!c.have)c.on=true});
   renderCards();
 }
+// Create Cards panel: one row per character or scene; cards that already exist are shown, ticked off and left alone
 function renderCards(){
   var folder=cards.kind==='characters'?'Characters':'Scenes',n=cards.list.length;
   $('cardM').textContent=n?'A note for each '+(cards.kind==='characters'?'character':'scene')+' of “'+cards.title+'”, in '+baseName(cards.binder)+' › '+folder+'. Cards that are already there are left as they are.'
@@ -1287,8 +1305,9 @@ $('cardGo').onclick=async function(){
 
 /* --- The board: a list of cards shown as a grid --------------------------------------------------------------------------
    A note with the #cards tag (cards.js) is shown in the main window as a grid of cards, one for each note it links to, in its
-   order: the card's title, its facts and the start of its description or synopsis. Click one to open it. "Edit list" shows the
-   note as text (reorder or remove lines); "Show as cards" goes back. */
+   order: the card's title and role, its facts, and its four questions (Character Cards) or the start of its synopsis. Click one
+   to open it. "Edit list" shows the note as text (reorder or remove lines); "Show as cards" goes back. Landscape on wide
+   screens; in one column (phones), a tap on a card's header folds it. */
 var boardText=false,boardRun=0;
 function refreshBoard(){
   var isList=native&&mdMode&&!!fileRel&&isCardList(view.state.doc.toString());
@@ -1309,6 +1328,8 @@ $('cardMore').onclick=function(){
   view.focus();moreQState();
   toast('Added '+(n.split('\n## ').length-t.split('\n## ').length)+' more questions. Answer any of them whenever you like.',3500);
 };
+// Draws a card list as its grid: each linked note is read for its title, facts and answers (cards.js cardSummary). boardRun
+// makes a slower, older drawing give way to the newest one.
 async function renderBoard(){
   var run=++boardRun,text=view.state.doc.toString(),dir=dirOf(fileRel),links=listLinks(text);
   $('boardH').textContent=((text.match(/^#\s+(.+)$/m)||[])[1]||baseName(fileRel).replace(SCRIPTX,'')).trim();
@@ -1346,6 +1367,7 @@ $('boardGrid').addEventListener('click',function(e){
 $('boardEdit').onclick=function(){boardText=true;refreshBoard();view.focus()};
 $('boardShow').onclick=function(){flush().catch(function(){});boardText=false;refreshBoard()};
 
+// Opens or closes another Binder in "On Your Shelf"; its files are read the first time it opens, then kept
 async function toggleOtherBinder(b){
   allOpen[b]=!allOpen[b];
   if(allOpen[b]&&!(b===binder&&!loose)&&!Array.isArray(otherTrees[b])){
@@ -1354,6 +1376,7 @@ async function toggleOtherBinder(b){
   }
   renderDrawer();
 }
+// Opens a file from another Binder: switches to that Binder, remembering the file as its last one, so it opens there
 async function openInBinder(b,rel){
   if(b===binder&&!loose){if(rel!==fileRel)await openScript(rel);return}
   store(LAST+b,rel);await openBinder(b);                    // opens that binder with this script
@@ -1388,6 +1411,7 @@ function treeClick(e){
   else{body.classList.remove('open');openScript(rel).catch(failed)}
   return true;
 }
+// What the ⋯ menu and right-click on a file or folder in the Binder tab do
 async function fileAction(act,rel,isDir){
   if(act==='open'){body.classList.remove('open');return openScript(rel)}
   if(act==='newscript')return newScriptIn(rel);
@@ -1400,6 +1424,7 @@ async function fileAction(act,rel,isDir){
   if(act==='move')return moveTo(rel,isDir);
   if(act==='delete')return deleteItem(rel,isDir);
 }
+// A new folder in the Binder (never over an existing one)
 async function newFolder(dir){
   var name=cleanName(await ask({title:'New folder',input:true,value:'New folder',ok:'Create'})||'');if(!name)return;
   var rel=dir?dir+'/'+name:name;
@@ -1408,6 +1433,8 @@ async function newFolder(dir){
   if(dir)expanded[dir]=true;expanded[rel]=true;saveExpanded();
   await refreshScripts();
 }
+// Renames a file or folder in place (never over an existing one); its styling (fonts, sizes, roles) and the open screenplay
+// follow the new name (movePath)
 async function renameItem(rel,isDir){
   var old=rel.split('/').pop(),ext=isDir?'':extOf(old),base=isDir?old:old.slice(0,old.length-ext.length);
   var name=cleanName(await ask({title:'Rename',input:true,value:base,ok:'Rename'})||'');if(!name||name===base)return;
@@ -1430,6 +1457,7 @@ async function movePath(from,to,isDir){
   if(fileRel&&(fileRel===from||fileRel.indexOf(from+'/')===0)){fileRel=to+fileRel.slice(from.length);filePath=absPath(fileRel);store(LAST+binder,fileRel)}
   await refreshScripts();
 }
+// A copy next to the original, named "<name> copy" (or "copy 2"...), never over an existing file
 async function duplicateItem(rel){
   var base=baseName(rel).replace(SCRIPTX,'')+' copy',nrel=await uniqueRel(dirOf(rel),base,extOf(rel));
   await copyFile(absPath(rel),absPath(nrel));
@@ -1442,6 +1470,7 @@ async function moveTo(rel,isDir){
   if(dest===null)return;
   return moveItem(rel,dest,isDir);
 }
+// Moves a file or folder to another folder of the same Binder (drag and drop, or ⋯ › Move to); its styling comes too (movePath)
 async function moveItem(rel,destDir,isDir){
   if(isDir===undefined)isDir=dirRels(tree).indexOf(rel)>-1;
   if(destDir===dirOf(rel))return;
@@ -1592,6 +1621,8 @@ function problemReport(){
     '---','InText '+__APP_VERSION__+' · '+os+' · '+(tauri?(root.classList.contains('mobile')?'app (phone/tablet)':'desktop app'):webApp?'web app':'web browser'),
     recentProblems.length?'Recent messages:\n'+recentProblems.map(function(m){return '- '+tidy(m)}).join('\n'):'No recent error messages.'].join('\n');
 }
+// Help › Report a problem: a new GitHub issue with a short form and this version's details filled in. Desktop: the browser,
+// through lib.rs (a fixed address); Android: the link bridge; otherwise copied, to paste.
 async function reportProblem(){
   var body=problemReport(),title='';
   if(tauri&&!root.classList.contains('mobile')){await (await import('@tauri-apps/api/core')).invoke('report_problem',{title:title,body:body});toast('Opened a new problem report in your web browser',4000);return}
@@ -1616,6 +1647,7 @@ async function exportFdx(){
   var p=await saveAs({name:name+'.fdx',label:'Final Draft',ext:'fdx'},xml);
   if(p)toast('Saved '+baseName(p),4000);
 }
+// Copies the whole screenplay (title page included) as plain Fountain text
 function copyText(){
   var txt=composeText();
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Copied')},function(){toast('Copy failed')});
@@ -1639,6 +1671,7 @@ async function openPackDialog(){
   $('packFilesRow').hidden=by.file===0;$('pFiles').checked=false;
   $('packd').hidden=false;
 }
+// Yeet Binder: the screenplay with its fonts, styling and pictures in one .intext file (pack.js), shared or saved
 async function sharePack(){
   var includeFiles=$('pFiles').checked,marks=native&&filePath?getFontMarks(view):[],list=[];
   for(var f of usedFonts(marks)){
@@ -1757,6 +1790,7 @@ async function applySizeTo(from,to,size){
   }
   applySize(view,from,to,size===1?null:size);queueSave();
 }
+// Right-click › Text size: the sizes to choose from, the current one ticked
 function sizeItems(r){
   var now=sizeAt(r.from);
   return SIZES.map(function(s){return {label:(s[0]===now?'✓ ':'')+s[1],run:function(){applySizeTo(r.from,r.to,s[0]).catch(failed)}}});
@@ -1771,6 +1805,7 @@ function stepSize(dir){
   var n=vals[Math.max(0,Math.min(vals.length-1,i+dir))];
   applySizeTo(r.from,r.to,n).then(function(){if(sizeAt(r.from)===n)toast(SIZES[vals.indexOf(n)][1],1500)}).catch(failed);
 }
+// Right-click › Font: the installed fonts, each shown in itself
 function fontItems(r){
   var out=[{label:'Default font',run:function(){applyFontTo(r.from,r.to,null)}}];
   if(!fonts.length)out.push({label:'No fonts installed yet',disabled:true});
@@ -1789,6 +1824,7 @@ function hasFlag(k,t){
   if(k==='^')return /\^\s*$/.test(t);if(k==='=')return /^=(?!==)/.test(t);if(k==='===')return t==='===';if(k==='[[')return /^\[\[.*\]\]$/.test(t);
   return t[0]===k;
 }
+// Right-click › Force element: Fountain's force marks (! action, @ character, . scene heading...), ticked when the line has one
 function forceItems(line){
   return FLAGS.map(function(f){return {label:(hasFlag(f[0],line.text)?'✓ ':'')+f[1],hint:f[2],run:function(){
     var l=view.state.doc.line(line.number),r=flag(f[0])(l.text,l.length);          // re-read the line: the text may have changed since the menu opened
@@ -1860,9 +1896,11 @@ function openFonts(){
   if(!native||!binder){toast('Fonts are kept in a Binder. Open one in the desktop app first.',4000);return}
   $('fontd').hidden=false;renderFontList();searchFonts();$('fq').focus();
 }
+// Fonts panel: the fonts installed in this Binder, each with Remove
 function renderFontList(){
   $('finst').innerHTML=fonts.length?fonts.map(function(f){return '<div class="fi"><span style="font-family:\''+esc(f.family)+'\'">'+esc(f.family)+'</span><button data-rm="'+esc(f.family)+'">Remove</button></div>'}).join(''):'<p class="hint">No custom fonts yet.</p>';
 }
+// Fonts panel search: Fontsource's catalog (fonts.js), or a Google Fonts family typed exactly as it's named there
 async function searchFonts(){
   var q=$('fq').value.trim(),box=$('fres');
   if($('fsrc').value==='google'){
@@ -1875,6 +1913,7 @@ async function searchFonts(){
     box.innerHTML=r.length?r.map(function(f){return '<div class="fi"><span>'+esc(f.family)+'</span><button data-id="'+esc(f.id)+'">Install</button></div>'}).join(''):'<p class="hint">Nothing found.</p>';
   }catch(e){box.innerHTML='<p class="hint">Couldn’t reach Fontsource ('+esc((e&&e.message)||'offline')+'). You can still install from a file.</p>'}
 }
+// Installs a font into the Binder, with the button saying what's happening
 async function doInstall(btn,fn,arg){
   btn.disabled=true;btn.textContent='Installing…';
   try{var fam=await fn(fontDir(),arg);toast('Installed '+fam);renderFontList()}catch(e){failed(e)}
@@ -1930,6 +1969,7 @@ function imageUrl(n){
   return null;
 }
 function refreshImagesUi(){if(view)view.dispatch({effects:refreshImages.of(null)})}
+// The Binder's pictures list (.binder/images.json); old picture addresses are let go so they don't pile up in memory
 async function loadImages(){
   Object.keys(imgUrls).forEach(function(k){if(imgUrls[k])URL.revokeObjectURL(imgUrls[k])});imgUrls={};
   images=native&&binder?await readJson(bpath('images.json'),{}):{};
@@ -1967,12 +2007,14 @@ async function insertImage(pos){
   view.dispatch({changes:{from:at,insert:ins},selection:{anchor:at+ins.length},scrollIntoView:true});
   view.focus();
 }
+// Right-click › Replace picture: a new file, kept at the old one's width
 async function replaceImage(name,pos){
   var nn=await storeImage();if(!nn)return;
   images[nn].width=imageWidth(name);await saveImages();
   var l=view.state.doc.lineAt(pos);
   view.dispatch({changes:{from:l.from,to:l.to,insert:'[[image: '+nn+']]'}});
 }
+// Right-click on a picture: its print width
 function imageMenu(name,pos){
   var cur=imageWidth(name);
   return IMGW.map(function(w){return {label:(Math.abs(cur-w[1])<.05?'✓ ':'')+w[0]+' ('+w[1]+' in)',run:function(){
@@ -2024,6 +2066,8 @@ function lineMarks(ms,key){
   });
   return out;
 }
+// The fonts the PDF needs, read from the Binder (the PDF embeds them, so it looks the same everywhere). Fonts missing from
+// the Binder are listed, and fall back to the page's font.
 async function pdfFonts(){
   var out={fonts:{},data:{},missing:[]};
   if(!native||!binder||mdMode)return out;
@@ -2035,6 +2079,7 @@ async function pdfFonts(){
   }
   return out;
 }
+// The pictures the PDF needs, read from the Binder, with their sizes
 async function pdfImages(){
   var out={};
   if(!native||!binder)return out;
@@ -2071,11 +2116,13 @@ async function listBackups(){
   for(var e of await listDir(dir)){if(e.dir)continue;var t=backupTime(e.name,base,ext);if(t)out.push({name:e.name,time:t})}
   return out.sort(function(a,b){return b.time-a.time});
 }
+// A backup's time the way people say it: Today, 2:15 PM; Yesterday...; or the date
 function whenText(d){
   var now=new Date(),same=d.toDateString()===now.toDateString(),y=new Date(now-864e5).toDateString()===d.toDateString();
   var hm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   return same?'Today, '+hm:y?'Yesterday, '+hm:d.toLocaleDateString([], {month:'short',day:'numeric',year:d.getFullYear()===now.getFullYear()?undefined:'numeric'})+', '+hm;
 }
+// ⋯ › Compare with a backup: saves first, so the comparison is with what's on screen
 async function openCompare(){
   if(!native||!binder||!filePath){toast('Backups are kept for screenplays and notes saved on this computer.',4000);return}
   await flush();cmpList=await listBackups();
@@ -2083,6 +2130,8 @@ async function openCompare(){
   $('cmpSel').innerHTML=cmpList.map(function(b,i){return '<option value="'+i+'">'+esc(whenText(b.time))+'</option>'}).join('');
   $('cmpd').hidden=false;await showCompare(0);
 }
+// Compare: what changed between a backup and now, line by line, with the changed words marked inside edited lines and long
+// unchanged stretches folded away
 async function showCompare(i){
   var b=cmpList[i];if(!b)return;
   var old=(await readText(join(bpath('backups'),b.name))).replace(/\r\n/g,'\n'),now=composeText().replace(/\r\n/g,'\n');
@@ -2222,6 +2271,8 @@ function emailText(){
   var t=oneLine(mget('Title'))||scriptBase(),by=[oneLine(mget('Credit')),oneLine(mget(tpKey('Author')))].filter(Boolean).join(' ');
   return {subject:t,body:t+(by?', '+by.charAt(0).toLowerCase()+by.slice(1):'')+'. The screenplay is attached as a PDF.'};
 }
+// Email PDF: the PDF attached to a new email. A browser uses the share sheet, or downloads it and opens an email to attach it
+// to; the desktop app saves it and hands it to the email app (lib.rs email_file).
 async function emailPdf(){
   pdfImgInfo=await pdfImages();
   var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=(cleanName(scriptBase())||'Screenplay')+'.pdf',m=emailText();
@@ -2342,6 +2393,7 @@ function browseFolder(){
   return new Promise(function(done){fbState={done:done,path:tauri?ANDROID_STORAGE+'/Documents':WEB_ROOT};$('fbd').hidden=false;fbShow().catch(failed)});
 }
 function fbShown(p){return fbName+p.slice(fbRoot.length)}
+// Android's folder browser (choosing where a Binder lives): the folders here, Binders marked, with a way up
 async function fbShow(){
   var p=fbState.path,list=$('fbList');
   $('fbPath').textContent=fbShown(p);
@@ -2421,6 +2473,7 @@ function serverStart(){
     if(i&&i.auth==='password')$('mOut').hidden=false;
   }).catch(function(){});
 }
+// Server version: signs out (after saving) and goes back to the sign-in page
 async function signOut(){
   await flush().catch(function(){});
   // (a request, not a form: the page's security policy allows no form submissions, form-action 'none')
@@ -2449,7 +2502,8 @@ async function checkAndroid(manual){
     var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads in your browser: open the download to install it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
     if(!go){if(!manual)store('fountain:apkskip',v);return}
     if(!openLink(apk.browser_download_url))toast('Couldn’t open the browser. The new version is at github.com/TheMoorePaul/intext/releases',8000);
-  }finally{updBusy=false}
+  }catch(e){if(manual)failed(e)}                             // an answer GitHub garbled, say: the quiet check stays quiet
+  finally{updBusy=false}
 }
 // Opens one of InText's own GitHub pages in the phone's browser (the InTextLinks bridge, scripts/android-patch.mjs, which
 // refuses any other address). Returns false where there's no bridge (an older test build).
@@ -2484,7 +2538,6 @@ if(tauri&&!mobile){
   appWindow().then(function(w){
     var sync=function(){Promise.all([w.isMaximized(),w.isFullscreen()]).then(function(r){root.classList.toggle('maxed',r[0]);setFullUi(r[1])}).catch(function(){})};
     w.onResized(sync);sync();                                  // also catches full screen left with the system's own controls
-    // Whichever way the window is closed, the last keystrokes are written first
     // Whichever way the window is closed, the last keystrokes are written first. If that fails (a full disk, say), InText says so
     // and lets you choose: stay open, or close anyway (the journal keeps the text and offers it back next time).
     w.onCloseRequested(async function(e){
@@ -2512,13 +2565,16 @@ async function checkForUpdate(manual){
   if(mobile){if(tauri&&isAndroid())return checkAndroid(manual);return}   // phone apps are updated by installing the new version
   if(!tauri||updBusy)return;                                // the web app updates itself (sw.js)
   if(manual){openUpdates().catch(failed);return}            // Check for updates…: the list of versions to choose from
-  if(!manual&&updLater)return;                              // "Later" means not again this session (Check for updates… still works)
+  // From here on it's the quiet check (at start-up and every 6 hours): it only speaks up when there is something to install
+  if(updLater)return;                                       // "Later" means not again this session (Check for updates… still works)
   updBusy=true;
+  var agreed=false;
   try{
     var up=await (await import('@tauri-apps/plugin-updater')).check();
-    if(!up){if(manual)toast('InText is up to date');return}
+    if(!up)return;
     var go=await ask({title:'InText '+up.version+' is available',message:'You have '+up.currentVersion+'.'+(up.body?'\n\n'+notesText(up.body):''),ok:'Install and restart'});
     if(!go){updLater=true;return}
+    agreed=true;
     await flush();                                           // nothing typed is lost to the restart
     // Where the writer is, so the new version opens straight back into it (see "back from an update" at start-up)
     store('fountain:resume',JSON.stringify({b:loose?null:binder,p:loose?filePath:null,v:up.version}));
@@ -2534,11 +2590,9 @@ async function checkForUpdate(manual){
     // reopens it itself when it finishes.)
     await (await import('@tauri-apps/plugin-process')).relaunch();
   }catch(e){
-    // a quiet check stays quiet (offline, or a development build without the updater set up); a manual one says what happened
-    // The updater's own wording ("Could not fetch a valid release JSON from the remote") means there is no published release to
-    // read: GitHub hides drafts. Say that plainly; other errors (offline, say) are passed on.
-    var msg=String((e&&e.message)||e);
-    if(manual)toast(/release JSON|404/i.test(msg)?'No published release found on GitHub yet, so there’s nothing to update to.':'Couldn’t check for updates: '+msg,6000);
+    // Looking stays quiet (offline, or a development build without the updater set up). But once the writer chose "Install and
+    // restart", a failed download or install is said plainly, in place of the "Downloading update…" message that would linger.
+    if(agreed)toast('The update couldn’t be installed: '+String((e&&e.message)||e)+'. InText is still the version you had.',8000);
   }finally{updBusy=false}
 }
 
@@ -2572,6 +2626,7 @@ async function openUpdates(){
   showUpdChoice();
 }
 function updChoice(){var r=document.querySelector('#updList input:checked');return r?r.value:null}
+// Check for updates: the button says what choosing that version would do (update, go back, or nothing)
 function showUpdChoice(){
   var v=updChoice(),x=updReleases.filter(function(r){return r.v===v})[0];if(!x)return;
   var c=semverCmp(v,__APP_VERSION__),go=$('updGo');
@@ -2713,6 +2768,8 @@ function titleChecks(src){
   var r=repairTop(src);
   if(r&&ex.tpFixSkip!==hashStr(r.raw))showRepair(r);
 }
+// The writer's answers about the title page (fold the text above it, a lone line that isn't the title page, leave a title page
+// as it is), kept with the screenplay; without files, in the browser
 async function saveTitleAnswers(ex){
   if(!rolesHere()){store('fountain:titleans',JSON.stringify(ex));return}
   Object.assign(styleExtra,ex);
@@ -2801,12 +2858,15 @@ function loadRoles(){
   if(rolesHere()){var r=styleExtra.roles;roles=r&&typeof r==='object'&&!Array.isArray(r)?Object.assign({},r):{}}
   else{try{roles=JSON.parse(store('fountain:roles')||'{}')||{}}catch(e){roles={}}}
 }
+// The roles chosen in the Characters tab, kept with the screenplay in its .binder/styles file (beside its fonts), so they move
+// with it; without files, in the browser
 async function saveRoles(){
   if(!rolesHere()){store('fountain:roles',JSON.stringify(roles));return}
   styleExtra.roles=Object.assign({},roles);
   await ensureDir(bpath('styles'));
   await writeJson(styleFile(fileRel),Object.assign({},styleExtra,{fonts:getFontMarks(view),sizes:getSizeMarks(view)}));
 }
+// Gives a character a role (or none); their card's Role line follows (syncCardRole)
 function setRole(name,role){
   if(role)roles[name]=role;else delete roles[name];
   saveRoles().catch(failed);if(tab==='c')renderDrawer();
@@ -2824,6 +2884,7 @@ async function syncCardRole(name){
   var next=setCardRole(md,[lead?'Lead':'',roleLabel(roles[name])].filter(Boolean).join(', '));
   if(next!==md)await writeText(p,next);
 }
+// The Role submenu: the four roles, the current one ticked, and No role
 function roleItems(name){
   return ROLES.map(function(r){return {label:(roles[name]===r[0]?'✓ ':'')+r[1],run:function(){setRole(name,r[0])}}})
     .concat([{sep:1},{label:'No role',disabled:!roles[name],run:function(){setRole(name,null)}}]);

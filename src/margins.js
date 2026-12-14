@@ -55,6 +55,8 @@ function build(list,mode){
   return {list,mode,deco:Decoration.set(list.map(n=>(mode==='cards'?spot:Decoration.replace({widget:new Flag(n.hide.from)})).range(n.hide.from,n.hide.to)))};
 }
 
+// The margin comments as an editor extension (see the top of this file). md: the open file is a note, whose comments are
+// <!-- like this --> rather than Fountain's [[like this]].
 export function marginNotes(md){
   const field=commentsField(md);
   const plugin=ViewPlugin.fromClass(class{

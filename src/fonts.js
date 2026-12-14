@@ -38,6 +38,7 @@ export async function installBytes(dir,family,bytes,ext='woff2',source={type:'fi
   fonts.push({family,file,source});
   await saveIndex(dir);
 }
+// Removes a font from the Binder (its file to the Trash, never deleted); text that used it falls back to the page's font
 export async function removeFont(dir,family){
   const i=fonts.findIndex(f=>f.family===family);if(i<0)return;
   await removePath(join(join(dir,'fonts'),fonts[i].file));      // to the Trash; if that fails the font stays installed

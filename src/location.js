@@ -11,6 +11,7 @@ const KEY='fountain:location';
 const round=x=>Math.round(x*10)/10;
 export const MODES={auto:'Automatic',manual:'Manual',tz:'Time zone'};
 
+// Where the writer is, for Daylight's sunset: Automatic, Manual or Time zone (the default, which asks for nothing)
 export function locSetting(){
   try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&MODES[s.mode])return s}catch(e){}
   return {mode:'tz'};
@@ -58,6 +59,8 @@ const REGION={al:'alabama',ak:'alaska',az:'arizona',ar:'arkansas',ca:'california
   on:'ontario',pe:'prince edward island',qc:'quebec',sk:'saskatchewan',yt:'yukon',nt:'northwest territories',nu:'nunavut',
   nsw:'new south wales',vic:'victoria',qld:'queensland',tas:'tasmania',act:'australian capital territory'};
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[.]/g,'').trim();
+// Manual location: a city typed by the writer, looked up on Open-Meteo's free geocoder (no key, no account). get is fetch, or a
+// stand-in in the tests.
 export async function lookUp(city,region,country,get=fetch){
   const q=String(city||'').trim();
   if(!q)throw new Error('type your city first');

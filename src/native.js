@@ -109,6 +109,8 @@ export async function pickFolder(){
   return p||null;
 }
 
+// The file functions. Installed apps: Tauri's file plugin. A browser (or the InText server): the same call goes to webfs.js, which
+// passes it on to serverfs.js on the server. Both are imported only when first used, so the start screen isn't held up.
 export async function readText(path){
   if(!isTauri())return (await W()).readText(path);
   const {readTextFile}=await import('@tauri-apps/plugin-fs');

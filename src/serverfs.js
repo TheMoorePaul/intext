@@ -9,6 +9,8 @@ export const ROOT='/srv';
 const rel=p=>{const s=String(p);if(s!==ROOT&&!s.startsWith(ROOT+'/'))throw new Error('Not on the InText server: '+s);return s.slice(ROOT.length+1)};
 const q=(o)=>'?'+new URLSearchParams(o).toString();
 
+// Every request to the server's file API. X-InText: the server refuses requests without it, which a form or link on another
+// site can't add. Never cached. A failure becomes a plain message (and a 404 a NotFoundError, as in webfs.js).
 async function call(method,url,body){
   let r;
   try{r=await fetch('api/'+url,{method,body,headers:{'X-InText':'1'},credentials:'same-origin',cache:'no-store'})}

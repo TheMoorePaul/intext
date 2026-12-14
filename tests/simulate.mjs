@@ -661,14 +661,14 @@ section('.binder health check when a binder opens');
   fs.writeFileSync(path.join(b,'Script.fountain'),'INT. A - DAY\n');
   fs.mkdirSync(B('styles'),{recursive:true});fs.mkdirSync(B('images.json'));fs.writeFileSync(B('fonts'),'oops');
   fs.writeFileSync(B('binder.json'),'{{{');fs.writeFileSync(B('dictionary.json'),'["alpha","beta","gam');
-  fs.writeFileSync(B('styles','Script.fountain.json'),JSON.stringify({fonts:[{from:0,to:3,font:'X',text:'INT'},{from:5,to:2,font:'X'},'junk']}));
+  fs.writeFileSync(B('styles','Script.fountain.json'),JSON.stringify({fonts:[{from:0,to:3,font:'X',text:'INT'},{from:5,to:2,font:'X'},'junk'],roles:{MAYA:'main'},notTitle:['Title: X']}));
   fs.writeFileSync(B('styles','Deleted script.fountain.json'),'{"fonts":[]}');
   toasts.length=0;await call('openBinder('+JSON.stringify(b)+')');await sleep(40);
   ok(C('binder')===b&&C('fileRel')==='Script.fountain','a damaged binder still opens');
   ok(fs.statSync(B('fonts')).isDirectory()&&fs.statSync(B('images.json')).isFile()&&JSON.stringify(JSON.parse(fs.readFileSync(B('images.json'),'utf8')))==='{}','a file where a folder belongs (and the reverse) is set aside and replaced');
   ok(JSON.parse(fs.readFileSync(B('binder.json'),'utf8')).app==='InText','unreadable binder.json is rebuilt');
   ok(JSON.stringify(JSON.parse(fs.readFileSync(B('dictionary.json'),'utf8')))==='["alpha","beta"]','the words of a broken dictionary are recovered');
-  ok(JSON.parse(fs.readFileSync(B('styles','Script.fountain.json'),'utf8')).fonts.length===1,'invalid styling entries are dropped, valid ones kept');
+  {const j=JSON.parse(fs.readFileSync(B('styles','Script.fountain.json'),'utf8'));ok(j.fonts.length===1&&j.roles&&j.roles.MAYA==='main'&&j.notTitle[0]==='Title: X','invalid styling entries are dropped; valid ones, the character roles and the title page answers are kept');}
   ok(!fs.existsSync(B('styles','Deleted script.fountain.json')),'styling left over from a deleted script is cleared away');
   const kept=fs.readdirSync(B('repaired'));
   ok(kept.length===5&&['fonts','images.json','binder.json','dictionary.json','Deleted script.fountain.json'].every(n=>kept.some(k=>k.startsWith(n+' '))),'every damaged item is kept in .binder/repaired, nothing is deleted ('+kept.length+')');
@@ -1184,6 +1184,8 @@ section('Title pages: any capitalization, repairs, title pages further down, tex
   ok(ta&&ta.from===3&&ta.to===4&&T.textAbove('INT. DINER\n\nTitle: X\nAuthor: Y')===null&&T.textAbove('MAYA\nHi.\n\nTitle: X\nAuthor: Y')===null,'text above a title page is found, unless it\'s screenplay (a scene heading, a character)');
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(p\)return d\.slice\(0,p\)\.replace\(\/\\n\*\$\/,'\\n'\)\+joinMeta\(meta,/.test(mjs)&&/it\[k\]=Object\.assign\(\{\},it\[k\],\{type:'note'\}\)/.test(mjs),'folded text above the title page stays at the top of the file when saved, and doesn\'t print');
+  ok(/agreed=true;\n\s*await flush\(\);/.test(mjs)&&/if\(agreed\)toast\('The update couldn’t be installed: '/.test(mjs),'a quiet update check stays quiet, but a failed install after "Install and restart" says so');
+  ok(/var run=\+\+cardsRun,b=cards\.binder/.test(mjs)&&(mjs.match(/if\(run!==cardsRun\)return;/g)||[]).length===2,'Create Cards: only the latest screenplay chosen fills the list (a slower read that finishes later is ignored)');
   ok(/if\(forEmail&&!loose&&binder&&p\.indexOf\(binder\+'\/'\)!==0&&p\.indexOf\(binder\+'\\\\'\)!==0\)p=pdfDefault\(\)/.test(mjs)&&/var p=await writePdf\(bytes,true\)/.test(mjs),'Email PDF saves next to the screenplay when the export folder is outside the Binder (the email app is only handed files inside it)');
   ok(/var orig=diskText;setScript\(fileRel,r\.text,autoNamed\);diskText=orig;dirty=true;queueSave\(\)/.test(mjs),'fixing a title page saves the fix the usual way (the file as it was is in Backups)');
 }

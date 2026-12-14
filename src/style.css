@@ -54,7 +54,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 :root[data-theme="dark"] main{background:color-mix(in srgb,var(--bg) 75%,#000)}
 /* No gap above or below the page: the sheet runs from the top of the window to the bottom, so the only edges are at the sides.
    --pg is the page's type size (see #ed below); notes use it too, so both kinds of file sit on the same page. */
-#sc{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px;--pg:min(24px,calc((100vw - 40px)/51))}
+#sc{position:absolute;inset:0;overflow-y:auto;padding:0 10px;--pg:min(24px,calc((100vw - 40px)/51))}
 
 /* The page: every line is a div, styled by its Fountain element type */
 /* The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left edge and ending 1.0 in from the right, as in the PDF.
@@ -712,7 +712,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .locf .ain{width:100%;margin:0;box-sizing:border-box;font-size:14px}
 
 /* ---- Accessibility ----
-   Rows in the sidebar can be reached with Tab (src/a11y.js): show where the keyboard is, the same way buttons do */
+   Rows in the infobar can be reached with Tab (src/a11y.js): show where the keyboard is, the same way buttons do */
 #list [tabindex]:focus-visible,#ctx button:focus-visible,#menu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* "Reduce motion" in the system's accessibility settings: no sliding, fading or gliding anywhere */
 @media (prefers-reduced-motion:reduce){
@@ -795,7 +795,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 #stDraft{display:none;margin:-4px 12px 12px;text-align:center;font:11px var(--mono);color:var(--mute)}
 body.md-mode #stDraft{display:none!important}
 @media (max-width:753px){
-  #draft{display:none!important}        /* the draft date would sit on top of the script: it moves under the sidebar stats */
+  #draft{display:none!important}        /* the draft date would sit on top of the script: it moves under the infobar stats */
   #stDraft{display:block}
   /* Scene numbers: there are no margins to print them in, so the number goes in front of the heading, on the same line */
   .sn-on #ed .cm-line.scene[data-sn]::before{position:static;margin-right:.8em}

@@ -47,6 +47,7 @@ async fn email_file(app: tauri::AppHandle, path: String, subject: String, body: 
     compose(app, p.to_string_lossy().to_string(), subject, body)
 }
 
+// macOS: the system sharing service for Mail, which attaches the file the way the Share menu does
 #[cfg(target_os = "macos")]
 fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
     let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
@@ -80,6 +81,8 @@ fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -
     rx.recv().map_err(|e| e.to_string())?
 }
 
+// Windows: Simple MAPI (Outlook, Thunderbird and other desktop mail apps), loaded at run time so InText starts even where
+// there is none; otherwise a new email, plus the PDF selected in Explorer to drag in ("manual")
 #[cfg(target_os = "windows")]
 fn compose(app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
     use std::ffi::c_void;
@@ -232,6 +235,7 @@ fn share_file(app: &tauri::AppHandle, parent: usize, path: &str, title: &str) ->
     rx.recv().map_err(|e| e.to_string())?
 }
 
+// Linux: xdg-email, which hands the attachment to the default mail app
 #[cfg(target_os = "linux")]
 fn compose(_app: tauri::AppHandle, path: String, subject: String, body: String) -> Result<String, String> {
     match std::process::Command::new("xdg-email").args(["--subject", &subject, "--body", &body, "--attach", &path]).status() {
@@ -241,6 +245,8 @@ fn compose(_app: tauri::AppHandle, path: String, subject: String, body: String) 
     }
 }
 
+// Phones: there's no way to hand a file to an email app from here yet, so this says so and the app offers to save the PDF
+// instead (main.js emailPdf)
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn compose(_app: tauri::AppHandle, _path: String, _subject: String, _body: String) -> Result<String, String> {
     Err("Emailing files isn't supported here.".into())
@@ -508,6 +514,7 @@ fn open_in_browser(url: &str) -> Result<(), String> {
     r.map(|_| ()).map_err(|e| format!("Couldn't open the web browser: {e}"))
 }
 
+// The app: its plugins (the desktop-only ones only on desktops), the commands the page may call, and the window
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()

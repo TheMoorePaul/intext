@@ -10,10 +10,12 @@ const base=p=>String(p).split(/[\\/]/).pop();
 let finish=null,chosen=null,wired=false;
 
 function close(v){if(!finish)return;const f=finish;finish=null;$('movd').hidden=true;f(v)}
+// A Binder was picked: the Move button names it
 function pick(p){
   chosen=p;const go=$('movGo');go.disabled=!p;
   go.textContent=p?'Move to '+base(p):'Move';
 }
+// Wired once, the first time the panel opens: the Shelf drawing (shelf.js) with picking in place of opening
 function wire(){
   if(wired)return;wired=true;
   wireShelf($('movShelf'),pick,{select:true});

@@ -192,6 +192,10 @@ try{
   ok(await js(`document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&document.querySelector('#list .fr.card.cur[data-rel="Characters/Maya.md"]')`),'it stays unfolded, the open card marked');
   await dbl('#list .fr[data-rel="Characters"]');await sleep(900);
   ok(await js(`!document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&!document.querySelector('#list .fr[data-rel="Characters"]').nextElementSibling.classList.contains('open')`),'a second double-click folds it again');
+  await click('#list .fr[data-rel="Characters"] .tg');await sleep(500);
+  ok(await js(`document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&document.getElementById('board').hidden`),'a click on its arrow unfolds it at once (and doesn\'t open the grid)');
+  await dbl('#list .fr[data-rel="Characters"] .tg');await sleep(700);
+  ok(await js(`!document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&document.getElementById('board').hidden`),'a double-click on the arrow counts once (folds it), with no flicker back');
   await click('#list .fr[data-rel="Characters"]');await sleep(1600);
   ok(await js(`!document.getElementById('board').hidden&&document.getElementById('boardH').textContent==='Character Cards'&&!!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]')`),'a single click opens the Character Cards grid, its cards found through the rewritten links');
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);

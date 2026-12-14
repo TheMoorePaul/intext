@@ -156,7 +156,7 @@ $('sh').onclick=function(){body.classList.remove('open')};
 // A double-click on a card folder (Characters, Scenes) in the Binder tab shows or hides its cards under it
 var cardClickT=0;
 $('list').addEventListener('dblclick',function(e){
-  var r=e.target.closest&&e.target.closest('.fr[data-cards]');if(!r||e.target.closest('.mo'))return;
+  var r=e.target.closest&&e.target.closest('.fr[data-cards]');if(!r||e.target.closest('.mo')||e.target.closest('.tg'))return;   // the arrow toggles on its own click
   e.preventDefault();clearTimeout(cardClickT);toggleCardFolder(r).catch(failed);
 });
 // Unfolds or folds a card folder in place (like any folder, so it animates); its lists are read again first, so what shows is
@@ -1257,7 +1257,7 @@ function treeHtml(nodes,depth){
     if(ck){
       // a card folder: its own icon; the row is marked while its grid is open. Unfolded, its cards (not its files) are under it.
       var on=!!fileRel&&fileRel.indexOf(CARDS_DIR+'/')===0&&listKind(baseName(fileRel))===ck,cop=!!expanded[n.rel],kn=ck==='characters'?'Character':'Scene';
-      return '<div class="fr dir cardf'+(on?' cur':'')+(cop?' open':'')+'"'+a+' data-dir="1" data-cards="'+ck+'" style="'+pad+'" title="Click to open the '+kn+' Cards; double-click to show or hide them here"><span class="tg">▸</span>'
+      return '<div class="fr dir cardf'+(on?' cur':'')+(cop?' open':'')+'"'+a+' data-dir="1" data-cards="'+ck+'" style="'+pad+'" title="Click to open the '+kn+' Cards; the arrow or a double-click shows or hides them here"><span class="tg" title="Show or hide the cards here">▸</span>'
         +'<span class="ficon cards" title="'+kn+' Cards">'+(ck==='characters'?ICON_CHARCARDS:ICON_SCNCARDS)+'</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
         +'<div class="kids'+(cop?' open':'')+'"><div class="ki">'+cardKidsHtml(ck,n,depth)+'</div></div>';
     }
@@ -1518,6 +1518,8 @@ function treeClick(e){
   if(row.dataset.cards){
     var tap=e.pointerType?e.pointerType!=='mouse':root.classList.contains('mobile'),kind=row.dataset.cards;
     clearTimeout(cardClickT);
+    // the ▸ arrow unfolds or folds it at once, as on any folder (a double-click there counts once: its second click is skipped)
+    if(e.target.closest('.tg')){if(e.detail<2)toggleCardFolder(row).catch(failed);return true}
     if(e.detail===0||tap)openCardFolder(kind).catch(failed);
     else if(e.detail===1)cardClickT=setTimeout(function(){openCardFolder(kind).catch(failed)},260);
     return true;

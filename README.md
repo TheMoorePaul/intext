@@ -127,7 +127,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   to the end and leaves your changes alone.
   In the Binder tab, **Characters** and **Scenes** show as card folders, each with its own icon (a stack of cards, a person or
   a film frame on the front). Click one (Enter, or a tap) to open its grid; Scenes with several screenplays' cards opens the
-  one you're working on, or asks. Double-click one (or ⋯ › Show cards) to unfold the cards its list links to, in the list's
+  one you're working on, or asks. Click its ▸ arrow, or double-click it (or ⋯ › Show cards), to unfold the cards its list links to, in the list's
   order, under it; anything else in the folder stays out of the way.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
   decided to update itself. I've been there. Never again.

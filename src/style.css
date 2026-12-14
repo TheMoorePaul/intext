@@ -382,6 +382,8 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 /* Card folders (Characters, Scenes) in the Binder tab: their own icon, in the accent colour, and no files under them */
 #list .fr.cardf .ficon.cards{color:var(--accent)}
 #list .fr.cardf{cursor:pointer}
+/* its arrow is a button of its own (it unfolds the cards; the rest of the row opens the grid): a bigger target, same look */
+#list .fr.cardf .tg{padding:8px 4px;margin:-8px -4px}
 /* under an unfolded Scenes with several screenplays' cards: each screenplay's name, small, over its cards */
 #list .fsub{padding-top:6px;padding-bottom:2px;color:var(--mute);font:600 11px system-ui,sans-serif;letter-spacing:.03em}
 /* On Your Shelf's Create Binder: a quiet row under the Binders, styled like them */

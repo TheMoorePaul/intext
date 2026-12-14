@@ -10,8 +10,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 ### Changed
-- Characters and Scenes in the Binder tab: a single click opens the grid (Enter and taps too); a double-click (or ⋯ › Show
-  cards) unfolds the cards the list links to, in the list's order, under the folder. Several screenplays' Scene Cards are
+- Characters and Scenes in the Binder tab: a single click opens the grid (Enter and taps too); a click on the ▸ arrow, a
+  double-click or ⋯ › Show cards unfolds the cards the list links to, in the list's order, under the folder. Several screenplays' Scene Cards are
   grouped under each screenplay's name.
 
 ## [0.37.0] - 2026-12-14

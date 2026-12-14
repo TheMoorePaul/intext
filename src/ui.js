@@ -35,7 +35,15 @@ export function initUi(){
 }
 
 // Prompt / confirm / pick-one dialog. Resolves to: the typed text (input), true (confirm), the chosen value (choices), or null (cancelled).
-export function ask({title,message='',input=false,value='',choices=null,ok='OK',danger=false}){
+// Every question uses the one #ask dialog, so they take turns: a second ask() while one is open waits for it to be answered
+// (otherwise it would rewrite the first one's text and buttons, and the first would never get its answer).
+let asking=Promise.resolve();
+export function ask(o){
+  const turn=asking.then(()=>askNow(o));
+  asking=turn.catch(()=>{});
+  return turn;
+}
+function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false}){
   return new Promise(resolve=>{
     const d=$('ask'),inp=$('askI'),list=$('askL'),okb=$('askOk');
     $('askT').textContent=title;$('askM').textContent=message;$('askM').hidden=!message;
@@ -43,7 +51,8 @@ export function ask({title,message='',input=false,value='',choices=null,ok='OK',
     list.innerHTML='';list.hidden=!choices;
     okb.textContent=ok;okb.classList.toggle('danger',danger);okb.hidden=!!choices;     // with choices, tapping one IS the answer
     const done=v=>{d.hidden=true;document.removeEventListener('keydown',key);resolve(v)};
-    const key=e=>{if(e.key==='Escape')done(null);else if(e.key==='Enter'&&input)done(inp.value)};
+    // its keys count only while it's showing: it may be waiting its turn behind another panel (dialogs.js)
+    const key=e=>{if(d.hidden)return;if(e.key==='Escape')done(null);else if(e.key==='Enter'&&input)done(inp.value)};
     if(choices)choices.forEach(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=()=>done(c.value);list.appendChild(b)});
     okb.onclick=()=>done(input?inp.value:true);
     $('askX').onclick=()=>done(null);

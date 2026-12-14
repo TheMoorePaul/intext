@@ -1,4 +1,5 @@
 import {initA11y} from './a11y.js';
+import {initDialogQueue} from './dialogs.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount,parse} from './parser.js';
@@ -3195,6 +3196,7 @@ applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
 if(!native)setTimeout(function(){titleChecks()},0);     // without files: the title page checks (with files they run as a screenplay opens)
 $('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);
 initUi();
+initDialogQueue();                                          // before initA11y: see dialogs.js
 initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the infobar
 // The Draft date box sits to the left of the page's scrollbar, whatever its width (about 15px for classic scrollbars, 0 for overlay ones)
 function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}

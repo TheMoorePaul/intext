@@ -109,7 +109,10 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
-  A folder's marker is a dot beside it: round while it's open, squashed into a short line while it's closed.
+  A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
+- **One panel at a time.** Panels and questions that come up on their own (a title page to fix, the Old Drafts offer, an
+  update) wait their turn and open one after another, never on top of what you're reading; one you open from inside a panel
+  still opens over it.
 - **Tidying as a Binder opens.** Notes (`.md`, `.markdown`, `.txt`) live in the Binder's **Notes** folder: + Note makes them
   there, and opening the Binder moves any others into it, from the top or from other folders (`Research/ideas.md` becomes
   `Notes/Research/ideas.md`, so your grouping stays). Cards stay in Characters and Scenes. Nothing is overwritten (a clash

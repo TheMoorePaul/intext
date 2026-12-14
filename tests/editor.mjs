@@ -237,6 +237,31 @@ try{
   const rep=await js(`window.__opened`)||'';
   ok(rep.startsWith('https://github.com/TheMoorePaul/intext/issues/new?')&&decodeURIComponent(rep).includes('**What happened?**')&&/InText \d+\.\d+\.\d+ · \w+ · web browser/.test(decodeURIComponent(rep)),'Report a problem opens a new GitHub issue with a short form and InText\'s version and system filled in');
 
+  // -- One panel at a time: panels that open on their own wait their turn; one opened from inside the showing panel goes on top
+  await key('Escape');await sleep(300);await js(`document.querySelector('.cm-content').focus()`);
+  await js(`document.getElementById('helpd').hidden=false;document.getElementById('keysd').hidden=false`);await sleep(200);
+  ok(await js(`!document.getElementById('helpd').hidden&&document.getElementById('keysd').hidden`),'two panels opening at once: the second waits, hidden');
+  await js(`document.getElementById('helpd').hidden=true`);await sleep(200);
+  ok(await js(`!document.getElementById('keysd').hidden`),'and opens when the first closes');
+  await js(`document.getElementById('keysd').hidden=true`);await sleep(200);
+  await key('F1');await sleep(300);await click('#helpd [data-ht="write"]');await sleep(100);
+  await js(`document.getElementById('keysd').hidden=false`);await sleep(200);
+  ok(await js(`!document.getElementById('helpd').hidden&&!document.getElementById('keysd').hidden`),'one opened from inside the showing panel (just clicked) goes on top, as before');
+  await js(`document.getElementById('keysd').hidden=true;document.getElementById('helpd').hidden=true`);await sleep(200);
+  // two questions at once take turns, and a waiting one doesn't hear Escape meant for the other
+  await js(`document.querySelector('.cm-content').focus()`);
+  await js(`window.dispatchEvent(new CustomEvent('intext:titleflag',{detail:{kind:'above'}}));window.dispatchEvent(new CustomEvent('intext:titleflag',{detail:{kind:'above'}}))`);await sleep(300);
+  ok(await js(`!document.getElementById('ask').hidden&&document.querySelectorAll('#askL button').length===2`),'two questions at once: the first shows (not the two merged)');
+  await click('#askL button:last-child');await sleep(400);
+  ok(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Text above the title page'`),'answered, the second one shows (it waited its turn, not lost)');
+  await key('Escape');await sleep(300);
+  ok(await js(`document.getElementById('ask').hidden`),'and Escape answers that one');
+  await js(`document.querySelector('.cm-content').focus()`);await js(`document.getElementById('helpd').hidden=false`);await sleep(200);
+  await js(`window.dispatchEvent(new CustomEvent('intext:titleflag',{detail:{kind:'above'}}))`);await sleep(200);
+  ok(await js(`document.getElementById('ask').hidden&&!document.getElementById('helpd').hidden`),'a question asked while a panel is showing waits behind it');
+  await key('Escape');await sleep(400);
+  ok(await js(`document.getElementById('helpd').hidden&&!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Text above the title page'`),'Escape closes the panel, not the waiting question, which then shows');
+  await key('Escape');await sleep(300);
   ok(!problems.length,'no errors in the page along the way'+(problems.length?': '+problems.join('; '):''));
 }catch(e){fails++;console.log('  FAIL '+(e&&e.stack||e))}
 finally{try{ws.close()}catch(e){};proc.kill();server.close();try{fs.rmSync(profile,{recursive:true,force:true})}catch(e){}}

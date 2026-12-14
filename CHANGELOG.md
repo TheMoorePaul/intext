@@ -15,8 +15,13 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Opening a Binder with several screenplays at its top offers to keep the most recently changed one there and move the rest
   into Old Drafts (Move / Not now / Keep them here, which stops asking until those screenplays change).
 ### Changed
-- A folder's marker in the Binder tab no longer turns: it's a dot that stays put, round while the folder is open and
-  squashed into a short line while it's closed.
+- A folder's marker in the Binder tab no longer turns: it stays put, a small round dot while the folder is open and a short
+  line while it's closed.
+- Panels and questions that open at the same time (a title page to fix, the Old Drafts offer, an update) now open one after
+  another instead of on top of each other. One opened from inside a panel still opens over it.
+### Fixed
+- Two questions asked at once shared one dialog: the second rewrote the first, which then never got its answer. They take
+  turns now, and a question waiting its turn no longer reacts to Escape or Enter meant for the panel in front of it.
 - Characters and Scenes in the Binder tab: a single click opens the grid (Enter and taps too); a click on the dot beside it, a
   double-click or ⋯ › Show cards unfolds the cards the list links to, in the list's order, under the folder. Several screenplays' Scene Cards are
   grouped under each screenplay's name.

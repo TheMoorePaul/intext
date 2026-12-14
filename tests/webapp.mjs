@@ -178,17 +178,26 @@ try{
    ok(st2.includes('Pilot/.binder/cards/Pilot-charcards.md')&&!st2.includes('Pilot/Characters/Character Cards.md')&&/my own line/.test(lt)&&/\]\(<\.\.\/\.\.\/Characters\/Maya\.md>\)/.test(lt),'a list from before (Characters › Character Cards.md) moves to .binder/cards as Pilot-charcards.md, its links rewritten, keeping what was added to it');}
   // the Binder tab: Characters and Scenes are card folders, one row each with its own icon and no files under it
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
-  ok(await js(`(()=>{const c=document.querySelector('#list .fr[data-rel="Characters"]'),s=document.querySelector('#list .fr[data-rel="Scenes"]');return c&&s&&c.dataset.cards==='characters'&&s.dataset.cards==='scenes'&&c.querySelector('.ficon.cards svg')&&s.querySelector('.ficon.cards svg')&&c.querySelector('.ficon').innerHTML!==s.querySelector('.ficon').innerHTML&&!document.querySelector('#list .fr[data-rel^="Characters/"]')&&!document.querySelector('#list .fr[data-rel^=".binder"]')})()`),'Characters and Scenes show as card folders, each with its own icon, their cards and lists not listed');
+  ok(await js(`(()=>{const c=document.querySelector('#list .fr[data-rel="Characters"]'),s=document.querySelector('#list .fr[data-rel="Scenes"]');return c&&s&&c.dataset.cards==='characters'&&s.dataset.cards==='scenes'&&c.querySelector('.ficon.cards svg')&&s.querySelector('.ficon.cards svg')&&c.querySelector('.ficon').innerHTML!==s.querySelector('.ficon').innerHTML&&!document.querySelector('#list .kids.open .fr[data-rel^="Characters/"]')&&!document.querySelector('#list .fr[data-rel^=".binder"]')&&!c.classList.contains('open')})()`),'Characters and Scenes show as card folders, each with its own icon, folded (their cards not showing; the lists never listed)');
   await click('#list .fr[data-rel$=".fountain"]');await sleep(1200);                    // a screenplay open (Create left the grid open)
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
-  await click('#list .fr[data-rel="Characters"]');await sleep(500);
-  ok(await js(`document.getElementById('board').hidden`),'a single click (with a mouse) doesn\'t open it');
-  await js(`document.querySelector('#list .fr[data-rel="Characters"] .fn').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);await sleep(1500);
-  ok(await js(`!document.getElementById('board').hidden&&document.getElementById('boardH').textContent==='Character Cards'&&!!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]')`),'a double-click opens the Character Cards grid, its cards found through the rewritten links');
+  // a real double-click: two presses, the second with clickCount 2 (as a mouse sends them)
+  const dbl=async sel=>{const b=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});const r=e.getBoundingClientRect();return {x:r.left+Math.min(r.width/2,60),y:r.top+r.height/2}})()`);
+    for(const n of [1,2])for(const t of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type:t,x:b.x,y:b.y,button:'left',clickCount:n});};
+  await dbl('#list .fr[data-rel="Characters"]');await sleep(900);
+  ok(await js(`(()=>{const r=document.querySelector('#list .fr[data-rel="Characters"]'),k=r.nextElementSibling;const rows=[...k.querySelectorAll('.fr.card')].map(x=>x.dataset.rel+'='+x.querySelector('.fn').textContent);return r.classList.contains('open')&&k.classList.contains('open')&&rows.join()==='Characters/Maya.md=Maya'&&document.getElementById('board').hidden})()`),'a double-click unfolds the cards its list links to, under it (and doesn\'t open the grid)');
+  await click('#list .fr.card[data-rel="Characters/Maya.md"]');await sleep(1200);
+  ok(await js(`/Maya/.test(document.querySelector('.cm-content').textContent)&&document.getElementById('board').hidden`),'a card there opens like any note');
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  ok(await js(`document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&document.querySelector('#list .fr.card.cur[data-rel="Characters/Maya.md"]')`),'it stays unfolded, the open card marked');
+  await dbl('#list .fr[data-rel="Characters"]');await sleep(900);
+  ok(await js(`!document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&!document.querySelector('#list .fr[data-rel="Characters"]').nextElementSibling.classList.contains('open')`),'a second double-click folds it again');
+  await click('#list .fr[data-rel="Characters"]');await sleep(1600);
+  ok(await js(`!document.getElementById('board').hidden&&document.getElementById('boardH').textContent==='Character Cards'&&!!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]')`),'a single click opens the Character Cards grid, its cards found through the rewritten links');
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
   ok(await js(`document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('cur')`),'while its grid is open, the folder is marked as the open one');
-  await js(`document.querySelector('#list .fr[data-rel="Scenes"] .fn').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`);await sleep(1500);
-  ok(await js(`!document.getElementById('board').hidden&&/Scene Cards/.test(document.getElementById('boardH').textContent)`),'and Scenes opens the Scene Cards');
+  await click('#list .fr[data-rel="Scenes"]');await sleep(1600);
+  ok(await js(`!document.getElementById('board').hidden&&/Scene Cards/.test(document.getElementById('boardH').textContent)`),'and a click on Scenes opens the Scene Cards');
   await js(`document.getElementById('sh').click()`);await sleep(300);
   // a character's role is kept with the screenplay, in the Binder's .binder/styles (back to the screenplay first)
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(300);

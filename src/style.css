@@ -381,7 +381,9 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 .md-bullet{color:var(--mute)}
 /* Card folders (Characters, Scenes) in the Binder tab: their own icon, in the accent colour, and no files under them */
 #list .fr.cardf .ficon.cards{color:var(--accent)}
-#list .fr.cardf{cursor:default}
+#list .fr.cardf{cursor:pointer}
+/* under an unfolded Scenes with several screenplays' cards: each screenplay's name, small, over its cards */
+#list .fsub{padding-top:6px;padding-bottom:2px;color:var(--mute);font:600 11px system-ui,sans-serif;letter-spacing:.03em}
 /* On Your Shelf's Create Binder: a quiet row under the Binders, styled like them */
 #list .newbinder{display:block;width:100%;margin:6px 0 2px;padding:7px 10px;border:1px dashed var(--line);border-radius:var(--r);background:none;
   color:var(--mute);font:600 12px system-ui,sans-serif;text-align:left;cursor:pointer}

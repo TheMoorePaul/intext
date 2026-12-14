@@ -125,9 +125,10 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   links with a `#cards` tag. InText opens any note with that tag as a grid of index cards (title, facts and the first lines of
   each card; click one to open it; where the cards stand in one column, as on a phone, tapping a card's header folds it), and **Edit list** shows it as text, to reorder or remove cards. A new run adds the new cards
   to the end and leaves your changes alone.
-  In the Binder tab, **Characters** and **Scenes** show as card folders: one row each with its own icon (a stack of cards, a
-  person or a film frame on the front) and no files under it, since every card is on its grid. Double-click one (Enter, or a
-  tap on a touch screen) to open its grid; Scenes with several screenplays' cards opens the one you're working on, or asks.
+  In the Binder tab, **Characters** and **Scenes** show as card folders, each with its own icon (a stack of cards, a person or
+  a film frame on the front). Click one (Enter, or a tap) to open its grid; Scenes with several screenplays' cards opens the
+  one you're working on, or asks. Double-click one (or ⋯ › Show cards) to unfold the cards its list links to, in the list's
+  order, under it; anything else in the folder stays out of the way.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
   decided to update itself. I've been there. Never again.
 - **The title page** is edited from the title box in the header. Click it and you get a panel with Title, Subtitle, Credit, Author,

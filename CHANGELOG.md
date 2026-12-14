@@ -8,6 +8,12 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [Unreleased]
+### Changed
+- Characters and Scenes in the Binder tab: a single click opens the grid (Enter and taps too); a double-click (or ⋯ › Show
+  cards) unfolds the cards the list links to, in the list's order, under the folder. Several screenplays' Scene Cards are
+  grouped under each screenplay's name.
+
 ## [0.37.0] - 2026-12-14
 ### Added
 - PDF watermark (Export to PDF › Watermark): custom text repeated across every page at 50°, over the script, at 10-15% opacity

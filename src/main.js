@@ -153,11 +153,24 @@ $('bHome').onclick=function(){if(isNative())flush().then(showSplash).catch(faile
 if(!isNative()){$('bHome').disabled=true;$('bHome').removeAttribute('title');$('bHome').setAttribute('aria-label','InText')}
 $('bScenes').onclick=function(){updateStats(true);merging=false;sel=[];if(tab==='f'&&binder)refreshScripts();else renderDrawer();body.classList.add('open')};
 $('sh').onclick=function(){body.classList.remove('open')};
-// A double-click on a card folder (Characters, Scenes) in the Binder tab opens its grid
+// A double-click on a card folder (Characters, Scenes) in the Binder tab shows or hides its cards under it
+var cardClickT=0;
 $('list').addEventListener('dblclick',function(e){
   var r=e.target.closest&&e.target.closest('.fr[data-cards]');if(!r||e.target.closest('.mo'))return;
-  e.preventDefault();openCardFolder(r.dataset.cards).catch(failed);
+  e.preventDefault();clearTimeout(cardClickT);toggleCardFolder(r).catch(failed);
 });
+// Unfolds or folds a card folder in place (like any folder, so it animates); its lists are read again first, so what shows is
+// what they list now
+async function toggleCardFolder(r){
+  var rel=r.dataset.rel,open=!expanded[rel];expanded[rel]=open;saveExpanded();
+  if(open){
+    cardKinds=await cardListsIn(binder).catch(function(){return cardKinds});
+    var n=(tree||[]).find(function(x){return x.rel===rel});
+    var ki=r.nextElementSibling&&r.nextElementSibling.querySelector('.ki');if(n&&ki)ki.innerHTML=cardKidsHtml(r.dataset.cards,n,0);
+  }
+  r.classList.toggle('open',open);
+  var kids=r.nextElementSibling;if(kids&&kids.classList.contains('kids'))kids.classList.toggle('open',open);
+}
 $('list').addEventListener('click',function(e){
   var tg=e.target.closest&&e.target.closest('.tagb');if(tg){findTag(view,tg.dataset.tag);return}
   var b=e.target.closest('button');
@@ -977,10 +990,12 @@ async function scanTree(){
   return t;
 }
 /* --- Card folders: Characters and Scenes in the Binder tab ---
-   The folders Create Character Cards and Create Scene Cards fill show as one row each, with their own icon and no files
-   under them (every card is on its grid). Double-click (Enter, or a tap on a touch screen) opens the grid: the list in
-   .binder/cards. Scenes can hold several screenplays' cards: the open screenplay's list, or a choice of them. */
+   The folders Create Character Cards and Create Scene Cards fill show as one row each, with their own icon. A click (Enter,
+   a tap) opens the grid: the list in .binder/cards. A double-click (or ⋯ › Show cards) unfolds the cards the list links to,
+   in its order, under the folder; anything else in the folder stays out of the way. Scenes can hold several screenplays'
+   cards: it opens the open screenplay's list, or asks which, and unfolds each list under its screenplay's name. */
 var cardKinds={characters:[],scenes:[]};                      // the lists in this Binder's .binder/cards, by kind
+var cardLinks={characters:[],scenes:[]};                      // and what each lists: [{list, title, cards:[{label, rel}]}]
 // Moves lists made before they lived in .binder (still in Characters or Scenes) into .binder/cards, links rewritten; then
 // says which lists there are. A move, not a deletion: the file and everything the writer added to it go along.
 async function cardListsIn(b){
@@ -997,9 +1012,31 @@ async function cardListsIn(b){
       if(fileRel===folder+'/'+en.name&&b===binder)fileRel=CARDS_DIR+'/'+lg.to;   // it was open: it's the same note, moved
     }
   }
-  var out={characters:[],scenes:[]};
+  var out={characters:[],scenes:[]},links={characters:[],scenes:[]};
   try{(await listDir(dir)).forEach(function(en){var k=!en.dir&&listKind(en.name);if(k)out[k].push(CARDS_DIR+'/'+en.name)})}catch(e){}
+  for(var k2 in out){
+    out[k2].sort(function(x,y){return x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'})});
+    for(var lr of out[k2]){
+      var lt=await readText(join(b,lr)).catch(function(){return ''}),h=(lt.match(/^#\s+(.+)$/m)||[])[1];
+      links[k2].push({list:lr,title:(h||baseName(lr)).replace(/: Scene Cards$/,''),
+        cards:listLinks(lt).map(function(l){return {label:l.label,rel:resolveRel(CARDS_DIR,l.href)}})});
+    }
+  }
+  if(b===binder)cardLinks=links;
   return out;
+}
+// The rows under an unfolded card folder: the cards its list(s) link to that exist, in the list's order, each under its
+// list label (Maya, Scene 4: INT. DINER - NIGHT). Several screenplays' Scene Cards: a small heading for each.
+function cardKidsHtml(kind,n,depth){
+  var have={};(function w(ns){(ns||[]).forEach(function(x){if(x.dir)w(x.children);else have[x.rel]=1})})(n.children);
+  var groups=cardLinks[kind]||[],pad='padding-left:'+(4+(depth+1)*14)+'px';
+  return groups.map(function(g){
+    var rows=g.cards.filter(function(c){return have[c.rel]}).map(function(c){
+      return '<div class="fr card'+(c.rel===fileRel?' cur':'')+'" data-rel="'+esc(c.rel)+'" draggable="true" style="'+pad+'"><span class="tg"></span>'+fileIcon(c.rel)
+        +'<span class="fn">'+esc(c.label||baseName(c.rel).replace(/\.md$/i,''))+'</span><button class="mo" aria-label="Actions">⋯</button></div>';
+    }).join('');
+    return (groups.length>1?'<div class="fsub" style="'+pad+'">'+esc(g.title)+'</div>':'')+rows;
+  }).join('')||'<div class="fsub" style="'+pad+'">No cards listed</div>';
 }
 // Is this row a card folder? Only Characters or Scenes at the top of the Binder, and only once it has a list
 function cardFolderKind(n,depth){
@@ -1218,10 +1255,11 @@ function treeHtml(nodes,depth){
     var pad='padding-left:'+(4+depth*14)+'px',a=' data-rel="'+esc(n.rel)+'" draggable="true"';
     var ck=cardFolderKind(n,depth);
     if(ck){
-      // a card folder: its own icon, no files under it; the row is marked while its grid is open
-      var on=!!fileRel&&fileRel.indexOf(CARDS_DIR+'/')===0&&listKind(baseName(fileRel))===ck;
-      return '<div class="fr dir cardf'+(on?' cur':'')+'"'+a+' data-dir="1" data-cards="'+ck+'" style="'+pad+'" title="Double-click to open the '+(ck==='characters'?'Character':'Scene')+' Cards"><span class="tg"></span>'
-        +'<span class="ficon cards" title="'+(ck==='characters'?'Character Cards':'Scene Cards')+'">'+(ck==='characters'?ICON_CHARCARDS:ICON_SCNCARDS)+'</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>';
+      // a card folder: its own icon; the row is marked while its grid is open. Unfolded, its cards (not its files) are under it.
+      var on=!!fileRel&&fileRel.indexOf(CARDS_DIR+'/')===0&&listKind(baseName(fileRel))===ck,cop=!!expanded[n.rel],kn=ck==='characters'?'Character':'Scene';
+      return '<div class="fr dir cardf'+(on?' cur':'')+(cop?' open':'')+'"'+a+' data-dir="1" data-cards="'+ck+'" style="'+pad+'" title="Click to open the '+kn+' Cards; double-click to show or hide them here"><span class="tg">▸</span>'
+        +'<span class="ficon cards" title="'+kn+' Cards">'+(ck==='characters'?ICON_CHARCARDS:ICON_SCNCARDS)+'</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
+        +'<div class="kids'+(cop?' open':'')+'"><div class="ki">'+cardKidsHtml(ck,n,depth)+'</div></div>';
     }
     if(n.dir){
       var open=!!expanded[n.rel];
@@ -1451,7 +1489,8 @@ function rowMenu(rel,isDir){
   var go=function(act){return function(){fileAction(act,rel,isDir).catch(failed)}};
   // a card folder (Characters, Scenes) offers its grid first
   var ck=isDir&&!rel.includes('/')&&Object.keys(CARD_FOLDERS).find(function(k){return CARD_FOLDERS[k]===rel&&cardKinds[k].length});
-  var cardsOpen=ck?[{label:'Open '+(ck==='characters'?'Character':'Scene')+' Cards',run:function(){openCardFolder(ck).catch(failed)}},{sep:1}]:[];
+  var cardsOpen=ck?[{label:'Open '+(ck==='characters'?'Character':'Scene')+' Cards',run:function(){openCardFolder(ck).catch(failed)}},
+    {label:expanded[rel]?'Hide cards':'Show cards',run:function(){var r=document.querySelector('#list .fr[data-cards][data-rel="'+rel+'"]');if(r)toggleCardFolder(r).catch(failed)}},{sep:1}]:[];
   return isDir
     ?cardsOpen.concat([{label:'New screenplay here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}])
     :loose?[{label:'Rename…',run:go('rename')},{label:'Move to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
@@ -1473,11 +1512,14 @@ function treeClick(e){
   if(row.classList.contains('ro'))return true;              // a folder row in the All binders view: display only
   var rel=row.dataset.rel,isDir=!!row.dataset.dir;
   if(e.target.closest('.mo')){var r=e.target.getBoundingClientRect();showCtx(r.left,r.bottom,rowMenu(rel,isDir));return true}
-  // a card folder opens its grid on a double-click (dblclick, below); Enter (a click with no mouse, e.detail 0) and a tap of a
-  // finger or pen open it at once (the click says what made it; older browsers don't, so a phone counts as a tap)
+  // a card folder: a click opens its grid, a double-click unfolds its cards (dblclick, below). A mouse click waits a beat in
+  // case it's the first of two, so a double-click doesn't open the grid on the way; Enter (a click with no mouse, e.detail 0)
+  // and a tap of a finger or pen open it at once (the click says what made it; older browsers don't: a phone counts as a tap).
   if(row.dataset.cards){
-    var tap=e.pointerType?e.pointerType!=='mouse':root.classList.contains('mobile');
-    if(e.detail===0||tap)openCardFolder(row.dataset.cards).catch(failed);
+    var tap=e.pointerType?e.pointerType!=='mouse':root.classList.contains('mobile'),kind=row.dataset.cards;
+    clearTimeout(cardClickT);
+    if(e.detail===0||tap)openCardFolder(kind).catch(failed);
+    else if(e.detail===1)cardClickT=setTimeout(function(){openCardFolder(kind).catch(failed)},260);
     return true;
   }
   if(isDir){

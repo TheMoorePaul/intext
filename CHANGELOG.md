@@ -8,7 +8,7 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
-## [Unreleased]
+## [0.37.1] - 2026-12-14
 ### Added
 - Opening a Binder moves its notes (.md, .markdown, .txt) into a Notes folder, from the top or from other folders (keeping
   their folder inside Notes); cards stay in Characters and Scenes. + Note at the top makes new notes there too.

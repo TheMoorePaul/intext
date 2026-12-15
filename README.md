@@ -119,6 +119,17 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   gets " 2") and InText says what it moved. If several screenplays sit at the top of the Binder, InText offers, once as it
   opens, to keep the most recently changed one there and move the rest into **Old Drafts**: "Not now" asks next time, "Keep
   them here" stops asking until the screenplays at the top change.
+- **Structure audit.** Every time a Binder opens, InText also looks over how it's put together and, if it finds anything,
+  lists it in a panel, by group, fixing only what you leave ticked:
+  - **Cards:** a list linking to a card that's gone, a card listed twice, a card no list has.
+  - **Leftovers:** backups and remembered folds of files no longer in the Binder, pictures listed but missing, pictures no
+    screenplay uses.
+  - **Folders and names:** empty folders, names Windows can't hold (`:` `?` `*` and so on), a sync service's conflict copy.
+  - **In the screenplays:** `[[image: …]]` for a picture that isn't there, a title page further down that needs the title
+    page repair.
+
+  Some only need your eyes (a conflict copy, a missing picture) and have no checkbox. Fixes rename or move; anything taken
+  away goes to the Trash. "Leave it" keeps the panel away until something new turns up.
 - **Character Cards and Scene Cards** (every version, the Android app too): ⋯ beside the Binder's name (or right-click it) › Create Character
   Cards… makes a note for each character of a screenplay in the Binder's `Characters` folder (`Maya.md`): the screenplay, the
   first scene and the scenes they're in (`1ˢ, 4, 7ˢ`: a scene whose action names them counts, and ˢ marks the ones where

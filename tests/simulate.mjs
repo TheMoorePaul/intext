@@ -145,7 +145,7 @@ const drawerBits=src.slice(dr0,dr1);                       // aliases + analyze(
 const els={},mkcl=()=>{const s=new Set();return {add:x=>s.add(x),remove:x=>s.delete(x),toggle:(x,f)=>{f===undefined?(s.has(x)?s.delete(x):s.add(x)):(f?s.add(x):s.delete(x));return s.has(x)},contains:x=>s.has(x)}};
 const el=id=>els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',hidden:false,checked:false,style:{setProperty(){}},dataset:{},classList:mkcl(),listeners:{},
   addEventListener(t,f){(this.listeners[t]=this.listeners[t]||[]).push(f)},fire(t,ev={}){(this.listeners[t]||[]).forEach(f=>f.call(this,Object.assign({target:this,stopPropagation(){}},ev)))},
-  setAttribute(){},focus(){},click(){},closest(){return null},querySelector(){return null},contains(){return false},getBoundingClientRect(){return {left:0,bottom:0}}});
+  setAttribute(){},focus(){},click(){},closest(){return null},querySelector(){return null},querySelectorAll(){return []},contains(){return false},getBoundingClientRect(){return {left:0,bottom:0}}});
 const nfs={
   join:(a,b)=>path.join(a,b),baseName:p=>path.basename(p),
   exists:async p=>fs.existsSync(p),fileTime:async p=>{try{return fs.statSync(p).mtimeMs}catch(e){return 0}},readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
@@ -172,6 +172,7 @@ const fontStubs={
   removeFont:async()=>{},searchFontsource:async()=>[],fontBytes:async()=>new Uint8Array([1,2,3]),
 };
 const tpStub=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);   // title page checks (main.js titleChecks)
+const auditStub=await import(pathToFileURL(path.join(root,'src/audit.js')).href);   // the structure audit's pure parts
 const cardsStub=await import(pathToFileURL(path.join(root,'src/cards.js')).href);   // the card list and board helpers main.js uses
 const ctx=vm.createContext(Object.assign({
   console,setTimeout,clearTimeout,Date,JSON,Promise,Object,Array,Set,Map,String,Math,Error,RegExp,Uint8Array,File,
@@ -179,7 +180,7 @@ const ctx=vm.createContext(Object.assign({
   KEY:'k',TKEY:'t',mobile:false,items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
-  ...cardsStub,...tpStub,getPreamble:()=>null,setTitleFlags(){},wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);return answers.length?answers.shift():null},
+  ...cardsStub,...tpStub,...auditStub,getPreamble:()=>null,setTitleFlags(){},wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);return answers.length?answers.shift():null},
   isNative:()=>true,isTauri:()=>true,isWeb:()=>false,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
@@ -1170,7 +1171,8 @@ section('Opening a Binder: notes into Notes, older drafts offered into Old Draft
   const day=86400;fs.utimesSync(path.join(tb,'Pilot v1.fountain'),Date.now()/1000-3*day,Date.now()/1000-3*day);
   fs.utimesSync(path.join(tb,'Pilot v3.fountain'),Date.now()/1000-2*day,Date.now()/1000-2*day);         // v2 is the newest (now)
   asked.length=0;answers.length=0;answers.push('move');
-  await call('openBinder('+JSON.stringify(tb)+')');await sleep(150);
+  const closeA=async()=>{await sleep(60);await call("$('auditd').hidden||closeAudit()");await sleep(60)};   // the audit's panel comes first
+  await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(150);
   const ex=f=>fs.existsSync(path.join(tb,f));
   ok(ex('Notes/Ideas 2.md')&&ex('Notes/todo.txt')&&ex('Notes/Research/Diners.md')&&!ex('Ideas.md')&&!ex('todo.txt')&&fs.readFileSync(path.join(tb,'Notes/Ideas.md'),'utf8')==='already here'&&ex('Notes/Old/keep.md'),'notes move into Notes (from the top and from other folders, keeping their folder), never over one already there');
   ok(ex('Characters/Maya.md')&&!ex('Characters/stray.md')&&ex('Notes/Characters/stray.md')&&ex('Research/Pilot draft.fountain'),'cards stay in their card folder (a note there that isn\'t a card moves); screenplays don\'t move');
@@ -1178,14 +1180,58 @@ section('Opening a Binder: notes into Notes, older drafts offered into Old Draft
   ok(toasts.some(t=>/^Moved 4 notes into Notes: /.test(t)&&['Ideas.md','todo.txt','Diners.md','stray.md'].every(n=>t.includes(n))),'and says which notes it moved');
   // "Keep them here" stops asking until the screenplays at the top change
   W('Pilot v4.fountain','INT. A - DAY');asked.length=0;answers.push('keep');
-  await call('openBinder('+JSON.stringify(tb)+')');await sleep(120);
+  await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(asked.includes('Move older drafts?')&&ex('Pilot v4.fountain')&&ex('Pilot v2.fountain'),'"Keep them here" leaves them');
-  asked.length=0;await call('openBinder('+JSON.stringify(tb)+')');await sleep(120);
+  asked.length=0;await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(!asked.includes('Move older drafts?'),'and isn\'t asked again for the same screenplays');
   W('Pilot v5.fountain','INT. A - DAY');asked.length=0;answers.push('later');
-  await call('openBinder('+JSON.stringify(tb)+')');await sleep(120);
+  await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(asked.includes('Move older drafts?')&&ex('Pilot v5.fountain'),'a new screenplay at the top: it asks again ("Not now" moves nothing)');
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
+}
+
+section('Structure audit as a Binder opens: a report, fixed only when asked');
+{
+  const ab=fs.mkdtempSync(path.join(os.tmpdir(),'intext-audit-')),W=(f,t)=>{fs.mkdirSync(path.dirname(path.join(ab,f)),{recursive:true});fs.writeFileSync(path.join(ab,f),t)};
+  const ex=f=>fs.existsSync(path.join(ab,f));
+  W('Pilot.fountain','Title: Pilot\n\nINT. DINER - NIGHT\n\n[[image: map.png]]\n\n[[image: gone.png]]\n\nTittle: Episode Two\nAuther: Sam\n\nEXT. ROOF - DAWN\n\nWind.\n');
+  W('Act 1: Teaser.fountain','INT. A - DAY');W('Pilot (conflicted copy).fountain','INT. A - DAY');
+  W('Characters/Maya.md','# Maya\n\n- **Screenplay:** Pilot\n\n#character\n');W('Characters/Zed.md','# Zed\n\n- **Screenplay:** Pilot\n\n#character\n');
+  W('.binder/cards/'+path.basename(ab)+'-charcards.md','# Character Cards\n\n- [Maya](<../../Characters/Maya.md>)\n- [Sam](<../../Characters/Sam.md>)\n- [Maya](<../../Characters/Maya.md>)\nmy own line\n\n#cards\n');
+  W('.binder/images/map.png','x');W('.binder/images/spare.png','x');W('.binder/images.json',JSON.stringify({'map.png':{width:4},'spare.png':{width:4},'lost.png':{width:4}}));
+  W('.binder/backups/Old Script 2026-12-01 10-00-00.fountain','old');W('.binder/backups/.binder - cards - '+path.basename(ab)+'-charcards 2026-12-01 10-00-00.md','list backup');W('.binder/backups/Pilot 2026-12-01 10-00-00.fountain','kept');
+  fs.mkdirSync(path.join(ab,'Empty'),{recursive:true});
+  asked.length=0;answers.length=0;answers.push('later');
+  await call('openBinder('+JSON.stringify(ab)+')');await sleep(250);
+  const F=await call("auditFound.map(f=>({group:f.group,id:f.id,fix:!!f.fix}))");
+  const has=(g,re,fix)=>F.some(f=>f.group===g&&re.test(f.id)&&f.fix===fix);
+  ok(await call("!$('auditd').hidden")&&F.length>=10,'opening a Binder with problems shows the audit panel ('+F.length+' findings)');
+  ok(has('Cards',/^gone:.*Sam\.md/,true)&&has('Cards',/^dup:.*Maya\.md/,true)&&has('Cards',/^orphan:Characters\/Zed\.md/,true),'cards: a card that\'s gone, one listed twice, one no list has');
+  ok(has('Leftovers',/^backups:Old Script\.fountain$/,true)&&has('Leftovers',/^imgmissing:lost\.png$/,true)&&has('Leftovers',/^imgunused:spare\.png$/,true)&&!F.some(f=>/Pilot\.fountain/.test(f.id)&&f.group==='Leftovers'),'leftovers: backups of a file that\'s gone (not of one still here), a picture listed but missing, one nothing uses');
+  ok(!F.some(f=>/charcards/.test(f.id)&&/^backups:/.test(f.id)),'backups of a card list (in .binder/cards) aren\'t taken for leftovers');
+  ok(has('Folders and names',/^empty:Empty$/,true)&&has('Folders and names',/^name:Act 1: Teaser\.fountain$/,true)&&has('Folders and names',/^conflict:Pilot \(conflicted copy\)/,false),'folders and names: an empty folder, a name Windows can\'t hold, a sync conflict copy (to look at, not fix)');
+  ok(has('In the screenplays',/^imgref:Pilot\.fountain:gone\.png$/,false)&&has('In the screenplays',/^midtp:Pilot\.fountain:9$/,true),'in the screenplays: a picture that isn\'t there (to look at), a title page further down to repair');
+  ok(ex('Empty')&&ex('Act 1: Teaser.fountain')&&ex('.binder/images/spare.png'),'nothing is changed before the writer says so');
+  // the writer leaves the conflict and the empty folder, fixes the rest
+  await call("[...auditFound].forEach((f,i)=>{if(/^empty:/.test(f.id))f.fix=null})");
+  const done=await call("(async()=>{let n=0;for(const f of auditFound)if(f.fix){await f.fix();n++}return n})()");
+  ok(done===8,'the 8 the writer left ticked are fixed (the empty folder unticked)');
+  const list=fs.readFileSync(path.join(ab,'.binder/cards/'+path.basename(ab)+'-charcards.md'),'utf8'),scr=fs.readFileSync(path.join(ab,'Pilot.fountain'),'utf8'),imgs=JSON.parse(fs.readFileSync(path.join(ab,'.binder/images.json'),'utf8'));
+  ok(!/Sam\.md/.test(list)&&(list.match(/Maya\.md/g)||[]).length===1&&/Zed\.md/.test(list)&&/my own line/.test(list),'fixed: the list loses the gone card and the repeat, gains Zed, keeps the writer\'s own line');
+  ok(!ex('.binder/backups/Old Script 2026-12-01 10-00-00.fountain')&&ex('.binder/backups/Pilot 2026-12-01 10-00-00.fountain')&&trashed.some(t=>/Old Script/.test(t))&&!ex('.binder/images/spare.png')&&trashed.some(t=>/spare\.png/.test(t))&&!imgs['lost.png']&&!imgs['spare.png']&&imgs['map.png'],'backups of the gone file and the unused picture go to the Trash; the missing picture leaves the list; the used one stays');
+  ok(ex('Act 1 - Teaser.fountain')&&!ex('Act 1: Teaser.fountain')&&/Title: Episode Two\nAuthor: Sam/.test(scr)&&ex('Pilot (conflicted copy).fountain')&&ex('Empty'),'the name is made safe, the title page further down repaired; the conflict copy and the folder the writer left stay');
+  // "Leave it" remembers: opened again, only something new brings the panel back
+  await call("closeAudit()");await call("store('fountain:auditleft:'+binder,JSON.stringify([]))");
+  await call('openBinder('+JSON.stringify(ab)+')');await sleep(250);
+  ok(await call("!$('auditd').hidden"),'opened again: what\'s still there (the conflict copy, the empty folder) is shown');
+  await call("$('auditX').onclick()");await sleep(60);
+  await call('openBinder('+JSON.stringify(ab)+')');await sleep(250);
+  ok(await call("$('auditd').hidden"),'after "Leave it", the same findings don\'t bring it back');
+  W('Another: one.md','x');fs.mkdirSync(path.join(ab,'Empty2'));
+  await call('openBinder('+JSON.stringify(ab)+')');await sleep(250);
+  ok(await call("!$('auditd').hidden"),'something new does');
+  await call("closeAudit()");await sleep(60);
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
 }
 
 section('Title pages: any capitalization, repairs, title pages further down, text above');

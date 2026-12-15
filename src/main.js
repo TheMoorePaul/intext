@@ -1,5 +1,6 @@
 import {initA11y} from './a11y.js';
 import {initDialogQueue} from './dialogs.js';
+import {safeName,backupOwner,backupBaseOf,listProblems,pruneList,imageRefs,midTitlePageRepairs,applyMidRepairs} from './audit.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount,parse} from './parser.js';
@@ -963,12 +964,11 @@ async function openBinder(path){
     $('splash').classList.add('closed');
     warmSpell();
     if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
-    // Copies a sync service made when two versions clashed: say so, once per Binder opening (they're marked ! in the Binder tab)
-    var clash=all.filter(function(r){return CONFLICT.test(baseName(r))});
     if(sorted.length&&!fixed.length)toast('Moved '+(sorted.length===1?'a note':sorted.length+' notes')+' into Notes: '+sorted.slice(0,4).map(function(m){return baseName(m[0])}).join(', ')+(sorted.length>4?'…':'')+'.',6000);
-    // and the older screenplays at the top: offered, not done (after the screenplay is open, so the question isn't in the way)
-    offerOldDrafts().catch(failed);
-    if(clash.length&&!fixed.length)toast('Your sync service left '+(clash.length>1?clash.length+' conflict copies':'a conflict copy')+' in this Binder (marked ! in the Binder tab): '+clash.map(baseName).join(', ')+'. Open and compare, then keep what you need.',10000);
+    // then the structure audit (a report, fixed only if the writer says so) and the older screenplays at the top (offered):
+    // after the screenplay is open, one panel at a time (dialogs.js)
+    runAudit().catch(function(e){console.warn('audit',e)}).then(function(){return offerOldDrafts()}).catch(failed);
+    // sync conflict copies are listed by the structure audit (runAudit), and marked ! in the Binder tab
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
 }
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
@@ -1050,6 +1050,131 @@ async function offerOldDrafts(){
   for(var r of old){var to=await uniqueRel(OLD_DRAFTS,r.replace(/\.fountain$/i,''),'.fountain');await movePath(r,to,false)}
   toast('Moved '+(old.length===1?'1 screenplay':old.length+' screenplays')+' into Old Drafts.',4500);
 }
+
+/* --- Structure audit, every time a Binder opens ---
+   After the .binder health check (repairs what's damaged on its own) and sorting notes into Notes, InText looks over the
+   Binder's structure and reports what it finds in a panel, fixing only what the writer ticks:
+   - card lists: links to cards that are gone, cards listed twice, cards no list has;
+   - leftovers: backups and remembered folds of files that are gone, pictures listed but missing, pictures nothing uses;
+   - folders and names: empty folders, names Windows can't hold (: ? * ...), sync services' conflict copies;
+   - in the screenplays: [[image: ...]] with no such picture, title pages further down that need the title page repair.
+   Some findings only need the writer's eyes (a conflict copy, a missing picture); they're listed without a checkbox.
+   Fixes move or rename, and anything taken away goes to the Trash. "Leave it" stops the panel until something new turns up. */
+var AUDIT_GROUPS=['Cards','Leftovers','Folders and names','In the screenplays'];
+async function auditBinder(){
+  if(loose||!binder||!tree)return [];
+  var b=binder,F=[],rels=flatRels(tree),have=new Set(rels),add=function(group,id,text,fix){F.push({group:group,id:id,text:text,fix:fix||null})};
+  var nm=function(r){return '“'+baseName(r).replace(SCRIPTX,'')+'”'},list=function(a){return a.slice(0,4).join(', ')+(a.length>4?' and '+(a.length-4)+' more':'')};
+  // -- card lists
+  var listed={characters:new Set(),scenes:new Set()};
+  for(var kind in cardLinks)for(var g of cardLinks[kind]){
+    var lp=join(b,g.list),lt=await readText(lp).catch(function(){return null});if(lt===null)continue;
+    g.cards.forEach(function(c){listed[kind].add(c.rel)});
+    var pr=listProblems(lt,CARDS_DIR,have),gname=kind==='characters'?'Character Cards':g.title+' Scene Cards';
+    if(pr.missing.length)add('Cards','gone:'+g.list+':'+pr.missing.map(function(c){return c.rel}).join(','),gname+' lists '+(pr.missing.length===1?'a card that is':pr.missing.length+' cards that are')+' gone: '+list(pr.missing.map(function(c){return c.label}))+'. Take '+(pr.missing.length===1?'it':'them')+' off the list.',
+      (function(lp,drop){return async function(){await writeText(lp,pruneList(await readText(lp),CARDS_DIR,drop))}})(lp,new Set(pr.missing.map(function(c){return c.rel}))));
+    if(pr.dups.length)add('Cards','dup:'+g.list+':'+pr.dups.map(function(c){return c.rel}).join(','),gname+' lists '+list(pr.dups.map(function(c){return c.label}))+' more than once. Keep the first of each.',
+      (function(lp){return async function(){await writeText(lp,pruneList(await readText(lp),CARDS_DIR,new Set()))}})(lp));
+  }
+  // cards no list has: a card in Characters or Scenes (tagged #character / #scene) that its list doesn't link to
+  for(var r of rels){
+    var top=r.split('/')[0],k2=top===CARD_FOLDERS.characters?'characters':top===CARD_FOLDERS.scenes?'scenes':null;
+    if(!k2||!/\.md$/i.test(r)||listed[k2].has(r))continue;
+    var ct=await readText(absPath(r)).catch(function(){return ''});
+    if(!new RegExp('(^|\\n)#'+(k2==='characters'?'character':'scene')+'\\s*$','m').test(ct))continue;
+    var label=(ct.match(/^#\s+(.+)$/m)||[])[1]||baseName(r).replace(/\.md$/i,''),target=null;
+    if(k2==='characters')target=cardKinds.characters[0]||null;
+    else{var st=(ct.match(/^[-*]\s+\*\*Screenplay:\*\*\s*(.+)$/m)||[])[1];if(st){var want=CARDS_DIR+'/'+sceneListFile(st.trim());if(cardKinds.scenes.indexOf(want)>-1)target=want}}
+    add('Cards','orphan:'+r,nm(r)+' is a card that '+(target?(k2==='characters'?'the Character Cards list':'its Scene Cards list')+' doesn’t have. Add it to the list.':'no card list has (there’s no list for it to go on).'),
+      target?(function(t,rel,label){return async function(){var p=join(b,t),old=await readText(p);await writeText(p,cardList(old,{heading:'',cards:[{label:(label.match(/(Scene\s+\S+:\s*.+)$/)||[])[1]||label,file:cardHref(rel)}]}))}})(target,r,label):null);
+  }
+  // -- leftovers
+  // whose backups are still wanted: every file in the Binder, and the card lists in .binder/cards (they're opened and backed up too)
+  var bases={};rels.concat(cardKinds.characters,cardKinds.scenes).forEach(function(x){bases[backupBaseOf(x)+extOf(x)]=1});
+  var gone={},bdir=bpath('backups');
+  try{(await listDir(bdir)).forEach(function(en){var o=!en.dir&&backupOwner(en.name);if(o&&!bases[o.base+o.ext])(gone[o.base+o.ext]=gone[o.base+o.ext]||[]).push(en.name)})}catch(e){}
+  var gk=Object.keys(gone);
+  if(gk.length){var nb=gk.reduce(function(a,k){return a+gone[k].length},0);
+    add('Leftovers','backups:'+gk.sort().join('|'),nb+' backup'+(nb===1?'':'s')+' of '+(gk.length===1?'a file':gk.length+' files')+' no longer in the Binder ('+list(gk.map(function(k){return k.replace(/\.[^.]+$/,'')}))+'). Move them to the Trash (you can still get them back from there).',
+      async function(){for(var k of gk)for(var f of gone[k])await removePath(join(bdir,f))})}
+  var fp='fountain:folds:',sep=binder.indexOf('\\')>-1?'\\':'/',fk=[];
+  try{for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key&&key.indexOf(fp+binder+sep)===0){var fr=key.slice((fp+binder+sep).length).split(sep).join('/');if(!have.has(fr))fk.push(key)}}}catch(e){}
+  if(fk.length)add('Leftovers','folds:'+fk.length,'Folded scenes remembered for '+(fk.length===1?'a file':fk.length+' files')+' no longer in the Binder. Forget them.',async function(){fk.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})});
+  var inames=Object.keys(images||{}),idir=bpath('images'),missingImg=[],used={},texts={};
+  for(var n of inames)if(!await exists(join(idir,n)))missingImg.push(n);
+  for(var s of rels.filter(function(x){return /\.fountain$/i.test(x)})){texts[s]=await readText(absPath(s)).catch(function(){return ''});imageRefs(texts[s]).forEach(function(m){used[m.name]=1})}
+  if(missingImg.length)add('Leftovers','imgmissing:'+missingImg.join('|'),'Picture'+(missingImg.length===1?' ':'s ')+list(missingImg)+(missingImg.length===1?' is':' are')+' listed but the file is gone. Take '+(missingImg.length===1?'it':'them')+' off the list of pictures.',
+    async function(){missingImg.forEach(function(n){delete images[n]});await saveImages()});
+  var unused=inames.filter(function(n){return missingImg.indexOf(n)<0&&!used[n]});
+  if(unused.length)add('Leftovers','imgunused:'+unused.join('|'),'Picture'+(unused.length===1?' ':'s ')+list(unused)+(unused.length===1?' isn’t':' aren’t')+' used in any screenplay. Move '+(unused.length===1?'it':'them')+' to the Trash.',
+    async function(){for(var n of unused){await removePath(join(idir,n)).catch(function(){});delete images[n]}await saveImages()});
+  // -- folders and names
+  for(var d of dirRels(tree)){
+    if(d===NOTES_DIR||d===OLD_DRAFTS)continue;               // InText's own folders may be empty
+    var ents=await listDir(absPath(d)).catch(function(){return null});
+    if(ents&&!ents.filter(function(en){return en.name!=='.DS_Store'&&en.name!=='desktop.ini'}).length)
+      add('Folders and names','empty:'+d,'The folder '+nm(d)+' is empty. Move it to the Trash.',(function(d){return async function(){await removePath(absPath(d))}})(d));
+  }
+  // names Windows can't hold: files first, then folders deepest first, so each rename's path is still right when it runs
+  var badFiles=rels.filter(function(x){return safeName(baseName(x))}),badDirs=dirRels(tree).filter(function(x){return safeName(baseName(x))}).sort(function(a,b){return b.split('/').length-a.split('/').length});
+  badFiles.concat(badDirs).forEach(function(x){
+    var isDir=badDirs.indexOf(x)>-1,to=safeName(baseName(x));
+    add('Folders and names','name:'+x,nm(x)+' has characters in its name that Windows can’t use. Rename it “'+to.replace(SCRIPTX,'')+'”.',async function(){
+      var ext=isDir?'':extOf(to),dest=await uniqueRel(dirOf(x),isDir?to:to.slice(0,to.length-ext.length),ext);await movePath(x,dest,isDir);
+    });
+  });
+  rels.filter(function(x){return CONFLICT.test(baseName(x))}).forEach(function(x){
+    add('Folders and names','conflict:'+x,nm(x)+' looks like a copy a sync service made when two versions clashed. Compare it with the original and keep what you need; InText leaves it alone.')});
+  // -- in the screenplays
+  for(var s2 in texts){
+    imageRefs(texts[s2]).forEach(function(m){if(!images[m.name])add('In the screenplays','imgref:'+s2+':'+m.name,nm(s2)+', line '+m.line+': the picture “'+m.name+'” isn’t in this Binder. Put it back, or remove the [[image: '+m.name+']] line.')});
+    var reps=midTitlePageRepairs(texts[s2]);
+    if(reps.length)add('In the screenplays','midtp:'+s2+':'+reps.map(function(x){return x.line}).join(','),nm(s2)+' has a title page further down (line '+reps.map(function(x){return x.line}).join(', ')+') with lines InText can’t sort out ('+reps[0].notes[0]+'). Fix it the way the title page repair would.',
+      (function(s2){return async function(){
+        if(s2===fileRel){await flush();var t=await readText(absPath(s2));var nt=applyMidRepairs(t,midTitlePageRepairs(t));await writeText(absPath(s2),nt);setScript(fileRel,nt,autoNamed);diskText=nt}
+        else{var t2=await readText(absPath(s2));await writeText(absPath(s2),applyMidRepairs(t2,midTitlePageRepairs(t2)))}
+      }})(s2));
+  }
+  return F;
+}
+// The panel: the findings by group, the fixable ones ticked. Shown only when something hasn't been left before.
+var auditFound=[];
+async function runAudit(){
+  var b=binder,F=await auditBinder();if(b!==binder||!F.length)return;
+  var left=[];try{left=JSON.parse(store('fountain:auditleft:'+b)||'[]')}catch(e){}
+  if(F.every(function(f){return left.indexOf(f.id)>-1}))return;     // nothing new since "Leave it"
+  auditFound=F;
+  $('auditList').innerHTML=AUDIT_GROUPS.map(function(g){
+    var fs=F.map(function(f,i){return [f,i]}).filter(function(x){return x[0].group===g});if(!fs.length)return '';
+    return '<h3>'+esc(g)+'</h3>'+fs.map(function(x){var f=x[0],i=x[1];
+      return f.fix?'<label class="afix"><input type="checkbox" data-i="'+i+'" checked><span>'+esc(f.text)+'</span></label>'
+        :'<div class="anote"><span aria-hidden="true">i</span><span>'+esc(f.text)+'</span></div>'}).join('');
+  }).join('');
+  auditCount();
+  await new Promise(function(res){auditDone=res;$('auditd').hidden=false});
+}
+var auditDone=null;
+function auditCount(){
+  var boxes=[...$('auditList').querySelectorAll('input[type=checkbox]')],on=boxes.filter(function(c){return c.checked}).length;
+  $('auditGo').hidden=!boxes.length;$('auditGo').disabled=!on;
+  $('auditGo').textContent=on===boxes.length?'Fix all':'Fix '+on;
+  $('auditX').textContent=boxes.length?'Leave it':'OK';
+}
+$('auditList').addEventListener('change',auditCount);
+function closeAudit(){$('auditd').hidden=true;var d=auditDone;auditDone=null;if(d)d()}
+$('auditX').onclick=function(){
+  store('fountain:auditleft:'+binder,JSON.stringify(auditFound.map(function(f){return f.id})));closeAudit();
+};
+$('auditGo').onclick=async function(){
+  var picks=[...$('auditList').querySelectorAll('input[type=checkbox]:checked')].map(function(c){return auditFound[+c.dataset.i]}),ok=0,bad=[];
+  $('auditGo').disabled=true;
+  for(var f of picks){try{await f.fix();ok++}catch(e){bad.push(f.text.split('.')[0])}}
+  // what was left unticked (and what can't be fixed) counts as left: not asked about again until something new turns up
+  store('fountain:auditleft:'+binder,JSON.stringify(auditFound.filter(function(f){return picks.indexOf(f)<0}).map(function(f){return f.id})));
+  closeAudit();
+  tree=await scanTree();renderDrawer();
+  toast('Fixed '+ok+(ok===1?' thing':' things')+(bad.length?'. Couldn’t fix: '+bad.join('; '):'')+'.',bad.length?8000:4000);
+};
 
 /* --- Card folders: Characters and Scenes in the Binder tab ---
    The folders Create Character Cards and Create Scene Cards fill show as one row each, with their own icon. A click (Enter,

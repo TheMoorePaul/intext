@@ -221,14 +221,24 @@ try{
   // (a file in a folder: the folder is unfolded first, as a writer would)
   // two screenplays at the top of Pilot: opening it offers Old Drafts; these tests keep them where they are
   let draftsAsked=0;
-  const keepDrafts=async()=>{if(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Move older drafts?'`)){await js(`[...document.querySelectorAll('#ask button')].find(b=>b.textContent==='Keep them here').click()`);draftsAsked++;await sleep(300)}};
+  // the structure audit's panel comes first (main.js runAudit): the first time, check its button, then "Leave it"
+  let auditSeen=0,auditUi=null;
+  const leaveAudit=async()=>{
+    if(!(await js(`!document.getElementById('auditd').hidden`)))return;
+    if(!auditSeen++)auditUi=await js(`(()=>{const b=[...document.querySelectorAll('#auditList input[type=checkbox]')],go=document.getElementById('auditGo');const first=go.textContent;if(b.length<2)return {first,n:b.length};b[0].click();const after=go.textContent;b[0].click();return {first,after,n:b.length,groups:[...document.querySelectorAll('#auditList h3')].map(h=>h.textContent)}})()`);
+    await js(`document.getElementById('auditX').click()`);await sleep(400);
+  };
+  const keepDrafts=async()=>{await leaveAudit();if(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Move older drafts?'`)){await js(`[...document.querySelectorAll('#ask button')].find(b=>b.textContent==='Keep them here').click()`);draftsAsked++;await sleep(300)}};
   const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await keepDrafts();await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
     if(name.includes('/')){const d=name.split('/')[0];if(!(await js(`document.querySelector('#list .fr[data-rel="${d}"]').classList.contains('open')`))){await click('#list .fr[data-rel="'+d+'"]');await sleep(500)}}
     await click('#list .fr[data-rel="'+name+'"]');await sleep(1500)};
   // Notes hide their Markdown like force flags: hidden on other lines, grey on the line being edited
+  await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Empty folder',{create:true}))`);await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Empty folder 2',{create:true}))`);   // for the audit to find
   await put('Hide.md','# Heading\n\nSome **bold** and _italic_ and `code`, a [link](https://example.com).\n\n> A quote\n\n- one\n- two\n\n1. first\n\nhttps://bare.example.com\n');
   await openFile('Notes/Hide.md');
   ok((await stored()).includes('Pilot/Notes/Hide.md')&&!(await stored()).includes('Pilot/Hide.md'),'opening the Binder moved the note from its top into Notes');
+  ok(auditSeen===1&&auditUi.n>=2&&auditUi.first==='Fix all'&&auditUi.after==='Fix '+(auditUi.n-1)&&auditUi.groups.includes('Folders and names'),'opening the Binder ran the structure audit: its panel lists what it found by group, all ticked ("Fix all"; unticking one makes it "Fix '+(auditUi.n-1)+'")');
+  ok((await stored()).some(p=>p.startsWith('Pilot/Empty folder')),'"Leave it" changes nothing');
   ok(draftsAsked===1&&(await stored()).includes('Pilot/Untitled.fountain')&&(await stored()).includes('Pilot/Untitled 2.fountain'),'with two screenplays at its top, opening it offered Old Drafts; "Keep them here" left them');
   const vis=()=>js(`[...document.querySelectorAll('#ed .cm-line')].map(l=>l.innerText.replace(/\\u00a0/g,' ').replace(/\\n/g,'')).join('|')`);
   await js(`document.activeElement&&document.activeElement.blur()`);await sleep(400);

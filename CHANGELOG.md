@@ -8,6 +8,16 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [Unreleased]
+### Added
+- Structure audit every time a Binder opens: card lists (cards gone, listed twice, or on no list), leftovers (backups and folds
+  of files that are gone, pictures missing or unused), folders and names (empty folders, names Windows can't hold, sync
+  conflict copies) and the screenplays ([[image: ...]] with no picture, title pages further down that need repair). It shows
+  a panel and fixes only what's left ticked; anything taken away goes to the Trash; "Leave it" holds the panel back until
+  something new turns up.
+### Changed
+- The separate notice about sync conflict copies is now part of the audit's panel.
+
 ## [0.37.1] - 2026-12-14
 ### Added
 - Opening a Binder moves its notes (.md, .markdown, .txt) into a Notes folder, from the top or from other folders (keeping

@@ -1045,6 +1045,20 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
   .fc p{display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
 }
 
+/* ---- Structure audit (main.js runAudit) ---- */
+#auditd .dlg{width:min(620px,100%)}
+.alist{display:flex;flex-direction:column;gap:2px;max-height:min(52vh,460px);overflow:auto;margin-top:6px}
+.alist h3{margin:12px 0 4px;font:600 11px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.alist h3:first-child{margin-top:2px}
+.alist .afix,.alist .anote{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:var(--r);font-size:13px;line-height:1.45}
+.alist .afix{cursor:pointer}
+.alist .afix:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.alist .afix input{margin-top:3px;flex:none;accent-color:var(--accent)}
+/* findings with nothing to fix automatically: an "i" where the checkbox would be */
+.alist .anote>span:first-child{flex:none;width:15px;height:15px;margin-top:2px;border:1px solid var(--line);border-radius:50%;
+  font:italic 600 10px/13px Georgia,serif;text-align:center;color:var(--mute)}
+.alist .anote{color:var(--mute)}
+
 /* ---- Title pages that need a hand ---- */
 #tpfixd .dlg{width:min(720px,100%)}
 .tpnotes{margin:4px 0 12px;padding-left:18px;font-size:13px;line-height:1.5}

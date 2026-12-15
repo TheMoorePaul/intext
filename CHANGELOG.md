@@ -16,6 +16,9 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   a panel and fixes only what's left ticked; anything taken away goes to the Trash; "Leave it" holds the panel back until
   something new turns up.
 ### Changed
+- PDFs are set in Courier Prime, the editor's font, built into the app and embedded in every PDF (before, PDFs used the standard
+  Courier every reader has, so a script printed in a different face than it was written in). Same measurements, same page breaks.
+- Bold italic text in the editor now uses Courier Prime's own bold italic, instead of the browser slanting the bold.
 - The separate notice about sync conflict copies is now part of the audit's panel.
 - README: a section on why macOS and Windows warn about InText the first time it opens, and how to get past each warning.
 

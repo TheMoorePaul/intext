@@ -414,8 +414,20 @@ export function buildPdf(items,opts={}){
   const gsObj=info+names.length+3*fams.length+1,gs=wm?' /ExtGState << /WM '+gsObj+' 0 R >>':'';
   objs[1]='<< /Type /Catalog /Pages 2 0 R >>';
   objs[2]='<< /Type /Pages /Count '+n+' /Kids ['+streams.map((_,i)=>(P+2*i)+' 0 R').join(' ')+'] >>';
-  // All four are standard PDF fonts, so nothing is embedded and every reader has them.
-  ['Courier','Courier-Oblique','Courier-Bold','Courier-BoldOblique'].forEach((f,k)=>{objs[3+k]='<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>'});
+  // The page font. Given Courier Prime (opts.baseFont: the four faces as pdffont.js reads them, F1-F4), it's embedded, so the PDF
+  // looks like the editor; its descriptors and font files come after everything else (bf...). Otherwise the four standard
+  // Courier faces, which every reader has and nothing is embedded for. Both are 600/1000 em wide per character, so the layout
+  // is the same either way.
+  const base=opts.baseFont&&['F1','F2','F3','F4'].every(k=>opts.baseFont[k]&&!opts.baseFont[k].cff)?opts.baseFont:null;
+  const bf=info+names.length+3*fams.length+(wm?1:0)+1;
+  if(base)['F1','F2','F3','F4'].forEach((k,i)=>{
+    const d=base[k],o=bf+2*i;let bin='';
+    for(let a=0;a<d.bytes.length;a+=8192)bin+=String.fromCharCode.apply(null,d.bytes.subarray(a,a+8192));
+    objs[3+i]='<< /Type /Font /Subtype /TrueType /BaseFont /'+d.name+' /FirstChar 32 /LastChar 255 /Widths ['+d.widths.join(' ')+'] /Encoding /WinAnsiEncoding /FontDescriptor '+o+' 0 R >>';
+    objs[o]='<< /Type /FontDescriptor /FontName /'+d.name+' /Flags '+(32|1|(d.italicAngle?64:0))+' /FontBBox ['+d.bbox.join(' ')+'] /ItalicAngle '+d.italicAngle+' /Ascent '+d.ascent+' /Descent '+d.descent+' /CapHeight '+d.capHeight+' /StemV '+(k==='F3'||k==='F4'?140:80)+' /FontFile2 '+(o+1)+' 0 R >>';
+    objs[o+1]='<< /Length1 '+bin.length+' /Length '+bin.length+' >>\nstream\n'+bin+'\nendstream';
+  });
+  else ['Courier','Courier-Oblique','Courier-Bold','Courier-BoldOblique'].forEach((f,k)=>{objs[3+k]='<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>'});
   streams.forEach((s,i)=>{
     objs[P+2*i]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R'+cfRes+' >>'+xo+gs+' >> /Contents '+(P+1+2*i)+' 0 R >>';
     objs[P+1+2*i]='<< /Length '+s.length+' >>\nstream\n'+s+'endstream';
@@ -439,7 +451,7 @@ export function buildPdf(items,opts={}){
   });
   // The cross-reference table lists each object's byte offset. Every character is <= 0xFF, so string length == byte length.
   if(wm){const a=wmOpacity(opts.watermark.opacity).toFixed(3);objs[gsObj]='<< /Type /ExtGState /ca '+a+' /CA '+a+' >>'}
-  const last=info+names.length+3*fams.length+(wm?1:0);
+  const last=info+names.length+3*fams.length+(wm?1:0)+(base?8:0);
   let out='%PDF-'+ver+'\n';const off=[];
   for(let k=1;k<=last;k++){off[k]=out.length;out+=k+' 0 obj\n'+objs[k]+'\nendobj\n'}
   const x=out.length;

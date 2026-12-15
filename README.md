@@ -239,8 +239,11 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
   PDFs embed pictures centred (JPEG data as is, other formats converted), and Yeet Binders carry them along.
 - **Emphasis**: Fountain's `**bold**`, `*italic*`, `***bold italic***` and `_underline_` are styled in the editor (the markers hide
-  except on the line you're editing) and printed in the PDF with Courier Bold / Oblique / Bold Oblique and a drawn underline. `\*`
-  prints a literal asterisk.
+  except on the line you're editing) and printed in the PDF with Courier Prime Bold / Italic / Bold Italic and a drawn underline.
+  `\*` prints a literal asterisk.
+- **The PDF is set in Courier Prime**, the same font as the editor. It's built into the app (in all four styles) and embedded in
+  every PDF, so a script prints exactly as it looks and reads the same on any computer. Courier Prime has Courier's measurements,
+  so pages break where they would in standard Courier.
 - And yes, Tab / Shift+Tab: Scene Heading, Action, Character, Parenthetical, Dialogue. It's there. I promised.
 - Fiddly but important: `tauri.conf.json` sets `requireLiteralLeadingDot: false` for the fs plugin. Without it, macOS and Linux refuse
   to touch `.binder`. Ask me how I found out.
@@ -521,7 +524,7 @@ money, the last column says where. If InText is useful to you, they deserve it m
 | --- | --- | --- | --- |
 | [CodeMirror 6](https://codemirror.net) (state, view, commands, language, search, autocomplete) and [Lezer](https://lezer.codemirror.net), with Marijn Haverbeke's small helpers style-mod, w3c-keyname, crelt and find-cluster-break | the editor itself | MIT | [marijnhaverbeke.nl/fund](https://marijnhaverbeke.nl/fund) (GitHub Sponsors, Patreon, card or PayPal) |
 | [Tauri](https://tauri.app) 2, with its plugins (dialog, fs, persisted-scope, updater, process, window-state) and the [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) libraries under it | the desktop and phone app around the editor | MIT or Apache-2.0 | [Open Collective](https://opencollective.com/tauri) or [GitHub Sponsors](https://github.com/sponsors/tauri-apps) |
-| [Courier Prime](https://quoteunquoteapps.com/courierprime), designed by Alan Dague-Greene for John August and Quote-Unquote Apps, packaged by [Fontsource](https://fontsource.org) | the screenplay typeface | SIL Open Font License 1.1 | free, no donation page; Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito) |
+| [Courier Prime](https://quoteunquoteapps.com/courierprime), designed by Alan Dague-Greene for John August and Quote-Unquote Apps, packaged by [Fontsource](https://fontsource.org) | the screenplay typeface, in the editor and embedded in every PDF | SIL Open Font License 1.1 | free, no donation page; Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito) |
 | [nspell](https://github.com/wooorm/nspell) and [dictionary-en](https://github.com/wooorm/dictionaries), by Titus Wormer | spell checking | MIT (the dictionary files themselves: MIT and BSD, from SCOWL) | [GitHub Sponsors (wooorm)](https://github.com/sponsors/wooorm) |
 | [SCOWL](http://wordlist.aspell.net) word lists, by Kevin Atkinson and contributors (the data inside dictionary-en) | the English word list | SCOWL terms (MIT-like, keep the notice) | no donation page found |
 | [fflate](https://github.com/101arrowz/fflate), by Arjun Barrett | Yeet Binders, zipped imports | MIT | no donation page found |

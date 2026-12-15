@@ -468,6 +468,15 @@ const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
   ok(/\/Filter \/DCTDecode/.test(txt)&&/\/Im1 Do/.test(txt)&&/\/Im2 Do/.test(txt),'both pictures are embedded as JPEG image objects');
   let chk='';try{chk=execFileSync('qpdf',['--check',pdfFile]).toString()}catch(e){chk=String(e.stdout||e)}
   ok(/No syntax or stream encoding errors/.test(chk),'qpdf accepts the PDF with pictures');
+  {// the page font: Courier Prime when the app supplies it (embedded, F1-F4), the standard Courier when it doesn't
+   const face=n=>({bytes:new Uint8Array([0,1,0,0,9,9,9,9]),name:n,widths:Array(224).fill(600),bbox:[-20,-250,620,850],italicAngle:/Italic/.test(n)?-10:0,ascent:800,descent:-200,capHeight:580,cff:null});
+   const bb={F1:face('CourierPrime-Regular'),F2:face('CourierPrime-Italic'),F3:face('CourierPrime-Bold'),F4:face('CourierPrime-BoldItalic')};
+   const with_=Buffer.from(pdf.buildPdf(its,{images:info,baseFont:bb,watermark:{text:'X',opacity:.12}})).toString('latin1'),without=Buffer.from(pdf.buildPdf(its,{images:info})).toString('latin1');
+   const xref=t=>{const m=t.match(/xref\n0 (\d+)\n/);return m&&+m[1]===(t.match(/\n\d+ 0 obj\n/g)||[]).length+1};
+   ok(['Regular','Italic','Bold','BoldItalic'].every(n=>new RegExp('/Subtype /TrueType /BaseFont /CourierPrime-'+n+' ').test(with_))&&(with_.match(/\/FontFile2 /g)||[]).length===4&&!/\/BaseFont \/Courier /.test(with_)&&/\/ItalicAngle -10 /.test(with_)&&xref(with_),'given Courier Prime, the PDF embeds its four faces as the page font (the watermark too), with a complete cross-reference table');
+   ok(/\/BaseFont \/Courier \/Encoding/.test(without)&&!/FontFile2/.test(without)&&xref(without)&&pdf.renderPages(its,{images:info}).map(p=>p.length).join()===pdf.renderPages(its,{images:info,baseFont:bb}).map(p=>p.length).join(),'without it, the standard Courier, laid out exactly the same');}
+  {const vc=fs.readFileSync(path.join(root,'vite.config.js'),'utf8'),mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+   ok(/plugins: \[pdfFontsPlugin,/.test(vc)&&/fonts\/courier-prime-'\+f\+'\.woff'/.test(vc)&&/'latin-700-italic'/.test(vc)&&/'fonts\/courier-prime-'\+f\+'\.woff'/.test(mj),'the build writes Courier Prime\'s four faces into the app (fonts/), and the app reads them from there');}
   {// watermark: repeated at 50° over every page, 10-15% opacity, on top of the text; the PDF stays valid
    const wb=pdf.buildPdf(its,{images:info,watermark:{text:'CONFIDENTIAL — Paul (draft)',opacity:.12}}),wf=path.join(work,'wm.pdf');fs.writeFileSync(wf,wb);
    const wt=Buffer.from(wb).toString('latin1'),pages=(wt.match(/\/Type \/Page /g)||[]).length,tiles=pdf.watermarkTiles('CONFIDENTIAL — Paul (draft)');

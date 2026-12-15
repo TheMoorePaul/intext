@@ -146,6 +146,10 @@ try{
   ok(await js(`getComputedStyle(document.querySelector('#pdfPrev .wm')).opacity==='0.15'&&document.getElementById('oWmOpV').textContent==='15%'&&document.getElementById('oWmOp').min==='10'&&document.getElementById('oWmOp').max==='15'`),'the opacity slider goes from 10% to 15%');
   await click('#oWm');await sleep(300);
   ok(await js(`!document.querySelector('#pdfPrev .wm')`),'unticked, it\'s gone');
+  // the PDF itself: Courier Prime, built into the app, embedded as the page font (all four faces), so it prints as it looks
+  await click('#pdfGo');let pdfb=null;
+  for(let i=0;i<60&&!pdfb;i++){await sleep(100);const f=fs.readdirSync(downloads).find(n=>/\.pdf$/.test(n));if(f)pdfb=fs.readFileSync(path.join(downloads,f)).toString('latin1')}
+  ok(pdfb&&['CourierPrime-Regular','CourierPrime-Italic','CourierPrime-Bold'].every(n=>pdfb.includes('/BaseFont /'+n))&&(pdfb.match(/\/FontFile2 /g)||[]).length>=4&&!/\/BaseFont \/Courier[ /]/.test(pdfb),'the PDF embeds Courier Prime (built into the app) as its page font, not the standard Courier');
   await key('Escape');await sleep(200);
   await exportAs('fdx');let fdx=null;
   for(let i=0;i<40&&!fdx;i++){await sleep(100);const f=fs.readdirSync(downloads).find(n=>/\.fdx$/.test(n));if(f)fdx=fs.readFileSync(path.join(downloads,f),'utf8')}

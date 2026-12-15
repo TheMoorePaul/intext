@@ -1,5 +1,6 @@
 import {initA11y} from './a11y.js';
 import {initDialogQueue} from './dialogs.js';
+import {readFont} from './pdffont.js';                       // Courier Prime for the PDF (pdfBaseFont)
 import {safeName,backupOwner,backupBaseOf,listProblems,pruneList,imageRefs,midTitlePageRepairs,applyMidRepairs} from './audit.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
@@ -28,6 +29,8 @@ import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,insta
 import '@fontsource/courier-prime/400.css';
 import '@fontsource/courier-prime/400-italic.css';
 import '@fontsource/courier-prime/700.css';
+import '@fontsource/courier-prime/700-italic.css';           // bold italic too, or the browser fakes it by slanting the bold
+
 
 // The PDF writer, the importers (Final Draft, Fade In, zips ...) and Yeet Binders are only needed when you export, open or share,
 // so they are loaded on first use instead of at start-up. Vite turns each into its own small file.
@@ -2376,6 +2379,20 @@ function lineMarks(ms,key){
 }
 // The fonts the PDF needs, read from the Binder (the PDF embeds them, so it looks the same everywhere). Fonts missing from
 // the Binder are listed, and fall back to the page's font.
+// Courier Prime for the PDF's page font, read once: {F1 regular, F2 italic, F3 bold, F4 bold italic} as pdffont.js reads them.
+// If any face can't be read, false: the PDF falls back to the standard Courier every PDF reader has.
+// The four faces are built into the app as files (vite.config.js pdfFontsPlugin): WOFF 1, which pdffont.js reads, Latin, which
+// covers every character the PDF can print. Courier Prime is under the SIL Open Font License, which allows embedding it in documents.
+var CP_FILES=['latin-400-normal','latin-400-italic','latin-700-normal','latin-700-italic'].map(function(f){return 'fonts/courier-prime-'+f+'.woff'});
+var pdfBase=null;
+async function pdfBaseFont(){
+  if(pdfBase!==null)return pdfBase;
+  try{
+    var f=await Promise.all(CP_FILES.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(function(a){return readFont(new Uint8Array(a))})}));
+    pdfBase=f.every(Boolean)?{F1:f[0],F2:f[1],F3:f[2],F4:f[3]}:false;
+  }catch(e){console.warn('Courier Prime for the PDF',e);pdfBase=false}
+  return pdfBase;
+}
 async function pdfFonts(){
   var out={fonts:{},data:{},missing:[]};
   if(!native||!binder||mdMode)return out;
@@ -2502,7 +2519,7 @@ function renderPrev(){
   }).join('');
 }
 // The page options plus the picture data prepared for this export
-function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo,sizes:lineSizes(),fonts:pdfFontInfo.fonts,fontData:pdfFontInfo.data,watermark:wmChosen()})}
+function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo,sizes:lineSizes(),fonts:pdfFontInfo.fonts,fontData:pdfFontInfo.data,watermark:wmChosen(),baseFont:pdfBase||null})}
 // The watermark to print, or null (not ticked, or no text yet)
 function wmChosen(){return pdfOpts.wm&&String(pdfOpts.wmText||'').trim()?{text:pdfOpts.wmText,opacity:pdfOpts.wmOp/100}:null}
 // The preview's watermark: the same tiles as the PDF (pdf.js watermarkTiles). A span's top-left sits on the text's baseline,
@@ -2554,7 +2571,7 @@ async function openPdfDialog(mode){
   pdfMode=mode==='email'?'email':'save';
   $('pdfH').textContent=pdfMode==='email'?'Email PDF':'Export to PDF';$('pdfGo').textContent=pdfMode==='email'?'Email':'Export';
   showPdfTarget();
-  await loadPdf();pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();fontNote();
+  await loadPdf();await pdfBaseFont();pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();fontNote();
   $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
   $('oWm').checked=!!pdfOpts.wm;$('oWmText').value=pdfOpts.wmText||'';$('oWmOp').value=pdfOpts.wmOp;$('oWmOpV').textContent=pdfOpts.wmOp+'%';$('wmOpts').hidden=!pdfOpts.wm;
   $('pdfd').hidden=false;renderPrev();
@@ -2584,7 +2601,7 @@ window.addEventListener('resize',function(){if(!$('pdfd').hidden)renderPrev()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('pdfd').hidden)closePdfDialog()});
 // PDFs are exports: they never become the open script. Resolves false if the save dialog was cancelled (the dialog stays open).
 async function exportPdf(){
-  pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();
+  await pdfBaseFont();pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();
   var bytes=(await loadPdf()).buildPdf(pdfItems(),runOpts()),name=scriptBase()+'.pdf';
   if(!tauri){save(name,bytes,'application/pdf');return true}
   // no binder open (shouldn't happen in the desktop app): ask where

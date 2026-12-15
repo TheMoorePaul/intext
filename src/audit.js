@@ -27,7 +27,7 @@ export function backupOwner(file){
 export const backupBaseOf=rel=>String(rel).replace(/\.[^./]+$/,'').replace(/\//g,' - ');
 
 // ---- Thinning backups ----
-// A backup is made when a file opens and every 15 minutes while it changes, so a screenplay worked on for a year piles up
+// A backup is made when a file opens and every 30 minutes (Settings › Saving) while it changes, so a screenplay worked on for a year piles up
 // thousands. Thinning keeps what's worth going back to, the way Time Machine does: every backup from the last day, the newest of
 // each day for the last 30 days (or as many as the writer chose), the newest of each week before that, and always a file's newest KEEP_NEWEST whatever their age
 // (a file left alone for months keeps its last sessions in full). Only the files in wanted ("<base><ext>" keys) are thinned:

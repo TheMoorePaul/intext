@@ -45,7 +45,7 @@
 <aside id="panel"><div class="tabs"><button class="on" data-t="s">Scenes</button><button data-t="c">Characters</button><button data-t="f" id="tabF" hidden>Binder</button></div><div id="list"></div>
 <!-- The bottom of the Binder tab (This Binder): Backups and Refresh on the left, Empty Trash (red; asks first) in the middle,
      Binder settings (the gear) on the right -->
-<div id="bbar" hidden><button id="bbBk" title="This Binder’s backups: open one, see what changed, go back to it">Backups</button><button id="bbRef" title="Look over the Binder’s folder again, for files added, moved or removed outside InText">Refresh</button><span class="grow"></span><button id="bbTrash" title="Delete for good what InText moved to the Trash from this Binder (asks first)">Empty Trash</button><span class="grow"></span><button id="bbSet" aria-label="Binder settings" title="Binder settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"/><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
+<div id="bbar" hidden><button id="bbBk" title="This Binder’s backups: open one, see what changed, go back to it">Backups</button><button id="bbRef" title="Look over the Binder’s folder again, for files added, moved or removed outside InText">Refresh</button><button id="bbTrash" title="Delete for good what InText moved to the Trash from this Binder (asks first)">Empty Trash</button><button id="bbSet" aria-label="Binder settings" title="Binder settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"/><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
 <div id="stats"><div><b id="stPages">1</b><span id="stPagesL">pages</span><small id="stPdf"></small></div><div><b id="stScenes">0</b><span>scenes</span></div><div><b id="stRun">–</b><span>run time</span></div><div><b id="stTime">0:00</b><span>writing time</span></div></div>
 <div id="stDraft"></div>
 <div id="mbar" hidden><span id="mtxt"></span><button id="mx">Cancel</button><button id="mgo" disabled>Merge</button></div></aside>
@@ -93,7 +93,7 @@
   <p id="bkInfo" class="askm"></p>
   <div class="lbl bkl2">What is it for?</div>
   <div class="kinds" id="bkKinds" role="radiogroup" aria-label="What this Binder is for">
-    <button data-kind="feature" role="radio">Feature</button><button data-kind="series" role="radio">Series</button><button data-kind="short" role="radio">Short</button>
+    <button data-kind="feature" role="radio">Feature</button><button data-kind="series" role="radio">Series</button><button data-kind="short" role="radio">Short</button><button data-kind="undefined" role="radio">Undefined</button>
   </div>
   <div class="lbl bkl2">Backups</div>
   <div class="opts bko">
@@ -110,7 +110,7 @@
     <p id="bsWhere" class="hint"></p>
     <h3 class="fh">What it’s for</h3>
     <div class="kinds" id="bsKinds" role="radiogroup" aria-label="What this Binder is for">
-      <button data-kind="feature" role="radio">Feature</button><button data-kind="series" role="radio">Series</button><button data-kind="short" role="radio">Short</button>
+      <button data-kind="feature" role="radio">Feature</button><button data-kind="series" role="radio">Series</button><button data-kind="short" role="radio">Short</button><button data-kind="undefined" role="radio">Undefined</button>
     </div>
     <h3 class="fh">Backup schedule</h3>
     <div class="opts bko bss">
@@ -135,7 +135,7 @@
 <div id="bkld" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="bklH">
   <h2 id="bklH">Backups</h2>
   <div class="pbody">
-    <p class="hint">Open one to see what changed since, and go back to it if you like. InText makes a backup when a file opens and every 15 minutes while it changes.</p>
+    <p class="hint">Open one to see what changed since, and go back to it if you like. InText makes a backup when a file opens, and every 30 minutes while it changes (Settings › Saving).</p>
     <div id="bklList" class="bkl"></div>
   </div>
   <div class="dbtns"><span class="grow"></span><button id="bklX" class="pri">Done</button></div>
@@ -145,7 +145,7 @@
 <div id="lookd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="lookH">
   <h2 id="lookH">Settings</h2>
   <div class="ptabs" role="tablist" aria-label="Settings">
-    <button role="tab" data-pt="theme" class="on" aria-selected="true" aria-controls="pt-theme" id="ptb-theme">Theme</button><button role="tab" data-pt="page" aria-selected="false" aria-controls="pt-page" id="ptb-page">Page</button><button role="tab" data-pt="view" aria-selected="false" aria-controls="pt-view" id="ptb-view">View</button><button role="tab" data-pt="keys" aria-selected="false" aria-controls="pt-keys" id="ptb-keys">Shortcuts</button><button role="tab" data-pt="spell" aria-selected="false" aria-controls="pt-spell" id="ptb-spell">Spelling</button><button role="tab" data-pt="export" aria-selected="false" aria-controls="pt-export" id="ptb-export">Export</button><button role="tab" data-pt="updates" aria-selected="false" aria-controls="pt-updates" id="ptb-updates">Updates</button>
+    <button role="tab" data-pt="theme" class="on" aria-selected="true" aria-controls="pt-theme" id="ptb-theme">Theme</button><button role="tab" data-pt="page" aria-selected="false" aria-controls="pt-page" id="ptb-page">Page</button><button role="tab" data-pt="view" aria-selected="false" aria-controls="pt-view" id="ptb-view">View</button><button role="tab" data-pt="keys" aria-selected="false" aria-controls="pt-keys" id="ptb-keys">Shortcuts</button><button role="tab" data-pt="saving" aria-selected="false" aria-controls="pt-saving" id="ptb-saving">Saving</button><button role="tab" data-pt="spell" aria-selected="false" aria-controls="pt-spell" id="ptb-spell">Spelling</button><button role="tab" data-pt="export" aria-selected="false" aria-controls="pt-export" id="ptb-export">Export</button><button role="tab" data-pt="updates" aria-selected="false" aria-controls="pt-updates" id="ptb-updates">Updates</button>
   </div>
   <div class="pbody">
     <section id="pt-theme" role="tabpanel" aria-labelledby="ptb-theme">
@@ -197,6 +197,14 @@
       <div id="klist" class="klist"></div>
       <p id="knote" class="hint knote" aria-live="polite"></p>
       <div class="prow"><button id="kreset">Reset all shortcuts</button></div>
+    </section>
+    <!-- Saving: how often a timecoded backup copy is kept (the writing itself is saved a second after typing stops) -->
+    <section id="pt-saving" role="tabpanel" aria-labelledby="ptb-saving" hidden>
+      <div class="lbl">Autosave a backup copy every</div>
+      <div class="kinds kinds6" id="bkEvery" role="radiogroup" aria-label="Autosave a backup copy every">
+        <button data-min="5" role="radio">5 min</button><button data-min="10" role="radio">10 min</button><button data-min="15" role="radio">15 min</button><button data-min="30" role="radio">30 min</button><button data-min="45" role="radio">45 min</button><button data-min="60" role="radio">1 hour</button>
+      </div>
+      <p class="hint">Your writing itself is saved about a second after you stop typing. This is how often InText also keeps a timecoded copy in the Binder’s backups (only when something changed since the last one), for Compare with a backup and Backups. One is also kept each time a file opens.</p>
     </section>
     <!-- Spelling: checking on or off, and the two dictionaries' words (central: every Binder; this Binder's own) -->
     <section id="pt-spell" role="tabpanel" aria-labelledby="ptb-spell" hidden>
@@ -252,7 +260,7 @@
       <div class="lbl hl-files">The Shelf</div>
       <p class="hl-files">The start screen. <b>Open Binder</b> and <b>Create Binder</b> start a project; <b>New Screenplay</b> and <b>Open Screenplay</b> work with a single file outside any Binder. Your Binders and recent screenplays stand on the Shelf: click one to open it. Click the <b>InText</b> name in the header to come back here.</p>
       <div class="lbl">Saving</div>
-      <p class="hl-files">There’s nothing to remember: InText saves about a second after you stop typing, and keeps a backup copy every 15 minutes. If it ever can’t save (a full disk<span class="hl-srv">, no connection to the server</span>), it says so, keeps your text and keeps trying.</p>
+      <p class="hl-files">There’s nothing to remember: InText saves about a second after you stop typing, and keeps a backup copy every 30 minutes (Settings › Saving changes how often). If it ever can’t save (a full disk<span class="hl-srv">, no connection to the server</span>), it says so, keeps your text and keeps trying.</p>
       <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
       <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you press Empty Trash (the red button at the bottom of the Binder tab), which asks first.</p>
     </section>

@@ -26,6 +26,12 @@ export const ACTIONS=[
   {id:'prevEl',label:'Previous element type',def:'Shift-Tab',where:'screenplays'},
   {id:'para',label:'New paragraph (with a blank line)',def:'Enter',where:'screenplays'},
   {id:'lineBreak',label:'Line break',def:'Shift-Enter',where:'screenplays'},
+  // Getting around, like a browser: back and forward through the screens you've had open, reload the one you're on, and the
+  // Shelf in the infobar. Desktop and web only (main.js navKeys). Alt+Up and Alt+Down replace the editor's "move line up/down".
+  {id:'navBack',label:'Back (the previous screen)',def:'Alt-ArrowLeft'},
+  {id:'navFwd',label:'Forward (the next screen)',def:'Alt-ArrowRight'},
+  {id:'reloadDoc',label:'Reload this document from disk',def:'Alt-ArrowUp'},
+  {id:'showShelf',label:'On Your Shelf (in the infobar)',def:'Alt-ArrowDown'},
 ];
 
 const STORE='fountain:keys';

@@ -264,9 +264,9 @@ function runAction(a){
 // Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder settings, the gear at the
 // bottom of the Binder tab. Export: choosing one closes the panel and starts it.
 var LOOK_STAYS={tpage:1,snums:1,focus:1,full:1,spell:1,autoupd:1};
-var LOOK_TABS=['theme','page','view','keys','spell','export','updates'];
+var LOOK_TABS=['theme','page','view','keys','saving','spell','export','updates'];
 function openLook(tab){
-  recording=null;renderKeys();fillSpelling();fillExportDefaults();fillUpdates();
+  recording=null;renderKeys();fillSaving();fillSpelling();fillExportDefaults();fillUpdates();
   showLookTab(tab||'theme');fillLocation();syncSwitches();$('lookd').hidden=false;
 }
 function closeLook(){recording=null;$('lookd').hidden=true}
@@ -296,6 +296,12 @@ document.querySelector('#lookd .ptabs').addEventListener('keydown',function(e){
 $('lookX').onclick=closeLook;
 // Escape closes Settings (while a shortcut is being recorded, Escape only cancels that: see the Shortcuts tab)
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&&!$('lookd').hidden&&$('ask').hidden){closeLook();view.focus()}});
+
+/* --- Settings › Saving: how often a backup copy is kept ---
+   The writing itself is saved about a second after typing stops (flush); this is the timed, timecoded copy in .binder/backups
+   (backup), made only if the text changed since the last one. 30 minutes unless chosen; kept on this device. */
+function fillSaving(){var m=backupMinutes();Array.prototype.forEach.call($('bkEvery').querySelectorAll('[data-min]'),function(x){var on=+x.dataset.min===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})}
+$('bkEvery').addEventListener('click',function(e){var x=e.target.closest('[data-min]');if(!x)return;store(BK_EVERY,x.dataset.min);scheduleBackups();fillSaving()});
 
 /* --- Settings › Spelling: checking on or off, and the words in the two dictionaries --- */
 // Your dictionary (central) counts in every Binder; this Binder's is in its .binder folder (dictionary.json), so it travels with it
@@ -798,6 +804,11 @@ async function maybeRename(){
   await movePath(fileRel,nrel,false);
 }
 /* --- backups --- */
+// How often the timed copy is made: Settings › Saving (30 minutes unless chosen; kept on this device)
+var BK_MINS=[5,10,15,30,45,60],BK_EVERY='fountain:backupmin',bkTimer=null;
+function backupMinutes(){var m=+store(BK_EVERY);return BK_MINS.indexOf(m)>-1?m:30}
+function scheduleBackups(){clearInterval(bkTimer);bkTimer=setInterval(function(){backup().catch(function(){})},backupMinutes()*60*1000)}
+
 // A timecoded copy in <binder>/.binder/backups, only when the text changed since the last one. Autosave overwrites the script
 // itself, so these copies are the only way back to an earlier version.
 // The one place a backup's name is made: "<path, folders joined with ' - '> <YYYY-MM-DD HH-MM-SS><ext>" (diff.js backupTime and
@@ -845,6 +856,7 @@ function showSplash(){
   // The Shelf: binders and loose screenplays opened recently, newest first
   $('spRecent').innerHTML=shelfHtml(r);                   // the same drawing boot.js used before the app loaded
   $('splash').classList.remove('closed');
+  navPush({splash:true});
 }
 // .binder holds everything InText adds to a binder, so scripts stay plain files that any app can open. The name says what it configures.
 // binder.md is written once, for whoever finds the folder; it is never overwritten, so people can add their own notes to it.
@@ -853,7 +865,7 @@ var BINDER_README=['# .binder','',
 'so the files themselves stay ordinary `.fountain` screenplays and `.md` or `.txt` notes that any other app can open.','',
 'It is safe to sync or share this folder with the Binder. Deleting it only resets InText\'s extras; your screenplays and notes are not inside it.','',
 '| Item | What it configures |','| --- | --- |',
-'| `backups/` | Timecoded copies of your screenplays and notes, made about every 15 minutes while you write. |',
+'| `backups/` | Timecoded copies of your screenplays and notes, made every 30 minutes while you write (Settings › Saving). |',
 '| `fonts/`, `fonts.json` | Custom fonts installed for this Binder, and the list of them. |',
 '| `styles/` | Which words and lines of each screenplay use which font and which text size. One file per screenplay or note. |',
 '| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
@@ -985,6 +997,7 @@ function setScript(rel,text,auto){
   restoreFolds();
   boardText=false;refreshBoard();                           // a list of cards opens as its grid
   if(native)checkUnsaved(filePath,text).catch(function(){});
+  navPush(loose?{path:filePath}:{b:binder,rel:rel});         // a screen of its own, for Back and Forward
 }
 async function openScript(rel){
   await flush();
@@ -1189,7 +1202,7 @@ async function openSetup(b){
   $('bkH').textContent='Set up '+baseName(b);$('bkX').textContent='Later';$('bkGo').textContent='Use these settings';
   $('bkInfo').textContent='A new Binder needs two decisions: what it’s for, and how its backups are thinned out. The usual choices are picked; change them if you like. (Binder settings, the gear at the bottom of the Binder tab, changes them later.)';
   $('bkAge').checked=r.mode==='age';$('bkCount').checked=r.mode==='count';$('bkDays').value=r.days;$('bkKeep').value=r.keep;
-  showKinds('bkKinds',(await kindOf(b))||'feature');          // most projects are features: picked unless it says otherwise
+  var k0=await kindOf(b);showKinds('bkKinds',k0==='undefined'?'feature':k0);   // most projects are features: picked unless it says otherwise
   $('bkd').hidden=false;
 }
 // Saving a schedule (the setup, or Binder settings): kept in .binder/binder.json, and, since choosing it is the go-ahead, the
@@ -1207,8 +1220,9 @@ async function saveBinderInfo(b,more){
 /* --- What a Binder is for: a Feature, a Series or a Short ---
    Asked when a Binder is created (Feature picked), changeable in Binder settings, kept in binder.json as "kind". For now it's a
    label beside the Binder's name under On Your Shelf; later it can shape what InText offers for each kind of project. */
-var KINDS={feature:'Feature',series:'Series',short:'Short'},binderKinds={};   // binder path -> 'feature' | 'series' | 'short' | ''
-async function kindOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);var k=info&&KINDS[info.kind]?info.kind:'';binderKinds[b]=k;return k}
+// 'undefined' is a choice too ("not saying yet"), and what a Binder without a kind is shown as
+var KINDS={feature:'Feature',series:'Series',short:'Short',undefined:'Undefined'},binderKinds={};   // binder path -> kind
+async function kindOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);var k=info&&typeof info.kind==='string'&&Object.prototype.hasOwnProperty.call(KINDS,info.kind)?info.kind:'undefined';binderKinds[b]=k;return k}
 function showKinds(box,k){Array.prototype.forEach.call($(box).querySelectorAll('[data-kind]'),function(x){var on=x.dataset.kind===k;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})}
 function pickedKind(box){var x=$(box).querySelector('[data-kind].on');return x?x.dataset.kind:''}
 $('bkKinds').addEventListener('click',function(e){var x=e.target.closest('[data-kind]');if(x)showKinds('bkKinds',x.dataset.kind)});
@@ -1786,7 +1800,7 @@ function allBindersHtml(){
     var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
     var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this Binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
     // what the Binder is for, read from its binder.json the first time it's shown (then drawn again with the label)
-    if(binderKinds[b]===undefined){binderKinds[b]='';kindOf(b).then(function(k){if(k&&treeView==='all')renderDrawer()}).catch(function(){})}
+    if(binderKinds[b]===undefined){binderKinds[b]='undefined';kindOf(b).then(function(k){if(k!=='undefined'&&treeView==='all')renderDrawer()}).catch(function(){})}
     var kd=binderKinds[b]?'<span class="bkind">'+KINDS[binderKinds[b]]+'</span>':'';
     return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg"></span><b>'+esc(baseName(b))+'</b>'+kd+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
   }).join('')+add;
@@ -2069,6 +2083,7 @@ async function movePath(from,to,isDir,later){              // later: the caller 
   // A loose screenplay is on the Shelf by its full path, so the Shelf follows the rename
   if(loose)store(RECENT,JSON.stringify(recents().map(function(p){return p===absPath(from)?absPath(to):p})));
   if(fileRel&&(fileRel===from||fileRel.indexOf(from+'/')===0)){fileRel=to+fileRel.slice(from.length);filePath=absPath(fileRel);store(LAST+binder,fileRel)}
+  navHist.forEach(function(h){if(h.b===binder&&h.rel&&(h.rel===from||h.rel.indexOf(from+'/')===0))h.rel=to+h.rel.slice(from.length)});   // Back finds it at its new name
   if(!later)await refreshScripts();
 }
 // Styling is kept per path, so a styling file already at the new path belongs to a file that is gone: it goes to the Trash (renames
@@ -2777,7 +2792,7 @@ function whenText(d){
 async function openCompare(pick){
   if(!native||!binder||!filePath){toast('Backups are kept for screenplays and notes saved on this computer.',4000);return}
   await flush();cmpList=await listBackups();
-  if(!cmpList.length){toast('No backups of this '+(mdMode?'note':'screenplay')+' yet. InText makes one about every 15 minutes while you write.',5000);return}
+  if(!cmpList.length){toast('No backups of this '+(mdMode?'note':'screenplay')+' yet. InText makes one every '+backupMinutes()+' minutes while you write.',5000);return}
   $('cmpSel').innerHTML=cmpList.map(function(b,i){return '<option value="'+i+'">'+esc(whenText(b.time))+'</option>'}).join('');
   var at=Math.max(0,cmpList.findIndex(function(b){return b.name===pick}));$('cmpSel').value=String(at);
   $('cmpAll').hidden=!pick;
@@ -2809,7 +2824,7 @@ async function renderBackupList(){
     return '<h4>'+fileIcon(baseName(rel))+esc(isNoteName(rel)?rel:rel.replace(/\.fountain$/i,''))+'<small>'+g.length+' backup'+(g.length===1?'':'s')+'</small>'+(rel===fileRel?'<em>open</em>':'')+'</h4>'
       +shown.map(function(x){return '<button class="bkr" data-rel="'+esc(rel)+'" data-name="'+esc(x.name)+'"><span>'+esc(whenText(x.time))+'</span><small>Open</small></button>'}).join('')
       +(all?'':'<button class="bkmore" data-more="'+esc(rel)+'">Show all '+g.length+'</button>');
-  }).join(''):'<p class="hint">No backups yet. InText makes one when a file opens and every 15 minutes while it changes.</p>';
+  }).join(''):'<p class="hint">No backups yet. InText makes one when a file opens and every '+backupMinutes()+' minutes while it changes.</p>';
 }
 $('bklList').addEventListener('click',function(e){
   var m=e.target.closest('[data-more]');if(m){bklOpen[m.dataset.more]=true;renderBackupList().catch(failed);return}
@@ -2863,6 +2878,50 @@ $('cmpRestore').onclick=async function(){
   }catch(err){failed(err)}
 };
 
+/* --- Getting around: Back, Forward, Reload, On Your Shelf (Alt+←, Alt+→, Alt+↑, Alt+↓ by default) ---
+   Desktop and web. Every screen you open goes into a history, like a browser's: a screenplay or note (in its Binder, or loose),
+   a card grid (a list of cards is a file too), and the start screen. Back and Forward walk it; opening something new after going
+   back drops what was ahead, as a browser does. A file that's gone since is skipped. Reload saves what's typed, then reads the
+   document (and the Binder's tree) from disk again, for changes made outside InText. On Your Shelf opens the infobar there. */
+var navHist=[],navAt=-1,navBusy=false;
+function navKey(h){return h.splash?'splash':h.path?'p:'+h.path:'b:'+h.b+'|'+h.rel}
+function navPush(h){
+  if(navBusy)return;                                        // moving through the history doesn't add to it
+  if(navHist[navAt]&&navKey(navHist[navAt])===navKey(h))return;
+  navHist=navHist.slice(0,navAt+1);navHist.push(h);
+  if(navHist.length>100)navHist.shift();
+  navAt=navHist.length-1;
+}
+async function navShow(h){
+  if(h.splash){await flush();showSplash();return}
+  if(h.path){await openPath(h.path);return}
+  if(!(await exists(h.rel.split('/').reduce(join,h.b))))throw new Error('gone');
+  if(h.b!==binder||loose){store(LAST+h.b,h.rel);await openBinder(h.b);if(binder!==h.b)throw new Error('gone');if(fileRel!==h.rel)await openScript(h.rel)}
+  else await openScript(h.rel);
+  $('splash').classList.add('closed');
+}
+async function navGo(d){
+  for(var i=navAt+d;i>=0&&i<navHist.length;i+=d){
+    navBusy=true;
+    try{await navShow(navHist[i]);navAt=i;return}
+    catch(e){navHist.splice(i,1);if(i<navAt)navAt--;i-=d}    // gone since: forget it and try the next one
+    finally{navBusy=false}
+  }
+  toast(d<0?'Nothing further back.':'Nothing further forward.',2000);
+}
+async function reloadDoc(){
+  if(!$('splash').classList.contains('closed')){showSplash();return}
+  if(!filePath)return;
+  await flush();
+  if(!loose)tree=await scanTree();
+  var text=await readText(filePath);
+  navBusy=true;try{setScript(fileRel,text,autoNamed)}finally{navBusy=false}
+  renderDrawer();toast('Reloaded '+baseName(fileRel)+'.',2000);
+}
+function showShelfTab(){
+  if(!$('splash').classList.contains('closed')||!native)return;   // the start screen is the Shelf already
+  tab='f';treeView='all';merging=false;sel=[];body.classList.add('open');renderDrawer();
+}
 /* --- PDF export dialog --- */
 // watermark: off until ticked; its text and opacity (10-15%) are remembered for the next export
 // What every PDF starts with (Settings › Export), and the options of the PDF being made (the PDF panel starts from the defaults;
@@ -3628,7 +3687,7 @@ function charRenamed(old,nw){
 var recording=null;
 function renderKeys(note){
   // collapsing scenes isn't offered on phones and tablets, so neither are its shortcuts
-  $('klist').innerHTML=ACTIONS.filter(function(a){return !(mobile&&/^(foldScene|foldAll|unfoldAll)$/.test(a.id))}).map(function(a){
+  $('klist').innerHTML=ACTIONS.filter(function(a){return !(mobile&&/^(foldScene|foldAll|unfoldAll|navBack|navFwd|reloadDoc|showShelf)$/.test(a.id))}).map(function(a){
     var k=getKey(a.id),rec=recording===a.id;
     return '<div class="krow"><span>'+esc(a.label)+(a.where?'<small>'+esc(a.where==='screenplays'?'Screenplays only':a.where)+'</small>':'')+'</span>'
       +'<button class="kkey'+(rec?' rec':'')+'" data-k="'+a.id+'">'+(rec?'Press keys…':k?esc(keyText(k)):'<em>None</em>')+'</button>'
@@ -3661,6 +3720,15 @@ applyTheme();
 $('hex').value=tint;applyTint();
 // Keep the writing-time box live while the drawer is open (no work when it's closed)
 setInterval(function(){if(body.classList.contains('open')&&tab==='s')$('stTime').textContent=fmtTime(Date.now()-t0)},1000);
+// Capture phase: these come before the editor's own keys (CodeMirror's Alt+↑/↓ move a line) and the browser's (Alt+← is Back).
+// Not while a panel is open (its own keys), and not on phones and tablets (no Alt key).
+document.addEventListener('keydown',function(e){
+  if(recording||mobile||document.querySelector('.modal:not([hidden])'))return;
+  var a=['navBack','navFwd','reloadDoc','showShelf'].filter(function(id){return matches(e,id)})[0];if(!a)return;
+  e.preventDefault();e.stopPropagation();
+  (a==='navBack'?navGo(-1):a==='navFwd'?navGo(1):a==='reloadDoc'?reloadDoc():Promise.resolve(showShelfTab())).catch(failed);
+},true);
+
 // The app's own shortcuts (the editor's are in editor.js), all changeable in Menu > Keyboard shortcuts…
 // preventDefault stops the browser's own "save page" / "open file" dialogs.
 document.addEventListener('keydown',function(e){
@@ -3739,7 +3807,7 @@ if(native){
   setInterval(function(){checkForUpdate(false)},6*60*60*1000);               // and every 6 hours for long sessions
   window.addEventListener('focus',function(){checkExternal().catch(function(){})});                  // changes made outside InText (sync, another editor)
   setInterval(function(){if(!document.hidden)checkExternal().catch(function(){})},15000);
-  setInterval(function(){backup().catch(function(){})},15*60*1000);          // a backup copy every 15 minutes (if the script changed)
+  scheduleBackups();                                                         // a backup copy every 30 minutes, or as Settings › Saving says (if the script changed)
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush().catch(function(){})});   // don't lose the last second when the window is hidden
 }
 // Hide the page until Courier Prime has loaded (max 1.5 s). Without this the text first appears in a fallback font and visibly jumps.

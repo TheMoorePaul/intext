@@ -17,12 +17,17 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   - Export: what every PDF starts with (CONT'D, scene numbers, breaking lines across pages, a watermark).
   - Updates (installed app): look for updates by itself or not, a skipped version to be offered again, Check for updates….
     The web app says it updates itself.
-- What a Binder is for: Feature, Series or Short, asked when a Binder is created (Feature picked) and changeable in Binder
+- Settings › Saving: how often a backup copy is kept, every 5, 10, 15, 30, 45 minutes or an hour. 30 minutes by default (it was
+  a fixed 15). Your writing itself is still saved about a second after you stop typing.
+- Getting around (desktop and web): Alt+← back to the screen before, Alt+→ forward, Alt+↑ reloads the document from disk,
+  Alt+↓ opens On Your Shelf in the infobar. All four are in Settings › Shortcuts and can be changed.
+- What a Binder is for: Feature, Series, Short or Undefined (a Binder never labelled shows Undefined), asked when a Binder is created (Feature picked) and changeable in Binder
   settings. For now it's a label beside the Binder's name under On Your Shelf.
 ### Changed
 - The PDF panel starts from Settings › Export each time, and a change there is for that PDF only. (Before, it remembered the
   last choices silently.)
 - "Central dictionary" is now called your dictionary.
+- The buttons at the bottom of the Binder tab are evenly spaced.
 
 ## [0.38.0] - 2026-12-15
 ### Added

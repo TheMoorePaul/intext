@@ -133,7 +133,7 @@ try{
   await click('#bMenu');await sleep(200);
   ok(await js(`!document.querySelector('#menu [data-m="keys"]')&&/^Settings/.test(document.querySelector('#menu [data-m="look"]').textContent)`),'⋯ has Settings… (Keyboard shortcuts is inside it now)');
   await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(400);
-  ok(await js(`!document.getElementById('lookd').hidden`)&&await js(`[...document.querySelectorAll('#lookd [role=tab]')].filter(t=>!t.hidden).map(t=>t.textContent).join('|')==='Theme|Page|View|Shortcuts|Spelling|Export|Updates'&&document.getElementById('lookH').textContent==='Settings'`),'Settings has Theme, Page, View, Shortcuts, Spelling, Export and Updates');
+  ok(await js(`!document.getElementById('lookd').hidden`)&&await js(`[...document.querySelectorAll('#lookd [role=tab]')].filter(t=>!t.hidden).map(t=>t.textContent).join('|')==='Theme|Page|View|Shortcuts|Saving|Spelling|Export|Updates'&&document.getElementById('lookH').textContent==='Settings'`),'Settings has Theme, Page, View, Shortcuts, Saving, Spelling, Export and Updates');
   await js(`document.querySelector('#lookd [data-pt=\"keys\"]').click()`);await sleep(200);
   ok(await js(`document.querySelectorAll('#klist .krow').length>8&&!document.getElementById('pt-keys').hidden`),'Shortcuts lists every shortcut');
   await js(`document.querySelector('#lookd [data-pt=\"spell\"]').click()`);await sleep(200);
@@ -156,6 +156,37 @@ try{
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'and a change there is for that PDF only (the default stays)');
   await js(`localStorage.removeItem('fountain:pdf')`);
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  // Settings › Saving: how often a backup copy is kept, 30 minutes unless chosen
+  await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(300);
+  await js(`document.querySelector('#lookd [data-pt="saving"]').click()`);await sleep(200);
+  const sv0=await js(`document.querySelector('#bkEvery .on').dataset.min`);
+  await js(`document.querySelector('#bkEvery [data-min="10"]').click()`);await sleep(150);
+  ok(sv0==='30'&&await js(`localStorage.getItem('fountain:backupmin')==='10'&&document.querySelector('#bkEvery .on').dataset.min==='10'`),'Saving: a backup copy every 30 minutes by default; 5, 10, 15, 45 minutes or an hour can be chosen');
+  await js(`localStorage.removeItem('fountain:backupmin');document.getElementById('lookX').click()`);await sleep(200);
+  // Alt+arrows: back and forward through the screens opened, reload from disk, and On Your Shelf
+  const altKey=async(k,code)=>{await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:k,code:k,windowsVirtualKeyCode:code,modifiers:1});await send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:k,windowsVirtualKeyCode:code,modifiers:1});await sleep(900)};
+  const tops=(await files()).filter(r=>/^[^/]+\.fountain$/.test(r));
+  const cur=()=>js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);
+  await js(`document.querySelector('#list .fr[data-rel="${tops[0]}"]').click()`);await sleep(1200);
+  await js(`document.getElementById('bScenes').click()`);await sleep(200);if(!(await js(`document.body.classList.contains('open')`)))await js(`document.getElementById('bScenes').click()`);await sleep(300);
+  await js(`document.querySelector('.tabs [data-t="f"]').click()`);await sleep(300);
+  await js(`document.querySelector('#list .fr[data-rel="${tops[1]}"]').click()`);await sleep(1200);
+  await js(`document.querySelector('.cm-content').focus()`);
+  await altKey('ArrowLeft',37);
+  const back=await cur();
+  await altKey('ArrowRight',39);
+  const fwd=await cur();
+  ok(back===tops[0]&&fwd===tops[1],'Alt+← goes back to the screen before, Alt+→ forward again ('+back+' / '+fwd+')');
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t+'\\nINT. CHANGED OUTSIDE - DAY\\n');await w.close()})()`);
+  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowUp',38);
+  ok(/CHANGED OUTSIDE/.test(await js(`document.querySelector('.cm-content').innerText`)),'Alt+↑ reloads the document from disk');
+  // put it back as it was (later tests use this screenplay)
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t.replace('\\nINT. CHANGED OUTSIDE - DAY\\n',''));await w.close()})()`);
+  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowUp',38);
+  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowDown',40);
+  ok(await js(`document.body.classList.contains('open')&&document.querySelector('.tv [data-tv="all"]').classList.contains('on')`),'Alt+↓ opens On Your Shelf in the infobar');
+  ok(await js(`(document.querySelector('.bh[data-bh="/web/Pilot"] .bkind')||{}).textContent==='Series'`),'(where the Binder still says what it is for)');
+  await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='this').click()`);await sleep(300);
   // alignment: file and folder names at the top level start at the same place; the Binder's name isn't squeezed by its buttons
   ok(await js(`(()=>{const ls=[...document.querySelectorAll('#list > .fr .fn')].map(e=>Math.round(e.getBoundingClientRect().left));return ls.length>1&&new Set(ls).size===1})()`),'file and folder names line up in the Binder tab');
   ok(await js(`(()=>{const b=document.querySelector('#list .hint[data-bin] b');return b&&b.scrollWidth<=b.clientWidth})()`),'the Binder\'s name has a line of its own, not cut short by its buttons');

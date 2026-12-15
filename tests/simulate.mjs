@@ -1362,6 +1362,14 @@ section('Settings: spelling on or off, updates by themselves or not');
   ok(off===false,'with Check spelling off, no word counts as misspelled (nothing is underlined)');
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(updLater\|\|!autoUpdates\(\)\)return;/.test(mjs)&&/setInterval\(function\(\)\{checkForUpdate\(false\)\}/.test(mjs),'with Look for updates by itself off, the quiet check at start-up and every 6 hours does nothing (Check for updates… still works)');
+  ok(C('backupMinutes')()===30,'a backup copy every 30 minutes unless Settings › Saving says otherwise');
+  C('store')('fountain:backupmin','45');const m45=C('backupMinutes')();C('store')('fountain:backupmin','7');const bad=C('backupMinutes')();C('store')('fountain:backupmin','');
+  ok(m45===45&&bad===30,'(45 is kept; a value that isn\'t one of the choices falls back to 30)');
+  const ub=fs.mkdtempSync(path.join(os.tmpdir(),'intext-kind-'));fs.mkdirSync(path.join(ub,'.binder'));fs.writeFileSync(path.join(ub,'.binder/binder.json'),'{"app":"InText","version":1}');
+  ok(await call('kindOf('+JSON.stringify(ub)+')')==='undefined'&&C('KINDS').undefined==='Undefined','a Binder that was never labelled counts as Undefined (and is labelled so under On Your Shelf)');
+  fs.writeFileSync(path.join(ub,'.binder/binder.json'),'{"app":"InText","version":1,"kind":"short"}');
+  ok(await call('kindOf('+JSON.stringify(ub)+')')==='short','one that says Short is a Short');
+  ok(/'Alt-ArrowLeft'/.test(fs.readFileSync(path.join(root,'src/keys.js'),'utf8'))&&/navBack/.test(mjs)&&/addEventListener\('keydown',function\(e\)\{\n  if\(recording\|\|mobile/.test(mjs),'Alt+arrows: back, forward, reload and On Your Shelf are shortcuts (changeable), caught before the editor and the browser');
   ok(/pdfOpts=pdfDefaults\(\);/.test(mjs)&&!/store\('fountain:pdf',JSON\.stringify\(pdfOpts\)\)/.test(mjs),'each PDF starts from Settings › Export, and the PDF panel never changes those defaults');
 }
 

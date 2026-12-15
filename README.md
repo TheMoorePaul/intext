@@ -152,7 +152,7 @@ workspace. Nothing magic, nothing proprietary:
       Notes/Ideas.md                notes: .md and .txt files, which open in a Markdown-only editor, kept in Notes
       Characters/Maya.md            cards (Create Character Cards / Create Scene Cards)
       .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
-        backups/                    timecoded copies, every 15 minutes if the file changed
+        backups/                    timecoded copies, every 30 minutes if the file changed (Settings › Saving)
         fonts/ + fonts.json         custom fonts installed for this Binder
         styles/                     which words/lines use which font and text size, one small file per screenplay or note
         images/ + images.json       pictures used in screenplays, and how wide each one is shown
@@ -165,20 +165,26 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
-- **Settings** (⋯ › Settings…) is one panel with seven tabs: **Theme** (theme, accent color, location for Daylight), **Page**
+- **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, location for Daylight), **Page**
   (fonts, title page, scene numbers), **View** (Focus mode, full screen, collapse/expand), **Shortcuts** (every shortcut,
-  each one changeable), **Spelling** (checking on or off; your dictionary, which counts in every Binder, and this Binder's,
+  each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
+  you choose; your writing itself is always saved a second after you stop typing), **Spelling** (checking on or off; your dictionary, which counts in every Binder, and this Binder's,
   with words to add or remove), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
   a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: look for updates by itself or
   not, a skipped version, Check for updates…). Settings that belong to one Binder are in Binder settings (below).
+- **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
+  the start screen), **Alt+→** forward again, as in a browser; **Alt+↑** reloads the document you're on from disk (after
+  saving what's typed), for changes made outside InText; **Alt+↓** opens On Your Shelf in the infobar. All four can be changed
+  in Settings › Shortcuts. (They take the place of the editor's Alt+↑/↓ "move line", and on a Mac of Option+←/→ "move by word".)
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:
-  what it's for (**Feature**, **Series** or **Short**; Feature picked), shown as a label beside its name under On Your Shelf,
+  what it's for (**Feature**, **Series**, **Short** or **Undefined**; Feature picked), shown as a label beside its name under
+  On Your Shelf (a Binder that was never labelled shows **Undefined**),
   and the backup schedule (by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
   Binder settings can choose them any time.
-- **The bottom of the Binder tab** (This Binder), four buttons:
+- **The bottom of the Binder tab** (This Binder), four buttons, evenly spaced:
   - **Backups** (left): every backup of the Binder's screenplays and notes, one group per file (the open one first), newest
     first; a file's ten newest show, and **Show all** lists the rest. Choosing one opens that file in **Compare with a backup**
     on that backup: what changed since, and **Restore this backup…**, which keeps what's there now as a backup first.
@@ -189,7 +195,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
     inside this Binder, and always asks first, saying how many items and that it can't be undone. (A Mac's Trash can't be
     emptied item by item by an app, so on a Mac it tells you to empty it from the Finder.)
   - The **gear** (right), **Binder settings**:
-    - **What it's for:** Feature, Series or Short.
+    - **What it's for:** Feature, Series, Short or Undefined.
     - **Backup schedule.** **By age** keeps every backup from the last day, one a day for the last 30 days (or as many as you
       set), one a week before that, and each file's newest 10; **by number** keeps each file's newest 50 (or as many as you
       set). Saving a schedule is your go-ahead: from then on, as the Binder opens, backups beyond it go to the Trash on their

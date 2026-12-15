@@ -9,7 +9,7 @@ folders and `.fountain`, `.md` and `.txt` files in a volume you can back up, ope
 
 ## What you get
 
-- **The whole app**: Binders, the Shelf, backups every 15 minutes, pictures, fonts, every export, Yeet Binder.
+- **The whole app**: Binders, the Shelf, backups every 30 minutes (or as set in Settings › Saving), pictures, fonts, every export, Yeet Binder.
 - **The same Binders everywhere** you sign in.
 - **Keep writing when the connection drops.** InText holds on to your changes in the browser and saves them as soon as the
   server answers again. This works even if you reload the page or the server restarts meanwhile: when you open the screenplay,

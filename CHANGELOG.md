@@ -17,6 +17,7 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   something new turns up.
 ### Changed
 - The separate notice about sync conflict copies is now part of the audit's panel.
+- README: a section on why macOS and Windows warn about InText the first time it opens, and how to get past each warning.
 
 ## [0.37.1] - 2026-12-14
 ### Added

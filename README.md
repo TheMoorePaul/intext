@@ -24,9 +24,66 @@ Go to [Releases](../../releases), download the installer for your system, run it
   in from. See [The InText server](docs/SERVER.md).
 
 Once it's installed, InText keeps itself up to date. A few seconds after launch it checks for a newer version, and if there is one it
-*asks* before doing anything. Every update is signed, and the app won't install anything whose signature doesn't match. Depending on
-how the build was signed, macOS or Windows may show a warning the first time you install. That's the operating system being cautious,
-not something wrong with the app.
+*asks* before doing anything. Every update is signed, and the app won't install anything whose signature doesn't match. macOS and
+Windows will warn you the first time you open it, though. That's next.
+
+## "Apple could not verify…" and "Windows protected your PC"
+
+The first time you open InText, your Mac or PC is going to tell you, in fairly alarming language, that it doesn't trust it. Here's
+why, and how to get past it.
+
+**Why it happens.** Apple and Microsoft only fully trust apps from developers who pay for a code-signing identity: Apple's
+Developer Program (a yearly fee, plus sending every build to Apple to be "notarized"), and on Windows a certificate from one of the
+companies Microsoft trusts (also yearly, also not cheap). InText is free and made by one person, so the Mac and Windows builds aren't
+signed that way. Your computer can't tell who made the app, so it warns you. That's all the warning means: *unknown developer*, not
+*something bad was found*. It says nothing about what's inside.
+
+What InText *does* sign is every update, with a key only the project has. Once it's installed, the app checks each update's
+signature and refuses anything that doesn't match, so the trust you give it on day one isn't handed to whoever comes along later.
+
+**Only do this for a copy you got from this project's [Releases](../../releases) page.** If you downloaded InText anywhere else, don't
+override the warning; get it from Releases instead. The warnings below exist for a good reason, and "click past this" is exactly what
+malware tells people to do.
+
+### On a Mac
+
+macOS Sequoia (15) and later, including Tahoe (26) and Golden Gate (27), no longer let you Control-click an app and choose Open to
+skip the check. You approve it once in System Settings instead:
+
+1. Drag InText from the downloaded disk image into **Applications**, then open it. macOS says it can't verify the developer and
+   offers only **Done** or **Move to Trash**. Choose **Done**.
+2. Open **System Settings › Privacy & Security** and scroll down to **Security**. You'll see a line saying InText was blocked. Click
+   **Open Anyway**. (The button is there for about an hour after you tried to open the app. If it's gone, open InText again first.)
+3. Confirm with **Open Anyway**, then enter your Mac's password.
+
+That's it. From then on it opens like any other app. Updates InText installs itself come straight from the app, not a browser,
+so they normally don't bring the warning back.
+
+**If macOS says "InText is damaged and can't be opened"** (and there's no Open Anyway anywhere), nothing is actually damaged. It's
+the same check, worded worse, and it's most common on Apple silicon Macs. Clear the "downloaded from the internet" flag the
+browser put on the app: open **Terminal** (Applications › Utilities) and run
+
+    xattr -dr com.apple.quarantine /Applications/InText.app
+
+Then open InText normally. (If you put it somewhere other than Applications, use that path instead. The easy way: type
+`xattr -dr com.apple.quarantine ` with a space at the end, drag InText's icon into the Terminal window, and press Return.)
+
+### On Windows
+
+1. Run the installer. A blue window says **Windows protected your PC**, with only a **Don't run** button.
+2. Click **More info**. You'll see "Publisher: Unknown publisher", and a **Run anyway** button appears. Click it.
+3. Install as usual.
+
+**If there's no Run anyway button:** right-click the installer, choose **Properties**, tick **Unblock** at the bottom of the General
+tab, click **OK**, and run it again. (On a work or school PC, an administrator may have turned the override off; ask them.)
+
+**If Windows blocks it outright with no options at all,** that's **Smart App Control**, which is on for some fresh installs of
+Windows 11. It doesn't allow exceptions for unsigned apps. The only way past it is to turn it off in **Windows Security › App &
+browser control › Smart App Control settings**, which turns it off for every app, not just InText. That's your call; if you'd rather
+keep it on, the [web app](docs/SELF-HOSTING.md) works in any browser with no installer at all.
+
+Linux doesn't do any of this. If the AppImage won't start, it just needs permission to run: right-click it, **Properties ›
+Permissions**, tick "Allow executing file as program" (or run `chmod +x InText_*.AppImage`).
 
 ## Building it yourself
 

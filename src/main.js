@@ -1139,6 +1139,15 @@ async function saveBackupRule(b,r){
    that and asks first (native.js binderTrash / emptyBinderTrash). */
 $('bbBk').onclick=function(){if(binder&&!loose)openBackupList().catch(failed)};
 $('bbSet').onclick=function(){openBinderSettings().catch(failed)};
+// Refresh: reads the Binder's folder again (files added, moved or removed in Finder, Explorer or by a sync service), with its
+// card lists, and redraws the tree. Unsaved typing is saved first, so the tree and the open file agree.
+$('bbRef').onclick=async function(){
+  if(!binder||loose)return;
+  var b=this;b.disabled=true;
+  try{await flush();delete otherTrees[binder];await refreshScripts();toast('Refreshed '+baseName(binder)+'.',2000)}
+  catch(e){failed(e)}
+  b.disabled=false;
+};
 async function openBinderSettings(){
   if(!binder||loose)return;
   // where it is: the real folder in the app; in the browser or on a server, its place there ("In this browser/Sunset Nights")

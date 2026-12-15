@@ -171,11 +171,13 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked
   (today that's the backup schedule: by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
   Binder settings can choose them any time.
-- **The bottom of the Binder tab** (This Binder), three buttons:
+- **The bottom of the Binder tab** (This Binder), four buttons:
   - **Backups** (left): every backup of the Binder's screenplays and notes, one group per file (the open one first), newest
     first; a file's ten newest show, and **Show all** lists the rest. Choosing one opens that file in **Compare with a backup**
     on that backup: what changed since, and **Restore this backup…**, which keeps what's there now as a backup first.
     **‹ All backups** goes back to the list.
+  - **Refresh** (beside Backups): reads the Binder's folder again and updates the tree, for files added, moved or removed
+    outside InText (in Finder or Explorer, or by a sync service). Unsaved typing is saved first.
   - **Empty Trash** (middle, red): the one thing in InText that deletes for good. It removes only what InText trashed from
     inside this Binder, and always asks first, saying how many items and that it can't be undone. (A Mac's Trash can't be
     emptied item by item by an app, so on a Mac it tells you to empty it from the Finder.)

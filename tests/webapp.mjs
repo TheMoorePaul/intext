@@ -121,6 +121,11 @@ try{
   // The bottom of the Binder tab: Backups (left) and the Binder settings gear (right); emptying the Trash from there
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
   const bar=await js(`(()=>{const b=document.getElementById('bbar'),l=document.getElementById('list').getBoundingClientRect(),r=b.getBoundingClientRect(),k=document.getElementById('bbBk').getBoundingClientRect(),g=document.getElementById('bbSet').getBoundingClientRect();return {shown:!b.hidden&&r.height>0,below:r.top>=l.bottom-1,left:k.left<r.left+r.width/3,right:g.right>r.right-r.width/3}})()`);
+  ok(await js(`(()=>{const k=document.getElementById('bbBk').getBoundingClientRect(),f=document.getElementById('bbRef').getBoundingClientRect(),t=document.getElementById('bbTrash').getBoundingClientRect();return f.left>k.right&&f.right<t.left})()`),'Refresh sits between Backups and Empty Trash');
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');await d.getDirectoryHandle('From outside',{create:true})})()`);
+  const seen0=await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`);
+  await click('#bbRef');await sleep(800);
+  ok(!seen0&&await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`),'Refresh rescans the Binder: a folder added outside InText appears in the tree');
   ok(bar.shown&&bar.below&&bar.left&&bar.right,'This Binder has Backups at the bottom left and the settings gear at the bottom right');
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(300);
   ok(await js(`document.getElementById('bbar').hidden`),'(not under On Your Shelf)');

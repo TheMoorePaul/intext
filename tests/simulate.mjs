@@ -1369,6 +1369,11 @@ section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictu
   W('.binder/images/map.png','x');W('.binder/images/spare.png','y');W('.binder/images.json',JSON.stringify({'map.png':{width:4},'spare.png':{width:4}}));
   answers.length=0;answers.push('later');
   await call('openBinder('+JSON.stringify(sb)+')');await sleep(150);await call("$('auditd').hidden||closeAudit()");await sleep(60);
+  // Refresh: a file added outside InText shows up in the tree
+  W('Added outside.fountain','INT. C - DAY');
+  const had=await call("flatRels(tree).includes('Added outside.fountain')");
+  await call("$('bbRef').onclick()");await sleep(150);
+  ok(!had&&await call("flatRels(tree).includes('Added outside.fountain')")&&toasts.some(t=>t==='Refreshed '+path.basename(sb)+'.'),'Refresh rescans the Binder: a file added outside InText appears in the tree');
   // Backups: the Binder's backups by file, newest first; one opens in Compare with a backup
   const stampN=(d)=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'-'+p(d.getMinutes())+'-'+p(d.getSeconds())};
   for(let i=1;i<=12;i++)W('.binder/backups/Second '+stampN(new Date(2026,10,i,10))+'.fountain','INT. B - DAY\n\nVersion '+i+'.\n');

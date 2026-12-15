@@ -27,7 +27,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Backups no longer pile up forever: the structure audit offers to thin them once there are 30 or more to spare, keeping every
   backup from the last day, one a day for the last month, one a week before that and each file's newest 10. The rest go to the
   Trash together as one folder ("Older backups …"), so restoring them is one step; backups of files that are gone go the same way.
-- The bottom of the Binder tab has three buttons: Backups (left), Empty Trash (middle, red) and the Binder settings gear (right).
+- The bottom of the Binder tab has four buttons: Backups and Refresh (left), Empty Trash (middle, red) and the Binder settings
+  gear (right). Refresh reads the Binder's folder again and updates the tree, for changes made outside InText.
 - Backups lists every backup of the Binder's screenplays and notes, by file, newest first. Choosing one opens it in Compare with
   a backup (what changed since, and Restore this backup…), with ‹ All backups to go back to the list.
 - Binder settings (the gear): the backup schedule, by age (one a day for 30 days, or as many days as you set, then one a week)

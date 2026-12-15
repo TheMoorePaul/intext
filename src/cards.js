@@ -220,6 +220,16 @@ export function listLinks(text){
   }
   return out;
 }
+// A card renamed (Characters/Maya.md -> Characters/Rosa.md): the list's link to it points at the new file, and its label
+// follows if it was the old name. Every other line stays exactly as it was.
+export function renameCardLink(text,oldFile,newFile,newLabel,oldLabel){
+  return String(text).replace(/\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^)\s]+))\s*\)/g,(m,label,a,b)=>{
+    let h=a||b;try{h=decodeURI(h)}catch(e){}
+    if(resolveRel(CARDS_DIR,h)!==oldFile)return m;
+    const lab=oldLabel&&label.trim().toLowerCase()===String(oldLabel).toLowerCase()?newLabel:label;
+    return '['+String(lab).replace(/[\[\]]/g,'')+'](<'+cardHref(newFile)+'>)';
+  });
+}
 const link=(label,file)=>'- ['+String(label).replace(/[\[\]]/g,'')+'](<'+file+'>)';
 // A new list, or an existing one brought up to date: the cards (in the order given) that it doesn't list yet are added at the
 // end; everything already in it, the writer's own lines and order included, stays as it is.

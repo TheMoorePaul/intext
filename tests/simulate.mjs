@@ -1199,15 +1199,32 @@ section('Opening a Binder: notes into Notes, older drafts offered into Old Draft
   ok(ex('Characters/Maya.md')&&!ex('Characters/stray.md')&&ex('Notes/Characters/stray.md')&&ex('Research/Pilot draft.fountain'),'cards stay in their card folder (a note there that isn\'t a card moves); screenplays don\'t move');
   ok(asked.includes('Move older drafts?')&&ex('Pilot v2.fountain')&&ex('Old Drafts/Pilot v1.fountain')&&ex('Old Drafts/Pilot v3.fountain')&&!ex('Pilot v1.fountain'),'several screenplays at the top: InText offers to keep the most recently changed (Pilot v2) and move the rest into Old Drafts');
   ok(ex('Tools/app/README.md')&&ex('Tools/app/docs/notes.txt'),'and the code project is left as it was');
-  // "Keep them here" stops asking until the screenplays at the top change
+  // "Keep them here" stops asking, for good (Binder settings can offer it again)
   W('Pilot v4.fountain','INT. A - DAY');asked.length=0;answers.push('keep');
   await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(asked.includes('Move older drafts?')&&ex('Pilot v4.fountain')&&ex('Pilot v2.fountain'),'"Keep them here" leaves them');
   asked.length=0;await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(!asked.includes('Move older drafts?'),'and isn\'t asked again for the same screenplays');
-  W('Pilot v5.fountain','INT. A - DAY');asked.length=0;answers.push('later');
+  W('Pilot v5.fountain','INT. A - DAY');asked.length=0;
   await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
-  ok(asked.includes('Move older drafts?')&&ex('Pilot v5.fountain'),'a new screenplay at the top: it asks again ("Not now" moves nothing)');
+  ok(!asked.includes('Move older drafts?'),'not even when another screenplay arrives at the top (it used to ask again)');
+  // Binder settings can offer it again
+  await call('openBinderSettings()');await sleep(100);
+  ok(C('$')('bsDrafts').checked===false,'Binder settings shows it switched off');
+  C('$')('bsDrafts').checked=true;C('$')('bsDrafts').fire('change');await call("$('bsetX').onclick()");
+  asked.length=0;answers.push('later');
+  await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
+  ok(asked.includes('Move older drafts?')&&ex('Pilot v5.fountain'),'switched back on, it offers again ("Not now" moves nothing)');
+  // a Series Binder keeps its episodes at the top: never offered there
+  fs.writeFileSync(path.join(tb,'.binder/binder.json'),JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(tb,'.binder/binder.json'),'utf8')),{kind:'series'})));
+  asked.length=0;await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
+  ok(!asked.includes('Move older drafts?'),'never offered in a Series Binder');
+  // an Untitled screenplay (just started) isn't counted as a newer draft
+  const ub=fs.mkdtempSync(path.join(os.tmpdir(),'intext-unt-'));fs.writeFileSync(path.join(ub,'Pilot.fountain'),'INT. A - DAY');
+  await sleep(20);fs.writeFileSync(path.join(ub,'Untitled.fountain'),'');
+  asked.length=0;answers.push('later');await call('openBinder('+JSON.stringify(ub)+')');await sleep(150);await call("$('bkd').hidden=true");await closeA();await sleep(120);
+  ok(!asked.includes('Move older drafts?'),'a new Untitled screenplay isn\'t a reason to move the real one away');
+  await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(80);
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
 }
 
@@ -1398,6 +1415,35 @@ section('Settings: spelling on or off, updates by themselves or not');
   ok(await call('kindOf('+JSON.stringify(ub)+')')==='short','one that says Short is a Short');
   ok(/'Alt-ArrowLeft'/.test(fs.readFileSync(path.join(root,'src/keys.js'),'utf8'))&&/navBack/.test(mjs)&&/addEventListener\('keydown',function\(e\)\{\n  if\(recording\|\|mobile/.test(mjs),'Alt+arrows: back, forward, reload and On Your Shelf are shortcuts (changeable), caught before the editor and the browser');
   ok(/pdfOpts=pdfDefaults\(\);/.test(mjs)&&!/store\('fountain:pdf',JSON\.stringify\(pdfOpts\)\)/.test(mjs),'each PDF starts from Settings › Export, and the PDF panel never changes those defaults');
+}
+
+section('Features that used to get in each other\'s way');
+{
+  // Reload (Alt+↑) with nothing changed outside InText: nothing is replaced, so undo and the cursor stay
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
+  await call("openScript('Win.fountain')");await sleep(20);await call('flush()');
+  toasts.length=0;const before=docText;await call("$('splash').classList.add('closed');reloadDoc()");await sleep(30);
+  ok(toasts.some(t=>/is up to date/.test(t))&&docText===before,'Reload with nothing changed elsewhere: "up to date", nothing replaced (undo and the cursor kept)');
+  fs.writeFileSync(path.join(tmp,'Win.fountain'),before+'\nCHANGED OUTSIDE\n');toasts.length=0;
+  await call('reloadDoc()');await sleep(30);
+  ok(toasts.some(t=>/Reloaded .*changed outside InText/.test(t))&&/CHANGED OUTSIDE/.test(docText),'changed by another app: read again');
+  // by number: the note says how much time that covers at the backup interval
+  C('store')('fountain:backupmin','5');
+  await call("$('bsCount').checked=true;$('bsAge').checked=false;$('bsKeep').value='20';ruleNote({mode:'count',keep:20,chosen:true})");
+  const note5=C('$')('bsRuleNote').textContent;C('store')('fountain:backupmin','');
+  ok(/every 5 minutes .* 20 backups cover about 2 hours of writing/.test(note5),'20 backups at one every 5 minutes: the note says they cover about 2 hours ("'+note5.slice(-80)+'")');
+  // shortcuts: two actions on the same keys are found (an old custom shortcut against the new Alt defaults)
+  const k=await import(pathToFileURL(path.join(root,'src/keys.js')).href);
+  ok(k.clashes().length===0,'the defaults never clash');
+  // the Old Drafts offer and quiet Back/Forward: in the source, Back into another Binder skips its open-time checks
+  const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(quietOpen\)return;/.test(mjs)&&/quietOpen=true;try\{await openBinder/.test(mjs),'Back or Forward into another Binder doesn\'t run its setup, thinning and audit again');
+  ok(/getFontMarks\(view\),keepS=getSizeMarks\(view\)/.test(mjs)&&/setFontMarks\(view,keepF\);setSizeMarks\(view,keepS\)/.test(mjs),'restoring a backup keeps the fonts and text sizes');
+  // a renamed character's card: the card list's link follows, labels kept unless they were the old name
+  const cards=await import(pathToFileURL(path.join(root,'src/cards.js')).href);
+  const list='# Characters\n\n- [Maya](<../../Characters/Maya.md>)\n- [The kid](<../../Characters/Maya.md>)\n- [Roy](<../../Characters/Roy.md>)\n';
+  const nl=cards.renameCardLink(list,'Characters/Maya.md','Characters/Rosa.md','Rosa','Maya');
+  ok(nl==='# Characters\n\n- [Rosa](<../../Characters/Rosa.md>)\n- [The kid](<../../Characters/Rosa.md>)\n- [Roy](<../../Characters/Roy.md>)\n','renaming a card: its links in the card list follow (a label of its own is kept), nothing else changes');
 }
 
 section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictures, Trash)');

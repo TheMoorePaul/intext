@@ -9,6 +9,25 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Changed
+- On a Mac, Back and Forward are ⌘[ and ⌘] (as in Safari and Finder), so Option+←/→ move by word again.
+- "Keep them here" for older drafts now means never ask again for that Binder; Binder settings has "Offer to move older drafts"
+  to switch it back on.
+- Alt+↑ is called Reload (it reads the open document again from disk); Refresh, at the bottom of the Binder tab, rescans the
+  Binder's folder. Their tooltips say which is which.
+### Fixed
+- Alt+arrows no longer do InText's Back, Forward and Reload while typing in a text box (Find, the title page, a comment), where
+  they move the cursor as usual. In the web app, Alt+← and Alt+→ never leave InText for the browser's previous page.
+- Reload (Alt+↑) with nothing changed outside InText no longer clears undo or sends the cursor to the top; when the file did
+  change, the cursor stays where it was.
+- Restoring a backup keeps the screenplay's fonts and text sizes.
+- Older drafts are never offered for moving in a Series Binder (its episodes are meant to be side by side), and a new Untitled
+  screenplay no longer counts as a newer draft of the one you were writing.
+- Back and Forward into another Binder no longer run its setup, backup thinning and structure audit again.
+- Binder settings: keeping backups by number shows how many hours of writing that covers at the backup interval.
+- Renaming a character with Replace all (from the Characters tab) offers to rename their Character Card too: the file, its title
+  and its link in the card list. A card already there under the new name is never replaced.
+- Settings › Shortcuts marks two actions given the same keys (a shortcut set before 0.39 could match a new default).
 
 ## [0.39.0] - 2026-12-15
 ### Added

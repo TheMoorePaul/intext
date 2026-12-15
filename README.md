@@ -185,9 +185,11 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   not, a skipped version, Check for updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
-  the start screen), **Alt+→** forward again, as in a browser; **Alt+↑** reloads the document you're on from disk (after
-  saving what's typed), for changes made outside InText; **Alt+↓** opens On Your Shelf in the infobar. All four can be changed
-  in Settings › Shortcuts. (They take the place of the editor's Alt+↑/↓ "move line", and on a Mac of Option+←/→ "move by word".)
+  the start screen), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word);
+  **Alt+↑** (**Reload**) reads the document you're on again from disk, for changes made outside InText, and rescans the
+  Binder's files (if nothing changed, nothing is replaced, so undo and the cursor stay); **Alt+↓** opens On Your Shelf in the
+  infobar. In a text box (Find, the title page, a comment) the keys do what they normally do there. All four can be changed
+  in Settings › Shortcuts, which marks two actions given the same keys. (Alt+↑/↓ take the place of the editor's "move line".)
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
@@ -224,7 +226,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   (`Research/ideas.md` becomes `Notes/Research/ideas.md`, so your grouping stays). Cards stay in Characters and Scenes, and a
   folder holding a code project (a `.git` folder) is left alone. Nothing is overwritten (a clash gets " 2"). If several screenplays sit at the top of the Binder, InText offers, once as it
   opens, to keep the most recently changed one there and move the rest into **Old Drafts**: "Not now" asks next time, "Keep
-  them here" stops asking until the screenplays at the top change.
+  them here" stops asking for that Binder (Binder settings › "Offer to move older drafts" turns it back on). It's never
+  offered in a Series Binder, where episodes sit side by side, and a new Untitled screenplay doesn't count as a newer draft.
 - **Structure audit.** Every time a Binder opens, InText also looks over how it's put together and, if it finds anything,
   lists it in a panel, by group, fixing only what you leave ticked:
   - **Cards:** a list linking to a card that's gone, a card listed twice, a card no list has.
@@ -404,7 +407,8 @@ The Characters tab lists everyone who speaks, with the scenes they're in. The ch
 Supporting, Guest or Extra. Whoever speaks most gets a **Lead** tag by itself. Roles are kept with the screenplay (in its
 `.binder/styles` file, so they move with it), and Character Cards include them. Right-click a name for Find and replace: it opens with
 that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in
-cues, Roy becomes Drew in action). Names spelled two ways can be merged into one character, and the merged spellings work the
+cues, Roy becomes Drew in action); if the character has a Character Card, InText offers to rename it too (the file, its title
+and its link in the card list). Names spelled two ways can be merged into one character, and the merged spellings work the
 same way. The "keep capitalization" checkbox is in the Find and replace panel for any other search too.
 
 The page has visible edges, and the space around it is a shade darker, so your eyes stay on the text. That space is where comments

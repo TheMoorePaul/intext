@@ -183,6 +183,10 @@ try{
   await altKey('ArrowRight',39);
   const fwd=await cur();
   ok(back===tops[0]&&fwd===tops[1],'Alt+← goes back to the screen before, Alt+→ forward again ('+back+' / '+fwd+')');
+  // in a text box (Find, the title page, a comment) the keys stay the text box's: nothing changes screen
+  await js(`(()=>{const i=document.createElement('input');i.id='altT';i.value='some words';document.body.append(i);i.focus()})()`);
+  await altKey('ArrowLeft',37);const inBox=await cur();await js(`document.getElementById('altT').remove()`);
+  ok(inBox===tops[1],'Alt+← typed in a text box doesn\'t go back ('+inBox+')');
   await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t+'\\nINT. CHANGED OUTSIDE - DAY\\n');await w.close()})()`);
   await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowUp',38);
   ok(/CHANGED OUTSIDE/.test(await js(`document.querySelector('.cm-content').innerText`)),'Alt+↑ reloads the document from disk');
@@ -336,6 +340,21 @@ try{
   await sleep(600);
   ok(/\n- \*\*Role:\*\* Lead, Main\n/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`)),'and Maya\'s card follows: Role: Lead, Main');
   await js(`document.getElementById('sh').click()`);await sleep(300);
+  // renaming a character (Find and replace from the Characters tab, Replace all) offers to rename their card too
+  const renameChar=async(from,to)=>{
+    await click('#bScenes');await sleep(300);await click('.tabs [data-t="c"]');await sleep(300);
+    await js(`(()=>{const e=document.querySelector('#list [data-rn="${from}"]'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+5,clientY:r.top+5}))})()`);await sleep(200);
+    await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Find and replace/.test(b.textContent)).click()`);await sleep(300);
+    await js(`(()=>{const i=document.querySelector('.cm-search input[name=replace]');i.value=${JSON.stringify(to)};i.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('.cm-search button[name=replaceAll]').click()})()`);
+    await until(`!document.getElementById('ask').hidden`);const t=await js(`document.getElementById('askT').textContent`);
+    await js(`[...document.querySelectorAll('#ask button')].find(b=>b.textContent==='Rename the card').click()`);await sleep(1500);
+    await js(`(document.querySelector('.cm-search button[name=close]')||{click(){}}).click()`);return t;};
+  const charDir=()=>js(`(async()=>{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('Characters');const o={};for await(const [n,h] of d.entries())if(h.kind==='file')o[n]=await (await h.getFile()).text();return JSON.stringify(o)})()`).then(JSON.parse);
+  const charList=()=>js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(d=>d.getFileHandle('Pilot-charcards.md')).then(f=>f.getFile()).then(f=>f.text())`);
+  {const q=await renameChar('MAYA','ROSA');const cd=await charDir(),cl=await charList();
+   ok(q==='Rename Maya’s card too?'&&cd['Rosa.md']&&/^# Rosa\n/.test(cd['Rosa.md'])&&!cd['Maya.md']&&/\[Rosa\]\(<\.\.\/\.\.\/Characters\/Rosa\.md>\)/.test(cl)&&!/Maya\.md/.test(cl),'renaming MAYA to ROSA with Replace all offers to rename her card: Rosa.md, titled Rosa, and the card list follows ('+q+')');
+   await renameChar('ROSA','MAYA');const cd2=await charDir();
+   ok(cd2['Maya.md']&&/^# Maya\n/.test(cd2['Maya.md'])&&!cd2['Rosa.md']&&/Characters\/Maya\.md/.test(await charList()),'and back again');}
 
   // Title pages: a malformed one gets the repair panel; a lone "Title:" and text above a title page get ⚠ flags
   const put=(name,text)=>js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle(${JSON.stringify(name)},{create:true})).createWritable();await w.write(${JSON.stringify(text)});await w.close();return true})()`);
@@ -362,7 +381,7 @@ try{
   ok((await stored()).includes('Pilot/Hide.md')&&!(await stored()).includes('Pilot/Notes/Hide.md')&&auditUi.texts.some(t=>/^A note sits outside the Notes folder: Hide\.md\. Move it into Notes\.$/.test(t)),'opening the Binder moves no note on its own: the audit offers to move it into Notes ("Leave it" left it)');
   ok(auditSeen===1&&auditUi.n>=2&&auditUi.first==='Fix all'&&auditUi.after==='Fix '+(auditUi.n-1)&&auditUi.groups.includes('Folders and names'),'opening the Binder ran the structure audit: its panel lists what it found by group, all ticked ("Fix all"; unticking one makes it "Fix '+(auditUi.n-1)+'")');
   ok((await stored()).some(p=>p.startsWith('Pilot/Empty folder')),'"Leave it" changes nothing');
-  ok(draftsAsked===1&&(await stored()).includes('Pilot/Untitled.fountain')&&(await stored()).includes('Pilot/Untitled 2.fountain'),'with two screenplays at its top, opening it offered Old Drafts; "Keep them here" left them');
+  ok(draftsAsked===0&&(await stored()).includes('Pilot/Untitled.fountain')&&(await stored()).includes('Pilot/Untitled 2.fountain'),'two Untitled screenplays at the top of a Series Binder: Old Drafts isn\'t offered, and both stay');
   const vis=()=>js(`[...document.querySelectorAll('#ed .cm-line')].map(l=>l.innerText.replace(/\\u00a0/g,' ').replace(/\\n/g,'')).join('|')`);
   await js(`document.activeElement&&document.activeElement.blur()`);await sleep(400);
   {const t=await vis();ok(t.startsWith('Heading||Some bold and italic and code, a link.||A quote||• one|• two||1. first||https://bare.example.com'),'a note shows no Markdown symbols on lines not being edited (a list\'s - is a bullet; numbers and bare URLs stay): '+t.slice(0,140));}

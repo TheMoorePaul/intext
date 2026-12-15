@@ -28,9 +28,10 @@ export const ACTIONS=[
   {id:'lineBreak',label:'Line break',def:'Shift-Enter',where:'screenplays'},
   // Getting around, like a browser: back and forward through the screens you've had open, reload the one you're on, and the
   // Shelf in the infobar. Desktop and web only (main.js navKeys). Alt+Up and Alt+Down replace the editor's "move line up/down".
-  {id:'navBack',label:'Back (the previous screen)',def:'Alt-ArrowLeft'},
-  {id:'navFwd',label:'Forward (the next screen)',def:'Alt-ArrowRight'},
-  {id:'reloadDoc',label:'Reload this document from disk',def:'Alt-ArrowUp'},
+  // On a Mac, Back and Forward are ⌘[ and ⌘] (as in Safari, Finder and Xcode): Option+←/→ moves the cursor a word at a time there.
+  {id:'navBack',label:'Back (the previous screen)',def:'Alt-ArrowLeft',mac:'Mod-['},
+  {id:'navFwd',label:'Forward (the next screen)',def:'Alt-ArrowRight',mac:'Mod-]'},
+  {id:'reloadDoc',label:'Reload this document and the Binder’s files from disk',def:'Alt-ArrowUp'},
   {id:'showShelf',label:'On Your Shelf (in the infobar)',def:'Alt-ArrowDown'},
 ];
 
@@ -40,16 +41,25 @@ try{custom=JSON.parse(localStorage.getItem(STORE)||'{}')||{}}catch(e){custom={}}
 const listeners=[];
 function save(){try{localStorage.setItem(STORE,JSON.stringify(custom))}catch(e){}listeners.forEach(f=>f())}
 
-export function getKey(id){if(id in custom)return custom[id];const a=ACTIONS.find(x=>x.id===id);return a?a.def:''}
+// An action's default: its Mac one on a Mac, if it has one
+export const defKey=a=>isMac&&a.mac?a.mac:a.def;
+export function getKey(id){if(id in custom)return custom[id];const a=ACTIONS.find(x=>x.id===id);return a?defKey(a):''}
 export function isCustom(id){return id in custom}
 export function onKeysChange(f){listeners.push(f)}
 // Set a shortcut. Any other action that had the same keys loses them (one key, one action); returns that action's id, if any.
 export function setKey(id,k){
   let taken=null;
   if(k)for(const a of ACTIONS)if(a.id!==id&&same(getKey(a.id),k)){taken=a.id;custom[a.id]=''}
-  const def=ACTIONS.find(x=>x.id===id).def;
+  const def=defKey(ACTIONS.find(x=>x.id===id));
   if(k===def)delete custom[id];else custom[id]=k;
   save();return taken;
+}
+// Actions that share a key, as [id, id, key] (a shortcut set before a new default arrived can land on the same keys; setKey
+// keeps that from happening from then on). Settings › Shortcuts marks them, so the writer can choose.
+export function clashes(){
+  const out=[];
+  ACTIONS.forEach((a,i)=>{const k=getKey(a.id);if(!k)return;for(const b of ACTIONS.slice(i+1))if(same(k,getKey(b.id)))out.push([a.id,b.id,k])});
+  return out;
 }
 export function resetKey(id){delete custom[id];save()}
 export function resetAll(){custom={};save()}

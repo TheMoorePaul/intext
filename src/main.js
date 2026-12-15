@@ -8,7 +8,7 @@ import {pageCount,parse} from './parser.js';
 import {flag} from './tools.js';
 import {createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
 import {mdTags} from './markdown.js';
-import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,display as keyText} from './keys.js';
+import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,defKey,clashes,isMac,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
@@ -19,7 +19,7 @@ import {esc} from './html.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
-import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
+import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
@@ -1034,6 +1034,7 @@ async function toScreenplay(rel){
 }
 async function refreshScripts(){tree=await scanTree();renderDrawer()}
 // Opens a Binder: repairs its .binder folder if needed, then opens the screenplay used last (or the first one, or a new one)
+var quietOpen=false;                                         // set by Back and Forward (navShow)
 async function openBinder(path){
   try{
     await flush();
@@ -1058,6 +1059,9 @@ async function openBinder(path){
     // after the screenplay is open, one panel at a time (dialogs.js)
     // A new Binder first gets its setup (the decisions it needs, defaults picked); one whose backup schedule was chosen has its
     // spare backups thinned on that schedule (choosing it was the go-ahead)
+    // Reached by Back or Forward (quietOpen): just the screen you went back to. The checks ran when you opened it, and asking
+    // again (Old Drafts' "Not now", the audit) for a step back through the history is in the way.
+    if(quietOpen)return;
     (isNew?openSetup(path):autoThin(path)).catch(function(e){console.warn('backups',e)})
       .then(function(){return runAudit()}).catch(function(e){console.warn('audit',e)}).then(function(){return offerOldDrafts()}).catch(failed);
     // sync conflict copies are listed by the structure audit (runAudit), and marked ! in the Binder tab
@@ -1137,11 +1141,15 @@ async function sortNotes(moves){
 }
 // Several screenplays at the top of the Binder: offer to move all but the newest into Old Drafts. "Not now" asks next time;
 // "Keep them here" stops asking until the screenplays at the top change. Nothing happens if their times can't be told.
+// Not in a Series Binder (its episodes sit at the top on purpose). An Untitled screenplay, not yet named, doesn't count: it's
+// someone starting something, not the newest draft of what's there. "Keep them here" means for good (Binder settings can offer
+// it again); before, it lasted only until the screenplays at the top changed.
 async function offerOldDrafts(){
   if(loose||!binder)return;
-  var b=binder,roots=flatRels(tree).filter(function(r){return r.indexOf('/')<0&&/\.fountain$/i.test(r)});
+  var b=binder;if((await kindOf(b))==='series'||b!==binder)return;
+  var roots=flatRels(tree).filter(function(r){return r.indexOf('/')<0&&/\.fountain$/i.test(r)&&!/^Untitled( \d+)?\.fountain$/i.test(r)});
   if(roots.length<2)return;
-  var key=roots.slice().sort().join('\n');if(store('fountain:keepdrafts:'+b)===key)return;
+  var key=roots.slice().sort().join('\n'),kept=store('fountain:keepdrafts:'+b);if(kept==='*'||kept===key)return;
   var times=await Promise.all(roots.map(function(r){return fileTime(absPath(r))}));
   if(!times.some(Boolean))return;
   var ni=times.indexOf(Math.max.apply(null,times)),newest=roots[ni],old=roots.filter(function(r,i){return i!==ni});
@@ -1150,7 +1158,7 @@ async function offerOldDrafts(){
     +(old.length===1?nm(old[0]):'the other '+old.length+' ('+old.map(nm).join(', ')+')')+' into an Old Drafts folder?',
     choices:[{label:'Move to Old Drafts',value:'move'},{label:'Not now',value:'later'},{label:'Keep them here',value:'keep'}],ok:'OK'});
   if(b!==binder)return;                                      // another Binder opened meanwhile
-  if(v==='keep'){store('fountain:keepdrafts:'+b,key);return}
+  if(v==='keep'){store('fountain:keepdrafts:'+b,'*');return}
   if(v!=='move')return;
   await ensureDir(absPath(OLD_DRAFTS));expanded[OLD_DRAFTS]=expanded[OLD_DRAFTS]||false;
   for(var r of old){var to=await uniqueRel(OLD_DRAFTS,r.replace(/\.fountain$/i,''),'.fountain');await movePath(r,to,false)}
@@ -1237,6 +1245,7 @@ function segMark(box){
 }
 function pickedKind(box){var x=$(box).querySelector('[data-kind].on');return x?x.dataset.kind:''}
 $('bkKinds').addEventListener('click',function(e){var x=e.target.closest('[data-kind]');if(x)showKinds('bkKinds',x.dataset.kind)});
+$('bsDrafts').addEventListener('change',function(){if(!binder||loose)return;store('fountain:keepdrafts:'+binder,this.checked?'':'*')});
 $('bsKinds').addEventListener('click',function(e){
   var x=e.target.closest('[data-kind]');if(!x||!binder||loose)return;var b=binder,k=x.dataset.kind;
   showKinds('bsKinds',k);binderKinds[b]=k;
@@ -1265,6 +1274,7 @@ async function openBinderSettings(){
   $('bsWhere').textContent=isTauri()?binder:binder.replace(/^\/(web|srv)\/?/,fbName+'/').replace(/^\/disk\/[^\/]+\//,'');
   // the backup schedule: filled in once as the panel opens (not on every refresh, so it never undoes what's being typed)
   showKinds('bsKinds',await kindOf(binder));
+  $('bsDrafts').checked=store('fountain:keepdrafts:'+binder)!=='*';
   var r=await backupRuleOf(binder);
   $('bsAge').checked=r.mode==='age';$('bsCount').checked=r.mode==='count';$('bsDays').value=r.days;$('bsKeep').value=r.keep;
   ruleNote(r);
@@ -1273,11 +1283,16 @@ async function openBinderSettings(){
 }
 // Under the schedule: what saving it means. Chosen, InText thins on it by itself; not yet chosen, the audit asks first.
 function ruleNote(r){
-  $('bsRuleNote').textContent=r.chosen?'Backups beyond this schedule go to the '+trashName+' on their own as the Binder opens, together in one folder.'
-    :'No schedule chosen yet, so the structure audit asks before thinning. Saving one is your go-ahead: from then on, backups beyond it go to the '+trashName+' on their own as the Binder opens.';
+  // by number, what that comes to in time at the backup interval (Settings › Saving), while writing steadily
+  var hrs=function(n){var h=n*backupMinutes()/60;return h<1.5?'about '+Math.round(h*60)+' minutes':h<36?'about '+Math.round(h)+' hours':'about '+Math.round(h/8)+' writing days of 8 hours'};
+  var cover=$('bsCount').checked?' At a backup every '+backupMinutes()+' minutes (Settings › Saving), '+(+$('bsKeep').value||r.keep)+' backups cover '+hrs(+$('bsKeep').value||r.keep)+' of writing.':'';
+  $('bsRuleNote').textContent=(r.chosen?'Backups beyond this schedule go to the '+trashName+' on their own as the Binder opens, together in one folder.'
+    :'No schedule chosen yet, so the structure audit asks before thinning. Saving one is your go-ahead: from then on, backups beyond it go to the '+trashName+' on their own as the Binder opens.')+cover;
 }
-$('bsDays').addEventListener('input',function(){$('bsAge').checked=true});
-$('bsKeep').addEventListener('input',function(){$('bsCount').checked=true});
+var curRule=function(){return backupRule({mode:$('bsCount').checked?'count':'age',days:$('bsDays').value,keep:$('bsKeep').value})};
+$('bsDays').addEventListener('input',function(){$('bsAge').checked=true;backupRuleOf(binder).then(function(r){ruleNote(Object.assign(curRule(),{chosen:r.chosen}))})});
+$('bsKeep').addEventListener('input',function(){$('bsCount').checked=true;backupRuleOf(binder).then(function(r){ruleNote(Object.assign(curRule(),{chosen:r.chosen}))})});
+['bsAge','bsCount'].forEach(function(id){$(id).addEventListener('change',function(){backupRuleOf(binder).then(function(r){ruleNote(Object.assign(curRule(),{chosen:r.chosen}))})})});
 $('bsRuleGo').onclick=function(){
   var b=binder;if(!b||loose)return;
   var r=backupRule({mode:$('bsCount').checked?'count':'age',days:$('bsDays').value,keep:$('bsKeep').value});
@@ -2883,8 +2898,12 @@ $('cmpRestore').onclick=async function(){
   try{
     lastBackup=null;await backup();                              // what's there now, kept
     var text=await readText(join(bpath('backups'),b.name));
+    // fonts and text sizes: replacing the whole text would drop them all (and the next save would write that), so they're put
+    // back afterwards wherever their words are found again, as after a sync (editor.js markSet put)
+    var keepF=getFontMarks(view),keepS=getSizeMarks(view);
     if(mdMode)view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text.replace(/\r\n/g,'\n')}});
     else{var s=splitMeta(text.replace(/\r\n/g,'\n'));meta=liftSubtitle(s.meta);metaBlocks=s.blocks;setMetaInputs();view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}})}
+    setFontMarks(view,keepF);setSizeMarks(view,keepS);
     queueSave();closeCompare();toast('Restored the backup from '+whenText(b.time)+'. Undo, or Compare with a backup, brings the newer text back.',5000);
   }catch(err){failed(err)}
 };
@@ -2907,7 +2926,7 @@ async function navShow(h){
   if(h.splash){await flush();showSplash();return}
   if(h.path){await openPath(h.path);return}
   if(!(await exists(h.rel.split('/').reduce(join,h.b))))throw new Error('gone');
-  if(h.b!==binder||loose){store(LAST+h.b,h.rel);await openBinder(h.b);if(binder!==h.b)throw new Error('gone');if(fileRel!==h.rel)await openScript(h.rel)}
+  if(h.b!==binder||loose){store(LAST+h.b,h.rel);quietOpen=true;try{await openBinder(h.b)}finally{quietOpen=false}if(binder!==h.b)throw new Error('gone');if(fileRel!==h.rel)await openScript(h.rel)}
   else await openScript(h.rel);
   $('splash').classList.add('closed');
 }
@@ -2926,8 +2945,10 @@ async function reloadDoc(){
   await flush();
   if(!loose)tree=await scanTree();
   var text=await readText(filePath);
-  navBusy=true;try{setScript(fileRel,text,autoNamed)}finally{navBusy=false}
-  renderDrawer();toast('Reloaded '+baseName(fileRel)+'.',2000);
+  // the same as what's on screen (the usual case): nothing to reload, so undo and the cursor stay as they are
+  if(text===composeText()||text.replace(/\r\n/g,'\n')===composeText().replace(/\r\n/g,'\n')){diskText=text;renderDrawer();toast(baseName(fileRel)+' is up to date.',2000);return}
+  navBusy=true;try{reloadFrom(text)}finally{navBusy=false}   // changed elsewhere: read again, the cursor where it was
+  renderDrawer();toast('Reloaded '+baseName(fileRel)+' (it was changed outside InText).',3000);
 }
 function showShelfTab(){
   if(!$('splash').classList.contains('closed')||!native)return;   // the start screen is the Shelf already
@@ -3706,6 +3727,29 @@ function charRenamed(old,nw){
   if(aliases[old]!==undefined){var to=aliases[old];delete aliases[old];if(to!==NEW)aliases[NEW]=to}
   if(roles[old]){roles[NEW]=roles[NEW]||roles[old];delete roles[old];saveRoles().catch(function(){})}   // the role follows the new name
   saveAl();if(body.classList.contains('open')&&tab==='c')renderDrawer();
+  offerCardRename(old,NEW).catch(failed);
+}
+// A character renamed by Replace all (from the Characters tab): their Character Card would keep the old name, the card list
+// would still point at it, and the next Create Character Cards would make a second card. So InText offers to rename the card
+// too: the file (with its styling and backups, movePath), its title line, and its link in the Binder's card lists. Never over
+// a card that's already there for the new name.
+async function offerCardRename(old,NEW){
+  if(loose||!binder||!native)return;
+  var b=binder,from=CARD_FOLDERS.characters+'/'+characterFile({name:old}),to=CARD_FOLDERS.characters+'/'+characterFile({name:NEW});
+  if(from===to||!(await exists(absPath(from))))return;
+  var oldT=titleCase(old),newT=titleCase(NEW);
+  if(!caseOnly(from,to)&&await exists(absPath(to))){toast(oldT+'’s card is left as it is: '+newT+' already has one.',5000);return}
+  if(!await ask({title:'Rename '+oldT+'’s card too?',message:'“'+from+'” becomes “'+to+'”, with its title, and the Character Cards list follows.',ok:'Rename the card'}))return;
+  if(b!==binder)return;
+  await movePath(from,to,false);
+  var p=absPath(to),t=await readText(p),first=t.split('\n')[0];
+  if(first.replace(/^#\s*/,'').trim().toLowerCase()===oldT.toLowerCase()){t=t.replace(first,'# '+newT);await writeText(p,t)}
+  for(var lr of cardKinds.characters){
+    var lp=lr.split('/').reduce(join,b),lt=await readText(lp).catch(function(){return null});if(lt==null)continue;
+    var nt=renameCardLink(lt,from,to,newT,oldT);if(nt!==lt)await writeText(lp,nt);
+  }
+  if(fileRel===to)setScript(to,await readText(p),false);   // the card itself was open: show its new title
+  toast('Renamed '+oldT+'’s card to '+newT+'.',3000);
 }
 
 /* --- Settings › Shortcuts --- */
@@ -3714,11 +3758,14 @@ function charRenamed(old,nw){
 var recording=null;
 function renderKeys(note){
   // collapsing scenes isn't offered on phones and tablets, so neither are its shortcuts
+  // two actions on the same keys (a shortcut set before a new default came along): both marked, and said below the list
+  var clash={},cs=clashes();cs.forEach(function(c){var la=function(id){return ACTIONS.find(function(x){return x.id===id}).label};clash[c[0]]=la(c[1]);clash[c[1]]=la(c[0])});
+  if(cs.length&&!note)note=cs.map(function(c){return keyText(c[2])+' is set for two things: '+clash[c[1]]+' and '+clash[c[0]]+'. Give one of them other keys.'}).join(' ');
   $('klist').innerHTML=ACTIONS.filter(function(a){return !(mobile&&/^(foldScene|foldAll|unfoldAll|navBack|navFwd|reloadDoc|showShelf)$/.test(a.id))}).map(function(a){
-    var k=getKey(a.id),rec=recording===a.id;
-    return '<div class="krow"><span>'+esc(a.label)+(a.where?'<small>'+esc(a.where==='screenplays'?'Screenplays only':a.where)+'</small>':'')+'</span>'
+    var k=getKey(a.id),rec=recording===a.id,cl=clash[a.id];
+    return '<div class="krow'+(cl?' clash':'')+'"'+(cl?' title="Same keys as “'+esc(cl)+'”"':'')+'><span>'+esc(a.label)+(a.where?'<small>'+esc(a.where==='screenplays'?'Screenplays only':a.where)+'</small>':'')+'</span>'
       +'<button class="kkey'+(rec?' rec':'')+'" data-k="'+a.id+'">'+(rec?'Press keys…':k?esc(keyText(k)):'<em>None</em>')+'</button>'
-      +'<button class="kreset" data-r="'+a.id+'" title="Back to the default ('+esc(keyText(a.def)||'none')+')"'+(isCustom(a.id)?'':' hidden')+'>↺</button></div>';
+      +'<button class="kreset" data-r="'+a.id+'" title="Back to the default ('+esc(keyText(defKey(a))||'none')+')"'+(isCustom(a.id)?'':' hidden')+'>↺</button></div>';
   }).join('');
   $('knote').textContent=note||'';
 }
@@ -3748,10 +3795,17 @@ $('hex').value=tint;applyTint();
 // Keep the writing-time box live while the drawer is open (no work when it's closed)
 setInterval(function(){if(body.classList.contains('open')&&tab==='s')$('stTime').textContent=fmtTime(Date.now()-t0)},1000);
 // Capture phase: these come before the editor's own keys (CodeMirror's Alt+↑/↓ move a line) and the browser's (Alt+← is Back).
-// Not while a panel is open (its own keys), and not on phones and tablets (no Alt key).
+// Not while a panel is open (its own keys), not in a text box other than the page itself (the Find bar, the title page panel, a
+// comment card: there the keys move the cursor as usual), and not on phones and tablets (no Alt key).
+// In a browser on Windows or Linux, Alt+← and Alt+→ are the browser's Back and Forward, which would leave InText: those two are
+// always held back, even where InText doesn't use them (a panel open, a text box). (On a Mac the browser's are ⌘[ and ⌘].)
+function inTextBox(t){return !!(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]')&&!t.closest('.cm-content'))}
 document.addEventListener('keydown',function(e){
-  if(recording||mobile||document.querySelector('.modal:not([hidden])'))return;
-  var a=['navBack','navFwd','reloadDoc','showShelf'].filter(function(id){return matches(e,id)})[0];if(!a)return;
+  if(recording||mobile)return;
+  var browserNav=!tauri&&!isMac&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight');
+  if(document.querySelector('.modal:not([hidden])')||inTextBox(e.target)){if(browserNav)e.preventDefault();return}
+  var a=['navBack','navFwd','reloadDoc','showShelf'].filter(function(id){return matches(e,id)})[0];
+  if(!a){if(browserNav)e.preventDefault();return}
   e.preventDefault();e.stopPropagation();
   (a==='navBack'?navGo(-1):a==='navFwd'?navGo(1):a==='reloadDoc'?reloadDoc():Promise.resolve(showShelfTab())).catch(failed);
 },true);

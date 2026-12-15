@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.38.0] - 2026-12-15
 ### Added
 - Structure audit every time a Binder opens: card lists (cards gone, listed twice, or on no list), leftovers (backups and folds
   of files that are gone, pictures missing or unused), folders and names (empty folders, names Windows can't hold, sync

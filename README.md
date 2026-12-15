@@ -181,7 +181,9 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   lists it in a panel, by group, fixing only what you leave ticked:
   - **Cards:** a list linking to a card that's gone, a card listed twice, a card no list has.
   - **Leftovers:** backups and remembered folds of files no longer in the Binder, pictures listed but missing, pictures no
-    screenplay uses.
+    screenplay uses, and backups to thin out once there are 30 or more to spare: InText keeps every backup from the last day,
+    one a day for the last month, one a week before that, and each file's newest 10. The rest go to the Trash together, as one
+    folder ("Older backups …"), so they come back in one step.
   - **Folders and names:** notes outside the Notes folder, empty folders, names Windows can't hold (`:` `?` `*` and so on), a sync service's conflict copy.
   - **In the screenplays:** `[[image: …]]` for a picture that isn't there, a title page further down that needs the title
     page repair.

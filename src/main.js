@@ -1,7 +1,7 @@
 import {initA11y} from './a11y.js';
 import {initDialogQueue} from './dialogs.js';
 import {readFont} from './pdffont.js';                       // Courier Prime for the PDF (pdfBaseFont)
-import {safeName,backupOwner,backupBaseOf,listProblems,pruneList,imageRefs,midTitlePageRepairs,applyMidRepairs} from './audit.js';
+import {safeName,backupOwner,backupBaseOf,backupsToThin,listProblems,pruneList,imageRefs,midTitlePageRepairs,applyMidRepairs} from './audit.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount,parse} from './parser.js';
@@ -1072,12 +1072,24 @@ async function offerOldDrafts(){
    After the .binder health check (repairs what's damaged on its own), InText looks over the Binder's structure and reports
    what it finds in a panel, fixing only what the writer ticks:
    - card lists: links to cards that are gone, cards listed twice, cards no list has;
-   - leftovers: backups and remembered folds of files that are gone, pictures listed but missing, pictures nothing uses;
+   - leftovers: backups and remembered folds of files that are gone, pictures listed but missing, pictures nothing uses,
+     backups to thin out (audit.js backupsToThin);
    - folders and names: notes outside Notes, empty folders, names Windows can't hold (: ? * ...), sync conflict copies;
    - in the screenplays: [[image: ...]] with no such picture, title pages further down that need the title page repair.
    Some findings only need the writer's eyes (a conflict copy, a missing picture); they're listed without a checkbox.
    Fixes move or rename, and anything taken away goes to the Trash. "Leave it" stops the panel until something new turns up. */
 var AUDIT_GROUPS=['Cards','Leftovers','Folders and names','In the screenplays'];
+var THIN_AT=30;
+// Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
+// folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
+// folder, the files go back where they were.
+async function trashTogether(dir,names,label){
+  if(!names.length)return;
+  var box=join(bpath(),label+' '+stamp()),moved=[];
+  await ensureDir(box);
+  try{for(var n of names){await renameFile(join(dir,n),join(box,n));moved.push(n)}await removePath(box)}
+  catch(e){for(var m of moved)await renameFile(join(box,m),join(dir,m)).catch(function(){});await removePath(box).catch(function(){});throw e}
+}
 async function auditBinder(){
   if(loose||!binder||!tree)return [];
   var b=binder,F=[],rels=flatRels(tree),have=new Set(rels),add=function(group,id,text,fix){F.push({group:group,id:id,text:text,fix:fix||null})};
@@ -1113,7 +1125,15 @@ async function auditBinder(){
   var gk=Object.keys(gone);
   if(gk.length){var nb=gk.reduce(function(a,k){return a+gone[k].length},0);
     add('Leftovers','backups:'+gk.sort().join('|'),nb+' backup'+(nb===1?'':'s')+' of '+(gk.length===1?'a file':gk.length+' files')+' no longer in the Binder ('+list(gk.map(function(k){return k.replace(/\.[^.]+$/,'')}))+'). Move them to the Trash (you can still get them back from there).',
-      async function(){for(var k of gk)for(var f of gone[k])await removePath(join(bdir,f))})}
+      async function(){var all=[];gk.forEach(function(k){all=all.concat(gone[k])});await trashTogether(bdir,all,'Backups of files no longer in the Binder')})}
+  // too many backups: thinned to every one from the last day, one a day for a month, one a week before that, and each file's
+  // newest 10 (audit.js backupsToThin). Offered once there are THIN_AT to take away; "Leave it" holds until next month.
+  var thin=[];try{thin=backupsToThin((await listDir(bdir)).filter(function(en){return !en.dir}).map(function(en){return en.name}),new Set(Object.keys(bases)))}catch(e){}
+  if(thin.length>=THIN_AT){
+    var tf={};thin.forEach(function(n){var o=backupOwner(n);tf[o.base]=1});var tk=Object.keys(tf),now=new Date();
+    add('Leftovers','thin:'+now.getFullYear()+'-'+(now.getMonth()+1),thin.length+' older backups of '+(tk.length===1?tk[0]:tk.length+' files ('+list(tk)+')')+' can go: InText keeps every backup from the last day, one a day for the last month and one a week before that. Move the rest to the Trash, together in one folder.',
+      async function(){await trashTogether(bdir,thin,'Older backups')});
+  }
   var fp='fountain:folds:',sep=binder.indexOf('\\')>-1?'\\':'/',fk=[];
   try{for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key&&key.indexOf(fp+binder+sep)===0){var fr=key.slice((fp+binder+sep).length).split(sep).join('/');if(!have.has(fr))fk.push(key)}}}catch(e){}
   if(fk.length)add('Leftovers','folds:'+fk.length,'Folded scenes remembered for '+(fk.length===1?'a file':fk.length+' files')+' no longer in the Binder. Forget them.',async function(){fk.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})});

@@ -1264,7 +1264,7 @@ section('Structure audit as a Binder opens: a report, fixed only when asked');
   ok(done===8,'the 8 the writer left ticked are fixed (the empty folder unticked)');
   const list=fs.readFileSync(path.join(ab,'.binder/cards/'+path.basename(ab)+'-charcards.md'),'utf8'),scr=fs.readFileSync(path.join(ab,'Pilot.fountain'),'utf8'),imgs=JSON.parse(fs.readFileSync(path.join(ab,'.binder/images.json'),'utf8'));
   ok(!/Sam\.md/.test(list)&&(list.match(/Maya\.md/g)||[]).length===1&&/Zed\.md/.test(list)&&/my own line/.test(list),'fixed: the list loses the gone card and the repeat, gains Zed, keeps the writer\'s own line');
-  ok(!ex('.binder/backups/Old Script 2026-12-01 10-00-00.fountain')&&ex('.binder/backups/Pilot 2026-12-01 10-00-00.fountain')&&trashed.some(t=>/Old Script/.test(t))&&!ex('.binder/images/spare.png')&&trashed.some(t=>/spare\.png/.test(t))&&!imgs['lost.png']&&!imgs['spare.png']&&imgs['map.png'],'backups of the gone file and the unused picture go to the Trash; the missing picture leaves the list; the used one stays');
+  ok(!ex('.binder/backups/Old Script 2026-12-01 10-00-00.fountain')&&ex('.binder/backups/Pilot 2026-12-01 10-00-00.fountain')&&trashed.some(t=>/Backups of files no longer in the Binder /.test(t)&&fs.readdirSync(path.join(trashDir,trashed.indexOf(t)+1+' '+path.basename(t))).includes('Old Script 2026-12-01 10-00-00.fountain'))&&!ex('.binder/images/spare.png')&&trashed.some(t=>/spare\.png/.test(t))&&!imgs['lost.png']&&!imgs['spare.png']&&imgs['map.png'],'backups of the gone file and the unused picture go to the Trash; the missing picture leaves the list; the used one stays');
   ok(ex('Act 1 - Teaser.fountain')&&!ex('Act 1: Teaser.fountain')&&/Title: Episode Two\nAuthor: Sam/.test(scr)&&ex('Pilot (conflicted copy).fountain')&&ex('Empty'),'the name is made safe, the title page further down repaired; the conflict copy and the folder the writer left stay');
   // "Leave it" remembers: opened again, only something new brings the panel back
   await call("closeAudit()");await call("store('fountain:auditleft:'+binder,JSON.stringify([]))");
@@ -1277,6 +1277,50 @@ section('Structure audit as a Binder opens: a report, fixed only when asked');
   await call('openBinder('+JSON.stringify(ab)+')');await sleep(250);
   ok(await call("!$('auditd').hidden"),'something new does');
   await call("closeAudit()");await sleep(60);
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
+}
+
+section('Thinning backups: offered by the audit, the rest to the Trash in one folder');
+{
+  const A=auditStub,now=new Date(2026,11,14,20,0,0),H=36e5,D=24*H;
+  const nm=(base,t)=>{const p=n=>String(n).padStart(2,'0');return base+' '+t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+'-'+p(t.getMinutes())+'-'+p(t.getSeconds())+'.fountain'};
+  // a year of work on Pilot: a backup every 15 minutes, 9am to 5pm, every day
+  const names=[];for(let d=0;d<365;d++)for(let q=0;q<32;q++)names.push(nm('Pilot',new Date(2026,11,14-d,9,q*15)));
+  names.push(nm('Gone',new Date(2025,0,1)),nm('Gone',new Date(2025,0,2)));
+  const drop=new Set(A.backupsToThin(names,new Set(['Pilot.fountain']),now)),kept=names.filter(n=>n.startsWith('Pilot')&&!drop.has(n));
+  const at=n=>{const m=n.match(/(\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)/);return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5])};
+  ok(kept.filter(n=>now-at(n)<D).length===32&&names.filter(n=>n.startsWith('Pilot')&&now-at(n)<D).every(n=>!drop.has(n)),'every backup from the last day is kept');
+  const days=new Set(kept.filter(n=>now-at(n)>=D&&now-at(n)<30*D).map(n=>at(n).toDateString()));
+  ok(kept.filter(n=>now-at(n)>=D&&now-at(n)<30*D).length===days.size&&days.size>=28,'one a day for the last month ('+days.size+' days)');
+  const old=kept.filter(n=>now-at(n)>=30*D);
+  ok(old.length>=45&&old.length<=50,'one a week before that ('+old.length+' weeks)');
+  ok(kept.length<200&&drop.size>11000&&![...drop].some(n=>n.startsWith('Gone')),'a year\'s '+names.length+' backups thin to '+kept.length+'; backups of a file that\'s gone aren\'t touched (another finding)');
+  // the newest 10 always stay, however old
+  const idle=[];for(let q=0;q<20;q++)idle.push(nm('Idle',new Date(2025,5,1,9,q*15)));
+  const di=A.backupsToThin(idle,new Set(['Idle.fountain']),now);
+  ok(di.length===10&&idle.slice(0,10).every(n=>di.includes(n)),'a file left alone for months keeps its newest 10 in full');
+  // in a Binder: the audit offers it, and the fix sends the extras to the Trash as one folder
+  const tb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-thin-')),W=(f,t)=>{fs.mkdirSync(path.dirname(path.join(tb,f)),{recursive:true});fs.writeFileSync(path.join(tb,f),t)};
+  W('Pilot.fountain','INT. A - DAY');
+  const real=new Date(),bn=[];for(let d=40;d<80;d++)for(let q=0;q<3;q++)bn.push(nm('Pilot',new Date(real.getFullYear(),real.getMonth(),real.getDate()-d,9,q*15)));
+  bn.forEach(n=>W('.binder/backups/'+n,'x'));
+  answers.length=0;answers.push('later');
+  await call('openBinder('+JSON.stringify(tb)+')');await sleep(200);
+  const f=await call("auditFound.filter(f=>/^thin:/.test(f.id)).map(f=>({text:f.text,fix:!!f.fix}))");
+  const want=A.backupsToThin(bn,new Set(['Pilot.fountain']));
+  ok(f.length===1&&f[0].fix&&f[0].text.startsWith(want.length+' older backups of Pilot can go:')&&fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>bn.includes(n)).length===bn.length,'the audit offers to thin them ('+want.length+' of '+bn.length+'), changing nothing yet');
+  const before=trashed.length;
+  await call("(async()=>{for(const f of auditFound)if(/^thin:/.test(f.id))await f.fix()})()");
+  const t1=trashed.slice(before);
+  ok(t1.length===1&&/Older backups \d{4}-/.test(t1[0])&&fs.readdirSync(path.join(trashDir,before+1+' '+path.basename(t1[0]))).length===want.length&&fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>bn.includes(n)).length===bn.length-want.length,'fixed: the extras went to the Trash together, as one folder ("Older backups …")');
+  ok(!fs.readdirSync(path.join(tb,'.binder')).some(n=>/^Older backups/.test(n)),'and nothing is left behind in .binder');
+  // if the Trash refuses the folder, every file goes back where it was
+  W('.binder/backups/x 2026-01-01 10-00-00.fountain','a');W('.binder/backups/x 2026-01-02 10-00-00.fountain','b');
+  const realRm=ctx.removePath;ctx.removePath=async()=>{throw new Error('Trash unavailable')};
+  let terr='';try{await call("trashTogether(bpath('backups'),['x 2026-01-01 10-00-00.fountain','x 2026-01-02 10-00-00.fountain'],'Test')")}catch(e){terr=e.message}
+  ctx.removePath=realRm;
+  ok(terr==='Trash unavailable'&&fs.existsSync(path.join(tb,'.binder/backups/x 2026-01-01 10-00-00.fountain'))&&fs.existsSync(path.join(tb,'.binder/backups/x 2026-01-02 10-00-00.fountain')),'if the Trash refuses, the backups go back and the fix reports it');
+  await call("$('auditd').hidden||closeAudit()");await sleep(60);
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
 }
 

@@ -26,6 +26,39 @@ export function backupOwner(file){
 // The backup name of a file in the Binder (as main.js backupBase): its path, folders joined with " - ", no extension
 export const backupBaseOf=rel=>String(rel).replace(/\.[^./]+$/,'').replace(/\//g,' - ');
 
+// ---- Thinning backups ----
+// A backup is made when a file opens and every 15 minutes while it changes, so a screenplay worked on for a year piles up
+// thousands. Thinning keeps what's worth going back to, the way Time Machine does: every backup from the last day, the newest of
+// each day for the last 30 days, the newest of each week before that, and always a file's newest KEEP_NEWEST whatever their age
+// (a file left alone for months keeps its last sessions in full). Only the files in wanted ("<base><ext>" keys) are thinned:
+// backups of files that are gone are a separate finding. Returns the names to take away; main.js sends them to the Trash, after
+// asking, through the structure audit.
+export const KEEP_NEWEST=10,THIN_DAY=864e5,THIN_MONTH=30*864e5;
+function backupWhen(file){
+  const m=String(file).match(/ (\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)\.[^.]+$/);
+  return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):null;
+}
+// the Monday a date's week starts on, as a key (weeks don't split at a year's end)
+function weekKey(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7));return x.toDateString()}
+export function backupsToThin(names,wanted,now=new Date()){
+  const groups={};
+  for(const n of names){
+    const o=backupOwner(n),t=o&&backupWhen(n);if(!t||!wanted.has(o.base+o.ext))continue;
+    (groups[o.base+o.ext]=groups[o.base+o.ext]||[]).push({n,t});
+  }
+  const drop=[];
+  for(const k in groups){
+    const g=groups[k].sort((a,b)=>b.t-a.t),seen=new Set();      // newest first, so the first of each day or week is the one kept
+    g.forEach((b,i)=>{
+      // a kept one still counts for its day or week, so an older backup of that same day or week isn't kept as well
+      const age=now-b.t,key=age<THIN_MONTH?'d'+b.t.toDateString():'w'+weekKey(b.t);
+      if(i>=KEEP_NEWEST&&age>=THIN_DAY&&seen.has(key))drop.push(b.n);
+      seen.add(key);
+    });
+  }
+  return drop;
+}
+
 // ---- Card lists ----
 // What's wrong with a list: links to cards that aren't there (have: the Binder's files, as a Set of paths) and cards listed
 // more than once. dir: the list's folder (.binder/cards).

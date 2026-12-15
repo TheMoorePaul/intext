@@ -12,10 +12,12 @@ listed here first.
   inside it. Delete `.binder` and you lose only the extras (fonts, text sizes, backups ...), never a word of your writing.
 - **Nothing is deleted behind your back.** Anything InText removes goes to your computer's Trash / Recycle Bin, after asking you.
   Files InText finds damaged are moved aside into `.binder/repaired`, not deleted.
-- **Where InText moves files on its own.** Opening a Binder moves notes into its `Notes` folder (keeping any folder they were in:
-  `Research/ideas.md` becomes `Notes/Research/ideas.md`); cards stay in `Characters` and `Scenes`. Only moved, never over another
-  file (a clash gets " 2"), and InText says what it moved. Older screenplays at the top of a Binder go into `Old Drafts` only if
-  you say yes when it offers. The structure audit that runs as a Binder opens changes nothing until you choose what to fix.
+- **Where InText moves files on its own.** Nowhere without asking. The structure audit that runs as a Binder opens offers to move
+  notes into its `Notes` folder (keeping any folder they were in: `Research/ideas.md` becomes `Notes/Research/ideas.md`; cards
+  stay in `Characters` and `Scenes`; a folder with a `.git` folder in it is left alone), and changes nothing until you choose
+  what to fix. Older screenplays at the top of a Binder go into `Old Drafts` only if you say yes when it offers. A screenplay
+  given a title is renamed after it (until you name it yourself). Every rename or move is never over another file, and takes
+  the file's backups and styling along.
 
 ## Screenplays (`.fountain`)
 
@@ -52,7 +54,7 @@ Everything in it:
 | --- | --- |
 | `binder.json` | `{"app": "InText", "version": 1, "created": "<date>"}`. `version` is the **Binder format** (see below), not the app's version. |
 | `binder.md` | A short note explaining the folder, for anyone who finds it. |
-| `backups/` | Timecoded copies of your screenplays and notes: one when a file opens, then every 15 minutes while it changes, and one before any restore. Named `<file> <date> <time>.<ext>` (`Archive - Draft 2026-12-13 14-05-00.fountain` for `Archive/Draft.fountain`). Never pruned. |
+| `backups/` | Timecoded copies of your screenplays and notes: one when a file opens, then every 15 minutes while it changes, and one before any restore. Named `<file> <date> <time>.<ext>` (`Archive - Draft 2026-12-13 14-05-00.fountain` for `Archive/Draft.fountain`); renamed along with the file when it's renamed or moved. Never pruned. |
 | `styles/` | One JSON file per screenplay, named after its path in the Binder (`Archive__Draft.fountain.json`): `{"fonts": [{"from", "to", "font", "text"}], "sizes": [{"from", "to", "size", "text"}]}`. `from`/`to` are character positions in the script; `text` is the text they covered, so InText can find it again if the file was edited elsewhere. `size` is a multiple of the page's text size (0.25 to 4). Since 0.36.0 it may also hold `"roles": {"MAYA": "main"}`, the roles chosen in the Characters tab (`main`, `supporting`, `guest` or `extra`), and the answers about its title page: `"above": "fold"` or `"no"` (notes above the title page folded away, or left), `"notTitle": ["Title: …"]` (lines on their own that aren't the title page) and `"tpFixSkip"` (a title page to leave as it is). |
 | `fonts/`, `fonts.json` | Font files installed for this Binder, and the list: `[{"family", "file", "source", "pdfFile"?}]`. `source` is `{"type": "fontsource", "id"}`, `{"type": "google", "family"}` or `{"type": "file"}`. `pdfFile` is a TTF copy of a WOFF2 font, for the PDF. |
 | `cards/` | The lists Create Character Cards and Create Scene Cards keep (`<Binder>-charcards.md`, `<Title>-scncards.md`): Markdown lists of links to the cards (`../../Characters/Maya.md`) with a `#cards` tag. The Characters and Scenes folders in the Binder tab open them. |

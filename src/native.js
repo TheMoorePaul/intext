@@ -126,9 +126,20 @@ export async function ensureDir(path){
   const {mkdir,exists}=await import('@tauri-apps/plugin-fs');
   if(!(await exists(path)))await mkdir(path,{recursive:true});
 }
+// Renaming never replaces another file. A plain rename on disk quietly overwrites whatever already has the new name, so every
+// caller once had to check first; one forgotten check would have lost a file for good (not to the Trash). Now the check lives
+// here, for all three kinds of storage (this file, webfs.js, server.mjs). A rename that only changes capitals ("draft" to
+// "Draft") goes through a temporary name: on macOS and Windows the new name "exists" (it's the same file).
+export function caseOnly(from,to){return from!==to&&from.toLowerCase()===to.toLowerCase()}
+export function takenError(to){return new Error('“'+to.slice(Math.max(to.lastIndexOf('/'),to.lastIndexOf('\\'))+1)+'” already exists there')}
 export async function renameFile(from,to){
   if(!isTauri())return (await W()).renameFile(from,to);
-  const {rename}=await import('@tauri-apps/plugin-fs');
+  if(from===to)return;
+  const {rename,exists:has}=await import('@tauri-apps/plugin-fs');
+  // (once the file is at the temporary name, the new name is free on a Mac or Windows disk; on Linux, where "Draft" and "draft"
+  // can be two files, it may still be taken, and then the file goes back)
+  if(caseOnly(from,to)){const tmp=from+'.renaming';await rename(from,tmp);if(await has(to)){await rename(tmp,from);throw takenError(to)}await rename(tmp,to);return}
+  if(await has(to))throw takenError(to);
   await rename(from,to);
 }
 

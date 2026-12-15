@@ -149,7 +149,8 @@ const el=id=>els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',hidden:f
 const nfs={
   join:(a,b)=>path.join(a,b),baseName:p=>path.basename(p),
   exists:async p=>fs.existsSync(p),fileTime:async p=>{try{return fs.statSync(p).mtimeMs}catch(e){return 0}},readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
-  ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),renameFile:async(a,b)=>fs.renameSync(a,b),removePath:async p=>{trashed.push(p);fs.mkdirSync(trashDir,{recursive:true});fs.renameSync(p,path.join(trashDir,trashed.length+' '+path.basename(p)))},trashName:'Trash',copyFile:async(a,b)=>fs.copyFileSync(a,b),
+  ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),caseOnly:(a,b)=>a!==b&&a.toLowerCase()===b.toLowerCase(),renameFile:async(a,b)=>{if(a!==b&&a.toLowerCase()!==b.toLowerCase()&&fs.existsSync(b))throw new Error('“'+path.basename(b)+'” already exists there');fs.renameSync(a,b)},   // like native.js: never over another file
+  removePath:async p=>{trashed.push(p);fs.mkdirSync(trashDir,{recursive:true});fs.renameSync(p,path.join(trashDir,trashed.length+' '+path.basename(p)))},trashName:'Trash',copyFile:async(a,b)=>fs.copyFileSync(a,b),
   readJson:async(p,fb)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return fb}},writeJson:async(p,o)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(o,null,2))},
   readBytes:async p=>new Uint8Array(fs.readFileSync(p)),writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
   appConfigPath:async()=>cfg,documentPath:async()=>docs,
@@ -302,7 +303,9 @@ const before=toasts.length;await call('checkExternal()');ok(toasts.length===befo
   // "keep the file as it is": the unsaved text goes to Backups instead
   docText+='\nNOT WANTED.\n';await call('sync();queueSave();journal();clearTimeout(saveT);dirty=false');
   answers.push('keep');await call("setScript('Archive/SunsetNights.fountain',"+JSON.stringify(fs.readFileSync(sp,'utf8'))+",false)");await sleep(40);
-  ok(!docText.includes('NOT WANTED.')&&ls('.binder/backups').some(f=>/unsaved/.test(f))&&!C('store')(jk),'"Keep the file as it is" leaves the file alone and keeps the unsaved text in Backups');
+  ok(!docText.includes('NOT WANTED.')&&ls('.binder/backups').some(f=>f.startsWith('Archive - SunsetNights ')&&fs.readFileSync(path.join(tmp,'.binder/backups',f),'utf8').includes('NOT WANTED.'))&&!C('store')(jk),'"Keep the file as it is" leaves the file alone and keeps the unsaved text in Backups');
+  ok(await call("listBackups()").then(l=>l.some(b=>fs.readFileSync(path.join(tmp,'.binder/backups',b.name),'utf8').includes('NOT WANTED.'))),'named like any backup, so Compare with a backup lists it');
+  ok(C('backupTime')('Archive - SunsetNights unsaved 2026-12-01 10-00-00.fountain','Archive - SunsetNights','.fountain')!==null,'(and kept text an older InText named "… unsaved …" is still listed)');
 }
 // -- sync conflict copies
 fs.writeFileSync(path.join(tmp,"SunsetNights (Pat's conflicted copy 2026-12-13).fountain"),'x');
@@ -1181,12 +1184,17 @@ section('Opening a Binder: notes into Notes, older drafts offered into Old Draft
   fs.utimesSync(path.join(tb,'Pilot v3.fountain'),Date.now()/1000-2*day,Date.now()/1000-2*day);         // v2 is the newest (now)
   asked.length=0;answers.length=0;answers.push('move');
   const closeA=async()=>{await sleep(60);await call("$('auditd').hidden||closeAudit()");await sleep(60)};   // the audit's panel comes first
-  await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(150);
+  W('Tools/app/.git/HEAD','ref');W('Tools/app/README.md','# a code project');W('Tools/app/docs/notes.txt','part of it');
+  await call('openBinder('+JSON.stringify(tb)+')');await sleep(150);
   const ex=f=>fs.existsSync(path.join(tb,f));
+  const nf=await call("auditFound.filter(f=>/^notes:/.test(f.id)).map(f=>({id:f.id,text:f.text,fix:!!f.fix}))");
+  ok(ex('Ideas.md')&&ex('todo.txt')&&ex('Research/Diners.md')&&!C('$')('auditd').hidden&&nf.length===1&&nf[0].fix&&/^4 notes sit outside the Notes folder: /.test(nf[0].text),'opening moves no notes on its own: the audit lists the ones outside Notes, to move if ticked');
+  ok(!/Tools\/app/.test(nf[0].id),'notes in a folder holding a code project (.git) aren\'t listed');
+  await call("(async()=>{for(const f of auditFound)if(/^notes:/.test(f.id))await f.fix()})()");await closeA();await sleep(150);
   ok(ex('Notes/Ideas 2.md')&&ex('Notes/todo.txt')&&ex('Notes/Research/Diners.md')&&!ex('Ideas.md')&&!ex('todo.txt')&&fs.readFileSync(path.join(tb,'Notes/Ideas.md'),'utf8')==='already here'&&ex('Notes/Old/keep.md'),'notes move into Notes (from the top and from other folders, keeping their folder), never over one already there');
   ok(ex('Characters/Maya.md')&&!ex('Characters/stray.md')&&ex('Notes/Characters/stray.md')&&ex('Research/Pilot draft.fountain'),'cards stay in their card folder (a note there that isn\'t a card moves); screenplays don\'t move');
   ok(asked.includes('Move older drafts?')&&ex('Pilot v2.fountain')&&ex('Old Drafts/Pilot v1.fountain')&&ex('Old Drafts/Pilot v3.fountain')&&!ex('Pilot v1.fountain'),'several screenplays at the top: InText offers to keep the most recently changed (Pilot v2) and move the rest into Old Drafts');
-  ok(toasts.some(t=>/^Moved 4 notes into Notes: /.test(t)&&['Ideas.md','todo.txt','Diners.md','stray.md'].every(n=>t.includes(n))),'and says which notes it moved');
+  ok(ex('Tools/app/README.md')&&ex('Tools/app/docs/notes.txt'),'and the code project is left as it was');
   // "Keep them here" stops asking until the screenplays at the top change
   W('Pilot v4.fountain','INT. A - DAY');asked.length=0;answers.push('keep');
   await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
@@ -1196,6 +1204,35 @@ section('Opening a Binder: notes into Notes, older drafts offered into Old Draft
   W('Pilot v5.fountain','INT. A - DAY');asked.length=0;answers.push('later');
   await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(asked.includes('Move older drafts?')&&ex('Pilot v5.fountain'),'a new screenplay at the top: it asks again ("Not now" moves nothing)');
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
+}
+
+section('Renames and moves: never over another file; backups and styling go along');
+{
+  const rb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-mv-')),W=(f,t)=>{fs.mkdirSync(path.dirname(path.join(rb,f)),{recursive:true});fs.writeFileSync(path.join(rb,f),t)};
+  const ex=f=>fs.existsSync(path.join(rb,f)),bk=()=>fs.readdirSync(path.join(rb,'.binder/backups')).sort();
+  W('Draft.fountain','Title: Draft\n\nINT. A - DAY');W('Other.fountain','INT. B - DAY');W('Act 1/Diner.fountain','INT. C - DAY');
+  W('.binder/backups/Draft 2026-12-01 10-00-00.fountain','one');W('.binder/backups/Draft unsaved 2026-12-02 10-00-00.fountain','kept');
+  W('.binder/backups/Act 1 - Diner 2026-12-01 10-00-00.fountain','diner');W('.binder/backups/Other 2026-12-01 10-00-00.fountain','other');
+  asked.length=0;answers.length=0;answers.push('later');
+  await call('openBinder('+JSON.stringify(rb)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
+  answers.push('Pilot');await call("renameItem('Draft.fountain',false)");await sleep(40);
+  const b1=bk();
+  ok(ex('Pilot.fountain')&&b1.includes('Pilot 2026-12-01 10-00-00.fountain')&&b1.includes('Pilot unsaved 2026-12-02 10-00-00.fountain')&&!b1.some(f=>f.startsWith('Draft ')),'a rename takes the file\'s backups along (older "unsaved" ones too)');
+  ok(b1.includes('Other 2026-12-01 10-00-00.fountain'),'other files\' backups stay as they are');
+  fs.mkdirSync(path.join(rb,'Archive'),{recursive:true});await call('refreshScripts()');
+  await call("moveItem('Act 1','Archive',true)");await sleep(40);
+  ok(ex('Archive/Act 1/Diner.fountain')&&bk().includes('Archive - Act 1 - Diner 2026-12-01 10-00-00.fountain')&&!bk().includes('Act 1 - Diner 2026-12-01 10-00-00.fountain'),'moving a folder takes the backups of the files in it along');
+  const F=await call("auditBinder().then(F=>F.filter(f=>/^backups:/.test(f.id)).length)");
+  ok(F===0,'so the audit finds no backups of files that are gone');
+  // never over another file: the rename itself refuses, whatever the caller checked
+  let err='';try{await call("renameFile(absPath('Other.fountain'),absPath('Pilot.fountain'))")}catch(e){err=e.message}
+  ok(/already exists/.test(err)&&fs.readFileSync(path.join(rb,'Pilot.fountain'),'utf8').includes('INT. A')&&ex('Other.fountain'),'renaming onto a name that is taken is refused and both files stay');
+  answers.push('pilot');await call("renameItem('Pilot.fountain',false)");await sleep(40);
+  ok(ex('pilot.fountain')&&fs.readdirSync(rb).includes('pilot.fountain')&&!fs.readdirSync(rb).includes('Pilot.fountain'),'a change of capitals only is allowed');
+  // the code in every storage keeps that rule
+  const nat=fs.readFileSync(path.join(root,'src/native.js'),'utf8'),web=fs.readFileSync(path.join(root,'src/webfs.js'),'utf8'),srv=fs.readFileSync(path.join(root,'server/server.mjs'),'utf8');
+  ok(/if\(await has\(to\)\)throw takenError\(to\)/.test(nat)&&/if\(await exists\(to\)\)throw new Error/.test(web)&&!/dropOriginal\(to\)/.test(web)&&/if\(a\.abs!==b\.abs&&\(await kindOf\(b\.abs\)\)\)throw taken\(\)/.test(srv),'native, web and server renames all refuse a taken name (the web one no longer removes the file there)');
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
 }
 

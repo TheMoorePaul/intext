@@ -220,7 +220,17 @@ async function api(req,res,url){
   if(op==='fs/mkdir'&&m==='POST'){const p=await safe(q.get('p'),{write:true});await fsp.mkdir(p.abs,{recursive:true});json(res,{ok:true});return}
   if(op==='fs/rename'&&m==='POST'){
     const a=await safe(q.get('p'),{write:true}),b=await safe(q.get('to'),{write:true});if(!(await kindOf(a.abs)))throw httpErr(404,'Not found');
-    await fsp.mkdir(path.dirname(b.abs),{recursive:true});await fsp.rename(a.abs,b.abs);json(res,{ok:true});return;
+    // Never over another file (a plain rename would replace it for good). A change of capitals only goes through a temporary name;
+    // if the new name is still taken after that (a disk that tells capitals apart, with two files), the file goes back.
+    const taken=()=>httpErr(409,'“'+path.basename(b.abs)+'” already exists there');
+    if(a.abs!==b.abs&&a.abs.toLowerCase()===b.abs.toLowerCase()){
+      const t=a.abs+'.renaming';await fsp.rename(a.abs,t);
+      if(await kindOf(b.abs)){await fsp.rename(t,a.abs);throw taken()}
+      await fsp.rename(t,b.abs);json(res,{ok:true});return;
+    }
+    if(a.abs!==b.abs&&(await kindOf(b.abs)))throw taken();
+    await fsp.mkdir(path.dirname(b.abs),{recursive:true});await fsp.rename(a.abs,b.abs);
+    json(res,{ok:true});return;
   }
   if(op==='fs/copy'&&m==='POST'){const a=await safe(q.get('p')),b=await safe(q.get('to'),{write:true});await copyAny(a.abs,b.abs);json(res,{ok:true});return}
   if(op==='fs/trash'&&m==='POST'){const p=await safe(q.get('p'),{write:true});if(!(await kindOf(p.abs)))throw httpErr(404,'Not found');await toTrash(p);json(res,{ok:true});return}

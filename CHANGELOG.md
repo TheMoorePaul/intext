@@ -21,6 +21,18 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Bold italic text in the editor now uses Courier Prime's own bold italic, instead of the browser slanting the bold.
 - The separate notice about sync conflict copies is now part of the audit's panel.
 - README: a section on why macOS and Windows warn about InText the first time it opens, and how to get past each warning.
+- Notes outside the Notes folder are no longer moved on their own as a Binder opens: the structure audit lists them and moves
+  them only if you leave them ticked. Folders holding a code project (a .git folder) are left alone, so opening a broad folder
+  such as Documents as a Binder can't scatter its READMEs.
+### Fixed
+- A file's backups now go with it when it's renamed or moved (including the rename from the title and moves into Old Drafts or
+  another Binder). Before, Compare with a backup lost the earlier versions, and the audit offered them to the Trash as backups
+  of a file that was gone.
+- "Keep the file as it is" after unsaved changes were found saved the text under a name Compare with a backup couldn't read,
+  and the audit took it for a leftover. It's now named like any backup; older ones are recognized too.
+- Renaming or moving never replaces another file, on every kind of storage. Each feature used to check for itself first, and the
+  web version permanently removed a file at the new name before moving. A rename that only changes capitals ("draft" to
+  "Draft") now works on macOS and Windows instead of saying the name is taken.
 
 ## [0.37.1] - 2026-12-14
 ### Added

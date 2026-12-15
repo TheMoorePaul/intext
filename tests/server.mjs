@@ -73,6 +73,21 @@ try{
   const top=await (await fetch(B+'/api/fs/list?p=',{headers:C})).json();
   ok(!top.some(e=>e.name==='.intext-server'),'the server\'s own folder is never listed');
 
+  // renames never replace another file; a change of capitals only is allowed
+  fs.writeFileSync(path.join(data,'Pilot/A.fountain'),'aaa\n');fs.writeFileSync(path.join(data,'Pilot/B.fountain'),'bbb\n');
+  const mv=(a,b)=>fetch(B+'/api/fs/rename?p='+encodeURIComponent(a)+'&to='+encodeURIComponent(b),{method:'POST',headers:C});
+  r=await mv('Pilot/A.fountain','Pilot/B.fountain');
+  ok(r.status===409&&/already exists/.test((await r.json()).error)&&fs.readFileSync(path.join(data,'Pilot/B.fountain'),'utf8')==='bbb\n'&&fs.existsSync(path.join(data,'Pilot/A.fountain')),'a rename onto a taken name is refused (409) and both files stay');
+  r=await mv('Pilot/A.fountain','Pilot/a.fountain');
+  ok(r.ok&&fs.readdirSync(path.join(data,'Pilot')).includes('a.fountain')&&!fs.readdirSync(path.join(data,'Pilot')).includes('A.fountain'),'a change of capitals only goes through');
+  fs.writeFileSync(path.join(data,'Pilot/C.fountain'),'ccc\n');
+  r=await mv('Pilot/a.fountain','Pilot/C.fountain');
+  ok(r.status===409&&fs.readFileSync(path.join(data,'Pilot/a.fountain'),'utf8')==='aaa\n','(and different files are never merged by name)');
+  fs.writeFileSync(path.join(data,'Pilot/c.fountain'),'lower\n');
+  r=await mv('Pilot/C.fountain','Pilot/c.fountain');
+  ok(r.status===409&&fs.readFileSync(path.join(data,'Pilot/c.fountain'),'utf8')==='lower\n'&&fs.readFileSync(path.join(data,'Pilot/C.fountain'),'utf8')==='ccc\n','on a disk with both "C" and "c", a change of capitals onto the other one is refused and both stay');
+  for(const f of ['a','B','C','c'])fs.rmSync(path.join(data,'Pilot/'+f+'.fountain'),{force:true});
+
   // the Trash
   r=await fetch(B+'/api/fs/trash?p='+encodeURIComponent('Pilot/Scene 1.fountain'),{method:'POST',headers:C});
   const list=await (await fetch(B+'/api/trash',{headers:C})).json();

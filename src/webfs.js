@@ -151,7 +151,17 @@ async function dropOriginal(p){const {dir,name}=parentOf(p);await (await dirAt(d
 export async function renameFile(from,to){
   if(SRV)return S.renameFile(from,to);
   if(from===to)return;
-  if(await exists(to)&&(await pathKind(to))==='file'&&(await pathKind(from))==='file')await dropOriginal(to);   // like a rename on disk: replaces a file
+  // Never over another file or folder (see native.js renameFile). This used to drop the file at the new name first, to act like
+  // a rename on disk, and that removal was permanent. A change of capitals only goes through a temporary name, because a
+  // folder on a Mac or Windows disk finds "Draft" when asked for "draft".
+  // (the browser's own storage tells capitals apart, so there "Draft" may be another file: then it stays as it was)
+  if(from.toLowerCase()===to.toLowerCase()){
+    const tmp=from+'.renaming';await copyAny(from,tmp);await dropOriginal(from);
+    const back=await exists(to);await copyAny(tmp,back?from:to);await dropOriginal(tmp);
+    if(back)throw new Error('“'+parentOf(to).name+'” already exists there');
+    return;
+  }
+  if(await exists(to))throw new Error('“'+parentOf(to).name+'” already exists there');
   await copyAny(from,to);await dropOriginal(from);
 }
 

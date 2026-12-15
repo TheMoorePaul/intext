@@ -166,14 +166,15 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
+  A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **One panel at a time.** Panels and questions that come up on their own (a title page to fix, the Old Drafts offer, an
   update) wait their turn and open one after another, never on top of what you're reading; one you open from inside a panel
   still opens over it.
 - **Tidying as a Binder opens.** Notes (`.md`, `.markdown`, `.txt`) live in the Binder's **Notes** folder: + Note makes them
-  there, and opening the Binder moves any others into it, from the top or from other folders (`Research/ideas.md` becomes
-  `Notes/Research/ideas.md`, so your grouping stays). Cards stay in Characters and Scenes. Nothing is overwritten (a clash
-  gets " 2") and InText says what it moved. If several screenplays sit at the top of the Binder, InText offers, once as it
+  there, and the structure audit (below) offers to move any others into it, from the top or from other folders
+  (`Research/ideas.md` becomes `Notes/Research/ideas.md`, so your grouping stays). Cards stay in Characters and Scenes, and a
+  folder holding a code project (a `.git` folder) is left alone. Nothing is overwritten (a clash gets " 2"). If several screenplays sit at the top of the Binder, InText offers, once as it
   opens, to keep the most recently changed one there and move the rest into **Old Drafts**: "Not now" asks next time, "Keep
   them here" stops asking until the screenplays at the top change.
 - **Structure audit.** Every time a Binder opens, InText also looks over how it's put together and, if it finds anything,
@@ -181,7 +182,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   - **Cards:** a list linking to a card that's gone, a card listed twice, a card no list has.
   - **Leftovers:** backups and remembered folds of files no longer in the Binder, pictures listed but missing, pictures no
     screenplay uses.
-  - **Folders and names:** empty folders, names Windows can't hold (`:` `?` `*` and so on), a sync service's conflict copy.
+  - **Folders and names:** notes outside the Notes folder, empty folders, names Windows can't hold (`:` `?` `*` and so on), a sync service's conflict copy.
   - **In the screenplays:** `[[image: …]]` for a picture that isn't there, a title page further down that needs the title
     page repair.
 

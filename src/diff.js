@@ -81,6 +81,7 @@ export function stats(ops){let add=0,del=0;ops.forEach(o=>{if(o.t==='+')add++;el
 // A backup's time from its file name ("Sunset Nights 2026-12-12 14-30-05.fountain"), or null if the name isn't a backup of `base`
 export function backupTime(name,base,ext){
   if(!name.startsWith(base+' ')||!name.toLowerCase().endsWith(ext.toLowerCase()))return null;
-  const m=name.slice(base.length+1,name.length-ext.length).match(/^(\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)$/);
+  // ("unsaved " before the time: kept text from an older InText, which named it that way; see main.js checkUnsaved)
+  const m=name.slice(base.length+1,name.length-ext.length).match(/^(?:unsaved )?(\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)$/);
   return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):null;
 }

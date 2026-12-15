@@ -225,7 +225,7 @@ try{
   let auditSeen=0,auditUi=null;
   const leaveAudit=async()=>{
     if(!(await js(`!document.getElementById('auditd').hidden`)))return;
-    if(!auditSeen++)auditUi=await js(`(()=>{const b=[...document.querySelectorAll('#auditList input[type=checkbox]')],go=document.getElementById('auditGo');const first=go.textContent;if(b.length<2)return {first,n:b.length};b[0].click();const after=go.textContent;b[0].click();return {first,after,n:b.length,groups:[...document.querySelectorAll('#auditList h3')].map(h=>h.textContent)}})()`);
+    if(!auditSeen++)auditUi=await js(`(()=>{const b=[...document.querySelectorAll('#auditList input[type=checkbox]')],go=document.getElementById('auditGo');const first=go.textContent;if(b.length<2)return {first,n:b.length};b[0].click();const after=go.textContent;b[0].click();return {first,after,n:b.length,groups:[...document.querySelectorAll('#auditList h3')].map(h=>h.textContent),texts:[...document.querySelectorAll('#auditList span')].map(x=>x.textContent)}})()`);
     await js(`document.getElementById('auditX').click()`);await sleep(400);
   };
   const keepDrafts=async()=>{await leaveAudit();if(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Move older drafts?'`)){await js(`[...document.querySelectorAll('#ask button')].find(b=>b.textContent==='Keep them here').click()`);draftsAsked++;await sleep(300)}};
@@ -235,8 +235,8 @@ try{
   // Notes hide their Markdown like force flags: hidden on other lines, grey on the line being edited
   await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Empty folder',{create:true}))`);await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Empty folder 2',{create:true}))`);   // for the audit to find
   await put('Hide.md','# Heading\n\nSome **bold** and _italic_ and `code`, a [link](https://example.com).\n\n> A quote\n\n- one\n- two\n\n1. first\n\nhttps://bare.example.com\n');
-  await openFile('Notes/Hide.md');
-  ok((await stored()).includes('Pilot/Notes/Hide.md')&&!(await stored()).includes('Pilot/Hide.md'),'opening the Binder moved the note from its top into Notes');
+  await openFile('Hide.md');
+  ok((await stored()).includes('Pilot/Hide.md')&&!(await stored()).includes('Pilot/Notes/Hide.md')&&auditUi.texts.some(t=>/^A note sits outside the Notes folder: Hide\.md\. Move it into Notes\.$/.test(t)),'opening the Binder moves no note on its own: the audit offers to move it into Notes ("Leave it" left it)');
   ok(auditSeen===1&&auditUi.n>=2&&auditUi.first==='Fix all'&&auditUi.after==='Fix '+(auditUi.n-1)&&auditUi.groups.includes('Folders and names'),'opening the Binder ran the structure audit: its panel lists what it found by group, all ticked ("Fix all"; unticking one makes it "Fix '+(auditUi.n-1)+'")');
   ok((await stored()).some(p=>p.startsWith('Pilot/Empty folder')),'"Leave it" changes nothing');
   ok(draftsAsked===1&&(await stored()).includes('Pilot/Untitled.fountain')&&(await stored()).includes('Pilot/Untitled 2.fountain'),'with two screenplays at its top, opening it offered Old Drafts; "Keep them here" left them');
@@ -246,7 +246,22 @@ try{
   await js(`(()=>{const v=document.querySelector('.cm-content');v.focus();const l=document.querySelectorAll('#ed .cm-line')[2];const r=document.createRange();r.setStart(l.firstChild||l,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)})()`);await sleep(400);
   {const t=await vis();ok(/Some \*\*bold\*\* and _italic_ and `code`, a \[link\]\(https:\/\/example\.com\)\./.test(t)&&/^Heading\|/.test(t)&&await js(`[...document.querySelectorAll('#ed .cm-line')[2].querySelectorAll('.md-m')].length>=8`),'the line being edited shows them, in grey; the others stay hidden');}
 
-  {const before=draftsAsked;await openFile('Notes/Hide.md');ok(draftsAsked===before,'and opening it again doesn\'t ask (same screenplays)');}
+  {const before=draftsAsked;await openFile('Hide.md');ok(draftsAsked===before,'and opening it again doesn\'t ask (same screenplays)');}
+  // renames in the browser's storage: backups go along, a taken name is refused (nothing removed), capitals alone can change
+  {
+    const bks=()=>js(`(async()=>{const d=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getDirectoryHandle('backups',{create:true});const o=[];for await(const [n] of d.entries())o.push(n);return o})()`);
+    await js(`(async()=>{const d=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getDirectoryHandle('backups',{create:true});const w=await (await d.getFileHandle('Hide 2026-12-01 10-00-00.md',{create:true})).createWritable();await w.write('old');await w.close()})()`);
+    const ren=async(rel,to)=>{await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list .fr[data-rel="'+rel+'"] .mo');await sleep(200);await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Rename/.test(b.textContent)).click()`);await answer(to);await sleep(1200)};
+    await ren('Hide.md','Seen');
+    const b=await bks();
+    ok((await stored()).includes('Pilot/Seen.md')&&b.includes('Seen 2026-12-01 10-00-00.md')&&!b.includes('Hide 2026-12-01 10-00-00.md'),'renaming a note in the browser takes its backups along');
+    await put('Taken.md','mine');
+    await ren('Seen.md','Taken');
+    ok((await stored()).includes('Pilot/Seen.md')&&(await js(`(async()=>{const f=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getFileHandle('Taken.md')).getFile();return f.text()})()`))==='mine','renaming onto a taken name is refused and the other file is untouched');
+    await ren('Seen.md','seen');
+    ok((await stored()).includes('Pilot/seen.md')&&!(await stored()).includes('Pilot/Seen.md'),'a change of capitals only goes through');
+    await ren('seen.md','Hide');
+  }
   await put('Broken.fountain','  title: Night Shift\nWritten by\nPaul Moore\n\nINT. DINER - NIGHT\n\nRain.\n\nTitle: The Long Night\n\nMAYA\nHi.\n');
   await openFile('Broken.fountain');
   ok(await js(`(()=>{const r=[...document.querySelectorAll('#list .fr')].map(e=>e.dataset.rel).filter(x=>!x.includes('/'));const k=r.findIndex(x=>!/\.fountain$/.test(x));return k>0&&r.slice(k).every(x=>!/\.fountain$/.test(x))&&r[0]==='Broken.fountain'})()`),'in the Binder tab, the screenplays come first, above the folders');

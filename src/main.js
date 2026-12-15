@@ -13,7 +13,7 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,caseOnly,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -655,7 +655,9 @@ async function checkUnsaved(p,disk){
     queueSave();toast('Restored your unsaved changes',3000);
   }else if(c==='keep'){
     var dir=bpath('backups');await ensureDir(dir);
-    await writeText(join(dir,fileRel.replace(SCRIPTX,'').replace(/\//g,' - ')+' unsaved '+stamp()+extOf(fileRel)),j.t);
+    // named like any backup (backupName), so Compare with a backup lists it and the structure audit knows whose it is. It used
+    // to say "unsaved" in its name, which neither of them understood (both still read those older names: diff.js, audit.js).
+    await writeText(join(dir,backupName(fileRel)),j.t);
     clearJournal(p);toast('Kept the unsaved text in Backups (Compare with a backup can show it)',4000);
   }
 }
@@ -723,19 +725,22 @@ async function maybeRename(){
   var want=cleanName(oneLine(mget('Title')));
   if(!want||want===scriptBase())return;
   var nrel=(dirOf(fileRel)?dirOf(fileRel)+'/':'')+want+'.fountain';
-  if(await exists(absPath(nrel)))return;
+  if(!caseOnly(fileRel,nrel)&&await exists(absPath(nrel)))return;
   await movePath(fileRel,nrel,false);
 }
 /* --- backups --- */
 // A timecoded copy in <binder>/.binder/backups, only when the text changed since the last one. Autosave overwrites the script
 // itself, so these copies are the only way back to an earlier version.
+// The one place a backup's name is made: "<path, folders joined with ' - '> <YYYY-MM-DD HH-MM-SS><ext>" (diff.js backupTime and
+// audit.js backupOwner read it back)
+function backupName(rel){return backupBaseOf(rel)+' '+stamp()+extOf(rel)}
 async function backup(){
   if(!native||!binder||!filePath)return;
   var t=composeText();
   if(!view.state.doc.length&&(mdMode||!mget('Title')))return;         // nothing written yet
   if(t===lastBackup)return;
   var dir=bpath('backups');await ensureDir(dir);
-  await writeText(join(dir,fileRel.replace(SCRIPTX,'').replace(/\//g,' - ')+' '+stamp()+extOf(fileRel)),t);
+  await writeText(join(dir,backupName(fileRel)),t);
   lastBackup=t;
 }
 
@@ -955,19 +960,14 @@ async function openBinder(path){
     await loadDicts();
     await loadFonts(bpath());
     await loadImages();
-    // Tidying as it opens: notes into Notes (on its own: it's only moving, and says what it moved)
     cardKinds=await cardListsIn(path).catch(function(){return cardKinds});
-    var sorted=await sortNotes().catch(function(e){console.warn('sortNotes',e);return []});
-    if(sorted.length){t=tree=await readTree(path)}
     var last=store(LAST+path),all=flatRels(t);
-    sorted.forEach(function(m){if(last===m[0])last=m[1]});
     if(last&&all.indexOf(last)>-1)await openScript(last);
     else if(all.length)await openScript(all[0]);
     else await newScriptIn('');
     $('splash').classList.add('closed');
     warmSpell();
     if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
-    if(sorted.length&&!fixed.length)toast('Moved '+(sorted.length===1?'a note':sorted.length+' notes')+' into Notes: '+sorted.slice(0,4).map(function(m){return baseName(m[0])}).join(', ')+(sorted.length>4?'…':'')+'.',6000);
     // then the structure audit (a report, fixed only if the writer says so) and the older screenplays at the top (offered):
     // after the screenplay is open, one panel at a time (dialogs.js)
     runAudit().catch(function(e){console.warn('audit',e)}).then(function(){return offerOldDrafts()}).catch(failed);
@@ -1004,14 +1004,21 @@ async function scanTree(){
   return t;
 }
 /* --- Tidying a Binder as it opens ---
-   Notes (.md, .markdown, .txt) go into the Binder's Notes folder, where + Note makes them: the ones at the top, and the ones in
+   Notes (.md, .markdown, .txt) belong in the Binder's Notes folder, where + Note makes them: the ones at the top, and the ones in
    other folders (Research/ideas.md becomes Notes/Research/ideas.md, so their grouping stays). Cards stay where they are: any
-   note in Characters or Scenes that a card list links to, or that is a card (#character, #scene) or a card list. Moved, never
-   deleted, never over another file (a clash gets " 2"); their styling and the open file follow (movePath).
+   note in Characters or Scenes that a card list links to, or that is a card (#character, #scene) or a card list. The structure
+   audit lists them and moves them only if the writer says so: any folder can be opened as a Binder, and moving every README in,
+   say, Documents without asking would be a mess to undo. Folders that hold a code project (a .git folder) are left alone
+   altogether. Moved, never deleted, never over another file (a clash gets " 2"); styling, backups and the open file follow.
    Then, if several screenplays sit at the top, InText offers to move all but the most recently changed into Old Drafts. */
 var NOTES_DIR='Notes',OLD_DRAFTS='Old Drafts',NOTE_FILE=/\.(md|markdown|txt)$/i;
-async function sortNotes(){
+async function notesToSort(){
   if(loose||!binder)return [];
+  // a folder with a .git folder in it is someone's code project: its READMEs are part of it (cached per folder, one check each)
+  var git={},isCode=async function(d){
+    if(!(d in git))git[d]=(d&&await isCode(dirOf(d)))||(await exists(join(absPath(d),'.git')).catch(function(){return false}));
+    return git[d];
+  };
   var linked={};for(var k in cardLinks)cardLinks[k].forEach(function(g){g.cards.forEach(function(c){linked[c.rel]=1})});
   var cardDirs=Object.keys(CARD_FOLDERS).map(function(k){return CARD_FOLDERS[k]}),moves=[];
   for(var rel of flatRels(tree)){
@@ -1021,15 +1028,22 @@ async function sortNotes(){
       var txt=await readText(absPath(rel)).catch(function(){return ''});
       if(/(^|\n)#(character|scene)\s*$/m.test(txt)||isCardList(txt))continue;     // a card (or a card list) no list links to yet
     }
+    if(await isCode(dirOf(rel)))continue;
     moves.push(rel);
   }
+  return moves;
+}
+// Moves the notes notesToSort found (the audit's fix). The tree is read again once at the end, not after every note.
+async function sortNotes(moves){
   var done=[];
   for(var r of moves){
+    if(!(await exists(absPath(r))))continue;
     var dest=NOTES_DIR+(dirOf(r)?'/'+dirOf(r):'');
     await ensureDir(absPath(dest));
     var to=await uniqueRel(dest,baseName(r).replace(/\.[^.]+$/,''),extOf(r));
-    await movePath(r,to,false);done.push([r,to]);
+    await movePath(r,to,false,true);done.push([r,to]);
   }
+  if(done.length)await refreshScripts();
   return done;
 }
 // Several screenplays at the top of the Binder: offer to move all but the newest into Old Drafts. "Not now" asks next time;
@@ -1055,11 +1069,11 @@ async function offerOldDrafts(){
 }
 
 /* --- Structure audit, every time a Binder opens ---
-   After the .binder health check (repairs what's damaged on its own) and sorting notes into Notes, InText looks over the
-   Binder's structure and reports what it finds in a panel, fixing only what the writer ticks:
+   After the .binder health check (repairs what's damaged on its own), InText looks over the Binder's structure and reports
+   what it finds in a panel, fixing only what the writer ticks:
    - card lists: links to cards that are gone, cards listed twice, cards no list has;
    - leftovers: backups and remembered folds of files that are gone, pictures listed but missing, pictures nothing uses;
-   - folders and names: empty folders, names Windows can't hold (: ? * ...), sync services' conflict copies;
+   - folders and names: notes outside Notes, empty folders, names Windows can't hold (: ? * ...), sync conflict copies;
    - in the screenplays: [[image: ...]] with no such picture, title pages further down that need the title page repair.
    Some findings only need the writer's eyes (a conflict copy, a missing picture); they're listed without a checkbox.
    Fixes move or rename, and anything taken away goes to the Trash. "Leave it" stops the panel until something new turns up. */
@@ -1112,6 +1126,10 @@ async function auditBinder(){
   if(unused.length)add('Leftovers','imgunused:'+unused.join('|'),'Picture'+(unused.length===1?' ':'s ')+list(unused)+(unused.length===1?' isn’t':' aren’t')+' used in any screenplay. Move '+(unused.length===1?'it':'them')+' to the Trash.',
     async function(){for(var n of unused){await removePath(join(idir,n)).catch(function(){});delete images[n]}await saveImages()});
   // -- folders and names
+  // notes outside Notes: listed, moved only if ticked (notesToSort says which, and leaves code projects alone)
+  var strayNotes=await notesToSort().catch(function(){return []});
+  if(strayNotes.length)add('Folders and names','notes:'+strayNotes.join('|'),(strayNotes.length===1?'A note sits':strayNotes.length+' notes sit')+' outside the Notes folder: '+list(strayNotes.map(function(r){return baseName(r)}))+'. Move '+(strayNotes.length===1?'it':'them')+' into Notes'+(strayNotes.some(function(r){return r.indexOf('/')>0})?' (notes in folders keep their folder inside Notes)':'')+'.',
+    (function(m){return async function(){await sortNotes(m)}})(strayNotes));
   for(var d of dirRels(tree)){
     if(d===NOTES_DIR||d===OLD_DRAFTS)continue;               // InText's own folders may be empty
     var ents=await listDir(absPath(d)).catch(function(){return null});
@@ -1352,6 +1370,16 @@ async function moveFileAcross(srcB,rel,dest,destDir){
     }
   }
   await writeText(join(ddir,nm),text);
+  // its backups are copied along (copied, not moved: the binders can be on different drives, and the originals stay with the
+  // original, which goes to the Trash; the source binder's structure audit offers them to the Trash later)
+  try{
+    var sbk=srcB===binder?bpath('backups'):join(join(srcB,'.binder'),'backups'),dbk=join(db,'backups'),ob=backupBaseOf(rel),nb=backupBaseOf(nrel);
+    for(var en of await listDir(sbk).catch(function(){return []})){
+      var ow=!en.dir&&backupOwner(en.name);if(!ow||ow.base!==ob||ow.ext.toLowerCase()!==ext.toLowerCase())continue;
+      var tn=join(dbk,nb+en.name.slice(ow.base.length));
+      await ensureDir(dbk);if(!(await exists(tn)))await copyFile(join(sbk,en.name),tn);
+    }
+  }catch(err){console.warn('backups',err)}
   // the original goes to the Trash / Recycle Bin (not deleted): if anything went wrong with the copy, it can be restored
   if(srcB===binder&&rel===fileRel){clearTimeout(saveT);clearTimeout(renameT);dirty=false}   // autosave mustn't recreate the original
   try{if(await exists(c.styleOf(rel)))await removePath(c.styleOf(rel))}catch(err){}
@@ -1366,8 +1394,10 @@ async function moveWithinOther(b,rel,destDir,isDir){
   var nrel=(destDir?destDir+'/':'')+baseName(rel),abs=function(r){return r.split('/').reduce(join,b)};
   if(await exists(abs(nrel)))throw new Error('“'+baseName(rel)+'” already exists in that folder');
   var c=srcCtx(b),moved=isDir?(await listFiles(b,rel)).filter(function(r){return SCRIPTX.test(r)}):[rel];
+  var all=isDir?await listFiles(b,rel):[rel];
   await renameFile(abs(rel),abs(nrel));
-  for(var r of moved){var nw=nrel+r.slice(rel.length);try{if(await exists(c.styleOf(r)))await renameFile(c.styleOf(r),c.styleOf(nw))}catch(e){}}
+  for(var r of moved){var nw=nrel+r.slice(rel.length);try{if(await exists(c.styleOf(r)))await moveStyle(c.styleOf(r),c.styleOf(nw))}catch(e){}}
+  await moveBackups(join(join(b,'.binder'),'backups'),all.map(function(r){return [r,nrel+r.slice(rel.length)]}));    // and its backups
 }
 // Every file under a folder of a binder (relative paths), scripts or not
 async function listFiles(b,dir){
@@ -1750,23 +1780,46 @@ async function renameItem(rel,isDir){
   var old=rel.split('/').pop(),ext=isDir?'':extOf(old),base=isDir?old:old.slice(0,old.length-ext.length);
   var name=cleanName(await ask({title:'Rename',input:true,value:base,ok:'Rename'})||'');if(!name||name===base)return;
   var dir=dirOf(rel),nrel=(dir?dir+'/':'')+name+ext;      // a note keeps .md / .txt, a script keeps .fountain
-  if(await exists(absPath(nrel)))throw new Error('“'+name+'” already exists here');
+  if(!caseOnly(rel,nrel)&&await exists(absPath(nrel)))throw new Error('“'+name+'” already exists here');   // "draft" → "Draft" is allowed
   autoNamed=autoNamed&&rel!==fileRel;                       // naming it yourself means the app stops renaming it from the title
   await movePath(rel,nrel,isDir);
 }
 // Rename or move a file or folder. Font marks go with each script, and the open script keeps working at its new path.
-async function movePath(from,to,isDir){
+async function movePath(from,to,isDir,later){              // later: the caller refreshes the Binder tab once it's done
   await flush();
   var moved=isDir?flatRels(tree).filter(function(r){return r.indexOf(from+'/')===0}):[from];
   await renameFile(absPath(from),absPath(to));
   for(var i=0;i<moved.length;i++){
     var nw=to+moved[i].slice(from.length);
-    try{if(await exists(styleFile(moved[i])))await renameFile(styleFile(moved[i]),styleFile(nw))}catch(e){}
+    try{if(await exists(styleFile(moved[i])))await moveStyle(styleFile(moved[i]),styleFile(nw))}catch(e){}
   }
+  await moveBackups(bpath('backups'),moved.map(function(r){return [r,to+r.slice(from.length)]}));
   // A loose screenplay is on the Shelf by its full path, so the Shelf follows the rename
   if(loose)store(RECENT,JSON.stringify(recents().map(function(p){return p===absPath(from)?absPath(to):p})));
   if(fileRel&&(fileRel===from||fileRel.indexOf(from+'/')===0)){fileRel=to+fileRel.slice(from.length);filePath=absPath(fileRel);store(LAST+binder,fileRel)}
-  await refreshScripts();
+  if(!later)await refreshScripts();
+}
+// Styling is kept per path, so a styling file already at the new path belongs to a file that is gone: it goes to the Trash (renames
+// never replace a file, see native.js renameFile) and this script's styling takes its place.
+async function moveStyle(from,to){
+  if(from===to)return;
+  if(!caseOnly(from,to)&&await exists(to))await removePath(to);
+  await renameFile(from,to);
+}
+// Backups are named after the file's path ("Act 1 - Draft 2026-12-14 20-05-00.fountain"), so a rename or a move takes them along:
+// without that, Compare with a backup lost the history, and the structure audit then offered the old ones to the Trash as backups
+// of a file that's gone. That happened on its own, too (the rename from the title, Old Drafts). pairs: [[old rel, new rel], ...].
+// A backup whose new name is taken stays where it is; nothing is ever replaced.
+async function moveBackups(dir,pairs){
+  if(!pairs.length)return;
+  var names=[];try{names=(await listDir(dir)).filter(function(e){return !e.dir}).map(function(e){return e.name})}catch(e){return}
+  var by={};pairs.forEach(function(p){by[backupBaseOf(p[0])+'|'+extOf(p[0]).toLowerCase()]=backupBaseOf(p[1])});
+  for(var n of names){
+    var o=backupOwner(n),nb=o&&by[o.base+'|'+o.ext.toLowerCase()];
+    if(nb===undefined||nb===o.base)continue;
+    var nn=nb+n.slice(o.base.length);
+    try{await renameFile(join(dir,n),join(dir,nn))}catch(e){}
+  }
 }
 // A copy next to the original, named "<name> copy" (or "copy 2"...), never over an existing file
 async function duplicateItem(rel){
@@ -2435,7 +2488,7 @@ function restoreFolds(){
 // lines in green, with the words that changed inside a line marked, and long unchanged stretches folded away. "Restore this backup"
 // puts the backup's text back, after first saving a backup of what's there now, so nothing can be lost by restoring.
 var cmpList=[];
-function backupBase(){return fileRel.replace(SCRIPTX,'').replace(/\//g,' - ')}
+function backupBase(){return backupBaseOf(fileRel)}
 async function listBackups(){
   var dir=bpath('backups'),base=backupBase(),ext=extOf(fileRel),out=[];
   for(var e of await listDir(dir)){if(e.dir)continue;var t=backupTime(e.name,base,ext);if(t)out.push({name:e.name,time:t})}

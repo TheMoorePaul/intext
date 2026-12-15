@@ -19,7 +19,8 @@ export function safeName(name){
 // A backup is named after its file and when it was taken: "Act 1 - Pilot 2026-12-14 09-15-02.fountain" (main.js backup).
 // Returns whose it is ({base:"Act 1 - Pilot", ext:".fountain"}) or null for anything else in the folder.
 export function backupOwner(file){
-  const m=String(file).match(/^(.*) \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}(\.[^.]+)$/);
+  // (an older InText named kept unsaved text "<name> unsaved <time>": that belongs to <name> too)
+  const m=String(file).match(/^(.*?)(?: unsaved)? \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}(\.[^.]+)$/);
   return m?{base:m[1],ext:m[2]}:null;
 }
 // The backup name of a file in the Binder (as main.js backupBase): its path, folders joined with " - ", no extension

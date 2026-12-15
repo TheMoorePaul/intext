@@ -275,6 +275,7 @@ function showLookTab(t){
     // on a phone the seven tabs scroll sideways: keep the chosen one in view
     if(on){var bar=b.parentNode,l=b.offsetLeft-bar.offsetLeft;if(l<bar.scrollLeft)bar.scrollLeft=l-8;else if(l+b.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=l+b.offsetWidth-bar.clientWidth+8}});
   Array.prototype.forEach.call(document.querySelectorAll('#lookd [role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});
+  Array.prototype.forEach.call(document.querySelectorAll('#lookd .kinds'),segMark);   // now it's shown, its highlight in place
 }
 // A switch's state is its On/Off label; screen readers get it as aria-checked
 function syncSwitches(){Array.prototype.forEach.call(document.querySelectorAll('[role=switch]'),function(b){var em=b.querySelector('em');if(em)b.setAttribute('aria-checked',String(em.textContent!=='Off'))})}
@@ -300,7 +301,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&
 /* --- Settings › Saving: how often a backup copy is kept ---
    The writing itself is saved about a second after typing stops (flush); this is the timed, timecoded copy in .binder/backups
    (backup), made only if the text changed since the last one. 30 minutes unless chosen; kept on this device. */
-function fillSaving(){var m=backupMinutes();Array.prototype.forEach.call($('bkEvery').querySelectorAll('[data-min]'),function(x){var on=+x.dataset.min===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})}
+function fillSaving(){var m=backupMinutes();Array.prototype.forEach.call($('bkEvery').querySelectorAll('[data-min]'),function(x){var on=+x.dataset.min===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($('bkEvery'))}
 $('bkEvery').addEventListener('click',function(e){var x=e.target.closest('[data-min]');if(!x)return;store(BK_EVERY,x.dataset.min);scheduleBackups();fillSaving()});
 
 /* --- Settings › Spelling: checking on or off, and the words in the two dictionaries --- */
@@ -1223,7 +1224,17 @@ async function saveBinderInfo(b,more){
 // 'undefined' is a choice too ("not saying yet"), and what a Binder without a kind is shown as
 var KINDS={feature:'Feature',series:'Series',short:'Short',undefined:'Undefined'},binderKinds={};   // binder path -> kind
 async function kindOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);var k=info&&typeof info.kind==='string'&&Object.prototype.hasOwnProperty.call(KINDS,info.kind)?info.kind:'undefined';binderKinds[b]=k;return k}
-function showKinds(box,k){Array.prototype.forEach.call($(box).querySelectorAll('[data-kind]'),function(x){var on=x.dataset.kind===k;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})}
+function showKinds(box,k){Array.prototype.forEach.call($(box).querySelectorAll('[data-kind]'),function(x){var on=x.dataset.kind===k;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($(box))}
+// A row of choices (.kinds): its highlight slides to the chosen one, like the theme picker's. Columns come from the grid itself
+// (a phone wraps six choices into two rows of three), so the highlight moves across and down in steps of one choice.
+function segMark(box){
+  if(!box||!box.querySelectorAll||typeof getComputedStyle!=='function')return;
+  var bs=Array.prototype.slice.call(box.querySelectorAll('button')),i=bs.findIndex(function(b){return b.classList.contains('on')});
+  var g=getComputedStyle(box).gridTemplateColumns||'',m=g.match(/repeat\((\d+)/),cols=m?+m[1]:g.split(' ').filter(Boolean).length||bs.length;
+  box.style.setProperty('--cols',cols);box.style.setProperty('--rows',Math.ceil(bs.length/cols));
+  box.style.setProperty('--seg-on',i<0?0:1);
+  if(i>-1){box.style.setProperty('--x',i%cols);box.style.setProperty('--y',Math.floor(i/cols))}
+}
 function pickedKind(box){var x=$(box).querySelector('[data-kind].on');return x?x.dataset.kind:''}
 $('bkKinds').addEventListener('click',function(e){var x=e.target.closest('[data-kind]');if(x)showKinds('bkKinds',x.dataset.kind)});
 $('bsKinds').addEventListener('click',function(e){

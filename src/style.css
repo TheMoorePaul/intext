@@ -2,7 +2,13 @@
 /* the colours below are the light theme, with dark variants right after. --logo is the brand teal of the icon and the wordmark's */
 /* slash; --accent is the same teal made darker (light theme) or lighter (dark theme) so text in it stays readable. */
 /* Light theme text colours meet WCAG AA (4.5:1) on both the page and the panels: --mute is 4.9:1, --accent 4.8:1 */
-:root{--r:3px;--bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#666c7b;--line:#e2e5ec;--accent:#007b6b;--logo:#2aa996;
+:root{--r:3px;
+  /* Motion: three durations and one easing, used by every transition and animation in InText, so things move alike. Fast is
+     for hover and small fades, the middle one for anything that appears (menus, panels, the toast), slow for what travels
+     or grows (the infobar sliding in, folders opening, the start screen fading, a choice's highlight sliding over). The easing
+     starts quickly and settles gently, which reads as smooth both ways. "Reduce motion" turns all of it off (see the end). */
+  --t-fast:120ms;--t:180ms;--t-slow:260ms;--ease:cubic-bezier(.2,.7,.2,1);
+  --bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#666c7b;--line:#e2e5ec;--accent:#007b6b;--logo:#2aa996;
   --mono:"Courier Prime","Courier New",Courier,monospace;
   box-sizing:border-box;padding-top:var(--sat);padding-bottom:var(--sab);color-scheme:light;
   /* Room for a notch and the home indicator, as the browser reports it (iPhone, iPad). On Android the app's activity already
@@ -86,15 +92,15 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* Force-flag markers on the line being edited are grey, so they read as syntax rather than text. */
 .fm{color:var(--mute)}
 /* Focus mode dims every line except the one with the caret (.cur is added by the editor). */
-.focus .cm-line{opacity:.3;transition:opacity .15s}
+.focus .cm-line{opacity:.3;transition:opacity var(--t-fast) var(--ease)}
 .focus .cm-line.cur{opacity:1}
 /* dual dialogue (as columns) and pictures aren't lines, so they need dimming too; they open into lines when the caret goes in */
-.focus .dual-grp,.focus .img-wrap{opacity:.3;transition:opacity .15s}
+.focus .dual-grp,.focus .img-wrap{opacity:.3;transition:opacity var(--t-fast) var(--ease)}
 
-#sh{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+#sh{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity var(--t-slow) var(--ease);z-index:10}
 /* The scenes drawer slides over the page; #sh is the dimmed backdrop that closes it. */
 #panel{position:fixed;top:0;left:0;bottom:0;width:min(320px,86vw);background:var(--paper);border-right:1px solid var(--line);z-index:11;
-  transform:translateX(-102%);transition:transform .2s;display:flex;flex-direction:column;padding-top:var(--sat)}
+  transform:translateX(-102%);transition:transform var(--t-slow) var(--ease);display:flex;flex-direction:column;padding-top:var(--sat)}
 .open #sh{opacity:1;pointer-events:auto}
 .open #panel{transform:none}
 #panel h2{margin:0;padding:16px 18px 8px;font-size:15px}
@@ -145,8 +151,8 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 #cp .sw .on{outline:2px solid var(--fg);outline-offset:2px}
 #hex{display:block;margin-top:12px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--fg);font:16px var(--mono)}
 #hex:focus{outline:2px solid var(--accent);outline-offset:1px}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:var(--r);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
-#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:var(--r);font-size:13px;opacity:0;pointer-events:none;transition:opacity var(--t) var(--ease),translate var(--t) var(--ease);translate:0 6px}
+#toast.on{opacity:1;translate:0 0}
 
 /* CodeMirror brings its own box styles; these hand control back to the page (no extra padding or scroll box, so #sc does the scrolling). */
 /* CodeMirror inside the page column */
@@ -165,14 +171,14 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 
 /* Hold the editor back until the font is ready (see main.js) */
 /* See main.js: the editor stays invisible until the web font is ready. */
-#sc{opacity:0;transition:opacity .12s}
+#sc{opacity:0;transition:opacity var(--t-fast) var(--ease)}
 .ready #sc{opacity:1}
 
 /* Scene numbers as outlined sticky notes: no fill, just a hairline outline, a folded corner drawn as one diagonal line,
    and a slight tilt that differs from note to note so the row looks stuck on by hand. */
 .chips{gap:8px 7px;margin-top:10px}
 .chips button{position:relative;min-width:32px;height:30px;padding:0 9px;background:transparent;color:var(--fg);border:1px solid var(--mute);border-radius:1px;
-  font:700 12px var(--mono);transform:rotate(-1.5deg);transition:transform .1s,border-color .1s}
+  font:700 12px var(--mono);transform:rotate(-1.5deg);transition:transform var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
 .chips button:nth-child(3n+2){transform:rotate(1.2deg)}
 .chips button:nth-child(3n){transform:rotate(-.5deg)}
 .chips button:hover,.chips button:active{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}
@@ -274,7 +280,9 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 .ttl span{display:block;font:12px/1.25 system-ui,sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The title page panel: labelled fields, styled like the menus */
 #tp{position:fixed;z-index:12;width:min(340px,calc(100vw - 20px));max-height:calc(100% - 80px);overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px 8px;box-shadow:0 8px 28px #0003}
-#tp[hidden]{display:none}
+/* The title page panel drops in like the ⋯ menu (it was there or not, with nothing in between) */
+#tp{transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s}
+#tp[hidden]{display:block;opacity:0;visibility:hidden;transform:translateY(-6px);pointer-events:none;transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s var(--t)}
 #tp label{display:block;margin-bottom:8px}
 #tp label span{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
 #tp input,#tp textarea{display:block;width:100%;box-sizing:border-box;font:14px/1.4 system-ui,sans-serif;color:var(--fg);background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:3px 0;outline:0;resize:none;overflow:hidden}
@@ -352,29 +360,29 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 /* ---- Motion. Panels that appear and disappear are toggled with the [hidden] attribute by the code; here [hidden] is
    restyled (instead of display:none) so they can fade and slide both ways. visibility waits until the fade ends, so a hidden
    panel can't be clicked or tabbed to. ---- */
-#menu{transition:opacity .16s ease,transform .16s ease,visibility 0s}
-#menu[hidden]{display:block;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.98);transform-origin:top right;pointer-events:none;transition:opacity .16s ease,transform .16s ease,visibility 0s .16s}
-#ctx{transition:opacity .12s ease,visibility 0s}
-#ctx[hidden]{display:block;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s ease,visibility 0s .12s}
-.modal{transition:opacity .18s ease,visibility 0s}
-.modal[hidden]{display:flex;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s}
-.dlg{transition:transform .18s ease}
+#menu{transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s}
+#menu[hidden]{display:block;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.98);transform-origin:top right;pointer-events:none;transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s var(--t)}
+#ctx{transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s}
+#ctx[hidden]{display:block;opacity:0;visibility:hidden;transform:translateY(-4px) scale(.98);transform-origin:top left;pointer-events:none;transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s var(--t)}   /* like the ⋯ menu, from the corner it opens at */
+.modal{transition:opacity var(--t) var(--ease),visibility 0s}
+.modal[hidden]{display:flex;opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--t) var(--ease),visibility 0s var(--t)}
+.dlg{transition:transform var(--t) var(--ease)}
 .modal[hidden] .dlg{transform:translateY(8px) scale(.98)}
-.native #splash{display:flex;transition:opacity .3s ease,visibility 0s}
-.native #splash.closed{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility 0s .3s}
+.native #splash{display:flex;transition:opacity var(--t-slow) var(--ease),visibility 0s}
+.native #splash.closed{opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--t-slow) var(--ease),visibility 0s var(--t-slow)}
 
 /* Expanding sections (menu submenus, accent colour panel, folders in the file tree): the row height animates from 0fr to 1fr.
    The inner element holds the content and clips it (overflow hidden, min-height 0), which is what makes a height animation possible without knowing the height. */
-.kids{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease}
+.kids{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--t-slow) var(--ease),opacity var(--t) var(--ease),margin var(--t-slow) var(--ease)}
 .kids>.ki{overflow:hidden;min-height:0}
-.kids[hidden]{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows .22s ease,opacity .18s ease,margin .22s ease,visibility 0s .22s}
-.kids:not(.open){grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s .22s}
+.kids[hidden]{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows var(--t-slow) var(--ease),opacity var(--t) var(--ease),margin var(--t-slow) var(--ease),visibility 0s var(--t-slow)}
+.kids:not(.open){grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows var(--t-slow) var(--ease),opacity var(--t) var(--ease),visibility 0s var(--t-slow)}
 .fr .tg{display:inline-block}
 /* A folder's open/closed marker, drawn here (the span is empty): it stays put, centred on one spot. Closed: a short, thin line.
    Open: a small round dot. Width, height and roundness ease between the two. Folders, card folders and Binders on the Shelf. */
 .fr.dir .tg,.bh .tg{position:relative;align-self:stretch;flex:none;width:16px}
 .fr.dir .tg::before,.bh .tg::before{content:'';position:absolute;left:50%;top:50%;width:10px;height:1.5px;border-radius:1px;
-  background:currentColor;transform:translate(-50%,-50%);transition:width .2s ease,height .2s ease,border-radius .2s ease}
+  background:currentColor;transform:translate(-50%,-50%);transition:width var(--t) var(--ease),height var(--t) var(--ease),border-radius var(--t) var(--ease)}
 .fr.dir.open .tg::before,.bh.open .tg::before{width:4px;height:4px;border-radius:50%}
 @media (prefers-reduced-motion:reduce){.fr.dir .tg::before,.bh .tg::before{transition:none}}
 
@@ -388,8 +396,8 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
    the code sets --i (0 to 3) on #themes and the transform below moves it one button-width per step. */
 .themes{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:2px 12px 8px;padding:2px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
 .themes::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/4);border-radius:calc(var(--r) - 1px);background:var(--accent);
-  transform:translateX(calc(var(--i,0)*100%));transition:transform .26s cubic-bezier(.4,0,.2,1)}
-.themes button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);transition:color .2s ease}
+  transform:translateX(calc(var(--i,0)*100%));transition:transform var(--t-slow) var(--ease)}
+.themes button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);transition:color var(--t) var(--ease)}
 .themes button:hover{background:none}
 .themes button.on{background:none;color:var(--bg)}
 
@@ -401,7 +409,7 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 /* The splash works immediately (see boot.js). Only a click made before the app finished loading shows "Starting…" while it waits. */
 html.waiting .sp-load{display:block}
 html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
-.sp-actions{transition:opacity .2s ease}
+.sp-actions{transition:opacity var(--t) var(--ease)}
 
 /* ---------- Markdown notes (.md / .txt) ---------- */
 /* The note editor is a plain reading column in the UI font: no page margins, no Courier. Syntax characters stay visible but grey. */
@@ -475,7 +483,7 @@ html.mac.native:not(.full) .bar{--clear:200px}
 /* Room above the first line and below the last, so even those can sit at that height */
 @media (pointer:fine){
   body.focus #ed{padding-top:54vh;padding-bottom:50vh}
-  #ed{transition:padding-top .3s ease}
+  #ed{transition:padding-top var(--t-slow) var(--ease)}
 }
 
 /* ---------- Scrollbars in the app's own style ---------- */
@@ -533,7 +541,7 @@ html.native #splash .sp-in{padding-top:56px}
 .bh:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}
 .bh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bh em{margin-left:auto;font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
-.bh .tg{transition:transform .15s ease;color:var(--mute)}
+.bh .tg{transition:transform var(--t) var(--ease);color:var(--mute)}
 .fr.ro{cursor:pointer}
 .fr.ro.dir{cursor:default}
 .empty.sm{padding:4px 22px;font-size:12px}
@@ -682,7 +690,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 /* one cover */
 .shelf .rc{position:relative;flex:none;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;
   width:104px;height:134px;padding:12px 10px 9px 22px;text-align:left;background:var(--paper);border:1px solid var(--line);
-  border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px #0002;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+  border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px #0002;cursor:pointer;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 .shelf .rc:hover,.shelf .rc:focus-visible{transform:translateY(-4px);box-shadow:0 6px 12px #0003}
 .shelf .rc b{font-style:normal;color:var(--fg);font-size:13px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .shelf .rc em{font-style:normal;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
@@ -705,7 +713,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
    cover; the covers beside it move over to make room. */
 .shelf.spines .srow{gap:6px}
 .shelf.spines .rc{width:36px;padding:10px 0;align-items:center;justify-content:flex-start;
-  transition:width .2s ease,transform .15s ease,box-shadow .15s ease,background-color .2s ease}
+  transition:width var(--t) var(--ease),transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),background-color var(--t) var(--ease)}
 .shelf.spines .rc b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;display:block;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;max-height:100%;-webkit-line-clamp:unset}
 .shelf.spines .rc em,.shelf.spines .rc .spine{display:none}
@@ -746,7 +754,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .sn-on #ed .cm-line.scene[data-sn]::after{left:calc(100% + 1.2em)}
 
 /* --- Collapsing scenes (folding.js): a small ▾ / ▸ in the left margin of each heading, and ⋯ where a scene is folded --- */
-.sfold{position:absolute;left:-1.6em;width:1.2em;text-align:center;color:var(--mute);cursor:pointer;opacity:0;transition:opacity .15s;user-select:none}
+.sfold{position:absolute;left:-1.6em;width:1.2em;text-align:center;color:var(--mute);cursor:pointer;opacity:0;transition:opacity var(--t-fast) var(--ease);user-select:none}
 #ed .cm-line.scene:hover .sfold,.sfold.shut{opacity:1}
 .sfold:hover{color:var(--accent)}
 .sn-on .sfold{left:-4.4em}                                   /* clear of the scene number */
@@ -830,7 +838,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .panel .row:hover{background:var(--line)}
 .panel .row>span{flex:1;font-weight:600}
 .panel .row small{display:block;margin-top:2px;font-weight:400;font-size:12px;color:var(--mute);line-height:1.35}
-.panel .row em{flex:none;min-width:34px;padding:2px 8px;border-radius:999px;font-style:normal;font-size:11px;font-weight:700;text-align:center;border:1px solid var(--line);color:var(--mute)}
+.panel .row em{flex:none;min-width:34px;padding:2px 8px;border-radius:var(--r);transition:background-color var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease);font-style:normal;font-size:11px;font-weight:700;text-align:center;border:1px solid var(--line);color:var(--mute)}
 .panel .row[aria-checked="true"] em{background:var(--accent);border-color:var(--accent);color:var(--paper)}
 #pt-page,#pt-view{padding-top:8px}
 .tagb:hover{border-color:var(--accent)}
@@ -1006,7 +1014,7 @@ html.android .hl-nodroid{display:none}
 .chh .lead{flex:none;font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
   padding:1px 6px;border-radius:var(--r);background:var(--accent);color:var(--paper)}
 .chh .role{flex:none;font-size:11px;font-weight:600;padding:1px 7px;border-radius:var(--r);border:1px solid var(--line);color:var(--fg);background:var(--paper)}
-.chh .role.none{color:var(--mute);border-style:dashed;opacity:0;transition:opacity .15s}
+.chh .role.none{color:var(--mute);border-style:dashed;opacity:0;transition:opacity var(--t-fast) var(--ease)}
 .ch:hover .role.none,.chh .role.none:focus-visible,.mobile .chh .role.none{opacity:1}
 .chh .role.r-main{border-color:var(--accent);color:var(--accent)}
 .chh .role.r-supporting{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
@@ -1035,7 +1043,7 @@ html.android .hl-nodroid{display:none}
 .bgrid{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
 /* one card: a 5x3 index card, with the ruled line under the title in the accent colour */
 .fc{display:flex;flex-direction:column;gap:8px;min-height:160px;padding:14px 16px 16px;text-align:left;background:var(--paper);color:var(--fg);
-  border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px #0001;transition:transform .15s ease,box-shadow .15s ease}
+  border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px #0001;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 button.fc{cursor:pointer}
 button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}
 .fc h3{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0;padding-bottom:7px;border-bottom:2px solid var(--accent);
@@ -1154,9 +1162,14 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 #lookd .kinds{margin:2px 0 8px}
 .kinds6{grid-template-columns:repeat(6,1fr)}
 @media (max-width:520px){.kinds6{grid-template-columns:repeat(3,1fr)}}
-.kinds button{display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);color:var(--fg)}
-.kinds button:hover{background:var(--line)}
-.kinds button.on{background:var(--accent);color:var(--bg)}
+.kinds{position:relative}
+/* the chosen one's highlight slides over, as on the theme picker (main.js segMark sets where: --x and --y, in steps) */
+.kinds::before{content:"";position:absolute;top:2px;left:2px;width:calc((100% - 4px)/var(--cols,4));height:calc((100% - 4px)/var(--rows,1));
+  border-radius:calc(var(--r) - 1px);background:var(--accent);opacity:var(--seg-on,0);
+  transform:translate(calc(var(--x,0)*100%),calc(var(--y,0)*100%));transition:transform var(--t-slow) var(--ease),opacity var(--t) var(--ease)}
+.kinds button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);color:var(--fg);transition:color var(--t) var(--ease),background-color var(--t-fast) var(--ease)}
+.kinds button:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}
+.kinds button.on,.kinds button.on:hover{background:none;color:var(--bg)}
 .kinds button:focus-visible{outline-offset:-2px}
 #bkd .bkl2{margin:6px 18px 4px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 /* the label beside a Binder's name under On Your Shelf */
@@ -1170,3 +1183,14 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 /* a button that reads as a link (Settings › Updates: "Ask about it again") */
 .linkb{padding:0;border:0;background:none;color:var(--accent);font:inherit;text-decoration:underline}
 .linkb:hover{background:none}
+
+/* --- Motion (Dec 2026 audit): every control changes colour the same way, and things that appear fade in ---
+   Buttons, rows and tabs take a fast, gentle colour change on hover and when chosen (anything with a transition of its own
+   keeps it: it's more specific). A panel's tab, a card grid opening and the Shortcuts/Spelling lists fade in rather than
+   appearing at once. All of it uses the tokens at the top, and none of it runs with "Reduce motion" on. */
+button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease),opacity var(--t-fast) var(--ease)}
+.ptabs button{transition:color var(--t) var(--ease),border-color var(--t) var(--ease)}
+@keyframes in{from{opacity:0}to{opacity:1}}
+@keyframes in-up{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pbody>[role=tabpanel]:not([hidden]){animation:in var(--t) var(--ease)}
+#board:not([hidden]){animation:in-up var(--t) var(--ease)}

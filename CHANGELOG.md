@@ -28,6 +28,16 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   last choices silently.)
 - "Central dictionary" is now called your dictionary.
 - The buttons at the bottom of the Binder tab are evenly spaced.
+- Motion, made uniform: every transition and animation now uses one of three durations (0.12 s for hover and small fades,
+  0.18 s for anything that appears, 0.26 s for what slides or grows) and one easing. Before there were eleven different
+  timings and three easings.
+  - The right-click menu now drops in like the ⋯ menu, and the title page panel does too (it used to appear at once).
+  - The toast rises a little as it fades in.
+  - Buttons, rows and tabs change colour smoothly on hover and when chosen; a Settings or Help tab fades in.
+  - The Feature / Series / Short / Undefined choice and the backup interval slide their highlight like the theme picker.
+  - A card grid fades in as it opens.
+  - The On/Off switches in Settings have square corners like everything else (they were pills).
+  - Reduce motion (system setting) still turns all of it off, and now also stops the Shelf's smooth scrolling.
 
 ## [0.38.0] - 2026-12-15
 ### Added

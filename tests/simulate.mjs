@@ -1355,6 +1355,17 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
 }
 
+section('Motion: one set of durations and one easing, and none of it with Reduce motion');
+{
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8');
+  const decls=[...css.matchAll(/(?:transition|animation):([^;}]+)/g)].map(m=>m[1]);
+  const raw=decls.filter(d=>/(^|[\s,])\.?\d*\.?\d+m?s\b/.test(d.replace(/visibility 0s( var\(--t(-fast|-slow)?\))?/g,'').replace(/\b0s\b/g,'')));
+  ok(/--t-fast:120ms;--t:180ms;--t-slow:260ms;--ease:cubic-bezier\(.2,.7,.2,1\)/.test(css)&&decls.length>30&&!raw.length,'every transition and animation uses the motion tokens (fast, normal, slow; one easing)'+(raw.length?': '+raw.slice(0,3).join(' | '):''));
+  ok(!decls.some(d=>/ease|linear|cubic-bezier|steps/.test(d.replace(/var\(--ease\)/g,''))),'and no other easing anywhere');
+  ok(/@media \(prefers-reduced-motion:reduce\)\{\n  \*,\*::before,\*::after\{transition-duration:0s!important;animation-duration:0s!important/.test(css),'Reduce motion turns all of it off');
+  ok(/prefers-reduced-motion: reduce\)'\)\.matches\?'auto':'smooth'/.test(fs.readFileSync(path.join(root,'src/shelf.js'),'utf8')),'(the Shelf\'s smooth scrolling too)');
+}
+
 section('Settings: spelling on or off, updates by themselves or not');
 {
   const sp=await import(pathToFileURL(path.join(root,'src/spell.js')).href);

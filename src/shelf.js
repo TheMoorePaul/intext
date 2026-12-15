@@ -49,7 +49,7 @@ export function wireShelf(box,onPick,{select=false}={}){
     const b=e.target.closest('.rc');if(!b)return;
     if(select||(b.closest('.spines')&&touch&&!b.classList.contains('open'))){
       box.querySelectorAll('.rc.open').forEach(x=>{x.classList.remove('open','sel');x.setAttribute('aria-pressed','false')});
-      b.classList.add('open');b.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});
+      b.classList.add('open');b.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest',inline:'nearest'});   // (no gliding with Reduce motion)
       if(!select)return;
       b.classList.add('sel');b.setAttribute('aria-pressed','true');
     }

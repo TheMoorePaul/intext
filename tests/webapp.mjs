@@ -88,6 +88,7 @@ try{
   ok(await js(`!document.getElementById('bkd').hidden&&document.getElementById('bkH').textContent==='Set up Pilot'&&document.getElementById('bkAge').checked&&document.getElementById('bkGo').textContent==='Use these settings'`),'creating a Binder opens its setup, with the usual backup schedule picked');
   ok(await js(`document.querySelector('#bkKinds [data-kind="feature"]').classList.contains('on')&&document.querySelectorAll('#bkKinds .on').length===1`),'it asks what the Binder is for, with Feature picked');
   await click('#bkKinds [data-kind="series"]');
+  ok(await js(`(()=>{const k=document.getElementById('bkKinds'),cs=getComputedStyle(k,'::before');return k.style.getPropertyValue('--x')==='1'&&cs.transitionDuration.startsWith('0.26s')&&cs.opacity==='1'})()`),'the chosen kind\'s highlight slides over to it, as on the theme picker');
   await click('#bkGo');await sleep(800);
   ok(await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();const j=JSON.parse(await f.text());return j.kind==='series'})()`),'choosing Series keeps it in .binder/binder.json as "kind"');
   ok(await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();const j=JSON.parse(await f.text());return j.backups&&j.backups.mode==='age'&&j.backups.days===30})()`),'"Use these settings" keeps the choice in .binder/binder.json');
@@ -156,6 +157,11 @@ try{
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'and a change there is for that PDF only (the default stays)');
   await js(`localStorage.removeItem('fountain:pdf')`);
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  // Motion: everything moves on the same three durations and easing; Reduce motion stops it all
+  ok(await js(`(()=>{const m=getComputedStyle(document.getElementById('menu')),d=getComputedStyle(document.querySelector('.dlg')),p=getComputedStyle(document.getElementById('panel'));return m.transitionDuration.startsWith('0.18s')&&d.transitionDuration==='0.18s'&&p.transitionDuration==='0.26s'&&m.transitionTimingFunction.startsWith('cubic-bezier(0.2, 0.7, 0.2, 1)')})()`),'menus and panels move on the shared timings (0.18 s, the infobar 0.26 s; one easing)');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await sleep(100);
+  ok(await js(`getComputedStyle(document.getElementById('menu')).transitionDuration.split(', ').every(x=>x==='0s')&&getComputedStyle(document.getElementById('panel')).transitionDuration==='0s'`),'with Reduce motion, nothing slides or fades');
+  await send('Emulation.setEmulatedMedia',{features:[]});await sleep(100);
   // Settings › Saving: how often a backup copy is kept, 30 minutes unless chosen
   await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(300);
   await js(`document.querySelector('#lookd [data-pt="saving"]').click()`);await sleep(200);

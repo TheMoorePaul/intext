@@ -237,7 +237,9 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .bsrow{display:flex;gap:8px;padding:6px 0 2px}
 .bsrow button{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r);font-size:12px}
 .bsrow button[hidden]{display:none}
-#bsEmpty{color:#e5534b;border-color:currentColor}
+/* Empty Trash: red, because it is the one button in InText that deletes for good (it always asks first) */
+#bbar #bbTrash{background:#c0392b;border-color:#c0392b;color:#fff}
+#bbar #bbTrash:hover{background:#a93226}
 /* Preview pages are drawn at real PDF size (612x792 pt) and scaled with --s, so what you see is the layout the PDF gets */
 .prev{flex:1;min-height:180px;overflow-y:auto;background:var(--line);padding:12px 8px;--s:.5}
 .pgw{width:calc(612px*var(--s));height:calc(792px*var(--s));margin:0 auto 12px}

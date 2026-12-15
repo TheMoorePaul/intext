@@ -43,8 +43,9 @@
 
 <div id="sh"></div>
 <aside id="panel"><div class="tabs"><button class="on" data-t="s">Scenes</button><button data-t="c">Characters</button><button data-t="f" id="tabF" hidden>Binder</button></div><div id="list"></div>
-<!-- The bottom of the Binder tab (This Binder): Backups on the left, Binder settings (the gear) on the right -->
-<div id="bbar" hidden><button id="bbBk" title="How this Binder’s backups are thinned out">Backups</button><span class="grow"></span><button id="bbSet" aria-label="Binder settings" title="Binder settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"/><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
+<!-- The bottom of the Binder tab (This Binder): Backups on the left, Empty Trash (red; asks first) in the middle, Binder settings
+     (the gear) on the right -->
+<div id="bbar" hidden><button id="bbBk" title="How this Binder’s backups are thinned out">Backups</button><span class="grow"></span><button id="bbTrash" title="Delete for good what InText moved to the Trash from this Binder (asks first)">Empty Trash</button><span class="grow"></span><button id="bbSet" aria-label="Binder settings" title="Binder settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"/><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
 <div id="stats"><div><b id="stPages">1</b><span id="stPagesL">pages</span><small id="stPdf"></small></div><div><b id="stScenes">0</b><span>scenes</span></div><div><b id="stRun">–</b><span>run time</span></div><div><b id="stTime">0:00</b><span>writing time</span></div></div>
 <div id="stDraft"></div>
 <div id="mbar" hidden><span id="mtxt"></span><button id="mx">Cancel</button><button id="mgo" disabled>Merge</button></div></aside>
@@ -86,7 +87,8 @@
   <div class="opts"><label id="packFilesRow"><input type="checkbox" id="pFiles"><span>Include font files installed from files<small>Only tick this if the fonts' licences allow sharing. Fonts from Fontsource and Google Fonts are never copied: the other person's InText downloads them.</small></span></label></div>
   <div class="dbtns"><button id="packX">Cancel</button><button id="packGo" class="pri">Save…</button></div>
 </div></div>
-<!-- Backups: how the structure audit thins a Binder's backups, by age or by count (saved in its .binder/binder.json) -->
+<!-- Backups: how a Binder's backups are thinned, by age or by count (saved in its .binder/binder.json). Also the setup panel shown
+     once when a Binder is created, with the defaults picked ("Set up <name>"; main.js openBackups). -->
 <div id="bkd" class="modal" hidden><div class="dlg sm" role="dialog" aria-labelledby="bkH">
   <h2 id="bkH">Backups</h2>
   <p id="bkInfo" class="askm"></p>
@@ -94,7 +96,7 @@
     <label><input type="radio" name="bkMode" value="age" id="bkAge"><span>By age<small>Keep every backup from the last day, one a day for the last <input type="number" id="bkDays" class="bkn" min="2" max="365" step="1" inputmode="numeric" aria-label="Days of daily backups"> days, and one a week before that. Each file's newest 10 always stay.</small></span></label>
     <label><input type="radio" name="bkMode" value="count" id="bkCount"><span>By number<small>Keep each file's newest <input type="number" id="bkKeep" class="bkn" min="5" max="1000" step="1" inputmode="numeric" aria-label="Backups to keep per file"> backups.</small></span></label>
   </div>
-  <p class="askm bkh">Nothing is removed on its own: when there are backups to spare, the structure audit offers them to the Trash as the Binder opens.</p>
+  <p class="askm bkh">Choosing a schedule is your go-ahead: as the Binder opens, backups beyond the schedule go to the Trash on their own, together in one folder (once there are a few to spare, so the Trash isn’t filled one file at a time).</p>
   <div class="dbtns"><button id="bkX">Cancel</button><button id="bkGo" class="pri">Save</button></div>
 </div></div>
 <!-- Binder settings: the gear at the bottom of the Binder tab. The fonts and pictures kept in this Binder, and its Trash. -->
@@ -109,7 +111,7 @@
     <div id="bsImgs" class="flist bsl"></div>
     <h3 class="fh">Trash</h3>
     <p id="bsTrash" class="hint"></p>
-    <div class="bsrow"><button id="bsRestore" hidden>Restore…</button><button id="bsEmpty" hidden>Empty Trash…</button></div>
+    <div class="bsrow"><button id="bsRestore" hidden>Restore…</button></div>
   </div>
   <div class="dbtns"><span class="grow"></span><button id="bsetX" class="pri">Done</button></div>
 </div></div>
@@ -186,7 +188,7 @@
       <div class="lbl">Saving</div>
       <p class="hl-files">There’s nothing to remember: InText saves about a second after you stop typing, and keeps a backup copy every 15 minutes. If it ever can’t save (a full disk<span class="hl-srv">, no connection to the server</span>), it says so, keeps your text and keeps trying.</p>
       <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
-      <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you empty the Trash in Binder settings (the gear at the bottom of the Binder tab), which asks first.</p>
+      <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you press Empty Trash (the red button at the bottom of the Binder tab), which asks first.</p>
     </section>
     <section id="ht-write" role="tabpanel" aria-labelledby="htb-write" hidden>
       <p>InText writes <b>Fountain</b>: plain text that becomes a properly formatted screenplay. Type it the way it looks, and InText recognizes each element.</p>

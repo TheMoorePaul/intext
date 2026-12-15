@@ -27,14 +27,17 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Backups no longer pile up forever: the structure audit offers to thin them once there are 30 or more to spare, keeping every
   backup from the last day, one a day for the last month, one a week before that and each file's newest 10. The rest go to the
   Trash together as one folder ("Older backups …"), so restoring them is one step; backups of files that are gone go the same way.
-- Backups, at the bottom left of the Binder tab, chooses how the Binder's backups are thinned: by age (one a day for 30 days, or
-  as many days as you set, then one a week) or by number (each file's newest 50, or as many as you set). Saved in the Binder's
-  .binder/binder.json.
-- Binder settings, the gear at the bottom right of the Binder tab: the fonts installed in the Binder (remove, or install more),
-  its pictures with how many screenplays use each (remove), and its Trash. Empty Trash… deletes for good what InText trashed
-  from inside that Binder, after saying it can't be undone and asking: the Recycle Bin / Trash on Windows and Linux,
-  .binder/trash on Android, InText's own Trash in the browser and on a server. On a Mac it points to the Finder, since an app
-  can't empty the Trash item by item there.
+- The bottom of the Binder tab has three buttons: Backups (left), Empty Trash (middle, red) and the Binder settings gear (right).
+- Backups chooses the Binder's backup schedule: by age (one a day for 30 days, or as many days as you set, then one a week) or by
+  number (each file's newest 50, or as many as you set). Saved in the Binder's .binder/binder.json. Choosing one is the
+  go-ahead: from then on, spare backups go to the Trash on their own as the Binder opens, together as one folder. Until a
+  schedule is chosen, the structure audit asks first.
+- A new Binder opens "Set up <name>" with the usual choices picked (the backup schedule); "Use these settings" or "Later".
+- Binder settings (the gear): the fonts installed in the Binder (remove, or install more), its pictures with how many
+  screenplays use each (remove), and what of it is in the Trash (Restore… in the browser and on a server).
+- Empty Trash deletes for good what InText trashed from inside the Binder, after saying it can't be undone and asking: the
+  Recycle Bin / Trash on Windows and Linux, .binder/trash on Android, InText's own Trash in the browser and on a server. On a
+  Mac it points to the Finder, since an app can't empty the Trash item by item there.
 ### Fixed
 - A file's backups now go with it when it's renamed or moved (including the rename from the title and moves into Old Drafts or
   another Binder). Before, Compare with a backup lost the earlier versions, and the audit offered them to the Trash as backups

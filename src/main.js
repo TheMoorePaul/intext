@@ -824,8 +824,11 @@ async function initBinderDir(base){
   await ensureDir(d);
   // Missing folders are made here; one that exists as a FILE is left for the health check (repairBinder) to set aside
   for(var sub of ['backups','fonts','styles','images'])if(!(await pathKind(join(d,sub))))await ensureDir(join(d,sub));
-  if(!(await exists(join(d,'binder.json'))))await writeJson(join(d,'binder.json'),{app:'InText',version:BINDER_FORMAT,created:new Date().toISOString()});
+  // no binder.json yet: a Binder being created now (true is returned, and openBinder offers its setup)
+  var made=!(await exists(join(d,'binder.json')));
+  if(made)await writeJson(join(d,'binder.json'),{app:'InText',version:BINDER_FORMAT,created:new Date().toISOString()});
   if(!(await exists(join(d,'binder.md'))))await writeText(join(d,'binder.md'),BINDER_README);
+  return made;
 }
 // ---- .binder health check, run every time a binder opens ----
 // Each item InText keeps in .binder is checked for the damage that sync conflicts, crashes mid-write or hand edits cause:
@@ -956,7 +959,7 @@ async function openBinder(path){
     if(!(await checkFormat(join(path,'.binder'),true)))return;     // from a newer InText, and the writer chose not to open it
     binder=path;loose=false;addRecent(path);tree=t;
     try{expanded=JSON.parse(store(EXP+path)||'{}')}catch(e){expanded={}}
-    await initBinderDir();
+    var isNew=await initBinderDir();
     var fixed=await repairBinder(bpath(),flatRels(t));
     await loadDicts();
     await loadFonts(bpath());
@@ -971,7 +974,10 @@ async function openBinder(path){
     if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
     // then the structure audit (a report, fixed only if the writer says so) and the older screenplays at the top (offered):
     // after the screenplay is open, one panel at a time (dialogs.js)
-    runAudit().catch(function(e){console.warn('audit',e)}).then(function(){return offerOldDrafts()}).catch(failed);
+    // A new Binder first gets its setup (the decisions it needs, defaults picked); one whose backup schedule was chosen has its
+    // spare backups thinned on that schedule (choosing it was the go-ahead)
+    (isNew?openBackups(path,{setup:true}):autoThin(path)).catch(function(e){console.warn('backups',e)})
+      .then(function(){return runAudit()}).catch(function(e){console.warn('audit',e)}).then(function(){return offerOldDrafts()}).catch(failed);
     // sync conflict copies are listed by the structure audit (runAudit), and marked ! in the Binder tab
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
 }
@@ -1084,21 +1090,47 @@ var THIN_AT=30;
 // How a Binder's backups are thinned: in its .binder/binder.json ("backups": {mode, days, keep}), so it travels with the Binder
 // (synced, zipped, opened on another computer) like everything else InText keeps for it. Read through audit.js backupRule, which
 // fills in the defaults and keeps the numbers sensible.
-async function backupRuleOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);return backupRule(info&&info.backups)}
+// chosen: the writer picked this schedule (Backups panel, or a new Binder's setup). That is their go-ahead for InText to thin on
+// it by itself (autoThin); without it the defaults only shape what the structure audit offers, and nothing goes unasked.
+async function backupRuleOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null),c=!!(info&&info.backups&&typeof info.backups==='object');return Object.assign(backupRule(c?info.backups:null),{chosen:c})}
+// The spare backups by a Binder's rule ([] if it has no backups folder); THIN_AT by age, a tenth of N (at least 5) by number, so
+// the Trash gets one folder now and then, not a file at every save
+async function spareBackups(b,rule){
+  var bd=join(join(b,'.binder'),'backups'),names=[];try{names=(await listDir(bd)).filter(function(en){return !en.dir}).map(function(en){return en.name})}catch(e){return []}
+  var wanted=new Set();(b===binder&&!loose?flatRels(tree):await listFiles(b,'').then(function(l){return l.map(function(r){return r.replace(/^\//,'')})}).catch(function(){return []}))
+    .concat(cardKinds.characters,cardKinds.scenes).forEach(function(x){wanted.add(backupBaseOf(x)+extOf(x))});
+  var thin=backupsToThin(names,wanted,new Date(),rule);
+  return thin.length>=(rule.mode==='count'?Math.max(5,Math.ceil(rule.keep/10)):THIN_AT)?thin:[];
+}
+// Thinning on the writer's chosen schedule, as the Binder opens and when the schedule is saved: the spare backups go to the
+// Trash together, as one folder, and InText says how many. Nothing happens if no schedule was chosen.
+async function autoThin(b){
+  var rule=await backupRuleOf(b);if(!rule.chosen)return 0;
+  var thin=await spareBackups(b,rule);if(!thin.length)return 0;
+  await trashTogether(join(join(b,'.binder'),'backups'),thin,'Older backups',b);
+  toast('Moved '+thin.length+' older backups to the '+trashName+', on this Binder’s backup schedule.',5000);
+  return thin.length;
+}
 function ruleText(r){return r.mode==='count'?'InText keeps each file’s newest '+r.keep+' backups.':'InText keeps every backup from the last day, one a day for the last '+r.days+' days and one a week before that.'}
 // The Backups panel (⋯ beside a Binder's name › Backups…)
 var bkBinder=null;
-async function openBackups(b){
-  var r=await backupRuleOf(b);bkBinder=b;
-  $('bkInfo').textContent='How the backups of '+baseName(b)+' are thinned out. InText makes one when a file opens and every 15 minutes while it changes.';
+// setup: a Binder that was just created. Its setup asks the decisions a Binder needs, with the defaults already picked: today
+// that's the backup schedule (fonts, pictures and the rest need no decision until they're used). "Use these settings" saves
+// them; "Later" leaves the schedule unchosen (the structure audit asks before thinning, and Backups can choose it any time).
+async function openBackups(b,opt){
+  var r=await backupRuleOf(b),setup=!!(opt&&opt.setup);bkBinder=b;
+  $('bkH').textContent=setup?'Set up '+baseName(b):'Backups';
+  $('bkInfo').textContent=(setup?'A new Binder needs one decision: how its backups are thinned out. The usual choice is picked; change it if you like. ':'How the backups of '+baseName(b)+' are thinned out. ')+'InText makes a backup when a file opens and every 15 minutes while it changes.';
+  $('bkX').textContent=setup?'Later':'Cancel';$('bkGo').textContent=setup?'Use these settings':'Save';
   $('bkAge').checked=r.mode==='age';$('bkCount').checked=r.mode==='count';$('bkDays').value=r.days;$('bkKeep').value=r.keep;
   $('bkd').hidden=false;
 }
 /* --- The bottom of the Binder tab, and Binder settings ---
    Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder settings, for the Binder that's
    open: the fonts installed in it (remove, or install more in the Fonts panel), its pictures (with what uses each; remove), and
-   its Trash. Removing a font or a picture moves its file to the Trash like everything else. Empty Trash is the one thing in
-   InText that deletes for good, so it says exactly that and asks first (native.js binderTrash / emptyBinderTrash). */
+   what of it is in the Trash (Restore… where InText keeps its own). Removing a font or a picture moves its file to the Trash
+   like everything else. Empty Trash, red, between the two, is the one thing in InText that deletes for good, so it says exactly
+   that and asks first (native.js binderTrash / emptyBinderTrash). */
 $('bbBk').onclick=function(){if(binder&&!loose)openBackups(binder).catch(failed)};
 $('bbSet').onclick=function(){openBinderSettings().catch(failed)};
 async function openBinderSettings(){
@@ -1132,7 +1164,6 @@ async function renderBinderSettings(){
     :!tr.supported?'Files InText removes from this Binder go to the Finder’s Trash. Empty it from the Finder (InText can’t reach it item by item).'
     :tr.count?tr.count+' item'+(tr.count===1?'':'s')+' removed from this Binder '+(tr.count===1?'is':'are')+' in the '+trashName+'.'
     :'Nothing from this Binder is in the '+trashName+'.';
-  $('bsEmpty').hidden=!tr.supported||!tr.count;
   $('bsRestore').hidden=!tr.items||!tr.count;                 // the browser and the server can put things back from here
 }
 $('bsetX').onclick=function(){$('bsetd').hidden=true};
@@ -1150,9 +1181,14 @@ $('bsImgs').addEventListener('click',function(e){
   ask({title:'Remove the picture “'+n+'”?',message:'Its file goes to the '+trashName+'.'+(u?' '+(u===1?'A screenplay uses it':u+' screenplays use it')+': the [[image: '+n+']] line'+(u===1?' stays and shows':'s stay and show')+' that the picture is missing.':''),ok:'Move to '+trashName,danger:true})
     .then(function(ok){if(!ok)return;return removePath(join(imgDir(),n)).then(function(){delete images[n];delete imgUrls[n];return saveImages()}).then(renderBinderSettings)}).catch(failed);
 });
-$('bsEmpty').onclick=async function(){
+// Empty Trash (red, the middle of the Binder tab's bottom bar): the one thing in InText that deletes for good, so it always asks
+// first, saying how many items and that it can't be undone. Where the Trash can't be emptied item by item (a Mac), it says so.
+$('bbTrash').onclick=async function(){
   try{
-    var b=binder,tr=await binderTrash(b);if(!tr.count)return renderBinderSettings();
+    var b=binder;if(!b||loose)return;
+    var tr=await binderTrash(b);
+    if(!tr.supported){await ask({title:'Empty the Trash from the Finder',message:'On a Mac, files InText removes from '+baseName(b)+' are in the Finder’s Trash, which an app can’t empty item by item. Empty it from the Finder.',ok:'OK'});return}
+    if(!tr.count){toast('Nothing from this Binder is in the '+trashName+'.',3000);return}
     var ok=await ask({title:'Empty the '+trashName+' for this Binder?',message:tr.count+' item'+(tr.count===1?'':'s')+' that InText removed from '+baseName(b)+' will be deleted for good. This can’t be undone. Anything else in the '+trashName+' is left alone.',ok:'Delete for good',danger:true});
     if(!ok)return;
     var n=await emptyBinderTrash(b);
@@ -1172,15 +1208,15 @@ $('bkGo').onclick=function(){
   readJson(p,{}).then(function(info){return writeJson(p,Object.assign({},info&&typeof info==='object'?info:{},{backups:r}))}).then(function(){
     $('bkd').hidden=true;
     toast('Saved. '+ruleText(r),4000);
-    if(b===binder&&!loose)return runAudit();                 // the open Binder: the audit shows straight away what that means
+    return autoThin(b);                                      // choosing the schedule is the go-ahead: thinned on it now
   }).catch(failed);
 };
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
 // folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
 // folder, the files go back where they were.
-async function trashTogether(dir,names,label){
+async function trashTogether(dir,names,label,b){
   if(!names.length)return;
-  var box=join(bpath(),label+' '+stamp()),moved=[];
+  var box=join(b?join(b,'.binder'):bpath(),label+' '+stamp()),moved=[];
   await ensureDir(box);
   try{for(var n of names){await renameFile(join(dir,n),join(box,n));moved.push(n)}await removePath(box)}
   catch(e){for(var m of moved)await renameFile(join(box,m),join(dir,m)).catch(function(){});await removePath(box).catch(function(){});throw e}
@@ -1221,15 +1257,13 @@ async function auditBinder(){
   if(gk.length){var nb=gk.reduce(function(a,k){return a+gone[k].length},0);
     add('Leftovers','backups:'+gk.sort().join('|'),nb+' backup'+(nb===1?'':'s')+' of '+(gk.length===1?'a file':gk.length+' files')+' no longer in the Binder ('+list(gk.map(function(k){return k.replace(/\.[^.]+$/,'')}))+'). Move them to the Trash (you can still get them back from there).',
       async function(){var all=[];gk.forEach(function(k){all=all.concat(gone[k])});await trashTogether(bdir,all,'Backups of files no longer in the Binder')})}
-  // too many backups: thinned the way the writer chose in the Binder's Backups panel (by age, or each file's newest N; audit.js
-  // backupsToThin). Offered once enough can go that it's worth asking: THIN_AT by age, a tenth of N (at least 5) by number.
-  // "Leave it" holds until next month, or until the rule changes.
-  var rule=await backupRuleOf(b),thin=[];
-  try{thin=backupsToThin((await listDir(bdir)).filter(function(en){return !en.dir}).map(function(en){return en.name}),new Set(Object.keys(bases)),new Date(),rule)}catch(e){}
-  if(thin.length>=(rule.mode==='count'?Math.max(5,Math.ceil(rule.keep/10)):THIN_AT)){
+  // too many backups, and no schedule chosen yet: offered by the default rule (by age; audit.js backupsToThin). A chosen schedule
+  // thins on its own (autoThin), so it isn't asked about here. "Leave it" holds until next month.
+  var rule=await backupRuleOf(b),thin=rule.chosen?[]:await spareBackups(b,rule);
+  if(thin.length){
     var tf={};thin.forEach(function(n){var o=backupOwner(n);tf[o.base]=1});var tk=Object.keys(tf),now=new Date();
     add('Leftovers','thin:'+(rule.mode==='count'?'n'+rule.keep:'d'+rule.days)+':'+now.getFullYear()+'-'+(now.getMonth()+1),
-      thin.length+' older backups of '+(tk.length===1?tk[0]:tk.length+' files ('+list(tk)+')')+' can go: '+ruleText(rule)+' Move the rest to the Trash, together in one folder.',
+      thin.length+' older backups of '+(tk.length===1?tk[0]:tk.length+' files ('+list(tk)+')')+' can go: '+ruleText(rule)+' Move the rest to the Trash, together in one folder. (Choose a schedule with Backups, at the bottom of the Binder tab, and InText does this by itself.)',
       async function(){await trashTogether(bdir,thin,'Older backups')});
   }
   var fp='fountain:folds:',sep=binder.indexOf('\\')>-1?'\\':'/',fk=[];

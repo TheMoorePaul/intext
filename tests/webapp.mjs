@@ -84,6 +84,10 @@ try{
   await click('#fbNew');await answer('Pilot');
   ok(await js(`document.getElementById('fbPath').textContent==='In this browser/Pilot'&&!document.getElementById('fbUse').disabled`),'New folder makes one and goes into it');
   await click('#fbUse');await until(`document.getElementById('splash').classList.contains('closed')`);await sleep(1500);
+  // a new Binder opens its setup, with the usual choices picked; "Use these settings" chooses them
+  ok(await js(`!document.getElementById('bkd').hidden&&document.getElementById('bkH').textContent==='Set up Pilot'&&document.getElementById('bkAge').checked&&document.getElementById('bkGo').textContent==='Use these settings'`),'creating a Binder opens its setup, with the usual backup schedule picked');
+  await click('#bkGo');await sleep(800);
+  ok(await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();const j=JSON.parse(await f.text());return j.backups&&j.backups.mode==='age'&&j.backups.days===30})()`),'"Use these settings" keeps the choice in .binder/binder.json');
   let s=await stored();
   ok(s.includes('Pilot/')&&s.includes('Pilot/.binder/')&&s.includes('Pilot/Untitled.fountain'),'Use this folder makes it a Binder, with its .binder folder and a first screenplay');
 
@@ -126,12 +130,13 @@ try{
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Delete/.test(b.textContent)).click()`);await answer();await sleep(1200);
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
   await click('#bbSet');await until(`!document.getElementById('bsetd').hidden&&/in the InText Trash/.test(document.getElementById('bsTrash').textContent)`);
-  ok(await js(`/^1 item removed from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)&&!document.getElementById('bsEmpty').hidden&&!document.getElementById('bsRestore').hidden`),'Binder settings shows what of this Binder is in the Trash, with Restore… and Empty Trash…');
-  await click('#bsEmpty');await until(`!document.getElementById('ask').hidden`);
+  ok(await js(`/^1 item removed from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)&&!document.getElementById('bsRestore').hidden`),'Binder settings shows what of this Binder is in the Trash, with Restore…');
+  await click('#bsetX');await sleep(200);
+  ok(await js(`getComputedStyle(document.getElementById('bbTrash')).backgroundColor==='rgb(192, 57, 43)'`),'Empty Trash is the red button in the middle of the bottom bar');
+  await click('#bbTrash');await until(`!document.getElementById('ask').hidden`);
   ok(await js(`/can’t be undone/.test(document.getElementById('askM').textContent)&&document.getElementById('askOk').textContent==='Delete for good'`),'Empty Trash says it can\'t be undone and asks');
   await click('#askOk');await sleep(1500);
-  ok(!(await stored()).some(p=>/^\.intext-trash\/[^/]+\/Gone soon\.md$/.test(p))&&await js(`/^Nothing from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)`),'yes deletes it from the Trash for good');
-  await click('#bsetX');await sleep(200);
+  ok(!(await stored()).some(p=>/^\.intext-trash\/[^/]+\/Gone soon\.md$/.test(p)),'yes deletes it from the Trash for good');
 
   // Character Cards and Scene Cards, from the Binder's ⋯ in the infobar's Binder tab
   await js(`document.getElementById('sh').click()`);await sleep(300);

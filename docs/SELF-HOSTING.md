@@ -17,7 +17,7 @@ Binders are kept in their own browser, on their own device.
 - **Real folders:** in Chrome and Edge on a computer, a Binder can also be a real folder on that computer (Open Binder > Folder
   on this computer…). The browser asks for permission again after it restarts.
 - **Deleting:** removed files go to InText's own Trash (⋯ > Restore from Trash…), because a browser can't reach the system
-  Trash. They're deleted for good only if someone empties it in Binder settings (the gear at the bottom of the Binder tab),
+  Trash. They're deleted for good only if someone presses Empty Trash (the red button at the bottom of the Binder tab),
   which says so and asks first.
 - **Safari (Mac, iPhone, iPad):** writers should **install it**: Share › Add to Home Screen, or File › Add to Dock. In a plain
   Safari tab, Safari may clear a site's storage after seven days of browsing without a visit, and that includes Binders. An

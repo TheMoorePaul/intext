@@ -1332,8 +1332,13 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   await call("$('bkCount').checked=true;$('bkAge').checked=false;$('bkKeep').value='20';$('bkGo').onclick()");await sleep(200);
   const info=JSON.parse(fs.readFileSync(path.join(tb,'.binder/binder.json'),'utf8'));
   ok(info.backups&&info.backups.mode==='count'&&info.backups.keep===20&&info.app==='InText'&&info.version>=1&&C('$')('bkd').hidden,'saving keeps the rule in .binder/binder.json (the rest of the file as it was)');
-  const fN=await call("auditFound.filter(f=>/^thin:/.test(f.id)).map(f=>({id:f.id,text:f.text}))");
-  ok(fN.length===1&&/^thin:n20:/.test(fN[0].id)&&/InText keeps each file’s newest 20 backups\./.test(fN[0].text),'and the audit offers what that rule takes away straight away');
+  const pil=()=>fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>n.startsWith('Pilot '));
+  ok(pil().length===20&&trashed.slice(-1)[0].includes('Older backups')&&toasts.some(t=>/^Moved \d+ older backups to the Trash, on this Binder’s backup schedule\./.test(t)),'choosing a schedule is the go-ahead: the spare backups go to the Trash at once, as one folder');
+  // and from then on, as the Binder opens, without asking
+  bn.slice(0,30).forEach(n=>W('.binder/backups/'+n,'x'));const tb4=trashed.length;
+  answers.push('later');await call('openBinder('+JSON.stringify(tb)+')');await sleep(250);
+  const afterOpen=pil().length;bn.slice(0,30).forEach(n=>W('.binder/backups/'+n,'x'));const fA=await call("auditBinder().then(F=>F.filter(f=>/^thin:/.test(f.id)).length)");
+  ok(afterOpen===20&&trashed.length===tb4+1&&fA===0,'opening the Binder thins on the chosen schedule by itself (the audit doesn\'t ask)');
   await call("$('auditd').hidden||closeAudit()");await sleep(60);
   // if the Trash refuses the folder, every file goes back where it was
   W('.binder/backups/x 2026-01-01 10-00-00.fountain','a');W('.binder/backups/x 2026-01-02 10-00-00.fountain','b');
@@ -1347,6 +1352,15 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
 
 section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictures, Trash)');
 {
+  // a new Binder: its setup, with the defaults picked
+  const nb2=fs.mkdtempSync(path.join(os.tmpdir(),'intext-newb-'));fs.writeFileSync(path.join(nb2,'Pilot.fountain'),'INT. A - DAY');
+  await call('openBinder('+JSON.stringify(nb2)+')');await sleep(200);
+  ok(!C('$')('bkd').hidden&&C('$')('bkH').textContent==='Set up '+path.basename(nb2)&&C('$')('bkAge').checked&&String(C('$')('bkDays').value)==='30'&&C('$')('bkGo').textContent==='Use these settings'&&C('$')('bkX').textContent==='Later','creating a Binder opens its setup, with the usual choice picked (by age, 30 days)');
+  await call("$('bkX').onclick()");
+  ok(!JSON.parse(fs.readFileSync(path.join(nb2,'.binder/binder.json'),'utf8')).backups,'"Later" chooses nothing (the audit will ask before thinning)');
+  await call('openBinder('+JSON.stringify(nb2)+')');await sleep(200);
+  ok(C('$')('bkd').hidden,'and the setup isn\'t shown again for the same Binder');
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
   const sb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-set-')),W=(f,t)=>{fs.mkdirSync(path.dirname(path.join(sb,f)),{recursive:true});fs.writeFileSync(path.join(sb,f),t)};
   W('Pilot.fountain','INT. A - DAY\n\n[[image: map.png]]\n');W('Second.fountain','INT. B - DAY\n\n[[image: map.png]]\n');
   W('.binder/images/map.png','x');W('.binder/images/spare.png','y');W('.binder/images.json',JSON.stringify({'map.png':{width:4},'spare.png':{width:4}}));
@@ -1360,17 +1374,17 @@ section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictu
   const fl=C('$')('bsFonts').innerHTML,il=C('$')('bsImgs').innerHTML;
   ok(!C('$')('bsetd').hidden&&C('$')('bsWhere').textContent===sb&&/Special Elite/.test(fl)&&/data-rmf="Special Elite"/.test(fl),'the gear opens Binder settings: the fonts installed in the Binder, each with Remove');
   ok(/map\.png<small>in 2 screenplays<\/small>/.test(il)&&/spare\.png<small>not used<\/small>/.test(il),'its pictures, with how many screenplays use each');
-  ok(/Nothing from this Binder is in the Trash\./.test(C('$')('bsTrash').textContent)&&C('$')('bsEmpty').hidden,'and its Trash (empty: no Empty Trash button)');
+  ok(/Nothing from this Binder is in the Trash\./.test(C('$')('bsTrash').textContent),'and what of it is in the Trash (nothing yet)');
   // removing a picture: asked first, the file to the Trash, images.json without it
   answers.push(true);
   C('$')('bsImgs').fire('click',{target:{closest:()=>({dataset:{rmi:'spare.png',uses:'0'}})}});await sleep(150);
   ok(asked.includes('Remove the picture “spare.png”?')&&!fs.existsSync(path.join(sb,'.binder/images/spare.png'))&&trashed.some(t=>t.endsWith('spare.png'))&&!JSON.parse(fs.readFileSync(path.join(sb,'.binder/images.json'),'utf8'))['spare.png'],'removing a picture asks, moves the file to the Trash and forgets it');
-  ok(/1 item removed from this Binder is in the Trash\./.test(C('$')('bsTrash').textContent)&&C('$')('bsEmpty').hidden===false,'the Trash now shows it, with Empty Trash');
+  ok(/1 item removed from this Binder is in the Trash\./.test(C('$')('bsTrash').textContent),'the Trash now shows it');
   // Empty Trash: says it's for good, and asks
-  answers.push(false);await call("$('bsEmpty').onclick()");await sleep(80);
-  ok(asked.includes('Empty the Trash for this Binder?'),'Empty Trash asks first, saying it can\'t be undone');
+  answers.push(false);await call("$('bbTrash').onclick()");await sleep(80);
+  ok(asked.includes('Empty the Trash for this Binder?'),'Empty Trash (the red button at the bottom of the Binder tab) asks first, saying it can\'t be undone');
   ok((await call('binderTrash(binder)')).count===1,'answering no deletes nothing');
-  answers.push(true);await call("$('bsEmpty').onclick()");await sleep(120);
+  answers.push(true);await call("$('bbTrash').onclick()");await sleep(120);
   ok((await call('binderTrash(binder)')).count===0&&toasts.some(t=>/^Deleted 1 item from the Trash for good\./.test(t))&&/Nothing from this Binder/.test(C('$')('bsTrash').textContent),'yes empties it for good and says so');
   await call("$('bsetX').onclick()");C('fonts').length=0;
   // the native side: only a Binder's own items, only inside .binder/trash on a phone, and macOS points to the Finder

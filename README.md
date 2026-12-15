@@ -1,8 +1,7 @@
 # InText
 
-> **Desktop only, for now.** macOS, Windows and Linux. Grab the installer from [Releases](../../releases).
-> Phones and tablets are coming eventually. The editor already behaves itself on small touch screens; there just isn't a mobile app
-> yet. One thing at a time.
+> **macOS, Windows, Linux and Android**, plus a web app you can host yourself. Grab the installer (or the Android APK) from
+> [Releases](../../releases). iPhone and iPad are on hold for now: the web app works there in the meantime.
 
 Writing software designed by humans for humans, written by robots.
 
@@ -18,14 +17,17 @@ Go to [Releases](../../releases), download the installer for your system, run it
 
 - **macOS**: there are builds for Apple silicon and Intel Macs.
 - **Windows** and **Linux**: one installer each.
+- **Android**: the APK (`InText_<version>_droid_aarch64.apk`). Open it on the phone to install. [Obtainium](https://github.com/ImranR98/Obtainium)
+  can install and update it straight from this repository. See [ANDROID.md](ANDROID.md).
 - **In a browser**: InText also runs as a web app you can host yourself, for you or a whole writers' room. It installs to
   your dock or home screen, works offline, and keeps Binders in the browser. See [Hosting InText yourself](docs/SELF-HOSTING.md).
 - **On your server**: run InText in Docker or Podman, with your Binders kept on the server and the same on every device you sign
   in from. See [The InText server](docs/SERVER.md).
 
 Once it's installed, InText keeps itself up to date. A few seconds after launch it checks for a newer version, and if there is one it
-*asks* before doing anything. Every update is signed, and the app won't install anything whose signature doesn't match. macOS and
-Windows will warn you the first time you open it, though. That's next.
+*asks* before doing anything. Every update is signed, and the app won't install anything whose signature doesn't match. (On
+Android, the new APK downloads to your phone and you tap to install it; see [ANDROID.md](ANDROID.md).) macOS and Windows will
+warn you the first time you open it, though. That's next.
 
 ## "Apple could not verify…" and "Windows protected your PC"
 
@@ -105,25 +107,33 @@ The same web app also runs in a plain browser, without the native window:
     npm run dev       # local dev server
     npm run build     # static site in dist/
 
-Where things live:
+Where things live (each file starts with a comment saying what it's for, and why):
 
-- `src/parser.js`  the Fountain line parser, plus force-flag marker lengths
-- `src/editor.js`  CodeMirror setup: per-line styling, hidden force flags, history
+- `src/boot.js`  the first script: draws the start screen and your Shelf at once, then loads the rest
+- `src/main.js`  the app itself: Binders and files, autosave and backups, the infobar, menus, Settings and the other panels
+- `src/editor.js`  CodeMirror setup: per-line styling, hidden force flags and Markdown symbols, history; `src/parser.js` the
+  Fountain line parser; `src/tools.js` force flags and Tab / Shift+Tab element cycling
 - `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old screenplays deserve to come with you
-- `src/pdf.js`     screenplay PDF export, no library, just math and stubbornness
-- `src/tools.js`   line edits: force flags (right-click in the editor > Force element) and Tab / Shift+Tab element cycling
-- `src/main.js`    the drawer (scenes, characters), menu, themes, accent color, boot
-- `src/style.css`  all the styles
-- `src/native.js`  open/save through the OS dialogs; falls back to download/upload in a normal browser
-- `src-tauri/src/lib.rs`  the entire native side: a window, plus the dialog and file plugins
-- `src-tauri/tauri.conf.json`  app name/id, window size, which dev server to load, bundle icons
-- `src-tauri/capabilities/default.json`  the short list of things the window is allowed to do (pick files, read/write the file you picked). That's it.
+- `src/pdf.js`, `src/pdffont.js`  screenplay PDF export, no library, just math and stubbornness (and embedded fonts); `src/fdx.js` Final Draft export
+- `src/audit.js`  the structure audit's rules, and backup thinning; `src/cards.js` Character and Scene Cards; `src/titlepage.js` title pages
+- `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling; `src/fonts.js` custom fonts; `src/diff.js` Compare with a backup
+- `src/native.js`  files on disk in the installed app (`src/webfs.js` in the browser's storage, `src/serverfs.js` on an InText server)
+- `src/style.css`  all the styles, with the corner radius and the motion timings at the top
+- `src-tauri/src/lib.rs`  the native side: moving files to the Trash, emptying a Binder's Trash, finding Binders, Email PDF,
+  installing an update
+- `src-tauri/tauri.conf.json`  app name/id, window size, which dev server to load, bundle icons, the content security policy.
+  It also sets `requireLiteralLeadingDot: false` for the fs plugin; without it, macOS and Linux refuse to touch `.binder`. Ask me
+  how I found out.
+- `src-tauri/capabilities/`  the short list of what the window may do: the dialogs, and files only in the folders you choose (plus
+  `Documents/InText` and the app's own configuration folder)
 - `src-tauri/icons/`  the app icon (drawn by `src/icon.js`: a clapperboard with teal stripes, and an ink I/E with a teal slash on the board). Regenerate with
   `npx tauri icon <1024px png>` if you change it. While the app runs, the browser tab, window and Dock icons follow your accent colour,
   which is a small thing that makes me unreasonably happy
+- `scripts/android-patch.mjs`  what the Android project needs on top of Tauri's own (storage access, system bars, links and
+  update downloads)
 
-Phones and tablets will use the same wrapper (`npm run tauri android init` / `ios init`), but file access there needs its own setup.
-Someday.
+The Android app uses the same wrapper (`npx tauri android init`, then `node scripts/android-patch.mjs`); building and signing it
+is in [ANDROID.md](ANDROID.md). iOS is on hold.
 
 ## A word about the Tab key
 
@@ -138,10 +148,11 @@ Click one, press the keys, done. Redo is Ctrl+Shift+Z (⇧⌘Z on a Mac), not Ct
 
 ## Saving
 
-Save (Ctrl/Cmd+S) writes back to the Fountain file you opened or saved last. Other formats (FDX etc.) always ask for a new file, so
-you never quietly clobber the original. In a Binder you mostly won't need it anyway, because of autosave (next section).
+You don't have to. Everything is saved about a second after you stop typing (next section). Save (Ctrl/Cmd+S) just does it right
+now. In a plain browser with no storage of its own, Save downloads a copy instead. A file in another format (FDX, Fade In,
+Highland…) is opened as a new `.fountain` next to it, so the original is never written over.
 
-## Binders, autosave and backups (native app)
+## Binders, autosave and backups
 
 When you launch it you get a splash screen asking for a **Binder**. A Binder is just a folder, like an Obsidian vault or a VS Code
 workspace. Nothing magic, nothing proprietary:
@@ -157,7 +168,7 @@ workspace. Nothing magic, nothing proprietary:
         styles/                     which words/lines use which font and text size, one small file per screenplay or note
         images/ + images.json       pictures used in screenplays, and how wide each one is shown
         dictionary.json             this Binder's spelling dictionary
-        binder.json                 format version
+        binder.json                 format version, what the Binder is for, its backup schedule
         binder.md                   a short note explaining what this folder is (written once, never overwritten)
         cards/                      the lists of Character Cards and Scene Cards that the card folders open
 
@@ -168,10 +179,11 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, location for Daylight), **Page**
   (fonts, title page, scene numbers), **View** (Focus mode, full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
-  you choose; your writing itself is always saved a second after you stop typing), **Spelling** (checking on or off; your dictionary, which counts in every Binder, and this Binder's,
-  with words to add or remove), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
+  you choose; your writing itself is always saved a second after you stop typing), **Spelling** (checking on or off; your
+  dictionary, which counts in every Binder, and this Binder's, with words to add or remove), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
   a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: look for updates by itself or
-  not, a skipped version, Check for updates…). Settings that belong to one Binder are in Binder settings (below).
+  not, a skipped version, Check for updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
+  Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
   the start screen), **Alt+→** forward again, as in a browser; **Alt+↑** reloads the document you're on from disk (after
   saving what's typed), for changes made outside InText; **Alt+↓** opens On Your Shelf in the infobar. All four can be changed
@@ -250,7 +262,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   one you're working on, or asks. Click the dot beside it, or double-click it (or ⋯ › Show cards), to unfold the cards its list links to, in the list's
   order, under it; anything else in the folder stays out of the way.
 - **Autosave**: your changes are saved about a second after you stop typing. You will never again lose a scene because your laptop
-  decided to update itself. I've been there. Never again.
+  decided to update itself. I've been there. Never again. A timecoded backup copy is kept too (Settings › Saving says how often).
 - **The title page** is edited from the title box in the header. Click it and you get a panel with Title, Subtitle, Credit, Author,
   Source, Contact, Copyright and Notes (plus any other fields the file already has). Empty fields are left out; multi-line values keep
   Fountain's indented form. The title page is written back to the top of the file on every save, with `Draft date` set to today,
@@ -284,17 +296,15 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **The PDF is set in Courier Prime**, the same font as the editor. It's built into the app (in all four styles) and embedded in
   every PDF, so a script prints exactly as it looks and reads the same on any computer. Courier Prime has Courier's measurements,
   so pages break where they would in standard Courier.
-- And yes, Tab / Shift+Tab: Scene Heading, Action, Character, Parenthetical, Dialogue. It's there. I promised.
-- Fiddly but important: `tauri.conf.json` sets `requireLiteralLeadingDot: false` for the fs plugin. Without it, macOS and Linux refuse
-  to touch `.binder`. Ask me how I found out.
 
 ⋯ → Export… → Export to Final Draft (FDX) writes the screenplay as a `.fdx` file for Final Draft, Fade In, Highland, WriterDuet and
 the other apps that read it: every screenplay element, scene numbers, dual dialogue, page breaks, bold / italic / underline and the
 title page. Sections, synopses, comments, boneyard text, pictures, custom fonts and text sizes stay behind, since Final Draft has
 nowhere to put them. On a phone or tablet the file is saved next to the screenplay (`Name.fdx`, or `Name 2.fdx` if that exists).
 
-⋯ → Export… → Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. In a plain browser there are no Binders: the
-screenplay lives in the browser's storage and the splash is skipped.
+⋯ → Export… → Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. The web app keeps Binders in the
+browser's own storage (or on an InText server); in a browser without that storage, there are no Binders: one screenplay lives
+in the browser and the start screen is skipped.
 
 ## The Shelf, loose screenplays, and moving between Binders
 
@@ -353,8 +363,8 @@ No accounts, no servers, no "collaboration seats":
 - If a screenplay or note changes on disk while you have unsaved edits, InText asks: keep mine, use theirs, or keep both (yours is saved as
   `Name (my version <date time>).fountain`). With nothing unsaved, it quietly reloads and lets you know.
 - That check runs when the window gets focus back, and every 15 seconds.
-- The Binder dictionary is merged on save, so two people adding words don't wipe each other out. The central dictionary, recent
-  Binders, theme and accent colour are per user and live outside the Binder.
+- The Binder dictionary is merged on save, so two people adding words don't wipe each other out. Your own dictionary, recent
+  Binders, theme, accent colour and the rest of Settings are per user and live outside the Binder.
 - Backups are timecoded files in `.binder/backups`, so two people's backups never overwrite each other.
 
 ## Editor layout
@@ -382,7 +392,7 @@ appears beside it: click it to collapse the scene to its heading (click the ⋯ 
 Collapse all scenes and Expand all scenes, for seeing the shape of the whole screenplay at once. Collapsed scenes stay collapsed
 the next time you open the screenplay (on that device).
 
-**Compare with a backup…** (in the menu) shows what changed between the screenplay or note and any of its backups: removed lines
+**Compare with a backup…** (in the menu, or a backup chosen from **Backups** at the bottom of the Binder tab) shows what changed between the screenplay or note and any of its backups: removed lines
 in red, added lines in green, the changed words marked inside a line, and unchanged stretches folded away. Restore this backup puts
 that version back, after saving what's there now as a backup of its own.
 
@@ -451,7 +461,7 @@ The InText wordmark in the header takes you back to the start screen, with your 
 
 ## Report a problem
 
-⋯ → Report a problem… opens a new GitHub issue in your browser with a short form and the details that help: InText's version, your
+Help › Get help › Report a problem… opens a new GitHub issue in your browser with a short form and the details that help: InText's version, your
 system, and the last few error messages (paths shortened so your user name isn't in them). Nothing is sent until you submit it.
 
 ## Window, full screen and Focus mode
@@ -470,8 +480,9 @@ Stuff that's been picked for a later round. Same rules as everything else: quiet
   suspect your lead has fewer lines than the funny neighbor. (They do.)
 - **Today:** a quiet count of pages and words written today, with an optional target. No streaks. I am not going to guilt you for
   having a life.
-- **Compare with a backup:** see what changed between the screenplay and one of its backups. For the "wait, what did I cut last Tuesday" moments.
-- **Phones and tablets:** InText on iOS, iPadOS and Android, with the same Binders and files as the desktop app. So you can fix that one line on the bus.
+- **iPhone and iPad:** InText on iOS and iPadOS, as Android has it, with the same Binders and files. On hold for now; the web
+  app works there in the meantime.
+- **F-Droid:** listing the Android app in the IzzyOnDroid repository, so F-Droid apps can install and update it (see ANDROID.md).
 
 ## How InText gets made, and what it's for
 
@@ -524,14 +535,18 @@ Every update is signed, and the app only installs files whose signature matches 
 
 **Each release**
 1. Add a `## [x.y.z] - date` entry to `CHANGELOG.md`. It becomes the release notes on GitHub and in the in-app update dialog.
-2. `npm run release -- x.y.z` sets the version in all three files and prints the git commands. Pushing the `vx.y.z` tag kicks off
-   `.github/workflows/release.yml`.
-3. The workflow tests the code, builds macOS (Apple silicon and Intel), Windows and Linux side by side, signs the update bundles
-   and uploads them to a **draft** release. Once all four are done, one last step writes `latest.json` (the update feed) from their
-   signatures, so builds never trip over each other. Look it over and press Publish. The actions it uses are pinned to exact
-   commits, so nothing changes under it without an edit to the workflow.
+   A `> **Label:** …` line at the top of the entry names the draft release.
+2. `npm run release -- x.y.z` sets the version everywhere it's kept (`package.json`, `tauri.conf.json`, `Cargo.toml` and InText's
+   own entry in the two lock files). Commit and push.
+3. Start the Release workflow by hand (GitHub › Actions › Release › Run workflow, on main). Don't push a `vx.y.z` tag yourself:
+   publishing the release makes it, and a pushed tag would build everything twice.
+4. The workflow tests the code, makes one **draft** release, then builds macOS (Apple silicon and Intel), Windows, Linux, the
+   Android APK (signed with the release key from the `ANDROID_RELEASE_*` secrets) and the web app side by side, each uploading
+   its own files to that draft. One last step writes `latest.json` (the update feed) from the update bundles' signatures, so
+   builds never trip over each other. Look it over and press Publish. The actions it uses are pinned to exact commits, so nothing
+   changes under it without an edit to the workflow. (If GitHub cancels a Mac build for lack of runners, re-run the failed jobs.)
 
-**In the app**: about 8 seconds after launch (and every 6 hours after that) InText checks for the latest published release. If there's
+**In the app** (desktop; Android is in [ANDROID.md](ANDROID.md), and the web app updates itself): about 8 seconds after launch (and every 6 hours after that) InText checks for the latest published release. If there's
 a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and restarts. "Later" waits until the
 next launch. Settings… → Updates → Check for updates… checks whenever you want, and Look for updates by itself can turn the automatic check off.
 
@@ -542,7 +557,8 @@ optional. Without it, macOS and Windows show a scary warning on first install, b
 ## Versions
 
 InText uses semantic versioning. The current version lives in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`
-(keep all three the same). `CHANGELOG.md` lists every version so far.
+kept the same by `npm run release` (the updater compares the app's own version with the newest release). `CHANGELOG.md` lists
+every version so far.
 
 ## License
 
@@ -578,8 +594,8 @@ money, the last column says where. If InText is useful to you, they deserve it m
 | --- | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com) geocoding, by Patrick Zippenfenig | Location → Manual: finding the city you typed | free for non-commercial use | [GitHub Sponsors (open-meteo)](https://github.com/sponsors/open-meteo), or a paid API plan |
 | [GeoNames](https://www.geonames.org), founded by Marc Wick (the place data behind Open-Meteo's search) | the same | CC BY 4.0 | [geonames.org/donations](https://www.geonames.org/donations.html) |
-| [Fontsource](https://fontsource.org) and the [jsDelivr](https://www.jsdelivr.com) CDN | Fonts… → finding and installing open-licensed fonts | each font's own license | Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito); jsDelivr: [GitHub Sponsors](https://github.com/sponsors/jsdelivr) or [Open Collective](https://opencollective.com/jsdelivr) |
-| [Google Fonts](https://fonts.google.com) | Fonts… → installing a Google font by name | each font's own license | no donation page |
+| [Fontsource](https://fontsource.org) and the [jsDelivr](https://www.jsdelivr.com) CDN | Settings › Page › Fonts… : finding and installing open-licensed fonts | each font's own license | Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito); jsDelivr: [GitHub Sponsors](https://github.com/sponsors/jsdelivr) or [Open Collective](https://opencollective.com/jsdelivr) |
+| [Google Fonts](https://fonts.google.com) | Settings › Page › Fonts… : installing a Google font by name | each font's own license | no donation page |
 | GitHub (Releases, Issues) | updates, Report a problem | GitHub's terms | — |
 
 **Building it** (not shipped in the app)

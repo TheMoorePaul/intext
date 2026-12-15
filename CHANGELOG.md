@@ -27,6 +27,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Backups no longer pile up forever: the structure audit offers to thin them once there are 30 or more to spare, keeping every
   backup from the last day, one a day for the last month, one a week before that and each file's newest 10. The rest go to the
   Trash together as one folder ("Older backups …"), so restoring them is one step; backups of files that are gone go the same way.
+- ⋯ beside a Binder › Backups… chooses how its backups are thinned: by age (one a day for 30 days, or as many days as you set,
+  then one a week) or by number (each file's newest 50, or as many as you set). Saved in the Binder's .binder/binder.json.
 ### Fixed
 - A file's backups now go with it when it's renamed or moved (including the rename from the title and moves into Old Drafts or
   another Binder). Before, Compare with a backup lost the earlier versions, and the audit offered them to the Trash as backups

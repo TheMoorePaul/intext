@@ -217,6 +217,10 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .opts label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .opts input{margin-top:3px;accent-color:var(--accent)}
 .opts small{display:block;color:var(--mute);font-size:12px;line-height:1.35}
+/* Backups panel: the number sits inside the sentence it belongs to, sized for three or four digits */
+.bko small{line-height:1.9}
+.opts .bkn{width:4.6em;height:22px;box-sizing:border-box;margin:0 3px;padding:0 6px;vertical-align:baseline;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:inherit;font-size:13px;accent-color:var(--accent)}
+.askm.bkh{font-size:12px}
 /* Preview pages are drawn at real PDF size (612x792 pt) and scaled with --s, so what you see is the layout the PDF gets */
 .prev{flex:1;min-height:180px;overflow-y:auto;background:var(--line);padding:12px 8px;--s:.5}
 .pgw{width:calc(612px*var(--s));height:calc(792px*var(--s));margin:0 auto 12px}

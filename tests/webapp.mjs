@@ -123,7 +123,17 @@ try{
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
   const scriptRel=await js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);   // the screenplay just written in
   await click('#list .hint .bmo');await sleep(200);
-  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards… and Create Scene Cards…');
+  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…|Backups…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards…, Create Scene Cards… and Backups…');
+  // Backups…: by age or by number, kept in the Binder's .binder/binder.json
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Backups…').click()`);await until(`!document.getElementById('bkd').hidden`);
+  const bk0=await js(`document.getElementById('bkAge').checked&&document.getElementById('bkDays').value==='30'&&document.getElementById('bkKeep').value==='50'`);
+  await js(`(()=>{const k=document.getElementById('bkKeep');k.value='25';k.dispatchEvent(new Event('input'))})()`);
+  const bk1=await js(`document.getElementById('bkCount').checked`);
+  await click('#bkGo');await sleep(800);
+  const bj=await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();return JSON.parse(await f.text())})()`);
+  ok(bk0&&bk1&&bj.backups&&bj.backups.mode==='count'&&bj.backups.keep===25&&bj.app==='InText'&&await js(`document.getElementById('bkd').hidden`),'Backups… opens on "by age, 30 days"; typing a number picks its option, and Save keeps it in .binder/binder.json');
+  if(await js(`!document.getElementById('auditd').hidden`)){await js(`document.getElementById('auditX').click()`);await sleep(300)}   // (nothing to thin here, but the audit may have other findings)
+  await click('#list .hint .bmo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Character/.test(b.textContent)).click()`);
   await until(`!document.getElementById('cardd').hidden`);await sleep(400);
   const pick=await js(`[...document.querySelectorAll('#cardList label')].map(l=>l.querySelector('span').firstChild.textContent+':'+l.querySelector('input').checked).join(',')`);

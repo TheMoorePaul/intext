@@ -84,6 +84,17 @@
   <div class="opts"><label id="packFilesRow"><input type="checkbox" id="pFiles"><span>Include font files installed from files<small>Only tick this if the fonts' licences allow sharing. Fonts from Fontsource and Google Fonts are never copied: the other person's InText downloads them.</small></span></label></div>
   <div class="dbtns"><button id="packX">Cancel</button><button id="packGo" class="pri">Save…</button></div>
 </div></div>
+<!-- Backups: how the structure audit thins a Binder's backups, by age or by count (saved in its .binder/binder.json) -->
+<div id="bkd" class="modal" hidden><div class="dlg sm" role="dialog" aria-labelledby="bkH">
+  <h2 id="bkH">Backups</h2>
+  <p id="bkInfo" class="askm"></p>
+  <div class="opts bko">
+    <label><input type="radio" name="bkMode" value="age" id="bkAge"><span>By age<small>Keep every backup from the last day, one a day for the last <input type="number" id="bkDays" class="bkn" min="2" max="365" step="1" inputmode="numeric" aria-label="Days of daily backups"> days, and one a week before that. Each file's newest 10 always stay.</small></span></label>
+    <label><input type="radio" name="bkMode" value="count" id="bkCount"><span>By number<small>Keep each file's newest <input type="number" id="bkKeep" class="bkn" min="5" max="1000" step="1" inputmode="numeric" aria-label="Backups to keep per file"> backups.</small></span></label>
+  </div>
+  <p class="askm bkh">Nothing is removed on its own: when there are backups to spare, the structure audit offers them to the Trash as the Binder opens.</p>
+  <div class="dbtns"><button id="bkX">Cancel</button><button id="bkGo" class="pri">Save</button></div>
+</div></div>
 <!-- Keyboard shortcuts: every shortcut, each one changeable (keys.js) -->
 <!-- Appearance: how InText looks, in three tabs. The switches show their state (On / Off) and take effect straight away. -->
 <div id="lookd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="lookH">

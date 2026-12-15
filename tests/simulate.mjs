@@ -1299,6 +1299,13 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   const idle=[];for(let q=0;q<20;q++)idle.push(nm('Idle',new Date(2025,5,1,9,q*15)));
   const di=A.backupsToThin(idle,new Set(['Idle.fountain']),now);
   ok(di.length===10&&idle.slice(0,10).every(n=>di.includes(n)),'a file left alone for months keeps its newest 10 in full');
+  // the writer's choice: by number, or by age with their own number of daily days
+  const byN=new Set(A.backupsToThin(names,new Set(['Pilot.fountain']),now,{mode:'count',keep:50})),keptN=names.filter(n=>n.startsWith('Pilot')&&!byN.has(n));
+  const newest50=names.filter(n=>n.startsWith('Pilot')).sort((a,b)=>at(b)-at(a)).slice(0,50);
+  ok(keptN.length===50&&keptN.every(n=>newest50.includes(n)),'by number: each file keeps exactly its newest 50');
+  const t90=new Set(A.backupsToThin(names,new Set(['Pilot.fountain']),now,{mode:'age',days:90})),d90=names.filter(n=>n.startsWith('Pilot')&&!t90.has(n));
+  ok(new Set(d90.filter(n=>now-at(n)>=D&&now-at(n)<90*D).map(n=>at(n).toDateString())).size>=88&&d90.length>kept.length,'by age with 90 days: one a day for 90 days, then weekly');
+  ok(JSON.stringify(A.backupRule({mode:'count',keep:'2'}))==='{"mode":"count","days":30,"keep":5}'&&JSON.stringify(A.backupRule({days:9999,keep:'x'}))==='{"mode":"age","days":365,"keep":50}'&&A.backupRule(null).mode==='age','the rule falls back to sensible numbers (age, 30 days; at least 5 kept, at most 365 days)');
   // in a Binder: the audit offers it, and the fix sends the extras to the Trash as one folder
   const tb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-thin-')),W=(f,t)=>{fs.mkdirSync(path.dirname(path.join(tb,f)),{recursive:true});fs.writeFileSync(path.join(tb,f),t)};
   W('Pilot.fountain','INT. A - DAY');
@@ -1314,6 +1321,16 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   const t1=trashed.slice(before);
   ok(t1.length===1&&/Older backups \d{4}-/.test(t1[0])&&fs.readdirSync(path.join(trashDir,before+1+' '+path.basename(t1[0]))).length===want.length&&fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>bn.includes(n)).length===bn.length-want.length,'fixed: the extras went to the Trash together, as one folder ("Older backups …")');
   ok(!fs.readdirSync(path.join(tb,'.binder')).some(n=>/^Older backups/.test(n)),'and nothing is left behind in .binder');
+  // the Backups panel (⋯ beside the Binder › Backups…): saved in .binder/binder.json, and the audit follows it at once
+  bn.slice(0,60).forEach(n=>W('.binder/backups/'+n,'x'));
+  await call('openBackups(binder)');
+  ok(!C('$')('bkd').hidden&&C('$')('bkAge').checked&&String(C('$')('bkDays').value)==='30'&&String(C('$')('bkKeep').value)==='50','the Backups panel opens on the Binder\'s rule (by age, 30 days, by default)');
+  await call("$('bkCount').checked=true;$('bkAge').checked=false;$('bkKeep').value='20';$('bkGo').onclick()");await sleep(200);
+  const info=JSON.parse(fs.readFileSync(path.join(tb,'.binder/binder.json'),'utf8'));
+  ok(info.backups&&info.backups.mode==='count'&&info.backups.keep===20&&info.app==='InText'&&info.version>=1&&C('$')('bkd').hidden,'saving keeps the rule in .binder/binder.json (the rest of the file as it was)');
+  const fN=await call("auditFound.filter(f=>/^thin:/.test(f.id)).map(f=>({id:f.id,text:f.text}))");
+  ok(fN.length===1&&/^thin:n20:/.test(fN[0].id)&&/InText keeps each file’s newest 20 backups\./.test(fN[0].text),'and the audit offers what that rule takes away straight away');
+  await call("$('auditd').hidden||closeAudit()");await sleep(60);
   // if the Trash refuses the folder, every file goes back where it was
   W('.binder/backups/x 2026-01-01 10-00-00.fountain','a');W('.binder/backups/x 2026-01-02 10-00-00.fountain','b');
   const realRm=ctx.removePath;ctx.removePath=async()=>{throw new Error('Trash unavailable')};

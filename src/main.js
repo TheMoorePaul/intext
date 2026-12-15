@@ -1,7 +1,7 @@
 import {initA11y} from './a11y.js';
 import {initDialogQueue} from './dialogs.js';
 import {readFont} from './pdffont.js';                       // Courier Prime for the PDF (pdfBaseFont)
-import {safeName,backupOwner,backupBaseOf,backupsToThin,listProblems,pruneList,imageRefs,midTitlePageRepairs,applyMidRepairs} from './audit.js';
+import {safeName,backupOwner,backupBaseOf,backupsToThin,backupRule,listProblems,pruneList,imageRefs,midTitlePageRepairs,applyMidRepairs} from './audit.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount,parse} from './parser.js';
@@ -1080,6 +1080,34 @@ async function offerOldDrafts(){
    Fixes move or rename, and anything taken away goes to the Trash. "Leave it" stops the panel until something new turns up. */
 var AUDIT_GROUPS=['Cards','Leftovers','Folders and names','In the screenplays'];
 var THIN_AT=30;
+// How a Binder's backups are thinned: in its .binder/binder.json ("backups": {mode, days, keep}), so it travels with the Binder
+// (synced, zipped, opened on another computer) like everything else InText keeps for it. Read through audit.js backupRule, which
+// fills in the defaults and keeps the numbers sensible.
+async function backupRuleOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);return backupRule(info&&info.backups)}
+function ruleText(r){return r.mode==='count'?'InText keeps each file’s newest '+r.keep+' backups.':'InText keeps every backup from the last day, one a day for the last '+r.days+' days and one a week before that.'}
+// The Backups panel (⋯ beside a Binder's name › Backups…)
+var bkBinder=null;
+async function openBackups(b){
+  var r=await backupRuleOf(b);bkBinder=b;
+  $('bkInfo').textContent='How the backups of '+baseName(b)+' are thinned out. InText makes one when a file opens and every 15 minutes while it changes.';
+  $('bkAge').checked=r.mode==='age';$('bkCount').checked=r.mode==='count';$('bkDays').value=r.days;$('bkKeep').value=r.keep;
+  $('bkd').hidden=false;
+}
+// typing in a number picks its option
+$('bkDays').addEventListener('input',function(){$('bkAge').checked=true});
+$('bkKeep').addEventListener('input',function(){$('bkCount').checked=true});
+$('bkX').onclick=function(){$('bkd').hidden=true};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkd').hidden)$('bkd').hidden=true;else if(e.key==='Enter'&&!$('bkd').hidden&&e.target.classList.contains('bkn'))$('bkGo').click()});
+$('bkd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
+$('bkGo').onclick=function(){
+  var b=bkBinder;if(!b)return;
+  var r=backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}),p=join(join(b,'.binder'),'binder.json');
+  readJson(p,{}).then(function(info){return writeJson(p,Object.assign({},info&&typeof info==='object'?info:{},{backups:r}))}).then(function(){
+    $('bkd').hidden=true;
+    toast('Saved. '+ruleText(r),4000);
+    if(b===binder&&!loose)return runAudit();                 // the open Binder: the audit shows straight away what that means
+  }).catch(failed);
+};
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
 // folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
 // folder, the files go back where they were.
@@ -1126,12 +1154,15 @@ async function auditBinder(){
   if(gk.length){var nb=gk.reduce(function(a,k){return a+gone[k].length},0);
     add('Leftovers','backups:'+gk.sort().join('|'),nb+' backup'+(nb===1?'':'s')+' of '+(gk.length===1?'a file':gk.length+' files')+' no longer in the Binder ('+list(gk.map(function(k){return k.replace(/\.[^.]+$/,'')}))+'). Move them to the Trash (you can still get them back from there).',
       async function(){var all=[];gk.forEach(function(k){all=all.concat(gone[k])});await trashTogether(bdir,all,'Backups of files no longer in the Binder')})}
-  // too many backups: thinned to every one from the last day, one a day for a month, one a week before that, and each file's
-  // newest 10 (audit.js backupsToThin). Offered once there are THIN_AT to take away; "Leave it" holds until next month.
-  var thin=[];try{thin=backupsToThin((await listDir(bdir)).filter(function(en){return !en.dir}).map(function(en){return en.name}),new Set(Object.keys(bases)))}catch(e){}
-  if(thin.length>=THIN_AT){
+  // too many backups: thinned the way the writer chose in the Binder's Backups panel (by age, or each file's newest N; audit.js
+  // backupsToThin). Offered once enough can go that it's worth asking: THIN_AT by age, a tenth of N (at least 5) by number.
+  // "Leave it" holds until next month, or until the rule changes.
+  var rule=await backupRuleOf(b),thin=[];
+  try{thin=backupsToThin((await listDir(bdir)).filter(function(en){return !en.dir}).map(function(en){return en.name}),new Set(Object.keys(bases)),new Date(),rule)}catch(e){}
+  if(thin.length>=(rule.mode==='count'?Math.max(5,Math.ceil(rule.keep/10)):THIN_AT)){
     var tf={};thin.forEach(function(n){var o=backupOwner(n);tf[o.base]=1});var tk=Object.keys(tf),now=new Date();
-    add('Leftovers','thin:'+now.getFullYear()+'-'+(now.getMonth()+1),thin.length+' older backups of '+(tk.length===1?tk[0]:tk.length+' files ('+list(tk)+')')+' can go: InText keeps every backup from the last day, one a day for the last month and one a week before that. Move the rest to the Trash, together in one folder.',
+    add('Leftovers','thin:'+(rule.mode==='count'?'n'+rule.keep:'d'+rule.days)+':'+now.getFullYear()+'-'+(now.getMonth()+1),
+      thin.length+' older backups of '+(tk.length===1?tk[0]:tk.length+' files ('+list(tk)+')')+' can go: '+ruleText(rule)+' Move the rest to the Trash, together in one folder.',
       async function(){await trashTogether(bdir,thin,'Older backups')});
   }
   var fp='fountain:folds:',sep=binder.indexOf('\\')>-1?'\\':'/',fk=[];
@@ -1545,7 +1576,8 @@ function binderMo(b){return b?'<button class="mo bmo" data-bm="'+esc(b)+'" aria-
 function binderMenu(b){
   return [{header:baseName(b)},
     {label:'Create Character Cards…',run:function(){openCards('characters',b).catch(failed)}},
-    {label:'Create Scene Cards…',run:function(){openCards('scenes',b).catch(failed)}}];
+    {label:'Create Scene Cards…',run:function(){openCards('scenes',b).catch(failed)}},
+    {sep:1},{label:'Backups…',run:function(){openBackups(b).catch(failed)}}];
 }
 
 /* --- Create Character Cards / Create Scene Cards --- */

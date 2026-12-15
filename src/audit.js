@@ -29,18 +29,26 @@ export const backupBaseOf=rel=>String(rel).replace(/\.[^./]+$/,'').replace(/\//g
 // ---- Thinning backups ----
 // A backup is made when a file opens and every 15 minutes while it changes, so a screenplay worked on for a year piles up
 // thousands. Thinning keeps what's worth going back to, the way Time Machine does: every backup from the last day, the newest of
-// each day for the last 30 days, the newest of each week before that, and always a file's newest KEEP_NEWEST whatever their age
+// each day for the last 30 days (or as many as the writer chose), the newest of each week before that, and always a file's newest KEEP_NEWEST whatever their age
 // (a file left alone for months keeps its last sessions in full). Only the files in wanted ("<base><ext>" keys) are thinned:
 // backups of files that are gone are a separate finding. Returns the names to take away; main.js sends them to the Trash, after
 // asking, through the structure audit.
-export const KEEP_NEWEST=10,THIN_DAY=864e5,THIN_MONTH=30*864e5;
+export const KEEP_NEWEST=10,THIN_DAY=864e5;
 function backupWhen(file){
   const m=String(file).match(/ (\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)\.[^.]+$/);
   return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):null;
 }
 // the Monday a date's week starts on, as a key (weeks don't split at a year's end)
 function weekKey(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7));return x.toDateString()}
-export function backupsToThin(names,wanted,now=new Date()){
+// rule: how the writer chose to thin (the Binder's Backups panel, kept in .binder/binder.json): {mode:'age', days} keeps by the
+// schedule above with `days` of daily backups (30 unless set), {mode:'count', keep} keeps each file's newest `keep`.
+export const BACKUP_RULE={mode:'age',days:30,keep:50};
+export function backupRule(v){
+  const r=v&&typeof v==='object'?v:{},num=(x,lo,hi,d)=>Number.isFinite(+x)&&+x>0?Math.min(hi,Math.max(lo,Math.round(+x))):d;
+  return {mode:r.mode==='count'?'count':'age',days:num(r.days,2,365,BACKUP_RULE.days),keep:num(r.keep,5,1000,BACKUP_RULE.keep)};
+}
+export function backupsToThin(names,wanted,now=new Date(),rule=BACKUP_RULE){
+  rule=backupRule(rule);const month=rule.days*THIN_DAY;
   const groups={};
   for(const n of names){
     const o=backupOwner(n),t=o&&backupWhen(n);if(!t||!wanted.has(o.base+o.ext))continue;
@@ -49,9 +57,10 @@ export function backupsToThin(names,wanted,now=new Date()){
   const drop=[];
   for(const k in groups){
     const g=groups[k].sort((a,b)=>b.t-a.t),seen=new Set();      // newest first, so the first of each day or week is the one kept
+    if(rule.mode==='count'){g.slice(rule.keep).forEach(b=>drop.push(b.n));continue}
     g.forEach((b,i)=>{
       // a kept one still counts for its day or week, so an older backup of that same day or week isn't kept as well
-      const age=now-b.t,key=age<THIN_MONTH?'d'+b.t.toDateString():'w'+weekKey(b.t);
+      const age=now-b.t,key=age<month?'d'+b.t.toDateString():'w'+weekKey(b.t);
       if(i>=KEEP_NEWEST&&age>=THIN_DAY&&seen.has(key))drop.push(b.n);
       seen.add(key);
     });

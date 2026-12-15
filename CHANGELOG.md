@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.40.0] - 2026-12-15
 ### Added
 - Backups keep a screenplay's look as well as its words: fonts, text sizes and picture widths, in a small styling file beside
   each backup, plus one copy of every picture and installed font it uses (stored once, however many backups share it).

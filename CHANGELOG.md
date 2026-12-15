@@ -9,6 +9,20 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Settings (⋯ › Settings…), one panel in place of Appearance and Keyboard shortcuts, with seven tabs: Theme, Page, View,
+  Shortcuts, and three new ones:
+  - Spelling: checking on or off; your dictionary (every Binder) and this Binder's, with words to add or remove. (Before, a
+    word could only be removed by finding it in a screenplay and right-clicking it.)
+  - Export: what every PDF starts with (CONT'D, scene numbers, breaking lines across pages, a watermark).
+  - Updates (installed app): look for updates by itself or not, a skipped version to be offered again, Check for updates….
+    The web app says it updates itself.
+- What a Binder is for: Feature, Series or Short, asked when a Binder is created (Feature picked) and changeable in Binder
+  settings. For now it's a label beside the Binder's name under On Your Shelf.
+### Changed
+- The PDF panel starts from Settings › Export each time, and a change there is for that PDF only. (Before, it remembered the
+  last choices silently.)
+- "Central dictionary" is now called your dictionary.
 
 ## [0.38.0] - 2026-12-15
 ### Added

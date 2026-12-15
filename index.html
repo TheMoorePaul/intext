@@ -57,9 +57,8 @@
   <button data-m="compare">Compare with a backup…</button>
   <button data-m="tobinder" id="mMove" hidden>Move to Binder…</button>
   <button data-m="export">Export…</button>
-  <button data-m="look">Appearance…</button>
-  <button data-m="keys">Keyboard shortcuts…</button>
-  <button data-m="update" id="mUpd" hidden>Check for updates…</button>
+  <!-- Settings: Theme, Page, View, Shortcuts, Spelling, Export and Updates, in one panel (the lookd panel below) -->
+  <button data-m="look">Settings…</button>
   <!-- The web app has no system Trash: what InText removes goes to its own, and comes back from here -->
   <button data-m="trash" id="mTrash" hidden>Restore from Trash…</button>
   <!-- How InText works, with Keyboard shortcuts and Report a problem inside (the Help panel) -->
@@ -92,6 +91,11 @@
 <div id="bkd" class="modal" hidden><div class="dlg sm" role="dialog" aria-labelledby="bkH">
   <h2 id="bkH">Set up</h2>
   <p id="bkInfo" class="askm"></p>
+  <div class="lbl bkl2">What is it for?</div>
+  <div class="kinds" id="bkKinds" role="radiogroup" aria-label="What this Binder is for">
+    <button data-kind="feature" role="radio">Feature</button><button data-kind="series" role="radio">Series</button><button data-kind="short" role="radio">Short</button>
+  </div>
+  <div class="lbl bkl2">Backups</div>
   <div class="opts bko">
     <label><input type="radio" name="bkMode" value="age" id="bkAge"><span>By age<small>Keep every backup from the last day, one a day for the last <input type="number" id="bkDays" class="bkn" min="2" max="365" step="1" inputmode="numeric" aria-label="Days of daily backups"> days, and one a week before that. Each file's newest 10 always stay.</small></span></label>
     <label><input type="radio" name="bkMode" value="count" id="bkCount"><span>By number<small>Keep each file's newest <input type="number" id="bkKeep" class="bkn" min="5" max="1000" step="1" inputmode="numeric" aria-label="Backups to keep per file"> backups.</small></span></label>
@@ -104,6 +108,10 @@
   <h2 id="bsetH">Binder settings</h2>
   <div class="pbody">
     <p id="bsWhere" class="hint"></p>
+    <h3 class="fh">What it’s for</h3>
+    <div class="kinds" id="bsKinds" role="radiogroup" aria-label="What this Binder is for">
+      <button data-kind="feature" role="radio">Feature</button><button data-kind="series" role="radio">Series</button><button data-kind="short" role="radio">Short</button>
+    </div>
     <h3 class="fh">Backup schedule</h3>
     <div class="opts bko bss">
       <label><input type="radio" name="bsMode" value="age" id="bsAge"><span>By age<small>Keep every backup from the last day, one a day for the last <input type="number" id="bsDays" class="bkn" min="2" max="365" step="1" inputmode="numeric" aria-label="Days of daily backups"> days, and one a week before that. Each file's newest 10 always stay.</small></span></label>
@@ -132,12 +140,12 @@
   </div>
   <div class="dbtns"><span class="grow"></span><button id="bklX" class="pri">Done</button></div>
 </div></div>
-<!-- Keyboard shortcuts: every shortcut, each one changeable (keys.js) -->
-<!-- Appearance: how InText looks, in three tabs. The switches show their state (On / Off) and take effect straight away. -->
+<!-- Settings: Theme, Page, View, Shortcuts, Spelling, Export and Updates. The switches show their state (On / Off) and take
+     effect straight away. Settings for one Binder are in Binder settings (the gear at the bottom of the Binder tab). -->
 <div id="lookd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="lookH">
-  <h2 id="lookH">Appearance</h2>
-  <div class="ptabs" role="tablist" aria-label="Appearance">
-    <button role="tab" data-pt="theme" class="on" aria-selected="true" aria-controls="pt-theme" id="ptb-theme">Theme</button><button role="tab" data-pt="page" aria-selected="false" aria-controls="pt-page" id="ptb-page">Page</button><button role="tab" data-pt="view" aria-selected="false" aria-controls="pt-view" id="ptb-view">View</button>
+  <h2 id="lookH">Settings</h2>
+  <div class="ptabs" role="tablist" aria-label="Settings">
+    <button role="tab" data-pt="theme" class="on" aria-selected="true" aria-controls="pt-theme" id="ptb-theme">Theme</button><button role="tab" data-pt="page" aria-selected="false" aria-controls="pt-page" id="ptb-page">Page</button><button role="tab" data-pt="view" aria-selected="false" aria-controls="pt-view" id="ptb-view">View</button><button role="tab" data-pt="keys" aria-selected="false" aria-controls="pt-keys" id="ptb-keys">Shortcuts</button><button role="tab" data-pt="spell" aria-selected="false" aria-controls="pt-spell" id="ptb-spell">Spelling</button><button role="tab" data-pt="export" aria-selected="false" aria-controls="pt-export" id="ptb-export">Export</button><button role="tab" data-pt="updates" aria-selected="false" aria-controls="pt-updates" id="ptb-updates">Updates</button>
   </div>
   <div class="pbody">
     <section id="pt-theme" role="tabpanel" aria-labelledby="ptb-theme">
@@ -182,6 +190,47 @@
       <button class="row" data-m="full" role="switch" id="mFull"><span>Full screen<small>InText fills the screen.</small></span><em id="fullS">Off</em></button>
       <button class="row" data-m="foldall"><span>Collapse all scenes<small>Every scene folded to its heading. Click a heading's arrow to open one.</small></span></button>
       <button class="row" data-m="unfoldall"><span>Expand all scenes<small>Open every collapsed scene again.</small></span></button>
+    </section>
+    <!-- Shortcuts: every shortcut, each one changeable (keys.js; main.js renderKeys) -->
+    <section id="pt-keys" role="tabpanel" aria-labelledby="ptb-keys" hidden>
+      <p class="hint">Click a shortcut and press the keys you want. Shortcuts are saved on this device.</p>
+      <div id="klist" class="klist"></div>
+      <p id="knote" class="hint knote" aria-live="polite"></p>
+      <div class="prow"><button id="kreset">Reset all shortcuts</button></div>
+    </section>
+    <!-- Spelling: checking on or off, and the two dictionaries' words (central: every Binder; this Binder's own) -->
+    <section id="pt-spell" role="tabpanel" aria-labelledby="ptb-spell" hidden>
+      <button class="row" data-m="spell" role="switch"><span>Check spelling<small>Underlines words InText doesn’t know. Right-click one for suggestions, or to add it to a dictionary.</small></span><em id="spS">On</em></button>
+      <div class="lbl">Your dictionary <em>every Binder</em></div>
+      <div id="dictCentral" class="flist dictl"></div>
+      <div class="frow dadd"><input id="dictCentralIn" class="ain" placeholder="Add a word" autocomplete="off" spellcheck="false" aria-label="Add a word to your dictionary"><button id="dictCentralGo">Add</button></div>
+      <div class="lbl" id="dictBinderL">This Binder’s dictionary <em id="dictBinderN"></em></div>
+      <div id="dictBinder" class="flist dictl"></div>
+      <div class="frow dadd" id="dictBinderRow"><input id="dictBinderIn" class="ain" placeholder="Add a word" autocomplete="off" spellcheck="false" aria-label="Add a word to this Binder’s dictionary"><button id="dictBinderGo">Add</button></div>
+    </section>
+    <!-- Export: what Export to PDF (and Email PDF) start with; the PDF panel can change them for one PDF -->
+    <section id="pt-export" role="tabpanel" aria-labelledby="ptb-export" hidden>
+      <p class="hint">What every PDF starts with. Export to PDF can still change them for one PDF; these stay as they are.</p>
+      <div class="opts">
+        <label><input type="checkbox" id="xContd"><span>(CONT’D)<small>Marks a character who speaks again after action, and a speech that continues on the next page.</small></span></label>
+        <label><input type="checkbox" id="xNums"><span>Include scene numbers<small>Printed in both margins.</small></span></label>
+        <label><input type="checkbox" id="xSplit"><span>Break lines across pages<small>Off keeps each paragraph and speech whole, moving it to the next page instead.</small></span></label>
+        <label><input type="checkbox" id="xWm"><span>Watermark<small>Your text, repeated across every page at an angle.</small></span></label>
+        <div class="wmopts" id="xWmOpts" hidden>
+          <input type="text" id="xWmText" maxlength="60" placeholder="CONFIDENTIAL" aria-label="Watermark text" spellcheck="false">
+          <label class="wmop"><span>Opacity</span><input type="range" id="xWmOp" min="10" max="15" step="1" aria-label="Watermark opacity"><output id="xWmOpV"></output></label>
+        </div>
+      </div>
+    </section>
+    <!-- Updates: the installed app looks for new versions by itself unless told not to; Check now opens the version list -->
+    <section id="pt-updates" role="tabpanel" aria-labelledby="ptb-updates" hidden>
+      <p id="updVer" class="hint"></p>
+      <div id="updApp">
+        <button class="row" data-m="autoupd" role="switch"><span>Look for updates by itself<small>When InText starts and every few hours. It only asks when there is something to install, and never installs without asking.</small></span><em id="auS">On</em></button>
+        <p id="updSkip" class="hint" hidden><span id="updSkipT"></span> <button id="updSkipX" class="linkb">Ask about it again</button></p>
+        <div class="prow"><button id="updCheck">Check for updates…</button></div>
+      </div>
+      <p id="updWeb" class="hint" hidden>The web app updates itself: the newest version loads the next time you open it.</p>
     </section>
   </div>
   <div class="dbtns"><button id="lookX" class="pri">Done</button></div>
@@ -241,7 +290,7 @@
       <div class="lbl">Right-click</div>
       <p><span class="hl-touch">On a touch screen, press and hold. </span>In the text: spelling suggestions, Force element, comments<span class="hl-files">, Change font… and Text size for a word or a line, pictures</span>.</p>
       <div class="lbl">Find and focus</div>
-      <p><kbd data-k="find"></kbd> finds and replaces (“keep capitalization” renames ROY and Roy alike). <b>Focus mode</b> (⋯ › Appearance… › View<span class="hl-kfocus">, or <kbd data-k="focus"></kbd></span>) dims everything but the line you’re writing.</p>
+      <p><kbd data-k="find"></kbd> finds and replaces (“keep capitalization” renames ROY and Roy alike). <b>Focus mode</b> (⋯ › Settings… › View<span class="hl-kfocus">, or <kbd data-k="focus"></kbd></span>) dims everything but the line you’re writing.</p>
       <div class="lbl hl-files">Backups</div>
       <p class="hl-files">⋯ › <b>Compare with a backup…</b> shows what changed since any backup, and can restore it. <b>Backups</b>, at the bottom of the Binder tab, lists every backup in the Binder; how many are kept is set in Binder settings (the gear beside it).</p>
       <div class="lbl">Exporting</div>
@@ -322,13 +371,7 @@
   </div>
   <div class="dbtns"><button id="expX">Cancel</button></div>
 </div></div>
-<div id="keysd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Keyboard shortcuts">
-  <h2>Keyboard shortcuts</h2>
-  <p class="askm">Click a shortcut and press the keys you want. Shortcuts are saved on this device.</p>
-  <div id="klist" class="klist"></div>
-  <p id="knote" class="askm knote" aria-live="polite"></p>
-  <div class="dbtns"><button id="kreset">Reset all</button><button id="kclose" class="pri">Done</button></div>
-</div></div>
+
 <!-- Fonts: install from free open sources or from a file; installed fonts are stored in the Binder's .binder folder -->
 <div id="fontd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Fonts">
   <h2>Fonts</h2>

@@ -164,11 +164,11 @@ try{
   ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('menu').contains(document.activeElement)&&document.getElementById('bMenu').getAttribute('aria-expanded')==='true'`),'⋯ opens its menu from the keyboard, with focus on the first item');
   const f1=await focused();await key('ArrowDown');ok(await focused()!==f1,'the arrow keys move through the menu');
   await key('Escape');await sleep(150);ok(await js(`document.getElementById('menu').hidden`)&&await focused()==='bMenu','Escape closes it and puts focus back on ⋯');
-  await menu('keys');await sleep(300);
-  ok(await js(`document.getElementById('keysd').contains(document.activeElement)`),'a dialog takes the focus when it opens');
+  await menu('look');await sleep(300);
+  ok(await js(`document.getElementById('lookd').contains(document.activeElement)`),'a dialog takes the focus when it opens');
   for(let i=0;i<60;i++)await key('Tab');
-  ok(await js(`document.getElementById('keysd').contains(document.activeElement)`),'Tab stays inside the open dialog');
-  await key('Escape');await sleep(200);ok(await js(`document.getElementById('keysd').hidden`)&&await focused()==='bMenu','Escape closes the dialog and focus goes back to where it was');
+  ok(await js(`document.getElementById('lookd').contains(document.activeElement)`),'Tab stays inside the open dialog');
+  await key('Escape');await sleep(200);ok(await js(`document.getElementById('lookd').hidden`)&&await focused()==='bMenu','Escape closes the dialog and focus goes back to where it was');
   await click('.cm-content');await key('F10',['Shift']);await sleep(200);
   ok(await js(`!document.getElementById('ctx').hidden&&document.activeElement.getAttribute('role')==='menuitem'`),'Shift+F10 opens the right-click menu at the caret, with focus on its first item');
   await key('Escape');await sleep(150);ok(await js(`document.getElementById('ctx').hidden&&document.activeElement.classList.contains('cm-content')`),'Escape closes it and returns to the text');
@@ -243,15 +243,15 @@ try{
 
   // -- One panel at a time: panels that open on their own wait their turn; one opened from inside the showing panel goes on top
   await key('Escape');await sleep(300);await js(`document.querySelector('.cm-content').focus()`);
-  await js(`document.getElementById('helpd').hidden=false;document.getElementById('keysd').hidden=false`);await sleep(200);
-  ok(await js(`!document.getElementById('helpd').hidden&&document.getElementById('keysd').hidden`),'two panels opening at once: the second waits, hidden');
+  await js(`document.getElementById('helpd').hidden=false;document.getElementById('expd').hidden=false`);await sleep(200);
+  ok(await js(`!document.getElementById('helpd').hidden&&document.getElementById('expd').hidden`),'two panels opening at once: the second waits, hidden');
   await js(`document.getElementById('helpd').hidden=true`);await sleep(200);
-  ok(await js(`!document.getElementById('keysd').hidden`),'and opens when the first closes');
-  await js(`document.getElementById('keysd').hidden=true`);await sleep(200);
+  ok(await js(`!document.getElementById('expd').hidden`),'and opens when the first closes');
+  await js(`document.getElementById('expd').hidden=true`);await sleep(200);
   await key('F1');await sleep(300);await click('#helpd [data-ht="write"]');await sleep(100);
-  await js(`document.getElementById('keysd').hidden=false`);await sleep(200);
-  ok(await js(`!document.getElementById('helpd').hidden&&!document.getElementById('keysd').hidden`),'one opened from inside the showing panel (just clicked) goes on top, as before');
-  await js(`document.getElementById('keysd').hidden=true;document.getElementById('helpd').hidden=true`);await sleep(200);
+  await js(`document.getElementById('expd').hidden=false`);await sleep(200);
+  ok(await js(`!document.getElementById('helpd').hidden&&!document.getElementById('expd').hidden`),'one opened from inside the showing panel (just clicked) goes on top, as before');
+  await js(`document.getElementById('expd').hidden=true;document.getElementById('helpd').hidden=true`);await sleep(200);
   // two questions at once take turns, and a waiting one doesn't hear Escape meant for the other
   await js(`document.querySelector('.cm-content').focus()`);
   await js(`window.dispatchEvent(new CustomEvent('intext:titleflag',{detail:{kind:'above'}}));window.dispatchEvent(new CustomEvent('intext:titleflag',{detail:{kind:'above'}}))`);await sleep(300);

@@ -23,7 +23,7 @@ import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestio
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
-import {isCommonWord,ensureEngine,isMisspelled,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
+import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
 // Fonts ship with the app (not loaded from Google), so the native app looks right offline too
 import '@fontsource/courier-prime/400.css';
@@ -221,7 +221,6 @@ $('menu').addEventListener('click',function(e){
   var a=b.dataset.m;
   if(a==='look'){closeMenu();openLook();return}
   if(a==='export'){closeMenu();$('expd').hidden=false;return}
-  if(a==='update'){closeMenu();checkForUpdate(true);return}
   if(a==='tobinder'){closeMenu();if(fileRel)moveToBinderAsk(fileRel).catch(failed);return}
   if(a==='new'){
     if(native){closeMenu();(loose?newLooseScreenplay():newScriptIn(fileRel?dirOf(fileRel):'')).catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
@@ -234,11 +233,13 @@ $('menu').addEventListener('click',function(e){
 // What each menu, panel or shortcut item does (the ⋯ menu, the Appearance and Export panels)
 function runAction(a){
   if(a==='focus')toggleFocus();
+  else if(a==='spell')setSpell(!spellOn());
+  else if(a==='autoupd'){store(AUTO_UPD,autoUpdates()?'0':'1');fillUpdates()}
   else if(a==='tpage')setShowTp(!showTp);
   else if(a==='snums')setSceneNums(!sceneNums);
   else if(a==='foldall'){if(!mdMode){collapseAll(view);view.focus()}}
   else if(a==='unfoldall'){if(!mdMode){expandAll(view);view.focus()}}
-  else if(a==='keys')openKeys();
+  else if(a==='keys')openLook('keys');                       // Settings › Shortcuts (from Help, or its own shortcut)
   else if(a==='help')openHelp();
   else if(a==='guide')openGuide().catch(failed);
   else if(a==='full')toggleFull().catch(failed);
@@ -257,33 +258,100 @@ function runAction(a){
   else if(a==='copy')copyText();
 }
 
-/* ---------- The Appearance and Export panels ---------- */
-// Appearance: three tabs (Theme, Page, View). Its switches and choices take effect at once and the panel stays open, so you see
-// the result; Fonts… and the collapse/expand commands close it first. Export: choosing one closes the panel and starts it.
-var LOOK_STAYS={tpage:1,snums:1,focus:1,full:1};
-function openLook(tab){showLookTab(tab||'theme');fillLocation();syncSwitches();$('lookd').hidden=false}
+/* ---------- The Settings and Export panels ---------- */
+// Settings: Theme, Page, View, Shortcuts, Spelling, Export and Updates, as tabs of one panel (it was Appearance, with Keyboard
+// shortcuts a panel of its own). Its switches and choices take effect at once and the panel stays open, so you see the result;
+// Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder settings, the gear at the
+// bottom of the Binder tab. Export: choosing one closes the panel and starts it.
+var LOOK_STAYS={tpage:1,snums:1,focus:1,full:1,spell:1,autoupd:1};
+var LOOK_TABS=['theme','page','view','keys','spell','export','updates'];
+function openLook(tab){
+  recording=null;renderKeys();fillSpelling();fillExportDefaults();fillUpdates();
+  showLookTab(tab||'theme');fillLocation();syncSwitches();$('lookd').hidden=false;
+}
+function closeLook(){recording=null;$('lookd').hidden=true}
 function showLookTab(t){
-  Array.prototype.forEach.call(document.querySelectorAll('#lookd [data-pt]'),function(b){var on=b.dataset.pt===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});
+  Array.prototype.forEach.call(document.querySelectorAll('#lookd [data-pt]'),function(b){var on=b.dataset.pt===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+    // on a phone the seven tabs scroll sideways: keep the chosen one in view
+    if(on){var bar=b.parentNode,l=b.offsetLeft-bar.offsetLeft;if(l<bar.scrollLeft)bar.scrollLeft=l-8;else if(l+b.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=l+b.offsetWidth-bar.clientWidth+8}});
   Array.prototype.forEach.call(document.querySelectorAll('#lookd [role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});
 }
 // A switch's state is its On/Off label; screen readers get it as aria-checked
 function syncSwitches(){Array.prototype.forEach.call(document.querySelectorAll('[role=switch]'),function(b){var em=b.querySelector('em');if(em)b.setAttribute('aria-checked',String(em.textContent!=='Off'))})}
 $('lookd').addEventListener('click',function(e){
-  if(e.target===$('lookd')){$('lookd').hidden=true;return}                // a click outside the panel closes it
+  if(e.target===$('lookd')){closeLook();return}                           // a click outside the panel closes it
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.pt){showLookTab(b.dataset.pt);return}
   if(b.dataset.c!==undefined){setTint(b.dataset.c);return}                 // an accent swatch
   if(b.dataset.th){setTheme(b.dataset.th);return}                          // a theme
   var a=b.dataset.m;if(!a)return;
   if(LOOK_STAYS[a]){runAction(a);setTimeout(syncSwitches,50);return}       // full screen reports back a moment later
-  $('lookd').hidden=true;runAction(a);
+  closeLook();runAction(a);
 });
 // ← and → move between the tabs, as in any tab list
 document.querySelector('#lookd .ptabs').addEventListener('keydown',function(e){
-  var t=['theme','page','view'],i=t.indexOf(e.target.dataset.pt),d={ArrowRight:1,ArrowLeft:-1}[e.key];
-  if(i<0||!d)return;e.preventDefault();var n=t[(i+d+3)%3];showLookTab(n);document.querySelector('#lookd [data-pt="'+n+'"]').focus();
+  var t=LOOK_TABS.filter(function(x){return !document.querySelector('#lookd [data-pt="'+x+'"]').hidden}),i=t.indexOf(e.target.dataset.pt),d={ArrowRight:1,ArrowLeft:-1}[e.key];
+  if(i<0||!d)return;e.preventDefault();var n=t[(i+d+t.length)%t.length];showLookTab(n);document.querySelector('#lookd [data-pt="'+n+'"]').focus();
 });
-$('lookX').onclick=function(){$('lookd').hidden=true};
+$('lookX').onclick=closeLook;
+// Escape closes Settings (while a shortcut is being recorded, Escape only cancels that: see the Shortcuts tab)
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&&!$('lookd').hidden&&$('ask').hidden){closeLook();view.focus()}});
+
+/* --- Settings › Spelling: checking on or off, and the words in the two dictionaries --- */
+// Your dictionary (central) counts in every Binder; this Binder's is in its .binder folder (dictionary.json), so it travels with it
+// and whoever shares the Binder shares it too. Words are added here or from a misspelled word's right-click menu.
+var SPELL_OFF='fountain:spelloff';
+function spellOn(){return store(SPELL_OFF)!=='1'}
+function fillSpelling(){
+  $('spS').textContent=spellOn()?'On':'Off';
+  var row=function(which){return function(w){return '<div class="fi"><span>'+esc(w)+'</span><button data-dw="'+esc(w)+'" data-dict="'+which+'">Remove</button></div>'}};
+  var c=getDict('central'),b=binder&&!loose?getDict('binder'):null;
+  $('dictCentral').innerHTML=c.length?c.map(row('central')).join(''):'<p class="hint">No words yet.</p>';
+  $('dictBinderL').hidden=$('dictBinder').hidden=$('dictBinderRow').hidden=!b;
+  if(b){$('dictBinderN').textContent=baseName(binder);$('dictBinder').innerHTML=b.length?b.map(row('binder')).join(''):'<p class="hint">No words yet.</p>'}
+}
+function setSpell(on){store(SPELL_OFF,on?'0':'1');setSpellOn(on);refreshSpellUi();fillSpelling()}
+setSpellOn(spellOn());                                      // as it was left
+['dictCentral','dictBinder'].forEach(function(id){$(id).addEventListener('click',function(e){
+  var b=e.target.closest('button[data-dw]');if(!b)return;dropFromDict(b.dataset.dict,b.dataset.dw);fillSpelling();
+})});
+[['dictCentralIn','dictCentralGo','central'],['dictBinderIn','dictBinderGo','binder']].forEach(function(x){
+  var go=function(){var w=$(x[0]).value.trim();if(!w)return;if(/\s/.test(w)){toast('One word at a time.',2500);return}addToDict(x[2],w);$(x[0]).value='';fillSpelling()};
+  $(x[1]).onclick=go;$(x[0]).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go()}});
+});
+
+/* --- Settings › Export: what every PDF starts with ---
+   Kept on this device. Export to PDF (and Email PDF) start from these; a change in the PDF panel is for that PDF only. */
+function fillExportDefaults(){
+  var d=pdfDefaults();
+  $('xContd').checked=d.contd;$('xNums').checked=d.sceneNums;$('xSplit').checked=d.split;$('xWm').checked=!!d.wm;
+  $('xWmText').value=d.wmText||'';$('xWmOp').value=d.wmOp;$('xWmOpV').textContent=d.wmOp+'%';$('xWmOpts').hidden=!d.wm;
+}
+function saveExportDefaults(){
+  store('fountain:pdf',JSON.stringify({contd:$('xContd').checked,sceneNums:$('xNums').checked,split:$('xSplit').checked,wm:$('xWm').checked,
+    wmText:$('xWmText').value,wmOp:Math.min(15,Math.max(10,+$('xWmOp').value||12))}));
+  fillExportDefaults();
+}
+['xContd','xNums','xSplit','xWm'].forEach(function(id){$(id).addEventListener('change',saveExportDefaults)});
+$('xWmText').addEventListener('input',function(){var d=pdfDefaults();d.wmText=this.value;store('fountain:pdf',JSON.stringify(d))});
+$('xWmOp').addEventListener('input',saveExportDefaults);
+
+/* --- Settings › Updates ---
+   The installed app looks for a new version when it starts and every 6 hours (checkForUpdate), unless this is off; it only ever
+   asks, never installs by itself. A version skipped on Android ("Not now" on its offer) can be offered again from here. The web
+   app updates itself, so there it just says so. */
+var AUTO_UPD='fountain:autoupd';
+function autoUpdates(){return store(AUTO_UPD)!=='0'}
+function fillUpdates(){
+  var app=tauri&&(!mobile||isAndroid());
+  $('updApp').hidden=!app;$('updWeb').hidden=app||!webApp;
+  document.querySelector('#lookd [data-pt="updates"]').hidden=!app&&!webApp;
+  $('updVer').textContent='You have InText '+__APP_VERSION__+'.';
+  $('auS').textContent=autoUpdates()?'On':'Off';
+  var sk=store('fountain:apkskip');$('updSkip').hidden=!sk;if(sk)$('updSkipT').textContent='You chose to skip version '+sk+'.';
+}
+$('updSkipX').onclick=function(){store('fountain:apkskip','');fillUpdates()};
+$('updCheck').onclick=function(){closeLook();checkForUpdate(true)};
 
 /* --- Help: how InText works, by topic, with Keyboard shortcuts and Report a problem --- */
 // Which lines show depends on the version (the classes on <html>, see the CSS for .hl-*). The <kbd data-k> boxes show each
@@ -1119,18 +1187,36 @@ var bkBinder=null;
 async function openSetup(b){
   var r=await backupRuleOf(b);bkBinder=b;
   $('bkH').textContent='Set up '+baseName(b);$('bkX').textContent='Later';$('bkGo').textContent='Use these settings';
-  $('bkInfo').textContent='A new Binder needs one decision: how its backups are thinned out. The usual choice is picked; change it if you like. InText makes a backup when a file opens and every 15 minutes while it changes.';
+  $('bkInfo').textContent='A new Binder needs two decisions: what it’s for, and how its backups are thinned out. The usual choices are picked; change them if you like. (Binder settings, the gear at the bottom of the Binder tab, changes them later.)';
   $('bkAge').checked=r.mode==='age';$('bkCount').checked=r.mode==='count';$('bkDays').value=r.days;$('bkKeep').value=r.keep;
+  showKinds('bkKinds',(await kindOf(b))||'feature');          // most projects are features: picked unless it says otherwise
   $('bkd').hidden=false;
 }
 // Saving a schedule (the setup, or Binder settings): kept in .binder/binder.json, and, since choosing it is the go-ahead, the
 // spare backups are thinned on it straight away
 async function saveBackupRule(b,r){
-  var p=join(join(b,'.binder'),'binder.json'),info=await readJson(p,{});
-  await writeJson(p,Object.assign({},info&&typeof info==='object'?info:{},{backups:r}));
+  await saveBinderInfo(b,{backups:r});
   toast('Saved. '+ruleText(r),4000);
   return autoThin(b);
 }
+// binder.json: the Binder's own settings, each kept alongside the rest of the file
+async function saveBinderInfo(b,more){
+  var p=join(join(b,'.binder'),'binder.json'),info=await readJson(p,{});
+  await writeJson(p,Object.assign({},info&&typeof info==='object'?info:{},more));
+}
+/* --- What a Binder is for: a Feature, a Series or a Short ---
+   Asked when a Binder is created (Feature picked), changeable in Binder settings, kept in binder.json as "kind". For now it's a
+   label beside the Binder's name under On Your Shelf; later it can shape what InText offers for each kind of project. */
+var KINDS={feature:'Feature',series:'Series',short:'Short'},binderKinds={};   // binder path -> 'feature' | 'series' | 'short' | ''
+async function kindOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);var k=info&&KINDS[info.kind]?info.kind:'';binderKinds[b]=k;return k}
+function showKinds(box,k){Array.prototype.forEach.call($(box).querySelectorAll('[data-kind]'),function(x){var on=x.dataset.kind===k;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))})}
+function pickedKind(box){var x=$(box).querySelector('[data-kind].on');return x?x.dataset.kind:''}
+$('bkKinds').addEventListener('click',function(e){var x=e.target.closest('[data-kind]');if(x)showKinds('bkKinds',x.dataset.kind)});
+$('bsKinds').addEventListener('click',function(e){
+  var x=e.target.closest('[data-kind]');if(!x||!binder||loose)return;var b=binder,k=x.dataset.kind;
+  showKinds('bsKinds',k);binderKinds[b]=k;
+  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer()}).catch(failed);
+});
 /* --- The bottom of the Binder tab, and Binder settings ---
    Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder settings, for the Binder that's
    open: the fonts installed in it (remove, or install more in the Fonts panel), its pictures (with what uses each; remove), and
@@ -1153,6 +1239,7 @@ async function openBinderSettings(){
   // where it is: the real folder in the app; in the browser or on a server, its place there ("In this browser/Sunset Nights")
   $('bsWhere').textContent=isTauri()?binder:binder.replace(/^\/(web|srv)\/?/,fbName+'/').replace(/^\/disk\/[^\/]+\//,'');
   // the backup schedule: filled in once as the panel opens (not on every refresh, so it never undoes what's being typed)
+  showKinds('bsKinds',await kindOf(binder));
   var r=await backupRuleOf(binder);
   $('bsAge').checked=r.mode==='age';$('bsCount').checked=r.mode==='count';$('bsDays').value=r.days;$('bsKeep').value=r.keep;
   ruleNote(r);
@@ -1236,7 +1323,8 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkd').h
 $('bkd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
 $('bkGo').onclick=function(){
   var b=bkBinder;if(!b)return;$('bkd').hidden=true;
-  saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value})).catch(failed);
+  var k=pickedKind('bkKinds');binderKinds[b]=k;
+  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer();return saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}))}).catch(failed);
 };
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
 // folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
@@ -1697,7 +1785,10 @@ function allBindersHtml(){
   return list.map(function(b){
     var open=!!allOpen[b],t=b===binder&&!loose?tree:otherTrees[b];
     var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this Binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
-    return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg"></span><b>'+esc(baseName(b))+'</b>'+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
+    // what the Binder is for, read from its binder.json the first time it's shown (then drawn again with the label)
+    if(binderKinds[b]===undefined){binderKinds[b]='';kindOf(b).then(function(k){if(k&&treeView==='all')renderDrawer()}).catch(function(){})}
+    var kd=binderKinds[b]?'<span class="bkind">'+KINDS[binderKinds[b]]+'</span>':'';
+    return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg"></span><b>'+esc(baseName(b))+'</b>'+kd+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
   }).join('')+add;
 }
 /* --- A Binder's own menu (⋯ beside its name in the infobar's Binder tab, or a right-click on the name) --- */
@@ -2314,7 +2405,7 @@ function warmSpell(){
   if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:5000});else setTimeout(go,1500);
 }
 function refreshSpellUi(){if(view)view.dispatch({effects:refreshSpell.of(null)})}
-function addToDict(which,w){dictGone[which].delete(w.toLowerCase());addWord(which,w);refreshSpellUi();saveDict(which).catch(failed);toast('Added “'+w+'” to the '+(which==='binder'?'Binder':'Central')+' dictionary')}
+function addToDict(which,w){dictGone[which].delete(w.toLowerCase());addWord(which,w);refreshSpellUi();saveDict(which).catch(failed);toast('Added “'+w+'” to '+(which==='binder'?'this Binder’s':'your')+' dictionary')}
 function dropFromDict(which,w){dictGone[which].add(w.toLowerCase());removeWord(which,w);refreshSpellUi();saveDict(which).catch(failed)}
 
 /* --- editor context menu: spelling, fonts, clipboard --- */
@@ -2387,9 +2478,9 @@ function editorMenu(pos){
       else items.push({label:'No suggestions',disabled:true});
       items.push({sep:1},{label:'Ignore',run:function(){ignoreWord(w);refreshSpellUi()}},
         {label:'Add “'+w+'” to this Binder’s dictionary',run:function(){addToDict('binder',w)}},
-        {label:'Add “'+w+'” to the central dictionary',run:function(){addToDict('central',w)}});
+        {label:'Add “'+w+'” to your dictionary',run:function(){addToDict('central',w)}});
     }else{
-      ['binder','central'].forEach(function(wh){if(inDict(wh,w))items.push({label:'Remove “'+w+'” from '+(wh==='binder'?'this Binder’s':'the central')+' dictionary',run:function(){dropFromDict(wh,w)}})});
+      ['binder','central'].forEach(function(wh){if(inDict(wh,w))items.push({label:'Remove “'+w+'” from '+(wh==='binder'?'this Binder’s':'your')+' dictionary',run:function(){dropFromDict(wh,w)}})});
     }
     if(items.length)items.push({sep:1});
   }
@@ -2774,8 +2865,10 @@ $('cmpRestore').onclick=async function(){
 
 /* --- PDF export dialog --- */
 // watermark: off until ticked; its text and opacity (10-15%) are remembered for the next export
-var pdfOpts={contd:false,sceneNums:false,split:true,wm:false,wmText:'',wmOp:12};
-try{Object.assign(pdfOpts,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}
+// What every PDF starts with (Settings › Export), and the options of the PDF being made (the PDF panel starts from the defaults;
+// its changes are for that PDF only)
+function pdfDefaults(){var d={contd:false,sceneNums:false,split:true,wm:false,wmText:'',wmOp:12};try{Object.assign(d,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}return d}
+var pdfOpts=pdfDefaults();
 // The preview is built from the same drawing instructions the PDF uses, drawn at real page size (612x792) and scaled to fit.
 function renderPrev(){
   var box=$('pdfPrev');
@@ -2849,6 +2942,7 @@ async function openPdfDialog(mode){
   $('pdfH').textContent=pdfMode==='email'?'Email PDF':'Export to PDF';$('pdfGo').textContent=pdfMode==='email'?'Email':'Export';
   showPdfTarget();
   await loadPdf();await pdfBaseFont();pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();fontNote();
+  pdfOpts=pdfDefaults();                                    // each PDF starts from Settings › Export
   $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
   $('oWm').checked=!!pdfOpts.wm;$('oWmText').value=pdfOpts.wmText||'';$('oWmOp').value=pdfOpts.wmOp;$('oWmOpV').textContent=pdfOpts.wmOp+'%';$('wmOpts').hidden=!pdfOpts.wm;
   $('pdfd').hidden=false;renderPrev();
@@ -2860,10 +2954,10 @@ function fontNote(){
 }
 function closePdfDialog(){$('pdfd').hidden=true;$('pdfPrev').innerHTML=''}
 [['oContd','contd'],['oNums','sceneNums'],['oSplit','split']].forEach(function(p){
-  $(p[0]).addEventListener('change',function(){pdfOpts[p[1]]=this.checked;store('fountain:pdf',JSON.stringify(pdfOpts));renderPrev()});
+  $(p[0]).addEventListener('change',function(){pdfOpts[p[1]]=this.checked;renderPrev()});   // this PDF only
 });
 // The watermark: ticking it shows its text and opacity (and puts the caret in the text); the preview follows as they change
-function saveWm(){store('fountain:pdf',JSON.stringify(pdfOpts));renderPrev()}
+function saveWm(){renderPrev()}                              // (the watermark's text and opacity are for this PDF only)
 // (on a phone the options scroll in a short box: bring the text and the slider into view together)
 $('oWm').addEventListener('change',function(){
   pdfOpts.wm=this.checked;$('wmOpts').hidden=!this.checked;
@@ -3190,7 +3284,8 @@ async function checkForUpdate(manual){
   if(!tauri||updBusy)return;                                // the web app updates itself (sw.js)
   if(manual){openUpdates().catch(failed);return}            // Check for updates…: the list of versions to choose from
   // From here on it's the quiet check (at start-up and every 6 hours): it only speaks up when there is something to install
-  if(updLater)return;                                       // "Later" means not again this session (Check for updates… still works)
+  if(updLater||!autoUpdates())return;                       // "Later": not again this session; Settings › Updates can turn it off
+                                                            // (Check for updates… still works either way)
   updBusy=true;
   var agreed=false;
   try{
@@ -3309,7 +3404,7 @@ function measureScenes(){
     // the screenplay uses: a bigger font doesn't make a scene run longer on screen, and eighths and page counts are only
     // comparable between screenplays (and with what a producer expects) on standard pages. The PDF does print the sizes, so
     // when they change its length, the stats box says how many pages the PDF actually has.
-    var base=Object.assign({},pdfOpts,{images:pdfImgInfo||{}}),sz=lineSizes();
+    var base=Object.assign({},pdfDefaults(),{images:pdfImgInfo||{}}),sz=lineSizes();   // laid out as a PDF made now would be
     var r=m.sceneLengths(its,base),lens={};
     r.scenes.forEach(function(x){lens[x.i]=x.eighths});
     sceneInfo={lens:lens,secs:sectionEighths(its,lens,function(i){return view.state.doc.line(i+1).text}),pages:r.pages};
@@ -3527,7 +3622,7 @@ function charRenamed(old,nw){
   saveAl();if(body.classList.contains('open')&&tab==='c')renderDrawer();
 }
 
-/* --- Keyboard shortcuts dialog --- */
+/* --- Settings › Shortcuts --- */
 // Every shortcut in one list (keys.js). Click one, press the new keys; Backspace or Delete leaves it without a shortcut, Escape
 // cancels. Keys already used by another action move to the new one, and that action shows "None" so nothing is silently doubled.
 var recording=null;
@@ -3541,8 +3636,6 @@ function renderKeys(note){
   }).join('');
   $('knote').textContent=note||'';
 }
-function openKeys(){recording=null;renderKeys();$('keysd').hidden=false}
-function closeKeys(){recording=null;$('keysd').hidden=true;view.focus()}
 $('klist').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.r){resetKey(b.dataset.r);renderKeys();return}
@@ -3560,8 +3653,6 @@ document.addEventListener('keydown',function(e){
   renderKeys(taken?keyText(k)+' was '+ACTIONS.find(function(a){return a.id===taken}).label+'; that now has no shortcut.':'');
 },true);
 $('kreset').onclick=function(){resetAll();recording=null;renderKeys('All shortcuts are back to their defaults.')};
-$('kclose').onclick=closeKeys;
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&&!$('keysd').hidden)closeKeys()});
 onKeysChange(function(){reloadKeys(view)});
 
 // Start-up order matters: theme first, then the editor, then reveal the page once the font is ready.
@@ -3624,7 +3715,7 @@ window.addEventListener('resize',updateSbw);updateSbw();
 setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
 if(!native){loadDicts();warmSpell();loadRoles()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
-  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;$('mUpd').hidden=!tauri||(mobile&&!isAndroid());showSplash();
+  $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;showSplash();
   if(webApp){
     $('spUpd').hidden=true;$('mTrash').hidden=false;
     registerWorker();

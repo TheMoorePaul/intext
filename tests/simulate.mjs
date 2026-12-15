@@ -1355,6 +1355,16 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
 }
 
+section('Settings: spelling on or off, updates by themselves or not');
+{
+  const sp=await import(pathToFileURL(path.join(root,'src/spell.js')).href);
+  sp.setSpellOn(false);const off=sp.isMisspelled('xqzzyv');sp.setSpellOn(true);
+  ok(off===false,'with Check spelling off, no word counts as misspelled (nothing is underlined)');
+  const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(updLater\|\|!autoUpdates\(\)\)return;/.test(mjs)&&/setInterval\(function\(\)\{checkForUpdate\(false\)\}/.test(mjs),'with Look for updates by itself off, the quiet check at start-up and every 6 hours does nothing (Check for updates… still works)');
+  ok(/pdfOpts=pdfDefaults\(\);/.test(mjs)&&!/store\('fountain:pdf',JSON\.stringify\(pdfOpts\)\)/.test(mjs),'each PDF starts from Settings › Export, and the PDF panel never changes those defaults');
+}
+
 section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictures, Trash)');
 {
   // a new Binder: its setup, with the defaults picked

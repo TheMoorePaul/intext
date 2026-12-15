@@ -31,7 +31,11 @@ export function ensureEngine(){
 // The editor re-checks the visible text on every keystroke, so the dictionary's verdict on each word is remembered. Only the
 // dictionary's (slow) answer is cached: the user dictionaries and the script's names are quick Set lookups done every time, so
 // adding a word or typing a new character name never has to throw the cache away.
+// Checking can be turned off (Settings › Spelling): then nothing is underlined and no word counts as misspelled
+let on=true;
+export function setSpellOn(v){on=!!v}
 export function isMisspelled(word){
+  if(!on)return false;
   if(!engine)return false;
   const w=word.replace(/’/g,"'"),base=w.replace(/'s$/i,''),lower=base.toLowerCase();    // "Maya's" is checked as "Maya"
   if(dict.binder.has(lower)||dict.central.has(lower)||ignored.has(lower)||known.has(lower))return false;

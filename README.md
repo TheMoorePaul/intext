@@ -132,7 +132,7 @@ which is the entire point of Fountain. But I know a lot of you grew up on Final 
 am I to fight muscle memory at 11pm. So it's in there: **Tab / Shift+Tab** cycles a line between Scene Heading, Action, Character,
 Parenthetical and Dialogue. Use it, ignore it, it won't judge you either way.
 
-And if Tab, or any other shortcut, isn't where your fingers want it: **Menu > Keyboard shortcuts…** lists every one of them (save,
+And if Tab, or any other shortcut, isn't where your fingers want it: **Menu > Settings… > Shortcuts** lists every one of them (save,
 open, undo, redo, find, full screen, Focus mode, element cycling, Enter and Shift+Enter) and lets you change or clear any of them.
 Click one, press the keys, done. Redo is Ctrl+Shift+Z (⇧⌘Z on a Mac), not Ctrl+Y.
 
@@ -165,11 +165,18 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
+- **Settings** (⋯ › Settings…) is one panel with seven tabs: **Theme** (theme, accent color, location for Daylight), **Page**
+  (fonts, title page, scene numbers), **View** (Focus mode, full screen, collapse/expand), **Shortcuts** (every shortcut,
+  each one changeable), **Spelling** (checking on or off; your dictionary, which counts in every Binder, and this Binder's,
+  with words to add or remove), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
+  a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: look for updates by itself or
+  not, a skipped version, Check for updates…). Settings that belong to one Binder are in Binder settings (below).
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
-- **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked
-  (today that's the backup schedule: by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
+- **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:
+  what it's for (**Feature**, **Series** or **Short**; Feature picked), shown as a label beside its name under On Your Shelf,
+  and the backup schedule (by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
   Binder settings can choose them any time.
 - **The bottom of the Binder tab** (This Binder), four buttons:
   - **Backups** (left): every backup of the Binder's screenplays and notes, one group per file (the open one first), newest
@@ -182,6 +189,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
     inside this Binder, and always asks first, saying how many items and that it can't be undone. (A Mac's Trash can't be
     emptied item by item by an app, so on a Mac it tells you to empty it from the Finder.)
   - The **gear** (right), **Binder settings**:
+    - **What it's for:** Feature, Series or Short.
     - **Backup schedule.** **By age** keeps every backup from the last day, one a day for the last 30 days (or as many as you
       set), one a week before that, and each file's newest 10; **by number** keeps each file's newest 50 (or as many as you
       set). Saving a schedule is your go-ahead: from then on, as the Binder opens, backups beyond it go to the Trash on their
@@ -250,8 +258,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   title page of its own, and Final Draft export moves it to the title page.
 - **Watermark** (Export to PDF): your text (CONFIDENTIAL, a reader's name) repeated across every page at 50°, on top of the
   script, at 10-15% opacity: faint enough to read through, impossible to crop out. The preview shows it as it will print.
-- The central dictionary lives in the app's configuration folder (one per user); each Binder's dictionary lives in
-  `.binder/dictionary.json`.
+- Your dictionary lives in the app's configuration folder (one per user) and counts in every Binder; each Binder's dictionary
+  lives in `.binder/dictionary.json`. Settings… → Spelling lists both (add or remove words there) and turns checking on or off.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
   Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
 - **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,
@@ -349,7 +357,7 @@ The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from 
 like the PDF. What you see is what you'll hand to someone. It scales to fit the window, up to 150% of the 16px base. Below 754px wide
 (phones, small tablets) the margins go away and the text uses the full width.
 
-The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Appearance… → Page → Title page
+The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Settings… → Page → Title page
 hides it if you'd rather not scroll past it, and Focus mode hides it anyway.
 
 Enter leaves a blank line between elements, except where the next element follows directly: after a scene heading, a character
@@ -361,10 +369,10 @@ Right-click a word, a selection or a line for **Change font…** and **Text size
 Both print in the PDF: custom fonts are embedded (fitted to the Courier layout, so the format's margins and indents hold), and
 text sizes print at their size. The first time you change a size, InText warns that the PDF's page count won't be standard; the
 infobar's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
-a shortcut in Keyboard shortcuts.
+a shortcut in Settings… → Shortcuts.
 
-Appearance… → Page → Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
-appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Appearance… → View also has
+Settings… → Page → Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
+appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Settings… → View also has
 Collapse all scenes and Expand all scenes, for seeing the shape of the whole screenplay at once. Collapsed scenes stay collapsed
 the next time you open the screenplay (on that device).
 
@@ -427,7 +435,7 @@ system settings turns off InText's animations.
 
 ## Location
 
-The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ → Appearance… → Theme → Location offers three
+The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ → Settings… → Theme → Location offers three
 ways: **Time zone** (the default: a typical spot in your time zone, worked out on your computer, nothing asked or sent), **Automatic**
 (your system's location service, after asking your permission) and **Manual** (type your city, state or province, and country;
 InText looks it up once with the free Open-Meteo place search, sending only the city's name). Whatever you choose stays on your
@@ -444,7 +452,7 @@ system, and the last few error messages (paths shortened so your user name isn't
 
 - On Windows and Linux the window has no system frame (`decorations: false`): the header is the title bar and InText draws the window
   buttons itself. macOS keeps its traffic lights over the header (`src-tauri/tauri.macos.conf.json`: `titleBarStyle: "Overlay"`).
-- Full screen: Appearance… → View → Full screen, F11, or Ctrl+Cmd+F on macOS.
+- Full screen: Settings… → View → Full screen, F11, or Ctrl+Cmd+F on macOS.
 - Focus mode, with a mouse or trackpad, keeps the line you're writing just below the middle of the window. It's the closest thing to
   a quiet room I could build.
 
@@ -519,7 +527,7 @@ Every update is signed, and the app only installs files whose signature matches 
 
 **In the app**: about 8 seconds after launch (and every 6 hours after that) InText checks for the latest published release. If there's
 a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and restarts. "Later" waits until the
-next launch. Menu > Check for updates… checks whenever you want.
+next launch. Settings… → Updates → Check for updates… checks whenever you want, and Look for updates by itself can turn the automatic check off.
 
 Local `npm run tauri build` works fine without the private key: signed update bundles are only switched on in CI
 (`src-tauri/tauri.updater.conf.json`). Operating-system code signing (Apple notarisation, a Windows certificate) is separate and

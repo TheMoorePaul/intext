@@ -26,7 +26,7 @@ Binders are kept in their own browser, on their own device.
   granted that.
 - **Updates:** when you put a new version on the server, each writer's copy fetches it in the background and offers to start it.
   If they don't, it starts the next time they open InText. Their Binders stay as they are.
-- **Not in the web app** (the installed app only): Check for updates (the web app updates itself), choosing where a PDF is saved
+- **Not in the web app** (the installed app only): Settings › Updates (the web app updates itself), choosing where a PDF is saved
   (a browser downloads it), and attaching a PDF to an email on a computer (where the browser can't share files, the PDF is
   downloaded and a new email opens, ready for it to be attached).
 

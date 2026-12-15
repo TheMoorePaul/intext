@@ -86,7 +86,10 @@ try{
   await click('#fbUse');await until(`document.getElementById('splash').classList.contains('closed')`);await sleep(1500);
   // a new Binder opens its setup, with the usual choices picked; "Use these settings" chooses them
   ok(await js(`!document.getElementById('bkd').hidden&&document.getElementById('bkH').textContent==='Set up Pilot'&&document.getElementById('bkAge').checked&&document.getElementById('bkGo').textContent==='Use these settings'`),'creating a Binder opens its setup, with the usual backup schedule picked');
+  ok(await js(`document.querySelector('#bkKinds [data-kind="feature"]').classList.contains('on')&&document.querySelectorAll('#bkKinds .on').length===1`),'it asks what the Binder is for, with Feature picked');
+  await click('#bkKinds [data-kind="series"]');
   await click('#bkGo');await sleep(800);
+  ok(await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();const j=JSON.parse(await f.text());return j.kind==='series'})()`),'choosing Series keeps it in .binder/binder.json as "kind"');
   ok(await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();const j=JSON.parse(await f.text());return j.backups&&j.backups.mode==='age'&&j.backups.days===30})()`),'"Use these settings" keeps the choice in .binder/binder.json');
   let s=await stored();
   ok(s.includes('Pilot/')&&s.includes('Pilot/.binder/')&&s.includes('Pilot/Untitled.fountain'),'Use this folder makes it a Binder, with its .binder folder and a first screenplay');
@@ -126,9 +129,40 @@ try{
   const seen0=await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`);
   await click('#bbRef');await sleep(800);
   ok(!seen0&&await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`),'Refresh rescans the Binder: a folder added outside InText appears in the tree');
+  // Settings: one panel with Theme, Page, View, Shortcuts, Spelling, Export and Updates (Appearance and Keyboard shortcuts were two)
+  await click('#bMenu');await sleep(200);
+  ok(await js(`!document.querySelector('#menu [data-m="keys"]')&&/^Settings/.test(document.querySelector('#menu [data-m="look"]').textContent)`),'⋯ has Settings… (Keyboard shortcuts is inside it now)');
+  await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(400);
+  ok(await js(`!document.getElementById('lookd').hidden`)&&await js(`[...document.querySelectorAll('#lookd [role=tab]')].filter(t=>!t.hidden).map(t=>t.textContent).join('|')==='Theme|Page|View|Shortcuts|Spelling|Export|Updates'&&document.getElementById('lookH').textContent==='Settings'`),'Settings has Theme, Page, View, Shortcuts, Spelling, Export and Updates');
+  await js(`document.querySelector('#lookd [data-pt=\"keys\"]').click()`);await sleep(200);
+  ok(await js(`document.querySelectorAll('#klist .krow').length>8&&!document.getElementById('pt-keys').hidden`),'Shortcuts lists every shortcut');
+  await js(`document.querySelector('#lookd [data-pt=\"spell\"]').click()`);await sleep(200);
+  await js(`(()=>{const i=document.getElementById('dictCentralIn');i.value='Zorblax'})()`);await click('#dictCentralGo');await sleep(300);
+  ok(await js(`/zorblax/.test(document.getElementById('dictCentral').textContent)`),'Spelling: a word added to your dictionary is listed');
+  await click('#dictCentral [data-dw="zorblax"]');await sleep(300);
+  ok(await js(`!/zorblax/.test(document.getElementById('dictCentral').textContent)`),'and Remove takes it out');
+  await click('#lookd [data-m="spell"]');await sleep(200);
+  ok(await js(`document.getElementById('spS').textContent==='Off'&&localStorage.getItem('fountain:spelloff')==='1'`),'Check spelling can be turned off');
+  await click('#lookd [data-m="spell"]');await sleep(200);
+  await js(`document.querySelector('#lookd [data-pt=\"export\"]').click()`);await sleep(200);
+  await click('#xNums');await sleep(200);
+  ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'Export: a default is kept as soon as it changes');
+  await js(`document.querySelector('#lookd [data-pt=\"updates\"]').click()`);await sleep(200);
+  ok(await js(`!document.getElementById('updWeb').hidden&&document.getElementById('updApp').hidden`),'Updates in the web app says it updates itself');
+  await click('#lookX');await sleep(200);
+  await click('#bMenu');await click('#menu [data-m="export"]');await sleep(300);await click('#expd [data-m="pdf"]');await until(`!document.getElementById('pdfd').hidden`);await sleep(1500);
+  ok(await js(`document.getElementById('oNums').checked`),'Export to PDF starts from the defaults');
+  await click('#oNums');await sleep(300);await click('#pdfX');await sleep(300);
+  ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'and a change there is for that PDF only (the default stays)');
+  await js(`localStorage.removeItem('fountain:pdf')`);
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
   // alignment: file and folder names at the top level start at the same place; the Binder's name isn't squeezed by its buttons
   ok(await js(`(()=>{const ls=[...document.querySelectorAll('#list > .fr .fn')].map(e=>Math.round(e.getBoundingClientRect().left));return ls.length>1&&new Set(ls).size===1})()`),'file and folder names line up in the Binder tab');
   ok(await js(`(()=>{const b=document.querySelector('#list .hint[data-bin] b');return b&&b.scrollWidth<=b.clientWidth})()`),'the Binder\'s name has a line of its own, not cut short by its buttons');
+  // what the Binder is for shows beside its name under On Your Shelf
+  await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(600);
+  ok(await js(`(document.querySelector('.bh[data-bh="/web/Pilot"] .bkind')||{}).textContent==='Series'`),'On Your Shelf labels the Binder with what it\'s for (Series)');
+  await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='this').click()`);await sleep(300);
   ok(bar.shown&&bar.below&&bar.left&&bar.right,'This Binder has Backups at the bottom left and the settings gear at the bottom right');
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(300);
   ok(await js(`document.getElementById('bbar').hidden`),'(not under On Your Shelf)');

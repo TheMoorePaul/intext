@@ -795,7 +795,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 /* ---- The Appearance and Export panels ---- */
 .dlg.panel{width:min(480px,100%)}
 /* Appearance keeps one height whichever tab is showing (the tallest, Theme, scrolls on short screens), so it doesn't jump */
-#lookd .dlg{height:min(640px,100%)}
+#lookd .dlg{height:min(640px,100%);width:min(620px,100%)}   /* room for all seven tabs */
 #lookd .pbody{flex:1}
 .locf[hidden]{display:none}
 .panel .pbody{overflow-y:auto;padding:0 18px 4px;min-height:0}
@@ -1148,3 +1148,23 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 .sp-sub{text-wrap:balance}
 /* The Binder's ⋯ beside its name looks like the ⋯ on every row below it */
 #list .hint .bmo{font:14px var(--mono)}
+/* What a Binder is for (Feature / Series / Short): three choices in a row, the chosen one filled, like the theme picker. In the
+   new Binder setup and in Binder settings. */
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:2px 18px 10px;padding:2px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+#bsetd .kinds{margin:2px 0 6px}
+.kinds button{display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);color:var(--fg)}
+.kinds button:hover{background:var(--line)}
+.kinds button.on{background:var(--accent);color:var(--bg)}
+.kinds button:focus-visible{outline-offset:-2px}
+#bkd .bkl2{margin:6px 18px 4px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+/* the label beside a Binder's name under On Your Shelf */
+.bkind{flex:none;margin-left:6px;padding:1px 6px;border:1px solid var(--line);border-radius:var(--r);font-size:10px;line-height:1.5;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+/* Settings › Spelling: each dictionary's words, and an Add field under each */
+#lookd .dictl{padding:0;max-height:none}
+#lookd .dadd{padding:4px 0 8px}
+#lookd .dadd button{padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);font-size:12px}
+/* Settings: the shortcut list sits in the panel's own column, not a box of its own */
+#lookd .klist{max-height:none;margin:4px 0}
+/* a button that reads as a link (Settings › Updates: "Ask about it again") */
+.linkb{padding:0;border:0;background:none;color:var(--accent);font:inherit;text-decoration:underline}
+.linkb:hover{background:none}

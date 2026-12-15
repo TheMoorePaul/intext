@@ -14,6 +14,7 @@
 
 // The server version (docs/SERVER.md): the page carries <meta name="intext-server">, and every function below hands its work to
 // serverfs.js, which asks the InText server. Binders are then folders on the server, under /srv, and nothing is kept here.
+import {TREE_FILES,TREE_DIRS,TREE_SKIP,treeBudget} from './limits.js';
 import * as S from './serverfs.js';
 export const onServer=()=>typeof document!=='undefined'&&!!document.querySelector('meta[name="intext-server"]');
 const SRV=onServer();
@@ -87,6 +88,9 @@ export async function readBytes(p){
   if(SRV)return S.readBytes(p);return new Uint8Array(await (await (await fileAt(p)).getFile()).arrayBuffer())}
 export async function readText(p){
   if(SRV)return S.readText(p);return dec.decode(await readBytes(p))}
+// A file's size in bytes (-1 if it can't be told), as native.js fileSize
+export async function fileSize(p){
+  if(SRV)return S.fileSize(p);try{return (await (await fileAt(p)).getFile()).size}catch(e){return -1}}
 // When a file last changed (ms since 1970; 0 if it can't be told), as native.js fileTime
 export async function fileTime(p){
   if(SRV)return S.fileTime(p);try{return (await (await fileAt(p)).getFile()).lastModified||0}catch(e){return 0}}
@@ -127,16 +131,28 @@ export async function ensureDir(p){
 export async function listDir(p){
   if(SRV)return S.listDir(p);const out=[];for await(const [name,h] of (await dirAt(p)).entries())out.push({name,dir:h.kind==='directory'});return out}
 // The Binder's folders and files (screenplays and notes only), as native.js readTree; main.js orders them (orderTree)
-export async function readTree(rootPath,rel=''){
+// (limits as native.js readTree: at most TREE_FILES files and TREE_DIRS folders, over: true past either)
+export async function readTree(rootPath,rel='',budget){
   if(SRV)return S.readTree(rootPath,rel);
+  const top=!budget;budget=budget||treeBudget();
   const out=[];
   for(const e of await listDir(rel?rootPath+'/'+rel:rootPath)){
+    if(budget.over)break;
     if(e.name.startsWith('.'))continue;
     const r=rel?rel+'/'+e.name:e.name;
-    if(e.dir)out.push({name:e.name,rel:r,dir:true,children:r.split('/').length>8?[]:await readTree(rootPath,r)});
-    else if(/\.(fountain|md|markdown|txt)$/i.test(e.name))out.push({name:e.name,rel:r,dir:false});
+    if(e.dir){
+      if(TREE_SKIP.has(e.name))continue;
+      if(++budget.dirs>TREE_DIRS){budget.over=true;break}
+      out.push({name:e.name,rel:r,dir:true,children:r.split('/').length>8?[]:await readTree(rootPath,r,budget)});
+    }
+    else if(/\.(fountain|md|markdown|txt)$/i.test(e.name)){
+      if(++budget.files>TREE_FILES){budget.over=true;break}
+      out.push({name:e.name,rel:r,dir:false});
+    }
   }
-  return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
+  out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
+  if(top&&budget.over)out.over=true;
+  return out;
 }
 // Copy a file or a whole folder
 async function copyAny(from,to){

@@ -13,7 +13,7 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -25,6 +25,7 @@ import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
 import {optimizeImage,pictureSize,toJpeg,mimeOf} from './imgopt.js';
+import {MAX_TEXT,MAX_PICTURE,MAX_FONT,MAX_IMPORT,TREE_FILES,TREE_DIRS,tooBig} from './limits.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
 // Fonts ship with the app (not loaded from Google), so the native app looks right offline too
 import '@fontsource/courier-prime/400.css';
@@ -380,7 +381,7 @@ $('updMode').addEventListener('click',function(e){
   var x=e.target.closest('[data-um]');if(!x)return;var was=updMode(),m=x.dataset.um;
   store(UPD_MODE,m);fillUpdates();if(m===was)return;
   if(m==='auto'){toast('Automatic updates on: InText will install new versions by itself when you’ve been away for 30 minutes.',5000);checkForUpdate(false)}
-  else if(was==='auto'){if(autoPending)toast('Automatic updates off: the update that was waiting won’t be installed.',5000);autoPending=null}
+  else if(was==='auto'){if(autoPending)toast('Automatic updates off: the update that was waiting won’t be installed.',5000);if(autoPending&&autoPending.close)autoPending.close().catch(function(){});autoPending=null}
   else if(m==='scan')checkForUpdate(false);
 });
 $('updCheck').onclick=function(){closeLook();checkForUpdate(true)};
@@ -719,7 +720,36 @@ function queueSave(){
     clearTimeout(journalT);journalT=setTimeout(journal,400);
     saveT=setTimeout(function(){flush().catch(saveFailedNow)},800);
   }
-  else saveT=setTimeout(function(){if(!mdMode)stampDraft();store(KEY,composeText());store(KEY+':mode',mdMode?'md':'fountain')},400);
+  else saveT=setTimeout(saveInBrowser,400);
+}
+// A browser too old for files (no Binders) keeps the screenplay in its small settings storage (about 5 MB, shared with InText's
+// settings). If that's full the save fails: InText makes room by letting go of settings it no longer needs (pruneStore) and
+// tries again, and if it still can't, says so once, plainly, rather than losing the writing without a word.
+var browserFullSaid=false;
+function storeTry(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+function saveInBrowser(){
+  if(!mdMode)stampDraft();
+  var t=composeText(),okS=storeTry(KEY,t);
+  if(!okS){pruneStore();okS=storeTry(KEY,t)}
+  storeTry(KEY+':mode',mdMode?'md':'fountain');
+  if(okS)browserFullSaid=false;
+  else if(!browserFullSaid){browserFullSaid=true;toast('This browser’s storage is full, so this screenplay isn’t being saved. Export it now (the ⋯ menu › Export…) to keep a copy.',15000)}
+}
+// Settings kept for files and Binders InText no longer knows (not on the Shelf, not recent): which scenes were folded, which
+// folders open, the file used last, the Old Drafts choice. They pile up over years; this lets them go. Run when a save in the
+// browser runs out of room, and when the start screen shows.
+function pruneStore(){
+  try{
+    var known=shelfAll().concat(recents()).concat(binder&&!loose?[binder]:[]).concat(filePath?[filePath]:[]);
+    var under=function(p){return known.some(function(b){return p===b||p.indexOf(b+'/')===0||p.indexOf(b+'\\')===0})};
+    var pre=['fountain:folds:',LAST,EXP,'fountain:keepdrafts:'],gone=[];
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i),pf=pre.filter(function(x){return k.indexOf(x)===0})[0];
+      if(pf&&k!=='fountain:folds:browser'&&!under(k.slice(pf.length)))gone.push(k);
+    }
+    gone.forEach(function(k){localStorage.removeItem(k)});
+    return gone.length;
+  }catch(e){return 0}
 }
 /* --- never losing the last few seconds ---
    The journal: while there are unsaved changes, a copy of the whole text sits in the app's own storage (localStorage), keyed by
@@ -876,6 +906,17 @@ async function keepAsset(dir,bytes,name){
   await ensureDir(join(dir,BK_FILES));await writeBytes(p,bytes);
   return BK_FILES+'/'+k;
 }
+// A picture or font file of the Binder, kept for the backups: the same file unchanged since last time (same size and time
+// changed) isn't read again. Without this, every backup re-read every picture and font the screenplay uses, and compared each
+// with its copy: tens of MB at each backup for a screenplay with many photos. (Remembered for this session only.)
+var assetMemo={};
+async function keepFile(dir,src,name){
+  var t=await fileTime(src),n=await fileSize(src),k=dir+'\n'+src,m=assetMemo[k];
+  if(m&&t&&n>=0&&m.t===t&&m.n===n&&await exists(sideFile(dir,m.ref)))return m.ref;
+  var ref=await keepAsset(dir,await readBytes(src),name);
+  if(t&&n>=0)assetMemo[k]={t:t,n:n,ref:ref};
+  return ref;
+}
 // the open screenplay's styling as it is now (null for a note)
 function styleNow(){
   if(mdMode)return null;
@@ -889,11 +930,11 @@ async function writeSide(dir,name,st){
   var side={version:1,fonts:st.fonts,sizes:st.sizes,images:{},fontFiles:{}},fdir=join(fontDir(),'fonts');
   for(var n in st.images){
     side.images[n]=Object.assign({},st.images[n]);
-    try{side.images[n].file=await keepAsset(dir,await readBytes(join(imgDir(),n)),n)}catch(e){}       // (a picture that's missing: its width is still kept)
+    try{side.images[n].file=await keepFile(dir,join(imgDir(),n),n)}catch(e){}       // (a picture that's missing: its width is still kept)
   }
   for(var f in st.fontFiles){
     var e=st.fontFiles[f],o={entry:e};
-    try{o.file=await keepAsset(dir,await readBytes(join(fdir,e.file)),e.file);if(e.pdfFile)o.pdf=await keepAsset(dir,await readBytes(join(fdir,e.pdfFile)),e.pdfFile)}catch(err){}
+    try{o.file=await keepFile(dir,join(fdir,e.file),e.file);if(e.pdfFile)o.pdf=await keepFile(dir,join(fdir,e.pdfFile),e.pdfFile)}catch(err){}
     side.fontFiles[f]=o;
   }
   await ensureDir(join(dir,BK_SIDE));await writeJson(sidePath(dir,name),side);
@@ -906,7 +947,7 @@ async function restoreSide(dir,side){
   for(var n in side.images||{}){
     var si=side.images[n]||{};if(!safeImg(n))continue;
     if(!(await exists(join(imgDir(),n)))&&si.file){try{var ib=await readBytes(sideFile(dir,si.file));await ensureDir(imgDir());await writeBytes(join(imgDir(),n),ib);back.push(n)}catch(e){continue}}
-    if(await exists(join(imgDir(),n))){images[n]={width:Math.min(6,Math.max(1,+si.width||4)),px:Array.isArray(si.px)?si.px:[0,0]};delete imgUrls[n];imgCh=true}
+    if(await exists(join(imgDir(),n))){images[n]={width:Math.min(6,Math.max(1,+si.width||4)),px:Array.isArray(si.px)?si.px:[0,0]};dropImgUrl(n);imgCh=true}
   }
   if(imgCh){await saveImages();refreshImagesUi()}
   var fdir=join(fontDir(),'fonts'),fl=await readJson(join(fontDir(),'fonts.json'),[]),fCh=false,okFile=/^[\w\- ]+\.(woff2?|ttf|otf)$/i;
@@ -970,6 +1011,7 @@ function shelfBinders(){return shelfAll().filter(function(p){return !SCRIPTX.tes
 function addRecent(p){store(RECENT,JSON.stringify([p].concat(recents().filter(function(x){return x!==p})).slice(0,6)))}
 // Back to the start screen with the Shelf (the last screenplay was closed, or none could be opened)
 function showSplash(){
+  pruneStore();
   var r=shelfAll();
   // The Shelf: binders and loose screenplays opened recently, newest first
   $('spRecent').innerHTML=shelfHtml(r);                   // the same drawing boot.js used before the app loaded
@@ -1124,9 +1166,15 @@ function setScript(rel,text,auto){
   if(native)checkUnsaved(filePath,text).catch(function(){});
   navPush(loose?{path:filePath}:{b:binder,rel:rel});         // a screen of its own, for Back and Forward
 }
+// The text of a screenplay or note to open in the editor, refused (with tooBig: true) past MAX_TEXT before any of it is read
+async function readDoc(path){
+  var n=await fileSize(path);
+  if(n>MAX_TEXT){var e=tooBig(baseName(path),n,MAX_TEXT,'screenplay or note');e.tooBig=true;throw e}
+  return readText(path);
+}
 async function openScript(rel){
   await flush();
-  setScript(rel,await readText(absPath(rel)),false);
+  setScript(rel,await readDoc(absPath(rel)),false);
   store(LAST+binder,rel);renderDrawer();
 }
 // A new, empty screenplay in a folder of the Binder, named Untitled (Untitled 2... if that's taken), opened at once
@@ -1159,10 +1207,14 @@ async function toScreenplay(rel){
 async function refreshScripts(){tree=await scanTree();renderDrawer()}
 // Opens a Binder: repairs its .binder folder if needed, then opens the screenplay used last (or the first one, or a new one)
 var quietOpen=false;                                         // set by Back and Forward (navShow)
+var tooBigSaid={};                                           // Binders already said to be too big to list (scanTree), this session
 async function openBinder(path){
   try{
     await flush();
     var t=await readTree(path);                             // fails here if the folder is gone or access was lost
+    if(t.over&&!quietOpen){
+      if(!(await tooBigBinder(path))){if(!binder)$('splash').classList.remove('closed');pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed);return}
+    }
     if(!(await checkFormat(join(path,'.binder'),true)))return;     // from a newer InText, and the writer chose not to open it
     binder=path;loose=false;addRecent(path);tree=t;
     try{expanded=JSON.parse(store(EXP+path)||'{}')}catch(e){expanded={}}
@@ -1173,9 +1225,10 @@ async function openBinder(path){
     await loadImages();
     cardKinds=await cardListsIn(path).catch(function(){return cardKinds});
     var last=store(LAST+path),all=flatRels(t);
-    if(last&&all.indexOf(last)>-1)await openScript(last);
-    else if(all.length)await openScript(all[0]);
-    else await newScriptIn('');
+    // the one used last, or the first; one too big to open (limits.js) is passed over, with a word about it
+    var tries=(last&&all.indexOf(last)>-1?[last]:[]).concat(all.filter(function(x){return x!==last}).slice(0,20)),opened=false;
+    for(var tr of tries){try{await openScript(tr);opened=true;break}catch(e){if(!e.tooBig)throw e;toast(e.message,8000)}}
+    if(!opened)await newScriptIn('');
     $('splash').classList.add('closed');
     warmSpell();
     if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
@@ -1213,10 +1266,18 @@ function orderTree(nodes){
 function stem(n){return n.dir?n.name:n.name.replace(/\.[^.]+$/,'')}
 function cmpName(a,b){return a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'})
 }
-async function readTree(root,rel){return orderTree(await readTreeRaw(root,rel))}
+// (over: the folder was too big to list in full, limits.js; kept through the reordering)
+async function readTree(root,rel){var r=await readTreeRaw(root,rel),o=orderTree(r);if(r&&r.over)o.over=true;return o}
+// Opening a folder past TREE_FILES screenplays and notes or TREE_DIRS folders: most likely the wrong folder (a home folder,
+// a whole drive). The writer says whether to open what was found anyway.
+async function tooBigBinder(path){
+  return (await ask({title:'This folder is very big',message:'“'+baseName(path)+'” has more than '+TREE_FILES.toLocaleString()+' screenplays and notes, or more than '+TREE_DIRS.toLocaleString()+' folders, so InText stopped looking. Is it the folder you meant to open as a Binder?',choices:[
+    {label:'Choose another folder',value:'other'},{label:'Open what was found',value:'open'}]}))==='open';
+}
 async function scanTree(){
   if(loose)return fileRel?[{name:baseName(fileRel),rel:fileRel,dir:false}]:[];
   var t=await readTree(binder);
+  if(t.over&&!tooBigSaid[binder]){tooBigSaid[binder]=1;toast('This Binder is too big to list in full: the Binder tab shows the first '+TREE_FILES.toLocaleString()+' screenplays and notes.',6000)}
   cardKinds=await cardListsIn(binder).catch(function(){return {characters:[],scenes:[]}});
   return t;
 }
@@ -1465,7 +1526,7 @@ $('bsFonts').addEventListener('click',function(e){
 $('bsImgs').addEventListener('click',function(e){
   var bt=e.target.closest('button[data-rmi]');if(!bt)return;var n=bt.dataset.rmi,u=+bt.dataset.uses;
   ask({title:'Remove the picture “'+n+'”?',message:'Its file goes to the '+trashName+'.'+(u?' '+(u===1?'A screenplay uses it':u+' screenplays use it')+': the [[image: '+n+']] line'+(u===1?' stays and shows':'s stay and show')+' that the picture is missing.':''),ok:'Move to '+trashName,danger:true})
-    .then(function(ok){if(!ok)return;return removePath(join(imgDir(),n)).then(function(){delete images[n];delete imgUrls[n];return saveImages()}).then(renderBinderSettings)}).catch(failed);
+    .then(function(ok){if(!ok)return;return removePath(join(imgDir(),n)).then(function(){delete images[n];dropImgUrl(n);return saveImages()}).then(renderBinderSettings)}).catch(failed);
 });
 // Empty Trash (red, the middle of the Binder tab's bottom bar): the one thing in InText that deletes for good, so it always asks
 // first, saying how many items and that it can't be undone. Where the Trash can't be emptied item by item (a Mac), it says so.
@@ -1722,7 +1783,7 @@ async function openPath(path,auto){
     var home=shelfBinders().filter(function(b){return (path.indexOf(b+'/')===0||path.indexOf(b+'\\')===0)})[0];
     if(home){store(LAST+home,path.slice(home.length+1).replace(/\\/g,'/'));await openBinder(home);return}
     await flush();
-    var text=await readText(path);
+    var text=await readDoc(path);
     binder=dirPart(path);loose=true;fileRel=baseName(path);
     await useCentral();
     tree=await scanTree();setScript(fileRel,text,!!auto);addRecent(path);renderDrawer();
@@ -1740,7 +1801,7 @@ async function newLooseScreenplay(){
 // "Open Screenplay": any file. Fountain, Markdown and text open as they are; other formats (Final Draft, Fade In ...) are converted
 // into a new .fountain file in Documents/InText, so the original is never touched.
 async function openScreenplayDialog(){
-  var r=await pickFile();if(!r)return;
+  var r=await pickFile(null,{max:MAX_IMPORT,what:'file'});if(!r)return;
   if(r.path&&SCRIPTX.test(r.path))return openPath(r.path);
   var dir=await looseHome();
   // The web app only gets the file, not where it lives: a screenplay or note is copied in as it is (the original is untouched)
@@ -2374,6 +2435,9 @@ $('list').addEventListener('drop',function(e){
 // so the original file is never touched; in a browser it replaces the text (one Undo step restores it).
 async function loadFile(f){
   try{
+    // too big to be what it says (the web app's file input and drag and drop come here without pickFile's check)
+    var lim=isNoteName(f.name)||SCRIPTX.test(f.name)?MAX_TEXT:MAX_IMPORT;
+    if(f.size>lim)throw tooBig(f.name,f.size,lim,lim===MAX_TEXT?'screenplay or note':'file');
     // .md / .markdown / .txt open as notes in the Markdown editor. A .txt that is really Final Draft or Open Screenplay XML still goes through the importer.
     var head=new TextDecoder().decode(new Uint8Array(await f.slice(0,400).arrayBuffer()));
     var asNote=isNoteName(f.name)&&!/<FinalDraft|<document[\s>]/i.test(head);
@@ -2414,7 +2478,7 @@ async function loadFile(f){
 // Native: system open dialog. Browser: the hidden <input type=file>. Both end up in loadFile.
 async function openDoc(){
   if(!native){$('file').click();return}
-  var r=await pickFile();if(r)loadFile(r.file);
+  var r=await pickFile(null,{max:MAX_IMPORT,what:'file'});if(r)loadFile(r.file);
 }
 $('file').addEventListener('change',function(){var f=this.files[0];this.value='';if(f)loadFile(f)});
 
@@ -2529,7 +2593,7 @@ async function applyPack(p,rel){
     await ensureDir(imgDir());
     var fi=await freeImageName(imgDir(),im.name,bytes),nm=fi.name;   // the very same picture already here is reused
     if(!fi.same)await writeBytes(join(imgDir(),nm),bytes);
-    images[nm]={width:im.width||4,px:im.px||[0,0]};delete imgUrls[nm];
+    images[nm]={width:im.width||4,px:im.px||[0,0]};dropImgUrl(nm);
     if(nm!==im.name)renames[im.name]=nm;
   }
   if((man.images||[]).length)await saveImages();
@@ -2749,7 +2813,7 @@ $('ffile').onclick=async function(){
   try{
     // Only font files are offered. Upper-case extensions are listed too: on Linux the file dialog's filter is case-sensitive.
     var FONT_EXT=['ttf','otf','woff','woff2'];
-    var r=await pickFile([{name:'Fonts (TTF, OTF, WOFF, WOFF2)',extensions:FONT_EXT.concat(FONT_EXT.map(function(x){return x.toUpperCase()}))}]);if(!r)return;
+    var r=await pickFile([{name:'Fonts (TTF, OTF, WOFF, WOFF2)',extensions:FONT_EXT.concat(FONT_EXT.map(function(x){return x.toUpperCase()}))}],{max:MAX_FONT,what:'font'});if(!r)return;
     var base=r.file.name.replace(/\.[^.]+$/,''),ext=(r.file.name.match(/\.([^.]+)$/)||[])[1]||'ttf';
     var fam=cleanName(await ask({title:'Name this font',message:'This is the name shown in the font list.',input:true,value:base,ok:'Install'})||'');
     if(!fam)return;
@@ -2773,12 +2837,16 @@ function imageWidth(n){return (images[n]&&images[n].width)||4}
 function imageUrl(n){
   if(!native||!binder||!safeImg(n))return null;
   if(imgUrls[n]!==undefined)return imgUrls[n]||null;
+  // (each URL holds the picture's bytes in memory until it's let go: dropImgUrl when the picture changes, all of them when the
+  // Binder's pictures are reloaded)
   imgUrls[n]='';
-  readBytes(join(imgDir(),n)).then(function(b){imgUrls[n]=URL.createObjectURL(new Blob([b],{type:mimeOf(n)}));refreshImagesUi()}).catch(function(){});
+  readBytes(join(imgDir(),n)).then(function(b){if(imgUrls[n]!=='')return;imgUrls[n]=URL.createObjectURL(new Blob([b],{type:mimeOf(n)}));refreshImagesUi()}).catch(function(){});   // (only if nothing else made one meanwhile, or it would be lost)
   return null;
 }
 function refreshImagesUi(){if(view)view.dispatch({effects:refreshImages.of(null)})}
 // The Binder's pictures list (.binder/images.json); old picture addresses are let go so they don't pile up in memory
+// A picture changed or went away: let go of the in-memory copy behind its URL (just forgetting the URL kept the bytes)
+function dropImgUrl(n){if(imgUrls[n])URL.revokeObjectURL(imgUrls[n]);delete imgUrls[n]}
 async function loadImages(){
   Object.keys(imgUrls).forEach(function(k){if(imgUrls[k])URL.revokeObjectURL(imgUrls[k])});imgUrls={};
   images=native&&binder?await readJson(bpath('images.json'),{}):{};
@@ -2799,7 +2867,7 @@ function kb(n){return n<1e6?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toF
 // Pick a picture file and copy it into .binder/images under a name that is not taken. The original file is never touched.
 async function storeImage(){
   if(!native||!binder)throw new Error('Pictures are kept in a Binder. Open one in the desktop app first.');
-  var r=await pickFile();if(!r)return null;
+  var r=await pickFile(null,{max:MAX_PICTURE,what:'picture'});if(!r)return null;
   var ext=extOf(r.file.name).toLowerCase();
   if(!/^\.(png|jpe?g|gif|webp)$/.test(ext))throw new Error('Pictures can be PNG, JPEG, GIF or WebP files.');
   var bytes=new Uint8Array(await r.file.arrayBuffer()),stem=cleanName(r.file.name.slice(0,r.file.name.length-ext.length)).replace(/^\.+/,'')||'picture',name=stem+ext;
@@ -2904,7 +2972,7 @@ async function pdfImages(){
     try{
       var jpegInfo=(await loadPdf()).jpegInfo,b=await readBytes(join(imgDir(),n)),inf=jpegInfo(b);
       if(!inf||inf.comp===4){b=await toJpeg(b,n);inf=jpegInfo(b)}
-      if(inf)out[n]={bytes:b,w:inf.w,h:inf.h,comp:inf.comp,widthIn:imageWidth(n),url:imageUrl(n)||URL.createObjectURL(new Blob([b],{type:'image/jpeg'}))};
+      if(inf)out[n]={bytes:b,w:inf.w,h:inf.h,comp:inf.comp,widthIn:imageWidth(n),url:imageUrl(n)||(imgUrls[n]=URL.createObjectURL(new Blob([b],{type:'image/jpeg'})))}   // (kept with the others, so it's let go with them: dropImgUrl);
     }catch(e){}                                                    // a missing picture prints as "[image ... not found]"
   }
   return out;
@@ -3578,9 +3646,10 @@ async function checkForUpdate(manual){
 }
 
 /* --- Automatic updates (the Automatic schedule, desktop) ---
-   Found: downloaded quietly. Then it waits until there's been no typing, clicking or scrolling for 30 minutes (idleFor), and
-   installs: saved first, the place remembered, restarted into the new version, which says so. Every step checks that the
-   schedule is still Automatic, so choosing another one stops it even with the download done. */
+   Found: noted, nothing downloaded yet. Once there's been no typing, clicking or scrolling for 30 minutes (idleFor) it's
+   downloaded and installed in one go: saved first, the place remembered, restarted into the new version, which says so.
+   (Downloading only then means the update, 10 to 80 MB, isn't held in memory for the hours it may wait.) Every step checks
+   that the schedule is still Automatic, so choosing another one stops it at any point before the install. */
 var autoPending=null;lastInput=Date.now();      // (declared with the minute clock, which also resets it when the device wakes)
 ['keydown','pointerdown','wheel','touchstart'].forEach(function(t){document.addEventListener(t,function(){lastInput=Date.now()},{capture:true,passive:true})});
 // coming back to InText's window counts as coming back, even before a key is pressed
@@ -3592,10 +3661,8 @@ async function autoUpdate(){
   updBusy=true;
   try{
     var up=await (await import('@tauri-apps/plugin-updater')).check();
-    if(!up||updMode()!=='auto')return;
-    await up.download();                                     // quietly; nothing is installed yet
-    if(updMode()!=='auto')return;
-    autoPending=up;
+    if(!up||updMode()!=='auto'||store(SKIP_V)===up.version)return;
+    autoPending=up;                                          // downloaded when you're away (autoInstall)
   }catch(e){}                                                // offline, say: tried again at the next check
   finally{updBusy=false}
 }
@@ -3609,7 +3676,9 @@ async function autoInstall(){
   updBusy=true;
   try{
     await flush();                                           // nothing typed is lost to the restart
-    if(updMode()!=='auto'||idleFor()<IDLE_UPD)return;        // (the writer came back while it saved: next time)
+    await up.download();                                     // only now, so it's never held in memory for hours
+    if(updMode()!=='auto'){autoPending=null;return}
+    if(idleFor()<IDLE_UPD)return;                            // (the writer came back meanwhile: next time, downloaded again)
     store('fountain:resume',JSON.stringify({b:loose?null:binder,p:loose?filePath:null,v:up.version,auto:1}));
     try{var ws=await import('@tauri-apps/plugin-window-state');await ws.saveWindowState(ws.StateFlags.ALL)}catch(e){}
     autoPending=null;

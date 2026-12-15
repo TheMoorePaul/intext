@@ -148,7 +148,7 @@ const el=id=>els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',hidden:f
   setAttribute(){},focus(){},click(){},closest(){return null},querySelector(){return null},querySelectorAll(){return []},contains(){return false},getBoundingClientRect(){return {left:0,bottom:0}}});
 const nfs={
   join:(a,b)=>path.join(a,b),baseName:p=>path.basename(p),
-  exists:async p=>fs.existsSync(p),fileTime:async p=>{try{return fs.statSync(p).mtimeMs}catch(e){return 0}},readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
+  exists:async p=>fs.existsSync(p),fileTime:async p=>{try{return fs.statSync(p).mtimeMs}catch(e){return 0}},fileSize:async p=>{try{return fs.statSync(p).size}catch(e){return -1}},readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
   ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),caseOnly:(a,b)=>a!==b&&a.toLowerCase()===b.toLowerCase(),
   // a Binder's Trash, like lib.rs binder_trash on Windows / Linux: what was trashed from inside the Binder (trashed: original paths)
   binderTrash:async b=>({supported:true,count:trashed.filter((t,i)=>t&&t.startsWith(b+path.sep)&&fs.existsSync(path.join(trashDir,i+1+' '+path.basename(t)))).length}),
@@ -156,7 +156,7 @@ const nfs={
   renameFile:async(a,b)=>{if(a!==b&&a.toLowerCase()!==b.toLowerCase()&&fs.existsSync(b))throw new Error('“'+path.basename(b)+'” already exists there');fs.renameSync(a,b)},   // like native.js: never over another file
   removePath:async p=>{trashed.push(p);fs.mkdirSync(trashDir,{recursive:true});fs.renameSync(p,path.join(trashDir,trashed.length+' '+path.basename(p)))},trashName:'Trash',copyFile:async(a,b)=>fs.copyFileSync(a,b),
   readJson:async(p,fb)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return fb}},writeJson:async(p,o)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(o,null,2))},
-  readBytes:async p=>new Uint8Array(fs.readFileSync(p)),writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
+  readBytes:async p=>{readCount[p]=(readCount[p]||0)+1;return new Uint8Array(fs.readFileSync(p))},writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
   appConfigPath:async()=>cfg,documentPath:async()=>docs,
   pathKind:async p=>{if(!fs.existsSync(p))return null;return fs.statSync(p).isDirectory()?'dir':'file'},listDir:async p=>fs.readdirSync(p,{withFileTypes:true}).map(e=>({name:e.name,dir:e.isDirectory()})),
   readTreeRaw:(r,rel)=>nfs.readTree(r,rel),                  // main.js orders it (orderTree)
@@ -179,6 +179,8 @@ const fontStubs={
 const tpStub=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);   // title page checks (main.js titleChecks)
 const auditStub=await import(pathToFileURL(path.join(root,'src/audit.js')).href);   // the structure audit's pure parts
 const cardsStub=await import(pathToFileURL(path.join(root,'src/cards.js')).href);   // the card list and board helpers main.js uses
+const readCount={};          // how often each file was read (backups needn't re-read unchanged pictures)
+const limitsStub=await import(pathToFileURL(path.join(root,'src/limits.js')).href);   // the safety limits, as they are
 const ctx=vm.createContext(Object.assign({
   console,setTimeout,clearTimeout,Date,JSON,Promise,Object,Array,Set,Map,String,Math,Error,RegExp,Uint8Array,File,
   $:el,ed:el('ed'),body:{classList:mkcl()},root:{classList:mkcl(),dataset:{}},document:{querySelectorAll:()=>[],querySelector:q=>el('q:'+q),addEventListener(){},hidden:false,createElement:tag=>tag==='canvas'?{getContext:()=>({measureText:s=>({width:6*String(s).length})})}:el('tmp'+Math.random())},window:{addEventListener(){}},getComputedStyle:()=>({fontWeight:'400',fontSize:'12px',fontFamily:'x'}),
@@ -197,6 +199,7 @@ const ctx=vm.createContext(Object.assign({
   tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
   navigator:{platform:'Linux',userAgent:''},guessLocation:sun.guessLocation,shelfHtml:shelfM.shelfHtml,loadPdf:async()=>pdf,updateStats(){},pageCount:parser.pageCount,
 },nfs,fontStubs));
+Object.assign(ctx,{MAX_TEXT:limitsStub.MAX_TEXT,MAX_PICTURE:limitsStub.MAX_PICTURE,MAX_FONT:limitsStub.MAX_FONT,MAX_IMPORT:limitsStub.MAX_IMPORT,TREE_FILES:limitsStub.TREE_FILES,TREE_DIRS:limitsStub.TREE_DIRS,tooBig:limitsStub.tooBig});
 vm.runInContext('function sync(){items=__parse(view.state.doc.toString().split("\\n"));items.meta=lowerMeta()}',Object.assign(ctx,{__parse:parser.parse}));
 vm.runInContext(drawerBits.replace(/\bstore\b/g,'store'),ctx);
 vm.runInContext(block,ctx);
@@ -1418,7 +1421,7 @@ section('Settings: spelling on or off, updates by themselves or not');
    const S={},f=new Function('store',"var UPD_MODE='fountain:updmode',UPD_MODES=['manual','scan','auto'];"+um+';return updMode')(k=>S[k]||'');
    const a=f();S['fountain:autoupd']='0';const b=f();S['fountain:updmode']='auto';const c=f();S['fountain:updmode']='weird';delete S['fountain:autoupd'];const d=f();
    ok(a==='scan'&&b==='manual'&&c==='auto'&&d==='scan','Scan for updates by default; an old "Look for updates by itself: off" becomes Update manually; a chosen schedule is kept');}
-  ok(/if\(updMode\(\)!=='auto'\)\{autoPending=null;return\}/.test(mjs)&&/if\(updMode\(\)!=='auto'\|\|idleFor\(\)<IDLE_UPD\)return;/.test(mjs)&&/IDLE_UPD=30\*60\*1000/.test(mjs),'Automatic updates install only after 30 idle minutes, and not at all once another schedule is chosen (checked again just before installing)');
+  ok(/if\(updMode\(\)!=='auto'\)\{autoPending=null;return\}/.test(mjs)&&/await up\.download\(\);[^\n]*\n\s*if\(updMode\(\)!=='auto'\)\{autoPending=null;return\}\n\s*if\(idleFor\(\)<IDLE_UPD\)return;/.test(mjs)&&!/await up\.download\(\);\s*\/\/ quietly/.test(mjs)&&/IDLE_UPD=30\*60\*1000/.test(mjs),'Automatic updates download and install only after 30 idle minutes (nothing held in memory while waiting), and not at all once another schedule is chosen (checked again just before installing)');
   ok(C('backupMinutes')()===30,'a backup copy every 30 minutes unless Settings › Saving says otherwise');
   C('store')('fountain:backupmin','45');const m45=C('backupMinutes')();C('store')('fountain:backupmin','7');const bad=C('backupMinutes')();C('store')('fountain:backupmin','');
   ok(m45===45&&bad===30,'(45 is kept; a value that isn\'t one of the choices falls back to 30)');
@@ -1494,6 +1497,26 @@ section('Memory: comparing very different versions, and big pictures');
   ok(/decode\(bytes,mimeOf\(name\),MAX_W\),\[w,h\]=fitSize/.test(isrc)&&/decode\(bytes,type,MAX_W\)/.test(isrc)&&/resizeWidth:/.test(isrc),'the optimizer and the PDF\'s JPEG copies decode big pictures straight to a smaller size, and the PDF\'s copies are never wider than 1800 px');
 }
 
+section('Memory: files and folders too big to open');
+{
+  const lb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-big-'));
+  fs.writeFileSync(path.join(lb,'Huge.fountain'),Buffer.alloc(limitsStub.MAX_TEXT+10,0x41));fs.writeFileSync(path.join(lb,'Small.fountain'),'INT. A - DAY\n');
+  C('store')('fountain:last:'+lb,'Huge.fountain');toasts.length=0;
+  await call('openBinder('+JSON.stringify(lb)+')');await sleep(150);await call("$('bkd').hidden=true");await call("$('auditd').hidden||closeAudit()");await sleep(50);
+  ok(C('fileRel')==='Small.fountain'&&toasts.some(t=>/“Huge\.fountain” is 20 MB, more than any screenplay or note InText opens \(20 MB\)/.test(t)),'a screenplay too big to open (over 20 MB, about 19,000 pages) is passed over, with a word, and the Binder opens on another');
+  toasts.length=0;await call('openScript("Huge.fountain").catch(failed)');await sleep(30);
+  ok(C('fileRel')==='Small.fountain'&&toasts.some(t=>/Was it the right file\?/.test(t)),'opening it from the Binder tab is refused too, before any of it is read');
+  toasts.length=0;await call('loadFile(new File([new Uint8Array('+(limitsStub.MAX_TEXT+1)+')],"Big note.md"))');
+  ok(toasts.some(t=>/“Big note\.md” is 20 MB/.test(t)),'and so is one dropped or picked in the web app');
+  const nsrc=fs.readFileSync(path.join(root,'src/native.js'),'utf8'),msrc=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/if\(limit\)\{const n=\(await stat\(path\)\)\.size;if\(n>limit\.max\)throw tooBig/.test(nsrc)&&/pickFile\(null,\{max:MAX_PICTURE,what:'picture'\}\)/.test(msrc)&&/\{max:MAX_FONT,what:'font'\}/.test(msrc),'pictures over 50 MB, fonts over 50 MB and other files over 100 MB are refused when picked, before they\'re read');
+  ok(/if\(\+\+budget\.files>TREE_FILES\)\{budget\.over=true;break\}/.test(nsrc)&&/if\(t\.over&&!quietOpen\)/.test(msrc),'the desktop app stops reading a folder past 20,000 screenplays and notes or 5,000 folders, and asks if it\'s the right one');
+  // picture previews: their memory is let go when a picture changes or goes (it used to be just forgotten)
+  ok(!/delete imgUrls\[(?!n\]\}$)/.test(msrc.replace('function dropImgUrl(n){if(imgUrls[n])URL.revokeObjectURL(imgUrls[n]);delete imgUrls[n]}',''))&&/url:imageUrl\(n\)\|\|\(imgUrls\[n\]=URL\.createObjectURL/.test(msrc),'picture previews are let go when a picture changes or goes, and the PDF\'s are kept with the rest (no leak per export)');
+  ok(/if\(!okS\)\{pruneStore\(\);okS=storeTry\(KEY,t\)\}/.test(msrc)&&/storage is full, so this screenplay isn’t being saved/.test(msrc),'in a browser with no Binders, a save that runs out of room makes room and tries again, and says so if it still can\'t');
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
+}
+
 section('Backups keep a screenplay\'s fonts, text sizes and pictures');
 {
   const sb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-sty-')),B=r=>path.join(sb,r),bk=()=>fs.readdirSync(B('.binder/backups'),{withFileTypes:true}).filter(e=>e.isFile()).map(e=>e.name).sort();
@@ -1516,6 +1539,11 @@ section('Backups keep a screenplay\'s fonts, text sizes and pictures');
   ok(bk().length===n0,'nothing changed: no new backup');
   sizeMarks=[{from:14,to:21,size:2,text:'A wave.'}];await sleep(1100);await call('backup()');
   ok(bk().length===n0+1&&fs.readdirSync(B('.binder/backups/files')).length===2,'a text size changed alone: a new backup, and the picture and font aren\'t copied again');
+  {const wr=B('.binder/images/wave.png');readCount[wr]=0;sizeMarks=[{from:14,to:21,size:2.5,text:'A wave.'}];await sleep(1100);await call('backup()');
+   ok(bk().length===n0+2&&!readCount[wr],'another backup doesn\'t read the unchanged picture again (it used to read every picture and font at every backup)');
+   fs.writeFileSync(wr,Buffer.from('PNGBYTES-2-CHANGED'));sizeMarks=[{from:14,to:21,size:3,text:'A wave.'}];await sleep(1100);await call('backup()');
+   ok(readCount[wr]===1&&fs.readdirSync(B('.binder/backups/files')).length===3,'a picture that did change is read and kept again');
+   fs.writeFileSync(wr,Buffer.from('PNGBYTES-1'));}
   // the picture and the font removed from the Binder, the width changed, the marks gone: restoring the first backup brings it all back
   fs.unlinkSync(B('.binder/images/wave.png'));fs.writeFileSync(B('.binder/images.json'),'{}');await call('loadImages()');
   fs.unlinkSync(B('.binder/fonts/Special-Elite.woff2'));fs.writeFileSync(B('.binder/fonts.json'),'[]');ctx.fonts.length=0;

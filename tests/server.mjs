@@ -70,6 +70,15 @@ try{
   {const t=await (await fetch(B+'/api/fs/time?p='+encodeURIComponent('Pilot/Scene 1.fountain'),{headers:C})).json(),real=Math.round(fs.statSync(path.join(data,'Pilot/Scene 1.fountain')).mtimeMs);
    const out=await fetch(B+'/api/fs/time?p='+encodeURIComponent('../intext-outside.txt'),{headers:C}),oj=out.ok?await out.json():{ms:0};
    ok(t.ms===real&&!oj.ms,'when a file last changed (for the Old Drafts offer); a path outside the data folder tells nothing about the file there');}
+  {const t=await (await fetch(B+'/api/fs/time?p='+encodeURIComponent('Pilot/Scene 1.fountain'),{headers:C})).json();
+   ok(t.size===19,'and its size (so a file too big to open is refused before it\'s read)');}
+  // a folder too big to be a Binder (a home folder opened by mistake): the tree stops at 5000 folders and says so
+  {const huge=path.join(data,'Huge');for(let i=0;i<5010;i++)fs.mkdirSync(path.join(huge,'f'+i),{recursive:true});
+   fs.mkdirSync(path.join(data,'Pilot/node_modules/x'),{recursive:true});fs.writeFileSync(path.join(data,'Pilot/node_modules/x/README.md'),'x');
+   const r2=await (await fetch(B+'/api/fs/tree?p=Huge&v=2',{headers:C})).json(),old=await (await fetch(B+'/api/fs/tree?p=Huge',{headers:C})).json();
+   const pl=await (await fetch(B+'/api/fs/tree?p=Pilot&v=2',{headers:C})).json();
+   ok(r2.over===true&&r2.tree.length===5000&&Array.isArray(old)&&pl.over===false&&!pl.tree.some(n=>n.name==='node_modules'),'a folder past 5000 folders is cut off and marked as too big (v=2; older web apps still get the bare list); node_modules isn\'t looked into');
+   fs.rmSync(huge,{recursive:true});fs.rmSync(path.join(data,'Pilot/node_modules'),{recursive:true});}
   const top=await (await fetch(B+'/api/fs/list?p=',{headers:C})).json();
   ok(!top.some(e=>e.name==='.intext-server'),'the server\'s own folder is never listed');
 

@@ -343,6 +343,12 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
   Shelf". It skips hidden folders, system and app data (Library, AppData), media folders and build output, doesn't follow symbolic
   links, and gives up after 12 levels, 250,000 folders or 20 seconds (`find_binders` in `src-tauri/src/lib.rs`). Binders it finds are
   added to the app's file access, which is remembered.
+- **Safety limits** (`src/limits.js`): sizes no real writing comes near, so reaching one means a mistake, caught before
+  anything is read into memory. A screenplay or note over 20 MB (about 19,000 pages; a two-hour feature is about 125 KB), a
+  picture or font over 50 MB, or any other file opened over 100 MB is refused with a plain message. A folder with more than
+  20,000 screenplays and notes or 5,000 folders (a home folder or a whole drive) stops and asks whether it's the folder you
+  meant; "Open what was found" opens it anyway. Folders such as `node_modules`, full of text files that are never writing,
+  aren't looked into.
 - Every launch, the Shelf is also checked: a Binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
   dropped from "On Your Shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
 - The infobar's Binder tab has its own **On Your Shelf** view (every Binder, each opening in place), ending in **Create Binder…**,

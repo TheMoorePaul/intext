@@ -27,17 +27,25 @@ export const baseName=p=>String(p).split(/[\\/]/).pop();
 export const isAndroid=()=>isTauri()&&typeof navigator!=='undefined'&&/Android/.test(navigator.userAgent||'');   // the app, not a browser on a phone
 export const ANDROID_STORAGE='/storage/emulated/0';
 let folderBrowser=null;
+import {TREE_FILES,TREE_DIRS,TREE_SKIP,treeBudget,tooBig} from './limits.js';
 export const setFolderBrowser=fn=>{folderBrowser=fn};
 
 // Ask for a file and return {file, path}. Wrapping the bytes in a File lets the existing importer (which expects a
 // browser File) handle native and browser files through the same code. No type filter: any file stays selectable.
 // filters (optional): [{name,extensions}] so the dialog shows only those kinds of file, e.g. fonts.
-export async function pickFile(filters){
-  if(!isTauri())return pickWebFile(filters);
+// limit (optional): {max, what}: a bigger file is refused (tooBig) before any of it is read, so a 2 GB video picked by mistake
+// can't freeze InText reading it into memory.
+export async function pickFile(filters,limit){
+  if(!isTauri()){
+    const r=await pickWebFile(filters);
+    if(r&&limit&&r.file.size>limit.max)throw tooBig(r.file.name,r.file.size,limit.max,limit.what);   // (a browser File isn't read yet)
+    return r;
+  }
   const {open}=await import('@tauri-apps/plugin-dialog');
-  const {readFile}=await import('@tauri-apps/plugin-fs');
+  const {readFile,stat}=await import('@tauri-apps/plugin-fs');
   const path=await open(Object.assign({multiple:false,directory:false},filters?{filters}:{}));
   if(!path)return null;                              // dialog cancelled
+  if(limit){const n=(await stat(path)).size;if(n>limit.max)throw tooBig(baseName(path),n,limit.max,limit.what)}
   return {file:new File([await readFile(path)],baseName(path)),path};
 }
 
@@ -146,17 +154,30 @@ export async function renameFile(from,to){
 // ---- Tree, files and config (Binder file manager, dictionaries, fonts) ----------------------------------------
 
 // Every folder, .fountain script and .md / .txt note under root, folders first. Names starting with "." (.binder and friends) never show.
-export async function readTree(root,rel=''){
+// At most TREE_FILES files and TREE_DIRS folders (limits.js): past either it stops, and the list it returns has over: true, so
+// opening a home folder by mistake is caught instead of reading it all. TREE_SKIP folders aren't looked into.
+export async function readTree(root,rel='',budget){
   if(!isTauri())return (await W()).readTree(root,rel);
+  const top=!budget;budget=budget||treeBudget();
   const {readDir}=await import('@tauri-apps/plugin-fs');
   const out=[];
   for(const e of await readDir(rel?rel.split('/').reduce(join,root):root)){
+    if(budget.over)break;
     if(e.name.startsWith('.'))continue;
     const r=rel?rel+'/'+e.name:e.name;
-    if(e.isDirectory)out.push({name:e.name,rel:r,dir:true,children:r.split('/').length>8?[]:await readTree(root,r)});   // depth limit guards against symlink loops
-    else if(e.isFile&&/\.(fountain|md|markdown|txt)$/i.test(e.name))out.push({name:e.name,rel:r,dir:false});
+    if(e.isDirectory){
+      if(TREE_SKIP.has(e.name))continue;
+      if(++budget.dirs>TREE_DIRS){budget.over=true;break}
+      out.push({name:e.name,rel:r,dir:true,children:r.split('/').length>8?[]:await readTree(root,r,budget)});   // depth limit guards against symlink loops
+    }
+    else if(e.isFile&&/\.(fountain|md|markdown|txt)$/i.test(e.name)){
+      if(++budget.files>TREE_FILES){budget.over=true;break}
+      out.push({name:e.name,rel:r,dir:false});
+    }
   }
-  return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
+  out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
+  if(top&&budget.over)out.over=true;
+  return out;
 }
 // InText never deletes a file for good: everything it removes goes to the Trash (macOS, Linux) or the Recycle Bin (Windows), where
 // it can be restored. move_to_trash (src-tauri/src/lib.rs) does it, and only for paths inside a binder or InText's own folders.
@@ -230,6 +251,11 @@ export async function pathKind(path){
 export async function fileTime(path){
   if(!isTauri())return (await W()).fileTime(path);
   try{const {stat}=await import('@tauri-apps/plugin-fs');const s=await stat(path);return s.mtime?new Date(s.mtime).getTime():0}catch(e){return 0}
+}
+// A file's size in bytes (-1 if it can't be told: then nothing is refused for its size)
+export async function fileSize(path){
+  if(!isTauri())return (await W()).fileSize(path);
+  try{const {stat}=await import('@tauri-apps/plugin-fs');return (await stat(path)).size}catch(e){return -1}
 }
 // Names directly inside a folder (files and folders, hidden ones included)
 export async function listDir(path){

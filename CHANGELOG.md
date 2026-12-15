@@ -15,6 +15,20 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   the number of changes (5000 lines with two thirds rewritten compare in well under a second).
 - Pictures added before 0.40 (or with Optimize pictures off) are brought down to 1800 px across when the PDF makes its JPEG
   copy: a large photo needed a canvas of hundreds of MB, which phones and Safari's engine can refuse.
+- Files and folders too big to be what they seem are refused before they're read, so a mistake can't freeze InText: a
+  screenplay or note over 20 MB (about 19,000 pages), a picture or font over 50 MB, any other file opened over 100 MB. A
+  Binder that's too big to open this way is passed over for its next screenplay, with a word about it.
+- Opening a folder with more than 20,000 screenplays and notes, or 5,000 folders (a home folder or a whole drive, by mistake),
+  stops and asks whether it's the right folder; "Open what was found" opens it anyway. Folders like node_modules, which hold
+  thousands of text files that are never writing, aren't looked into.
+- Picture previews let go of their memory when a picture is replaced, removed, restored or brought in by a pack (each one held
+  a copy of the picture until InText closed), and PDF previews no longer leak one per picture.
+- Automatic updates download only when they're about to install (after 30 idle minutes), instead of holding the download in
+  memory for the hours they may wait.
+- A backup no longer re-reads every picture and font the screenplay uses: one unchanged since the last backup is skipped.
+- In a browser too old for Binders, where the screenplay is kept in the browser's small settings storage: when it's full,
+  InText lets go of settings for files and Binders it no longer knows and tries again, and says plainly if it still can't
+  save. Those leftover settings are also cleared whenever the start screen shows.
 - Big photos are decoded straight to a smaller size where the system's web engine can, instead of whole (a 48-megapixel photo
   is about 190 MB decoded), when they're optimized or copied for the PDF. A picture's size is read from its file's header
   rather than by decoding it.

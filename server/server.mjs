@@ -151,13 +151,24 @@ async function copyAny(from,to){
   else await atomicWrite(to,await fsp.readFile(from));
 }
 // Every folder, screenplay and note under a folder, folders first (the Binder tab), in one request instead of one per folder
-async function tree(abs,rel='',depth=0){
+// A Binder's folders and files, as the apps' readTree: at most TREE_FILES files and TREE_DIRS folders (budget.over past either),
+// TREE_SKIP folders not looked into. (The same numbers as src/limits.js, which the server doesn't load.)
+const TREE_FILES=20000,TREE_DIRS=5000,TREE_SKIP=new Set(['node_modules','bower_components','__pycache__','site-packages','AppData','$Recycle.Bin','System Volume Information']);
+async function tree(abs,rel='',depth=0,budget={files:0,dirs:0,over:false}){
   const out=[];
   for(const e of await fsp.readdir(rel?path.join(abs,...rel.split('/')):abs,{withFileTypes:true})){
+    if(budget.over)break;
     if(e.name.startsWith('.'))continue;
     const r=rel?rel+'/'+e.name:e.name;
-    if(e.isDirectory())out.push({name:e.name,rel:r,dir:true,children:depth>=8?[]:await tree(abs,r,depth+1)});
-    else if(e.isFile()&&/\.(fountain|md|markdown|txt)$/i.test(e.name))out.push({name:e.name,rel:r,dir:false});
+    if(e.isDirectory()){
+      if(TREE_SKIP.has(e.name))continue;
+      if(++budget.dirs>TREE_DIRS){budget.over=true;break}
+      out.push({name:e.name,rel:r,dir:true,children:depth>=8?[]:await tree(abs,r,depth+1,budget)});
+    }
+    else if(e.isFile()&&/\.(fountain|md|markdown|txt)$/i.test(e.name)){
+      if(++budget.files>TREE_FILES){budget.over=true;break}
+      out.push({name:e.name,rel:r,dir:false});
+    }
   }
   return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
 }
@@ -221,12 +232,12 @@ async function api(req,res,url){
   if(op==='fs/write'&&m==='PUT'){const p=await safe(q.get('p'),{write:true});await atomicWrite(p.abs,await readBody(req));json(res,{ok:true});return}
   if(op==='fs/kind'&&m==='GET'){const p=await safe(q.get('p'),{allowRoot:true});json(res,{kind:await kindOf(p.abs)});return}
   // when a file last changed (the Old Drafts offer keeps the newest screenplay where it is)
-  if(op==='fs/time'&&m==='GET'){const p=await safe(q.get('p'));let ms=0;try{ms=(await fsp.stat(p.abs)).mtimeMs}catch(e){}json(res,{ms:Math.round(ms)});return}
+  if(op==='fs/time'&&m==='GET'){const p=await safe(q.get('p'));let ms=0,size=-1;try{const st=await fsp.stat(p.abs);ms=st.mtimeMs;size=st.size}catch(e){}json(res,{ms:Math.round(ms),size});return}
   if(op==='fs/list'&&m==='GET'){
     const p=await safe(q.get('p'),{allowRoot:true});if((await kindOf(p.abs))!=='dir')throw httpErr(404,'Not found');
     json(res,(await fsp.readdir(p.abs,{withFileTypes:true})).filter(e=>!(p.rel===''&&e.name===STATE)).map(e=>({name:e.name,dir:e.isDirectory()})));return;
   }
-  if(op==='fs/tree'&&m==='GET'){const p=await safe(q.get('p'),{allowRoot:true});json(res,await tree(p.abs));return}
+  if(op==='fs/tree'&&m==='GET'){const p=await safe(q.get('p'),{allowRoot:true}),b={files:0,dirs:0,over:false},t=await tree(p.abs,'',0,b);json(res,q.get('v')==='2'?{tree:t,over:b.over}:t);return}
   if(op==='fs/mkdir'&&m==='POST'){const p=await safe(q.get('p'),{write:true});await fsp.mkdir(p.abs,{recursive:true});json(res,{ok:true});return}
   if(op==='fs/rename'&&m==='POST'){
     const a=await safe(q.get('p'),{write:true}),b=await safe(q.get('to'),{write:true});if(!(await kindOf(a.abs)))throw httpErr(404,'Not found');

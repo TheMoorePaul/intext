@@ -99,8 +99,11 @@ try{
   await click('.cm-content');await js(`document.querySelector('.cm-content').focus()`);
   await send('Input.insertText',{text:'INT. DINER - NIGHT'});await sleep(3500);
   ok(/INT\. DINER - NIGHT/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle('Untitled.fountain')).then(f=>f.getFile()).then(f=>f.text())`)),'what is typed is saved to Pilot/Untitled.fountain in the browser\'s storage');
+  // settings left behind by files and Binders InText no longer knows are let go when the start screen shows (pruneStore)
+  await js(`localStorage.setItem('fountain:folds:/web/Gone/A.fountain','[1]');localStorage.setItem('fountain:last:/web/Gone','A.fountain');localStorage.setItem('fountain:folds:/web/Pilot/Untitled.fountain','[2]')`);
   await load();
   ok((await shelf()).includes('/web/Pilot'),'after a reload the Binder is on the Shelf');
+  ok(await js(`localStorage.getItem('fountain:folds:/web/Gone/A.fountain')===null&&localStorage.getItem('fountain:last:/web/Gone')===null&&localStorage.getItem('fountain:folds:/web/Pilot/Untitled.fountain')==='[2]'`),'settings for a Binder that\'s gone are let go at the start screen; those for one on the Shelf stay');
   await click('#spRecent .rc');await until(`document.getElementById('splash').classList.contains('closed')`);await sleep(1500);
   ok(/INT\. DINER - NIGHT/.test(await js(`document.querySelector('.cm-content').innerText`)),'opening it from the Shelf brings back the screenplay as it was');
 

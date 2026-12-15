@@ -32,13 +32,17 @@ export const writeText=(p,t)=>writeBytes(p,t);
 export async function pathKind(p){return (await getJson('fs/kind'+q({p:rel(p)}))).kind}
 export async function exists(p){return (await pathKind(p))!==null}
 export async function fileTime(p){try{return (await getJson('fs/time'+q({p:rel(p)}))).ms||0}catch(e){return 0}}
+export async function fileSize(p){try{const r=await getJson('fs/time'+q({p:rel(p)}));return typeof r.size==='number'?r.size:-1}catch(e){return -1}}
 export async function ensureDir(p){await call('POST','fs/mkdir'+q({p:rel(p)}))}
 export async function listDir(p){return getJson('fs/list'+q({p:rel(p)}))}
 // The server reads the whole tree in one request; names inside a sub-folder come back relative to it, so they get its prefix
+// (v=2: the server also says when it stopped at its limit, as {tree, over}; without it, the bare list older web apps expect)
 export async function readTree(rootPath,sub=''){
-  const t=await getJson('fs/tree'+q({p:rel(sub?rootPath+'/'+sub:rootPath)}));
+  const r=await getJson('fs/tree'+q({p:rel(sub?rootPath+'/'+sub:rootPath),v:'2'}));
+  const t=Array.isArray(r)?r:r.tree;
   const fix=ns=>ns.map(n=>Object.assign(n,{rel:sub+'/'+n.rel},n.children?{children:fix(n.children)}:{}));
-  return sub?fix(t):t;
+  const out=sub?fix(t):t;if(!Array.isArray(r)&&r.over)out.over=true;
+  return out;
 }
 export async function renameFile(from,to){if(from!==to)await call('POST','fs/rename'+q({p:rel(from),to:rel(to)}))}
 export async function copyFile(from,to){await call('POST','fs/copy'+q({p:rel(from),to:rel(to)}))}

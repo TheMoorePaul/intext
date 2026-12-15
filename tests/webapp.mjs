@@ -126,6 +126,9 @@ try{
   const seen0=await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`);
   await click('#bbRef');await sleep(800);
   ok(!seen0&&await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`),'Refresh rescans the Binder: a folder added outside InText appears in the tree');
+  // alignment: file and folder names at the top level start at the same place; the Binder's name isn't squeezed by its buttons
+  ok(await js(`(()=>{const ls=[...document.querySelectorAll('#list > .fr .fn')].map(e=>Math.round(e.getBoundingClientRect().left));return ls.length>1&&new Set(ls).size===1})()`),'file and folder names line up in the Binder tab');
+  ok(await js(`(()=>{const b=document.querySelector('#list .hint[data-bin] b');return b&&b.scrollWidth<=b.clientWidth})()`),'the Binder\'s name has a line of its own, not cut short by its buttons');
   ok(bar.shown&&bar.below&&bar.left&&bar.right,'This Binder has Backups at the bottom left and the settings gear at the bottom right');
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(300);
   ok(await js(`document.getElementById('bbar').hidden`),'(not under On Your Shelf)');

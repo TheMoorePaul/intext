@@ -1112,3 +1112,39 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
   color:#c2410c;font:12px system-ui,sans-serif;line-height:1.4;cursor:pointer;vertical-align:middle}
 .bkl .ficon{display:inline-flex;color:var(--mute);align-self:center}
 .bkl .ficon svg{width:14px;height:14px}
+
+/* --- UI alignment audit (Dec 2026) --- */
+/* The Binder's name gets a line of its own (with its ⋯), and + Screenplay / + Note / + Folder sit on the line below, so a long
+   name is never squeezed to "Su…" by the buttons */
+#list .hint[data-bin] b{order:-2;flex:1 1 calc(100% - 40px)}
+#list .hint[data-bin] .bmo{order:-1;align-self:center;height:25px}
+/* Folders carry an icon like files do, so every name at the same depth starts at the same place */
+.fr .ficon.dir{color:var(--mute)}
+/* Find and replace: each option's box and its words on one centre line */
+#ed .cm-search label{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+#ed .cm-search input[type=checkbox]{margin:0}
+/* Fonts panel: the source picker and the search field wrap on a narrow screen instead of running off it; messages in its lists
+   line up with the list rows */
+.frow{flex-wrap:wrap}
+.frow .ain{flex:1 1 180px;min-width:0}
+.flist .hint{margin-left:0;margin-right:0}
+/* The folder chooser: room for all four buttons on a wide screen, and they wrap rather than spill out of it */
+#fbd .dlg{width:min(640px,100%)}
+#fbd .dbtns{flex-wrap:wrap}
+/* Focus rings drawn inside rows and tabs, so a scrolling list or the tab strip never cuts them off */
+.dlg .row:focus-visible,.ptabs button:focus-visible,.bkl .bkr:focus-visible{outline-offset:-2px}
+/* Tabs stay on one line each; on a phone they tighten up (and scroll sideways if they ever don't fit) */
+.ptabs{overflow-x:auto;scrollbar-width:none}
+.ptabs button{white-space:nowrap;flex:none}
+@media (max-width:520px){.ptabs{padding:4px 10px 0;gap:0}.ptabs button{padding:8px 9px}}
+/* Compare with a backup on a phone: Restore on its own row, ‹ All backups and Done below, none of them broken over two lines */
+@media (max-width:520px){
+  #cmpd .dbtns{flex-wrap:wrap}
+  #cmpd .dbtns .grow{display:none}
+  #cmpd .dbtns button{white-space:nowrap;flex:1 1 auto}
+  #cmpd #cmpRestore{order:-1;flex-basis:100%}
+}
+/* The start screen's line under the logo breaks evenly, not with one word left on its own */
+.sp-sub{text-wrap:balance}
+/* The Binder's ⋯ beside its name looks like the ⋯ on every row below it */
+#list .hint .bmo{font:14px var(--mono)}

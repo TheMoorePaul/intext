@@ -1640,6 +1640,8 @@ async function moveToBinderAsk(rel){
 // Small icons in the Binder tab, so screenplays and notes are told apart at a glance: a clapperboard for a screenplay (the app
 // icon's shape), a page with a folded corner for a note. Drawn in currentColor, so they follow the theme.
 var ICON_SCRIPT='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5h11v7h-11z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2.3 6.3 2 3.4l11-1.6.4 2.9z" fill="currentColor"/><path d="M5 2.9 6.9 5.2M8.6 2.4l1.9 2.3" style="stroke:var(--paper)" stroke-width="1.1"/></svg>';
+// A plain folder, so folder names line up with file names (marker, icon, name) at every depth
+var ICON_FOLDER='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 3.6h4.3l1.4 1.5h7.1v7.8H1.6z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 var ICON_NOTE='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M5.5 8h5M5.5 10.5h5" stroke="currentColor" stroke-width="1.1"/></svg>';
 // Card folders (Characters, Scenes): a stack of index cards, with a person on the front one or a film frame, for the scenes
 var ICON_CARDS_BACK='<path d="M4.5 2.5h9v7" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" opacity=".55"/>';
@@ -1663,7 +1665,7 @@ function treeHtml(nodes,depth){
     if(n.dir){
       var open=!!expanded[n.rel];
       // A folder's children are always in the page, just collapsed, so opening and closing can animate (see .kids in the CSS).
-      return '<div class="fr dir'+(open?' open':'')+'"'+a+' data-dir="1" style="'+pad+'"><span class="tg"></span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
+      return '<div class="fr dir'+(open?' open':'')+'"'+a+' data-dir="1" style="'+pad+'"><span class="tg"></span><span class="ficon dir">'+ICON_FOLDER+'</span><span class="fn">'+esc(n.name)+'</span><button class="mo" aria-label="Actions">⋯</button></div>'
         +'<div class="kids'+(open?' open':'')+'"><div class="ki">'+treeHtml(n.children,depth+1)+'</div></div>';
     }
     var cf=CONFLICT.test(n.name)?'<span class="cfl" title="A sync service made this copy when two versions clashed. Open it and compare, then keep what you need.">!</span>':'';
@@ -1683,7 +1685,7 @@ function otherHtml(b,nodes,depth){
   return nodes.map(function(n){
     var pad='padding-left:'+(18+depth*14)+'px';
     var a=' data-ob="'+esc(b)+'" data-orel="'+esc(n.rel)+'" draggable="true" style="'+pad+'"';
-    if(n.dir)return '<div class="fr dir open ro"'+a+' data-dir="1"><span class="tg"></span><span class="fn">'+esc(n.name)+'</span></div>'+otherHtml(b,n.children,depth+1);
+    if(n.dir)return '<div class="fr dir open ro"'+a+' data-dir="1"><span class="tg"></span><span class="ficon dir">'+ICON_FOLDER+'</span><span class="fn">'+esc(n.name)+'</span></div>'+otherHtml(b,n.children,depth+1);
     return '<div class="fr ro'+(b===binder&&n.rel===fileRel?' cur':'')+'"'+a+'><span class="tg"></span>'+fileIcon(n.name)+'<span class="fn">'+esc(isNoteName(n.name)?n.name:n.name.replace(/\.fountain$/i,''))+'</span></div>';
   }).join('');
 }

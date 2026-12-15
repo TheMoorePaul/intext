@@ -41,6 +41,20 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   Recycle Bin / Trash on Windows and Linux, .binder/trash on Android, InText's own Trash in the browser and on a server. On a
   Mac it points to the Finder, since an app can't empty the Trash item by item there.
 ### Fixed
+- UI alignment pass, at desktop and phone sizes, dark and light:
+  - the folder chooser's four buttons spilled out of it on a wide screen; it's wider now, and they wrap if they must;
+  - the Binder tab squeezed the Binder's name to "Su…"; the name and its ⋯ now have a line of their own, above + Screenplay,
+    + Note and + Folder, and that ⋯ looks like the others;
+  - folders now carry an icon like files do, so every name at the same depth starts at the same place (This Binder and
+    On Your Shelf);
+  - the Fonts panel's search field ran off a phone's screen; its source picker and search now wrap, and its messages line up
+    with the list;
+  - Compare with a backup on a phone broke "‹ All backups" and "Restore this backup…" over two lines each;
+  - Help's tabs on a phone wrapped "Getting started" and "Get help" over two lines;
+  - focus rings on the first row of a scrolling list (Export) and on tabs were cut off at the edge;
+  - Find and replace's option boxes sat above their words;
+  - the start screen's line under the logo left one word on a line of its own.
+- The Fonts panel said PDFs always use standard Courier; PDFs use the fonts you apply, and Courier Prime for everything else.
 - A file's backups now go with it when it's renamed or moved (including the rename from the title and moves into Old Drafts or
   another Binder). Before, Compare with a backup lost the earlier versions, and the audit offered them to the Trash as backups
   of a file that was gone.

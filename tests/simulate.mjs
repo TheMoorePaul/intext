@@ -190,6 +190,7 @@ const ctx=vm.createContext(Object.assign({
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
   importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
+  optimizeImage:async(b,n)=>(ctx.__opt?ctx.__opt(b,n):{bytes:b,name:n,changed:false,before:b.length,after:b.length}),
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
   Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
   tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
@@ -200,7 +201,7 @@ vm.runInContext(drawerBits.replace(/\bstore\b/g,'store'),ctx);
 vm.runInContext(block,ctx);
 const C=n=>vm.runInContext(n,ctx);                          // read a sandbox variable
 const call=async(code)=>vm.runInContext(code,ctx);
-const readB=(p)=>fs.readFileSync(path.join(tmp,p),'utf8'),has=p=>fs.existsSync(path.join(tmp,p)),ls=d=>fs.existsSync(path.join(tmp,d))?fs.readdirSync(path.join(tmp,d)):[];
+const readB=(p)=>fs.readFileSync(path.join(tmp,p),'utf8'),has=p=>fs.existsSync(path.join(tmp,p)),ls=d=>fs.existsSync(path.join(tmp,d))?fs.readdirSync(path.join(tmp,d),{withFileTypes:true}).filter(e=>e.isFile()).map(e=>e.name):[];   // files only (backups/ has styles/ and files/ folders)
 
 // -- open the binder
 await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
@@ -1405,7 +1406,13 @@ section('Settings: spelling on or off, updates by themselves or not');
   sp.setSpellOn(false);const off=sp.isMisspelled('xqzzyv');sp.setSpellOn(true);
   ok(off===false,'with Check spelling off, no word counts as misspelled (nothing is underlined)');
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
-  ok(/if\(updLater\|\|!autoUpdates\(\)\)return;/.test(mjs)&&/setInterval\(function\(\)\{checkForUpdate\(false\)\}/.test(mjs),'with Look for updates by itself off, the quiet check at start-up and every 6 hours does nothing (Check for updates… still works)');
+  ok(/if\(!manual\)\{if\(updMode\(\)==='manual'\)return;/.test(mjs)&&/if\(Date\.now\(\)-last>=DAY\)checkForUpdate\(false\)/.test(mjs),'Update manually: the quiet check at start-up and once a day does nothing (Check for updates… still works); the others look once a day');
+  // the schedule: Scan for updates unless chosen; the old switch's "off" means Update manually; Automatic installs only while it's still chosen
+  {const um=mjs.slice(mjs.indexOf('function updMode()'),mjs.indexOf('\n',mjs.indexOf('function updMode()')));
+   const S={},f=new Function('store',"var UPD_MODE='fountain:updmode',UPD_MODES=['manual','scan','auto'];"+um+';return updMode')(k=>S[k]||'');
+   const a=f();S['fountain:autoupd']='0';const b=f();S['fountain:updmode']='auto';const c=f();S['fountain:updmode']='weird';delete S['fountain:autoupd'];const d=f();
+   ok(a==='scan'&&b==='manual'&&c==='auto'&&d==='scan','Scan for updates by default; an old "Look for updates by itself: off" becomes Update manually; a chosen schedule is kept');}
+  ok(/if\(updMode\(\)!=='auto'\)\{autoPending=null;return\}/.test(mjs)&&/if\(updMode\(\)!=='auto'\|\|idleFor\(\)<IDLE_UPD\)return;/.test(mjs)&&/IDLE_UPD=30\*60\*1000/.test(mjs),'Automatic updates install only after 30 idle minutes, and not at all once another schedule is chosen (checked again just before installing)');
   ok(C('backupMinutes')()===30,'a backup copy every 30 minutes unless Settings › Saving says otherwise');
   C('store')('fountain:backupmin','45');const m45=C('backupMinutes')();C('store')('fountain:backupmin','7');const bad=C('backupMinutes')();C('store')('fountain:backupmin','');
   ok(m45===45&&bad===30,'(45 is kept; a value that isn\'t one of the choices falls back to 30)');
@@ -1444,6 +1451,66 @@ section('Features that used to get in each other\'s way');
   const list='# Characters\n\n- [Maya](<../../Characters/Maya.md>)\n- [The kid](<../../Characters/Maya.md>)\n- [Roy](<../../Characters/Roy.md>)\n';
   const nl=cards.renameCardLink(list,'Characters/Maya.md','Characters/Rosa.md','Rosa','Maya');
   ok(nl==='# Characters\n\n- [Rosa](<../../Characters/Rosa.md>)\n- [The kid](<../../Characters/Rosa.md>)\n- [Roy](<../../Characters/Roy.md>)\n','renaming a card: its links in the card list follow (a label of its own is kept), nothing else changes');
+}
+
+section('Backups keep a screenplay\'s fonts, text sizes and pictures');
+{
+  const sb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-sty-')),B=r=>path.join(sb,r),bk=()=>fs.readdirSync(B('.binder/backups'),{withFileTypes:true}).filter(e=>e.isFile()).map(e=>e.name).sort();
+  fs.writeFileSync(B('Pic.fountain'),'INT. A - DAY\n\nA wave.\n\n[[image: wave.png]]\n');
+  fs.mkdirSync(B('.binder/images'),{recursive:true});fs.writeFileSync(B('.binder/images/wave.png'),Buffer.from('PNGBYTES-1'));
+  fs.writeFileSync(B('.binder/images.json'),JSON.stringify({'wave.png':{width:3,px:[300,200]}}));
+  fs.mkdirSync(B('.binder/fonts'),{recursive:true});fs.writeFileSync(B('.binder/fonts/Special-Elite.woff2'),Buffer.from('FONTBYTES'));
+  fs.writeFileSync(B('.binder/fonts.json'),JSON.stringify([{family:'Special Elite',file:'Special-Elite.woff2',source:{type:'file'}}]));
+  fs.writeFileSync(B('.binder/binder.json'),JSON.stringify({app:'InText',version:1,kind:'feature',backups:{mode:'age',days:30}}));
+  ctx.fonts.length=0;ctx.fonts.push({family:'Special Elite',file:'Special-Elite.woff2',source:{type:'file'}});
+  await call('openBinder('+JSON.stringify(sb)+')');await sleep(150);await call("$('bkd').hidden=true");await sleep(60);await call("$('auditd').hidden||closeAudit()");await sleep(60);
+  ctx.fonts.length=0;ctx.fonts.push({family:'Special Elite',file:'Special-Elite.woff2',source:{type:'file'}});
+  marks=[{from:0,to:12,font:'Special Elite',text:'INT. A - DAY'}];sizeMarks=[{from:14,to:21,size:1.5,text:'A wave.'}];
+  await call('lastBackup=null;backup()');
+  const first=bk().slice(-1)[0],side=JSON.parse(fs.readFileSync(B('.binder/backups/styles/'+first+'.json'),'utf8'));
+  const files=fs.readdirSync(B('.binder/backups/files'));
+  ok(side.fonts[0].font==='Special Elite'&&side.sizes[0].size===1.5&&side.images['wave.png'].width===3&&/^files\//.test(side.images['wave.png'].file)&&side.fontFiles['Special Elite'].file,'a backup has a styling file beside it: its fonts, text sizes, picture widths and which installed fonts it uses');
+  ok(files.length===2&&files.some(f=>/wave\.png$/.test(f))&&files.some(f=>/Special-Elite\.woff2$/.test(f)),'and one copy of the picture and the font file ('+files.join(', ')+')');
+  const n0=bk().length;await call('backup()');
+  ok(bk().length===n0,'nothing changed: no new backup');
+  sizeMarks=[{from:14,to:21,size:2,text:'A wave.'}];await sleep(1100);await call('backup()');
+  ok(bk().length===n0+1&&fs.readdirSync(B('.binder/backups/files')).length===2,'a text size changed alone: a new backup, and the picture and font aren\'t copied again');
+  // the picture and the font removed from the Binder, the width changed, the marks gone: restoring the first backup brings it all back
+  fs.unlinkSync(B('.binder/images/wave.png'));fs.writeFileSync(B('.binder/images.json'),'{}');await call('loadImages()');
+  fs.unlinkSync(B('.binder/fonts/Special-Elite.woff2'));fs.writeFileSync(B('.binder/fonts.json'),'[]');ctx.fonts.length=0;
+  marks=[];sizeMarks=[];
+  await call("openCompare()");await sleep(150);
+  const i=C('cmpList').findIndex(b=>b.name===first);C('$')('cmpSel').value=String(i);answers.push(true);
+  toasts.length=0;await call("$('cmpRestore').onclick()");await sleep(200);
+  ok(marks.length===1&&marks[0].font==='Special Elite'&&sizeMarks[0].size===1.5,'restoring brings back its fonts and text sizes');
+  ok(fs.readFileSync(B('.binder/images/wave.png'),'utf8')==='PNGBYTES-1'&&JSON.parse(fs.readFileSync(B('.binder/images.json'),'utf8'))['wave.png'].width===3,'the picture removed since is put back, at its width then');
+  ok(fs.readFileSync(B('.binder/fonts/Special-Elite.woff2'),'utf8')==='FONTBYTES'&&JSON.parse(fs.readFileSync(B('.binder/fonts.json'),'utf8')).some(f=>f.family==='Special Elite'),'and so is the font');
+  ok(toasts.some(t=>/with its fonts, text sizes and pictures \(wave\.png, Special Elite put back in the Binder\)/.test(t)),'InText says what came back');
+  // a renamed screenplay takes its backups' styling along
+  await call("movePath('Pic.fountain','Wave.fountain',false)");
+  const ren=fs.readdirSync(B('.binder/backups/styles'));
+  ok(ren.length>0&&ren.every(n=>/^Wave /.test(n)),'renaming the screenplay renames its backups\' styling files too');
+  // thinning: the styling files go with their backups, and copies nothing uses any more go too
+  const all=bk();await call('trashTogether('+JSON.stringify(B('.binder/backups'))+','+JSON.stringify(all)+',"Older backups",'+JSON.stringify(sb)+')');
+  ok(fs.readdirSync(B('.binder/backups/styles')).length===0&&fs.readdirSync(B('.binder/backups/files')).length===0,'backups sent to the Trash take their styling files, and the copies no backup uses any more');
+  const JPG=Buffer.from('JPEGBYTES-FOR-THE-TEST');
+  // the optimizer (imgopt.js, run in the browser; here a stand-in): a smaller file, and the name follows its format
+  {
+    const io=await import(pathToFileURL(path.join(root,'src/imgopt.js')).href);
+    ok(io.fitSize(4000,3000).join()==='1200,900'&&io.fitSize(800,600).join()==='800,600','pictures are brought down to 1200 px across (4 inches at 300 dpi), never enlarged');
+    const gif1=Uint8Array.from([0x47,0x49,0x46,0x38,0x39,0x61,1,0,1,0,0,0,0,0x21,0xF9,0x04,0,0,0,0,0,0x2C]),gif2=Uint8Array.from([...gif1,0x21,0xF9,0x04,0,0,0,0,0,0x2C]);
+    ok(!io.isAnimatedGif(gif1)&&io.isAnimatedGif(gif2),'an animated GIF is told from a still one (animated ones are left as they are)');
+    ok((await io.optimizeImage(JPG,'a.jpg')).changed===false,'without a canvas (or if anything fails), the original is kept');
+    ctx.__opt=async(b,n)=>({bytes:Uint8Array.from([1,2,3]),name:n.replace(/\.png$/,'.jpg'),changed:true,before:b.length,after:3});
+    ctx.pickFile=async()=>({file:new File([JPG],'Big photo.png'),path:'x'});toasts.length=0;
+    await call('insertImage('+docText.length+')');
+    ok(/\[\[image: Big photo\.jpg\]\]\n$/.test(docText)&&fs.readFileSync(path.join(sb,'.binder/images/Big photo.jpg')).length===3&&toasts.some(t=>/^Optimized Big photo\.png for print/.test(t)),'an optimized photo is stored as the smaller JPEG, and InText says so');
+    C('store')('fountain:imgopt','off');
+    await call('insertImage('+docText.length+')');
+    ok(/\[\[image: Big photo\.png\]\]\n$/.test(docText)&&fs.readFileSync(path.join(sb,'.binder/images/Big photo.png')).length===JPG.length,'with Optimize pictures off (Settings › Saving), the picture is copied as it is');
+    C('store')('fountain:imgopt','');delete ctx.__opt;
+  }
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
 }
 
 section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictures, Trash)');

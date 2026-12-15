@@ -24,6 +24,7 @@ import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFrom
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
+import {optimizeImage} from './imgopt.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
 // Fonts ship with the app (not loaded from Google), so the native app looks right offline too
 import '@fontsource/courier-prime/400.css';
@@ -234,7 +235,6 @@ $('menu').addEventListener('click',function(e){
 function runAction(a){
   if(a==='focus')toggleFocus();
   else if(a==='spell')setSpell(!spellOn());
-  else if(a==='autoupd'){store(AUTO_UPD,autoUpdates()?'0':'1');fillUpdates()}
   else if(a==='tpage')setShowTp(!showTp);
   else if(a==='snums')setSceneNums(!sceneNums);
   else if(a==='foldall'){if(!mdMode){collapseAll(view);view.focus()}}
@@ -263,7 +263,7 @@ function runAction(a){
 // shortcuts a panel of its own). Its switches and choices take effect at once and the panel stays open, so you see the result;
 // Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder settings, the gear at the
 // bottom of the Binder tab. Export: choosing one closes the panel and starts it.
-var LOOK_STAYS={tpage:1,snums:1,focus:1,full:1,spell:1,autoupd:1};
+var LOOK_STAYS={tpage:1,snums:1,focus:1,full:1,spell:1};
 var LOOK_TABS=['theme','page','view','keys','saving','spell','export','updates'];
 function openLook(tab){
   recording=null;renderKeys();fillSaving();fillSpelling();fillExportDefaults();fillUpdates();
@@ -301,7 +301,8 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&
 /* --- Settings › Saving: how often a backup copy is kept ---
    The writing itself is saved about a second after typing stops (flush); this is the timed, timecoded copy in .binder/backups
    (backup), made only if the text changed since the last one. 30 minutes unless chosen; kept on this device. */
-function fillSaving(){var m=backupMinutes();Array.prototype.forEach.call($('bkEvery').querySelectorAll('[data-min]'),function(x){var on=+x.dataset.min===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($('bkEvery'))}
+$('imgOptB').addEventListener('click',function(){store(IMG_OPT,imgOptOn()?'off':'on');fillSaving()});
+function fillSaving(){$('imgOptS').textContent=imgOptOn()?'On':'Off';syncSwitches();var m=backupMinutes();Array.prototype.forEach.call($('bkEvery').querySelectorAll('[data-min]'),function(x){var on=+x.dataset.min===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($('bkEvery'))}
 $('bkEvery').addEventListener('click',function(e){var x=e.target.closest('[data-min]');if(!x)return;store(BK_EVERY,x.dataset.min);scheduleBackups();fillSaving()});
 
 /* --- Settings › Spelling: checking on or off, and the words in the two dictionaries --- */
@@ -343,21 +344,39 @@ function saveExportDefaults(){
 $('xWmText').addEventListener('input',function(){var d=pdfDefaults();d.wmText=this.value;store('fountain:pdf',JSON.stringify(d))});
 $('xWmOp').addEventListener('input',saveExportDefaults);
 
-/* --- Settings › Updates ---
-   The installed app looks for a new version when it starts and every 6 hours (checkForUpdate), unless this is off; it only ever
-   asks, never installs by itself. A version skipped on Android ("Not now" on its offer) can be offered again from here. The web
-   app updates itself, so there it just says so. */
-var AUTO_UPD='fountain:autoupd';
-function autoUpdates(){return store(AUTO_UPD)!=='0'}
+/* --- Settings › Updates: the update schedule ---
+   Three schedules for the installed app (kept on this device, fountain:updmode):
+   - manual: InText never looks by itself; Check for updates… is the only way.
+   - scan (the default): it looks when it starts and once a day, and asks when there's something to install.
+   - auto: it looks just as often, and installs a new version by itself once you've been away (no typing, clicking or scrolling)
+     for 30 minutes, saving first and reopening where you were. Choosing Automatic updates is your permission to do that, and
+     choosing either other schedule takes it back: an update already downloaded and waiting is then not installed (autoInstall
+     checks the schedule again at the last moment).
+   Android can't install an app by itself, so there Automatic updates downloads the new version after 30 idle minutes and
+   Android asks you to install it. A version skipped on Android ("Not now" on its offer) can be offered again from here. The web
+   app updates itself, so there it just says so. (Before 0.40 this was an on/off switch, fountain:autoupd: off means manual.) */
+var UPD_MODE='fountain:updmode',UPD_MODES=['manual','scan','auto'],UPD_LAST='fountain:updlast',IDLE_UPD=30*60*1000,DAY=24*60*60*1000;
+function updMode(){var m=store(UPD_MODE);if(UPD_MODES.indexOf(m)>-1)return m;return store('fountain:autoupd')==='0'?'manual':'scan'}
+var UPD_HINT={manual:'InText never looks for updates by itself. Use Check for updates… whenever you like.',
+  scan:'InText looks for a new version when it opens and once a day, and tells you when there’s one to install. Nothing is installed unless you say so.',
+  auto:'InText looks when it opens and once a day, and installs a new version by itself once you’ve been away for 30 minutes: it saves your work first and reopens where you were. Choosing this is your permission; choose another schedule to take it back.'};
 function fillUpdates(){
-  var app=tauri&&(!mobile||isAndroid());
+  var app=tauri&&(!mobile||isAndroid()),m=updMode();
   $('updApp').hidden=!app;$('updWeb').hidden=app||!webApp;$('updObt').hidden=!(tauri&&isAndroid());   // Obtainium: ANDROID.md
   document.querySelector('#lookd [data-pt="updates"]').hidden=!app&&!webApp;
   $('updVer').textContent='You have InText '+__APP_VERSION__+'.';
-  $('auS').textContent=autoUpdates()?'On':'Off';
+  Array.prototype.forEach.call($('updMode').querySelectorAll('[data-um]'),function(x){var on=x.dataset.um===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($('updMode'));
+  $('updModeT').textContent=m==='auto'&&tauri&&isAndroid()?'InText looks when it opens and once a day, and downloads a new version by itself once you’ve been away for 30 minutes. Android then asks you to install it (it never lets an app install itself). Choose another schedule to stop this.':UPD_HINT[m];
   var sk=store('fountain:apkskip');$('updSkip').hidden=!sk;if(sk)$('updSkipT').textContent='You chose to skip version '+sk+'.';
 }
 $('updSkipX').onclick=function(){store('fountain:apkskip','');fillUpdates()};
+$('updMode').addEventListener('click',function(e){
+  var x=e.target.closest('[data-um]');if(!x)return;var was=updMode(),m=x.dataset.um;
+  store(UPD_MODE,m);fillUpdates();if(m===was)return;
+  if(m==='auto'){toast('Automatic updates on: InText will install new versions by itself when you’ve been away for 30 minutes.',5000);updLater=false;checkForUpdate(false)}
+  else if(was==='auto'){if(autoPending)toast('Automatic updates off: the update that was waiting won’t be installed.',5000);autoPending=null}
+  else if(m==='scan'){updLater=false;checkForUpdate(false)}
+});
 $('updCheck').onclick=function(){closeLook();checkForUpdate(true)};
 
 /* --- Help: how InText works, by topic, with Keyboard shortcuts and Report a problem --- */
@@ -499,7 +518,7 @@ var fileRel=null;       // the open script, relative to the binder and always wi
 var filePath=null;      // the same, as a full path
 var autoNamed=false;    // true for scripts the app created ("Untitled"): they are renamed from the title once one is written
 var dirty=false;        // something changed since the last write: text, title page or fonts
-var lastBackup=null;    // the last text a backup was made of
+var lastBackup=null;    // the last text (and styling, see backup) a backup was made of
 var tree=[];            // folders and scripts, for the Binder tab
 var expanded={};        // which folders are open in that tree
 var meta={};            // the title page (Title, Credit, Author, Draft date ...). Kept out of the editor; written back at the top of the file
@@ -817,12 +836,102 @@ function scheduleBackups(){clearInterval(bkTimer);bkTimer=setInterval(function()
 function backupName(rel){return backupBaseOf(rel)+' '+stamp()+extOf(rel)}
 async function backup(){
   if(!native||!binder||!filePath)return;
-  var t=composeText();
+  var t=composeText(),st=styleNow();
   if(!view.state.doc.length&&(mdMode||!mget('Title')))return;         // nothing written yet
-  if(t===lastBackup)return;
-  var dir=bpath('backups');await ensureDir(dir);
-  await writeText(join(dir,backupName(fileRel)),t);
-  lastBackup=t;
+  // a change of font, text size or picture width alone is worth a backup too (the text is then the same as the last one)
+  var sig=t+(st?'\u0000'+JSON.stringify([st.fonts,st.sizes,st.images]):'');
+  if(sig===lastBackup)return;
+  var dir=bpath('backups'),name=backupName(fileRel);await ensureDir(dir);
+  await writeText(join(dir,name),t);
+  // the text first: a styling file is never there without its backup (backupExtras sweeps one whose backup is gone)
+  if(st)await writeSide(dir,name,st).catch(function(e){console.warn('backup styling',e)});
+  lastBackup=sig;
+}
+
+/* --- What a screenplay's backup keeps beside its text: fonts, text sizes and pictures ---
+   The .fountain file holds none of these (they're in .binder/styles, images.json and the Binder's fonts and images folders), so
+   a backup of the text alone brought back the words but not how they looked, and a picture or font removed since was gone for
+   good. Each screenplay backup now has a small styling file, .binder/backups/styles/<backup name>.json: its font and text size
+   marks, the width of every picture it shows, and which installed fonts it uses. The picture and font files themselves are
+   copied into .binder/backups/files once per distinct file (named by a checksum of their bytes, so a picture used in a hundred
+   backups is stored once, and a changed picture with the same name is stored again). Restore puts all of it back.
+   Notes have no styling, so they get no styling file. Backups made before 0.40 have none either: restoring one keeps the
+   fonts and sizes there now. */
+var BK_SIDE='styles',BK_FILES='files';
+function sidePath(dir,name){return join(join(dir,BK_SIDE),name+'.json')}
+// a file the styling file points to: only ever "files/<name>" (the styling file sits in a synced folder, so its paths aren't trusted)
+function sideFile(dir,rel){var m=/^files\/([^\/\\]+)$/.exec(String(rel||''));if(!m||m[1][0]==='.')throw new Error('bad backup file');return join(join(dir,BK_FILES),m[1])}
+// FNV-1a: a quick checksum, plenty to tell two versions of one picture apart (the size is in the name too)
+function fnv(b){var h=0x811c9dc5;for(var i=0;i<b.length;i++){h^=b[i];h=Math.imul(h,0x01000193)>>>0}return ('0000000'+h.toString(16)).slice(-8)}
+async function keepAsset(dir,bytes,name){
+  var k=fnv(bytes)+'-'+bytes.length+'-'+String(name).replace(/[\/\\:*?"<>|\x00-\x1f]+/g,'_'),p=join(join(dir,BK_FILES),k);
+  if(!(await exists(p))){await ensureDir(join(dir,BK_FILES));await writeBytes(p,bytes)}
+  return BK_FILES+'/'+k;
+}
+// the open screenplay's styling as it is now (null for a note)
+function styleNow(){
+  if(mdMode)return null;
+  var im={},fam={};
+  imageRefs(composeText()).forEach(function(m){if(images[m.name])im[m.name]={width:imageWidth(m.name),px:images[m.name].px||[0,0]}});
+  var fm=getFontMarks(view);
+  fm.forEach(function(m){var e=fonts.filter(function(f){return f.family===m.font})[0];if(e)fam[m.font]=e});   // installed fonts only (the built-in ones are always there)
+  return {fonts:fm,sizes:getSizeMarks(view),images:im,fontFiles:fam};
+}
+async function writeSide(dir,name,st){
+  var side={version:1,fonts:st.fonts,sizes:st.sizes,images:{},fontFiles:{}},fdir=join(fontDir(),'fonts');
+  for(var n in st.images){
+    side.images[n]=Object.assign({},st.images[n]);
+    try{side.images[n].file=await keepAsset(dir,await readBytes(join(imgDir(),n)),n)}catch(e){}       // (a picture that's missing: its width is still kept)
+  }
+  for(var f in st.fontFiles){
+    var e=st.fontFiles[f],o={entry:e};
+    try{o.file=await keepAsset(dir,await readBytes(join(fdir,e.file)),e.file);if(e.pdfFile)o.pdf=await keepAsset(dir,await readBytes(join(fdir,e.pdfFile)),e.pdfFile)}catch(err){}
+    side.fontFiles[f]=o;
+  }
+  await ensureDir(join(dir,BK_SIDE));await writeJson(sidePath(dir,name),side);
+}
+// Restoring: pictures and fonts the backup used that aren't in the Binder any more come back from the backup's copies, and each
+// picture gets the width it had then. (Picture widths belong to the Binder, so another screenplay showing the same picture
+// shows it at that width too.) An installed font is never replaced. Returns the names of what came back.
+async function restoreSide(dir,side){
+  var back=[],imgCh=false;
+  for(var n in side.images||{}){
+    var si=side.images[n]||{};if(!safeImg(n))continue;
+    if(!(await exists(join(imgDir(),n)))&&si.file){try{var ib=await readBytes(sideFile(dir,si.file));await ensureDir(imgDir());await writeBytes(join(imgDir(),n),ib);back.push(n)}catch(e){continue}}
+    if(await exists(join(imgDir(),n))){images[n]={width:Math.min(4,Math.max(1,+si.width||4)),px:Array.isArray(si.px)?si.px:[0,0]};delete imgUrls[n];imgCh=true}
+  }
+  if(imgCh){await saveImages();refreshImagesUi()}
+  var fdir=join(fontDir(),'fonts'),fl=await readJson(join(fontDir(),'fonts.json'),[]),fCh=false,okFile=/^[\w\- ]+\.(woff2?|ttf|otf)$/i;
+  if(!Array.isArray(fl))fl=[];
+  for(var f in side.fontFiles||{}){
+    var o=side.fontFiles[f]||{},en=o.entry;
+    if(fl.some(function(x){return x.family===f})||!o.file||!en||!okFile.test(en.file||''))continue;
+    try{
+      await ensureDir(fdir);await writeBytes(join(fdir,en.file),await readBytes(sideFile(dir,o.file)));
+      en=Object.assign({},en,{family:f});
+      if(o.pdf&&okFile.test(en.pdfFile||''))await writeBytes(join(fdir,en.pdfFile),await readBytes(sideFile(dir,o.pdf))).catch(function(){delete en.pdfFile});
+      else delete en.pdfFile;
+      fl.push(en);fCh=true;back.push(f);
+    }catch(e){}
+  }
+  if(fCh){await writeJson(join(fontDir(),'fonts.json'),fl);await loadFonts(fontDir())}
+  return back;
+}
+// What goes to the Trash with some backups: their styling files, styling files whose backup is gone anyway, and copied pictures
+// and fonts that no remaining styling file uses. Paths relative to the backups folder.
+async function backupExtras(dir,names){
+  var gone=new Set(names),out=[],keep=new Set(),files=[],sides=[],live;
+  try{live=new Set((await listDir(dir)).filter(function(e){return !e.dir&&!gone.has(e.name)}).map(function(e){return e.name}))}catch(e){return []}
+  try{sides=(await listDir(join(dir,BK_SIDE))).filter(function(e){return !e.dir}).map(function(e){return e.name})}catch(e){}
+  try{files=(await listDir(join(dir,BK_FILES))).filter(function(e){return !e.dir}).map(function(e){return e.name})}catch(e){}
+  for(var sn of sides){
+    if(!live.has(sn.replace(/\.json$/,''))){out.push(BK_SIDE+'/'+sn);continue}
+    if(!files.length)continue;                                   // nothing copied: no need to read what each one uses
+    var sd=await readJson(join(join(dir,BK_SIDE),sn),null)||{};
+    Object.values(sd.images||{}).concat(Object.values(sd.fontFiles||{})).forEach(function(x){if(x&&x.file)keep.add(x.file);if(x&&x.pdf)keep.add(x.pdf)});
+  }
+  files.forEach(function(fn){if(!keep.has(BK_FILES+'/'+fn))out.push(BK_FILES+'/'+fn)});
+  return out;
 }
 
 /* --- font and text size marks: saved next to the script, not in it --- */
@@ -866,7 +975,7 @@ var BINDER_README=['# .binder','',
 'so the files themselves stay ordinary `.fountain` screenplays and `.md` or `.txt` notes that any other app can open.','',
 'It is safe to sync or share this folder with the Binder. Deleting it only resets InText\'s extras; your screenplays and notes are not inside it.','',
 '| Item | What it configures |','| --- | --- |',
-'| `backups/` | Timecoded copies of your screenplays and notes, made every 30 minutes while you write (Settings › Saving). |',
+'| `backups/` | Timecoded copies of your screenplays and notes, made every 30 minutes while you write (Settings › Saving). `backups/styles/` keeps each screenplay backup\'s fonts, text sizes and picture widths; `backups/files/` one copy of each picture and font file they use. |',
 '| `fonts/`, `fonts.json` | Custom fonts installed for this Binder, and the list of them. |',
 '| `styles/` | Which words and lines of each screenplay use which font and which text size. One file per screenplay or note. |',
 '| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
@@ -1369,12 +1478,14 @@ $('bkGo').onclick=function(){
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
 // folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
 // folder, the files go back where they were.
+// (Every caller trashes backups, so their styling files and the copies no other backup uses go along: see backupExtras.)
 async function trashTogether(dir,names,label,b){
   if(!names.length)return;
-  var box=join(b?join(b,'.binder'):bpath(),label+' '+stamp()),moved=[];
+  names=names.concat(await backupExtras(dir,names));
+  var box=join(b?join(b,'.binder'):bpath(),label+' '+stamp()),moved=[],at=function(d,r){return r.split('/').reduce(join,d)};
   await ensureDir(box);
-  try{for(var n of names){await renameFile(join(dir,n),join(box,n));moved.push(n)}await removePath(box)}
-  catch(e){for(var m of moved)await renameFile(join(box,m),join(dir,m)).catch(function(){});await removePath(box).catch(function(){});throw e}
+  try{for(var n of names){if(n.indexOf('/')>0)await ensureDir(join(box,n.split('/')[0]));await renameFile(at(dir,n),at(box,n));moved.push(n)}await removePath(box)}
+  catch(e){for(var m of moved)await renameFile(at(box,m),at(dir,m)).catch(function(){});await removePath(box).catch(function(){});throw e}
 }
 async function auditBinder(){
   if(loose||!binder||!tree)return [];
@@ -1683,8 +1794,16 @@ async function moveFileAcross(srcB,rel,dest,destDir){
     var sbk=srcB===binder?bpath('backups'):join(join(srcB,'.binder'),'backups'),dbk=join(db,'backups'),ob=backupBaseOf(rel),nb=backupBaseOf(nrel);
     for(var en of await listDir(sbk).catch(function(){return []})){
       var ow=!en.dir&&backupOwner(en.name);if(!ow||ow.base!==ob||ow.ext.toLowerCase()!==ext.toLowerCase())continue;
-      var tn=join(dbk,nb+en.name.slice(ow.base.length));
+      var tnm=nb+en.name.slice(ow.base.length),tn=join(dbk,tnm);
       await ensureDir(dbk);if(!(await exists(tn)))await copyFile(join(sbk,en.name),tn);
+      // its styling, with the picture and font copies it uses
+      var sd=await readJson(sidePath(sbk,en.name),null);
+      if(sd&&!(await exists(sidePath(dbk,tnm)))){
+        await ensureDir(join(dbk,BK_SIDE));await copyFile(sidePath(sbk,en.name),sidePath(dbk,tnm));
+        for(var x of Object.values(sd.images||{}).concat(Object.values(sd.fontFiles||{})))for(var fr of [x&&x.file,x&&x.pdf])if(fr){
+          try{var dfp=sideFile(dbk,fr);if(!(await exists(dfp))){await ensureDir(join(dbk,BK_FILES));await copyFile(sideFile(sbk,fr),dfp)}}catch(e2){}
+        }
+      }
     }
   }catch(err){console.warn('backups',err)}
   // the original goes to the Trash / Recycle Bin (not deleted): if anything went wrong with the copy, it can be restored
@@ -2131,7 +2250,8 @@ async function moveBackups(dir,pairs){
     var o=backupOwner(n),nb=o&&by[o.base+'|'+o.ext.toLowerCase()];
     if(nb===undefined||nb===o.base)continue;
     var nn=nb+n.slice(o.base.length);
-    try{await renameFile(join(dir,n),join(dir,nn))}catch(e){}
+    try{await renameFile(join(dir,n),join(dir,nn))}catch(e){continue}
+    try{if(await exists(sidePath(dir,n)))await renameFile(sidePath(dir,n),sidePath(dir,nn))}catch(e){}    // its styling follows
   }
 }
 // A copy next to the original, named "<name> copy" (or "copy 2"...), never over an existing file
@@ -2661,6 +2781,10 @@ function imageSize(bytes,name){
     i.src=u;
   });
 }
+// Optimize pictures as they're added (imgopt.js): on unless turned off; kept on this device, like the backup interval
+var IMG_OPT='fountain:imgopt';
+function imgOptOn(){return store(IMG_OPT)!=='off'}
+function kb(n){return n<1e6?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB'}
 // Pick a picture file and copy it into .binder/images under a name that is not taken. The original file is never touched.
 async function storeImage(){
   if(!native||!binder)throw new Error('Pictures are kept in a Binder. Open one in the desktop app first.');
@@ -2668,6 +2792,8 @@ async function storeImage(){
   var ext=extOf(r.file.name).toLowerCase();
   if(!/^\.(png|jpe?g|gif|webp)$/.test(ext))throw new Error('Pictures can be PNG, JPEG, GIF or WebP files.');
   var bytes=new Uint8Array(await r.file.arrayBuffer()),stem=cleanName(r.file.name.slice(0,r.file.name.length-ext.length)).replace(/^\.+/,'')||'picture',name=stem+ext,n=1;
+  // sized for print and made smaller (imgopt.js), unless Settings › Saving says not to; the original file is never changed
+  if(imgOptOn()){var o=await optimizeImage(bytes,name);if(o.changed){bytes=o.bytes;ext=extOf(o.name);name=stem+ext;toast('Optimized '+r.file.name+' for print: '+kb(o.before)+' → '+kb(o.after)+'.',3000)}}
   await ensureDir(imgDir());
   while(await exists(join(imgDir(),name)))name=stem+' '+(++n)+ext;
   await writeBytes(join(imgDir(),name),bytes);
@@ -2897,14 +3023,18 @@ $('cmpRestore').onclick=async function(){
   if(!await ask({title:'Restore the backup from '+whenText(b.time)+'?',message:'The '+(mdMode?'note':'screenplay')+' goes back to that version. What’s there now is saved as a backup first, so you can come back to it here.',ok:'Restore'}))return;
   try{
     lastBackup=null;await backup();                              // what's there now, kept
-    var text=await readText(join(bpath('backups'),b.name));
+    var text=await readText(join(bpath('backups'),b.name)),side=mdMode?null:await readJson(sidePath(bpath('backups'),b.name),null);
     // fonts and text sizes: replacing the whole text would drop them all (and the next save would write that), so they're put
     // back afterwards wherever their words are found again, as after a sync (editor.js markSet put)
     var keepF=getFontMarks(view),keepS=getSizeMarks(view);
     if(mdMode)view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text.replace(/\r\n/g,'\n')}});
     else{var s=splitMeta(text.replace(/\r\n/g,'\n'));meta=liftSubtitle(s.meta);metaBlocks=s.blocks;setMetaInputs();view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}})}
-    setFontMarks(view,keepF);setSizeMarks(view,keepS);
-    queueSave();closeCompare();toast('Restored the backup from '+whenText(b.time)+'. Undo, or Compare with a backup, brings the newer text back.',5000);
+    // a backup with its styling (0.40 on) brings back its fonts, text sizes and pictures; an older one keeps today's
+    var back=[];
+    if(side&&typeof side==='object'){back=await restoreSide(bpath('backups'),side);setFontMarks(view,side.fonts||[]);setSizeMarks(view,side.sizes||[])}
+    else{setFontMarks(view,keepF);setSizeMarks(view,keepS)}
+    queueSave();closeCompare();
+    toast('Restored the backup from '+whenText(b.time)+(side?', with its fonts, text sizes and pictures':'')+(back.length?' ('+back.join(', ')+' put back in the Binder)':'')+'. Undo, or Compare with a backup, brings the newer text back.',6000);
   }catch(err){failed(err)}
 };
 
@@ -3308,6 +3438,7 @@ async function checkAndroid(manual){
     if(!rel||semverCmp(v,__APP_VERSION__)<=0){if(manual)toast('You have the newest version of InText ('+__APP_VERSION__+').',3500);return}
     if(!manual&&store('fountain:apkskip')===v)return;
     var apk=rel.assets.filter(function(a){return APK.test(a.name)})[0];
+    if(!manual&&updMode()==='auto'){apkPending={v:v,apk:apk,page:rel.html_url};return}   // downloaded once the phone's been idle 30 minutes (apkAutoGet)
     var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads to your phone’s Downloads; Android says when it’s done, and tapping that installs it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
     if(!go){if(!manual)store('fountain:apkskip',v);return}
     await getApk(v,apk,rel.html_url);
@@ -3387,12 +3518,14 @@ var updBusy=false,updLater=false;
 // Release notes come from CHANGELOG.md: drop the Markdown headings, keep the bullet points, and keep it short for the dialog.
 function notesText(s){s=(s||'').replace(/^#+\s*/gm,'').replace(/`/g,'').trim();return s.length>700?s.slice(0,700).replace(/\s+\S*$/,'')+' …':s}
 async function checkForUpdate(manual){
+  // the quiet check (at start-up and once a day) only on the Scan or Automatic schedule; Check for updates… works on any
+  if(!manual){if(updMode()==='manual')return;store(UPD_LAST,String(Date.now()))}
   if(mobile){if(tauri&&isAndroid())return checkAndroid(manual);return}   // phone apps are updated by installing the new version
   if(!tauri||updBusy)return;                                // the web app updates itself (sw.js)
   if(manual){openUpdates().catch(failed);return}            // Check for updates…: the list of versions to choose from
-  // From here on it's the quiet check (at start-up and every 6 hours): it only speaks up when there is something to install
-  if(updLater||!autoUpdates())return;                       // "Later": not again this session; Settings › Updates can turn it off
-                                                            // (Check for updates… still works either way)
+  // From here on it's the quiet check: it only speaks up when there is something to install
+  if(updMode()==='auto'){if(!autoPending)autoUpdate().catch(function(){});return}
+  if(updLater)return;                                       // "Later": not again this session
   updBusy=true;
   var agreed=false;
   try{
@@ -3420,6 +3553,50 @@ async function checkForUpdate(manual){
     // restart", a failed download or install is said plainly, in place of the "Downloading update…" message that would linger.
     if(agreed)toast('The update couldn’t be installed: '+String((e&&e.message)||e)+'. InText is still the version you had.',8000);
   }finally{updBusy=false}
+}
+
+/* --- Automatic updates (the Automatic schedule, desktop) ---
+   Found: downloaded quietly. Then it waits until there's been no typing, clicking or scrolling for 30 minutes (idleFor), and
+   installs: saved first, the place remembered, restarted into the new version, which says so. Every step checks that the
+   schedule is still Automatic, so choosing another one stops it even with the download done. */
+var autoPending=null,lastInput=Date.now();
+['keydown','pointerdown','wheel','touchstart'].forEach(function(t){document.addEventListener(t,function(){lastInput=Date.now()},{capture:true,passive:true})});
+function idleFor(){return Date.now()-lastInput}
+async function autoUpdate(){
+  if(updBusy||autoPending)return;
+  updBusy=true;
+  try{
+    var up=await (await import('@tauri-apps/plugin-updater')).check();
+    if(!up||updMode()!=='auto')return;
+    await up.download();                                     // quietly; nothing is installed yet
+    if(updMode()!=='auto')return;
+    autoPending=up;
+  }catch(e){}                                                // offline, say: tried again at the next check
+  finally{updBusy=false}
+}
+async function autoInstall(){
+  var up=autoPending;
+  if(!up||updBusy||idleFor()<IDLE_UPD)return;
+  if(updMode()!=='auto'){autoPending=null;return}            // permission taken back since it was downloaded
+  if(!$('ask').hidden)return;                                // a question is open: wait for it to be answered
+  updBusy=true;
+  try{
+    await flush();                                           // nothing typed is lost to the restart
+    if(updMode()!=='auto'||idleFor()<IDLE_UPD)return;        // (the writer came back while it saved: next time)
+    store('fountain:resume',JSON.stringify({b:loose?null:binder,p:loose?filePath:null,v:up.version,auto:1}));
+    try{var ws=await import('@tauri-apps/plugin-window-state');await ws.saveWindowState(ws.StateFlags.ALL)}catch(e){}
+    autoPending=null;
+    await up.install();
+    await (await import('@tauri-apps/plugin-process')).relaunch();
+  }catch(e){store('fountain:resume','');console.warn('automatic update',e)}   // tried again after the next check
+  finally{updBusy=false}
+}
+// Android on the Automatic schedule: after 30 idle minutes, the new APK is downloaded (Android asks before installing it)
+var apkPending=null;
+function apkAutoGet(){
+  if(!apkPending||idleFor()<IDLE_UPD)return;
+  if(updMode()!=='auto'){apkPending=null;return}
+  var p=apkPending;apkPending=null;getApk(p.v,p.apk,p.page).catch(function(){});
 }
 
 /* --- Choosing a version (⋯ → Check for updates…) ---
@@ -3882,10 +4059,15 @@ if(native){
   if(resume){
     store('fountain:resume','');
     (resume.b?openBinder(resume.b):resume.p?openPath(resume.p):Promise.resolve()).then(function(){
-      if(resume.v===__APP_VERSION__)toast('Now on InText '+__APP_VERSION__);
+      if(resume.v===__APP_VERSION__)toast('Now on InText '+__APP_VERSION__+(resume.auto?' (updated automatically while you were away; Settings › Updates changes that)':''),resume.auto?8000:3000);
     }).catch(function(){});
   }
-  setInterval(function(){checkForUpdate(false)},6*60*60*1000);               // and every 6 hours for long sessions
+  // and once a day (a day after the last look, even across restarts), with an automatic update installed once the writer's
+  // been away for 30 minutes: checked every minute
+  setInterval(function(){
+    var last=+store(UPD_LAST)||0;if(Date.now()-last>=DAY)checkForUpdate(false);
+    autoInstall().catch(function(){});apkAutoGet();
+  },60*1000);
   window.addEventListener('focus',function(){checkExternal().catch(function(){})});                  // changes made outside InText (sync, another editor)
   setInterval(function(){if(!document.hidden)checkExternal().catch(function(){})},15000);
   scheduleBackups();                                                         // a backup copy every 30 minutes, or as Settings › Saving says (if the script changed)

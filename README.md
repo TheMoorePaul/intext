@@ -116,7 +116,7 @@ Where things live (each file starts with a comment saying what it's for, and why
 - `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old screenplays deserve to come with you
 - `src/pdf.js`, `src/pdffont.js`  screenplay PDF export, no library, just math and stubbornness (and embedded fonts); `src/fdx.js` Final Draft export
 - `src/audit.js`  the structure audit's rules, and backup thinning; `src/cards.js` Character and Scene Cards; `src/titlepage.js` title pages
-- `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling; `src/fonts.js` custom fonts; `src/diff.js` Compare with a backup
+- `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling; `src/fonts.js` custom fonts; `src/imgopt.js` the picture optimizer; `src/diff.js` Compare with a backup
 - `src/native.js`  files on disk in the installed app (`src/webfs.js` in the browser's storage, `src/serverfs.js` on an InText server)
 - `src/style.css`  all the styles, with the corner radius and the motion timings at the top
 - `src-tauri/src/lib.rs`  the native side: moving files to the Trash, emptying a Binder's Trash, finding Binders, Email PDF,
@@ -164,6 +164,8 @@ workspace. Nothing magic, nothing proprietary:
       Characters/Maya.md            cards (Create Character Cards / Create Scene Cards)
       .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
         backups/                    timecoded copies, every 30 minutes if the file changed (Settings › Saving)
+          styles/                   each screenplay backup's fonts, text sizes and picture widths
+          files/                    one copy of each picture and font file those backups use
         fonts/ + fonts.json         custom fonts installed for this Binder
         styles/                     which words/lines use which font and text size, one small file per screenplay or note
         images/ + images.json       pictures used in screenplays, and how wide each one is shown
@@ -292,6 +294,11 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Pictures**: right-click in a screenplay > Insert picture here. A picture is one line, `[[image: name.png]]`, which is just an
   ordinary Fountain note, so other apps politely ignore it. It's shown centred. The file is copied to `.binder/images` and its width
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
+  As it's added, a picture is optimized for print (Settings › Saving › Optimize pictures as they're added, on unless you turn it
+  off): brought down to 1200 px across (300 dots per inch at the widest a picture prints, 4 inches), photos saved as JPEG,
+  drawings, screenshots and pictures with transparency kept as PNG, a phone photo turned the right way up and its camera tags
+  (location included) left out. The original stays as it was, and if the result wouldn't be smaller, or it's an animated GIF,
+  the picture is copied as it is. A 15 MB photo typically ends up around 200 KB.
   PDFs embed pictures centred (JPEG data as is, other formats converted), and Yeet Binders carry them along.
 - **Emphasis**: Fountain's `**bold**`, `*italic*`, `***bold italic***` and `_underline_` are styled in the editor (the markers hide
   except on the line you're editing) and printed in the PDF with Courier Prime Bold / Italic / Bold Italic and a drawn underline.
@@ -397,7 +404,11 @@ the next time you open the screenplay (on that device).
 
 **Compare with a backup…** (in the menu, or a backup chosen from **Backups** at the bottom of the Binder tab) shows what changed between the screenplay or note and any of its backups: removed lines
 in red, added lines in green, the changed words marked inside a line, and unchanged stretches folded away. Restore this backup puts
-that version back, after saving what's there now as a backup of its own.
+that version back, after saving what's there now as a backup of its own. A screenplay's backups also keep how it looked: its
+fonts, text sizes and picture widths, with a copy of each picture and installed font it used (stored once however many backups
+share it). Restoring brings those back too, putting a picture or font removed from the Binder since back in place. (Picture
+widths belong to the Binder, so another screenplay showing the same picture follows. Backups from before 0.40 have only their
+text; restoring one keeps the fonts and sizes you have now.)
 
 In notes, a `#word` with no space after the # is a **tag** (`# Word`, with the space, is a heading). Tags are tinted in the text,
 listed with their counts at the bottom of the Outline tab, and searchable: click one in the Outline tab, or Ctrl/Cmd+click it in the
@@ -550,9 +561,19 @@ Every update is signed, and the app only installs files whose signature matches 
    builds never trip over each other. Look it over and press Publish. The actions it uses are pinned to exact commits, so nothing
    changes under it without an edit to the workflow. (If GitHub cancels a Mac build for lack of runners, re-run the failed jobs.)
 
-**In the app** (desktop; Android is in [ANDROID.md](ANDROID.md), and the web app updates itself): about 8 seconds after launch (and every 6 hours after that) InText checks for the latest published release. If there's
-a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and restarts. "Later" waits until the
-next launch. Settings… → Updates → Check for updates… checks whenever you want, and Look for updates by itself can turn the automatic check off.
+**In the app** (desktop; Android is in [ANDROID.md](ANDROID.md), and the web app updates itself): Settings › Updates › **Update schedule**
+has three choices:
+- **Update manually**: InText never looks by itself. Check for updates… (in the same tab) is the only way.
+- **Scan for updates** (the default): about 8 seconds after launch, and once a day, InText checks for the latest published
+  release. If there's a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and
+  restarts. "Later" waits until the next launch.
+- **Automatic updates**: it checks just as often, downloads a new version quietly, and installs it once you've been away (no
+  typing, clicking or scrolling) for 30 minutes: your work is saved first, and InText reopens where you were and says it was
+  updated. Choosing this is your permission to update without asking; choosing either of the others takes it back, and an update
+  already downloaded is then not installed. (On Android, which never lets an app install itself, it downloads the new version
+  after 30 idle minutes and Android asks you to install it.)
+
+Every update is verified against InText's signing key before it's installed, whichever schedule you choose.
 
 Local `npm run tauri build` works fine without the private key: signed update bundles are only switched on in CI
 (`src-tauri/tauri.updater.conf.json`). Operating-system code signing (Apple notarisation, a Windows certificate) is separate and

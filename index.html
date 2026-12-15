@@ -206,6 +206,8 @@
         <button data-min="5" role="radio">5 min</button><button data-min="10" role="radio">10 min</button><button data-min="15" role="radio">15 min</button><button data-min="30" role="radio">30 min</button><button data-min="45" role="radio">45 min</button><button data-min="60" role="radio">1 hour</button>
       </div>
       <p class="hint">Your writing itself is saved about a second after you stop typing. This is how often InText also keeps a timecoded copy in the Binder’s backups (only when something changed since the last one), for Compare with a backup and Backups. One is also kept each time a file opens.</p>
+      <!-- pictures: optimized as they're added (imgopt.js), on by default -->
+      <button class="row" id="imgOptB" role="switch"><span>Optimize pictures as they’re added<small>Sizes each new picture for print (300 dots per inch at its widest, 4 inches) and makes the file smaller: photos become JPEG, drawings and pictures with transparency stay PNG. Your original file is never changed.</small></span><em id="imgOptS">On</em></button>
     </section>
     <!-- Spelling: checking on or off, and the two dictionaries' words (central: every Binder; this Binder's own) -->
     <section id="pt-spell" role="tabpanel" aria-labelledby="ptb-spell" hidden>
@@ -235,11 +237,15 @@
     <section id="pt-updates" role="tabpanel" aria-labelledby="ptb-updates" hidden>
       <p id="updVer" class="hint"></p>
       <div id="updApp">
-        <button class="row" data-m="autoupd" role="switch"><span>Look for updates by itself<small>When InText starts and every few hours. It only asks when there is something to install, and never installs without asking.</small></span><em id="auS">On</em></button>
+        <div class="lbl">Update schedule</div>
+        <div class="kinds kinds3" id="updMode" role="radiogroup" aria-label="Update schedule">
+          <button data-um="manual" role="radio">Update manually</button><button data-um="scan" role="radio">Scan for updates</button><button data-um="auto" role="radio">Automatic updates</button>
+        </div>
+        <p id="updModeT" class="hint" aria-live="polite"></p>
         <p id="updSkip" class="hint" hidden><span id="updSkipT"></span> <button id="updSkipX" class="linkb">Ask about it again</button></p>
         <div class="prow"><button id="updCheck">Check for updates…</button></div>
       </div>
-      <p id="updObt" class="hint" hidden>Using Obtainium? Add github.com/TheMoorePaul/intext there, and turn Look for updates by itself off here.</p>
+      <p id="updObt" class="hint" hidden>Using Obtainium? Add github.com/TheMoorePaul/intext there, and set the update schedule here to Update manually.</p>
       <p id="updWeb" class="hint" hidden>The web app updates itself: the newest version loads the next time you open it.</p>
     </section>
   </div>

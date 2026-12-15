@@ -1196,3 +1196,4 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 #board:not([hidden]){animation:in-up var(--t) var(--ease)}
 /* Settings › Shortcuts: two actions on the same keys are marked until one gets others */
 .krow.clash .kkey{border-color:#c0392b;color:#c0392b}
+.kinds3{grid-template-columns:repeat(3,1fr)}

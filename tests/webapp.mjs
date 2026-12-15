@@ -150,6 +150,15 @@ try{
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'Export: a default is kept as soon as it changes');
   await js(`document.querySelector('#lookd [data-pt=\"updates\"]').click()`);await sleep(200);
   ok(await js(`!document.getElementById('updWeb').hidden&&document.getElementById('updApp').hidden`),'Updates in the web app says it updates itself');
+  // (the installed app's schedule, here in the page all the same: three choices, Scan for updates picked)
+  ok(await js(`[...document.querySelectorAll('#updMode [data-um]')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join('|')==='Update manually|Scan for updates*|Automatic updates'`),'Update schedule: Update manually, Scan for updates (picked by default), Automatic updates');
+  await js(`document.querySelector('#updMode [data-um="auto"]').click()`);await sleep(200);
+  ok(await js(`localStorage.getItem('fountain:updmode')==='auto'&&document.querySelector('#updMode [data-um="auto"]').classList.contains('on')&&/your permission/.test(document.getElementById('updModeT').textContent)`),'choosing Automatic updates keeps it, and says it is your permission');
+  await js(`document.querySelector('#updMode [data-um="scan"]').click();localStorage.removeItem('fountain:updmode')`);await sleep(100);
+  ok(await js(`document.getElementById('imgOptS').textContent==='On'`),'Settings › Saving: Optimize pictures as they\'re added is on by default');
+  await js(`document.getElementById('imgOptB').click()`);
+  ok(await js(`localStorage.getItem('fountain:imgopt')==='off'&&document.getElementById('imgOptS').textContent==='Off'`),'and can be turned off');
+  await js(`document.getElementById('imgOptB').click();localStorage.removeItem('fountain:imgopt')`);
   await click('#lookX');await sleep(200);
   await click('#bMenu');await click('#menu [data-m="export"]');await sleep(300);await click('#expd [data-m="pdf"]');await until(`!document.getElementById('pdfd').hidden`);await sleep(1500);
   ok(await js(`document.getElementById('oNums').checked`),'Export to PDF starts from the defaults');

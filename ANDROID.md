@@ -23,7 +23,7 @@ their GitHub releases, and InText's releases already work with it as they are:
    you'd like one anyway, use `_droid_aarch64\.apk$` as the APK filter.
 3. Add it. If InText is already installed from a release, Obtainium recognises it (same app, same signing key) and takes over
    from there.
-4. In InText, Settings › Updates, turn **Look for updates by itself** off, so you aren't asked twice.
+4. In InText, Settings › Updates, set the **Update schedule** to **Update manually**, so you aren't asked twice.
 
 **F-Droid:** InText isn't in an F-Droid repository yet. The likeliest route is the IzzyOnDroid repository, which serves the
 APKs from InText's own GitHub releases, signed with InText's own key, so it can update a copy installed from a release (see

@@ -9,7 +9,21 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Backups keep a screenplay's look as well as its words: fonts, text sizes and picture widths, in a small styling file beside
+  each backup, plus one copy of every picture and installed font it uses (stored once, however many backups share it).
+  Restoring a backup brings them back, including a picture or font removed from the Binder since. Changing only a font or a
+  text size is now worth a backup too. Styling files follow renames and moves, and go to the Trash with their backups.
+- Pictures are optimized as they're added (Settings › Saving › Optimize pictures as they're added, on by default): sized for
+  print (1200 px across, 300 dpi at 4 inches), photos as JPEG, drawings and transparent pictures as PNG, turned the right way up,
+  camera tags left out. The original file is never changed, and a picture that wouldn't get smaller is copied as it is.
+- Settings › Updates › Update schedule, in place of "Look for updates by itself": Update manually (no automatic checks),
+  Scan for updates (the default: looks when InText opens and once a day, and asks before installing) or Automatic updates
+  (looks as often, and installs by itself after 30 idle minutes, saving first and reopening where you were). Choosing Automatic
+  updates is permission to update without asking; choosing another schedule takes it back. On Android, Automatic updates
+  downloads the new version and Android asks to install it. "Look for updates by itself: off" carries over as Update manually.
 ### Changed
+- The automatic update check runs once a day instead of every 6 hours.
 - On a Mac, Back and Forward are ⌘[ and ⌘] (as in Safari and Finder), so Option+←/→ move by word again.
 - "Keep them here" for older drafts now means never ask again for that Binder; Binder settings has "Offer to move older drafts"
   to switch it back on.

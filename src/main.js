@@ -976,7 +976,7 @@ async function openBinder(path){
     // after the screenplay is open, one panel at a time (dialogs.js)
     // A new Binder first gets its setup (the decisions it needs, defaults picked); one whose backup schedule was chosen has its
     // spare backups thinned on that schedule (choosing it was the go-ahead)
-    (isNew?openBackups(path,{setup:true}):autoThin(path)).catch(function(e){console.warn('backups',e)})
+    (isNew?openSetup(path):autoThin(path)).catch(function(e){console.warn('backups',e)})
       .then(function(){return runAudit()}).catch(function(e){console.warn('audit',e)}).then(function(){return offerOldDrafts()}).catch(failed);
     // sync conflict copies are listed by the structure audit (runAudit), and marked ! in the Binder tab
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
@@ -1112,18 +1112,24 @@ async function autoThin(b){
   return thin.length;
 }
 function ruleText(r){return r.mode==='count'?'InText keeps each file’s newest '+r.keep+' backups.':'InText keeps every backup from the last day, one a day for the last '+r.days+' days and one a week before that.'}
-// The Backups panel (⋯ beside a Binder's name › Backups…)
-var bkBinder=null;
-// setup: a Binder that was just created. Its setup asks the decisions a Binder needs, with the defaults already picked: today
+// Set up <name>: a Binder that was just created. It asks the decisions a Binder needs, with the defaults already picked: today
 // that's the backup schedule (fonts, pictures and the rest need no decision until they're used). "Use these settings" saves
-// them; "Later" leaves the schedule unchosen (the structure audit asks before thinning, and Backups can choose it any time).
-async function openBackups(b,opt){
-  var r=await backupRuleOf(b),setup=!!(opt&&opt.setup);bkBinder=b;
-  $('bkH').textContent=setup?'Set up '+baseName(b):'Backups';
-  $('bkInfo').textContent=(setup?'A new Binder needs one decision: how its backups are thinned out. The usual choice is picked; change it if you like. ':'How the backups of '+baseName(b)+' are thinned out. ')+'InText makes a backup when a file opens and every 15 minutes while it changes.';
-  $('bkX').textContent=setup?'Later':'Cancel';$('bkGo').textContent=setup?'Use these settings':'Save';
+// them; "Later" leaves the schedule unchosen (the structure audit asks before thinning; Binder settings can choose it any time).
+var bkBinder=null;
+async function openSetup(b){
+  var r=await backupRuleOf(b);bkBinder=b;
+  $('bkH').textContent='Set up '+baseName(b);$('bkX').textContent='Later';$('bkGo').textContent='Use these settings';
+  $('bkInfo').textContent='A new Binder needs one decision: how its backups are thinned out. The usual choice is picked; change it if you like. InText makes a backup when a file opens and every 15 minutes while it changes.';
   $('bkAge').checked=r.mode==='age';$('bkCount').checked=r.mode==='count';$('bkDays').value=r.days;$('bkKeep').value=r.keep;
   $('bkd').hidden=false;
+}
+// Saving a schedule (the setup, or Binder settings): kept in .binder/binder.json, and, since choosing it is the go-ahead, the
+// spare backups are thinned on it straight away
+async function saveBackupRule(b,r){
+  var p=join(join(b,'.binder'),'binder.json'),info=await readJson(p,{});
+  await writeJson(p,Object.assign({},info&&typeof info==='object'?info:{},{backups:r}));
+  toast('Saved. '+ruleText(r),4000);
+  return autoThin(b);
 }
 /* --- The bottom of the Binder tab, and Binder settings ---
    Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder settings, for the Binder that's
@@ -1131,15 +1137,32 @@ async function openBackups(b,opt){
    what of it is in the Trash (Restore… where InText keeps its own). Removing a font or a picture moves its file to the Trash
    like everything else. Empty Trash, red, between the two, is the one thing in InText that deletes for good, so it says exactly
    that and asks first (native.js binderTrash / emptyBinderTrash). */
-$('bbBk').onclick=function(){if(binder&&!loose)openBackups(binder).catch(failed)};
+$('bbBk').onclick=function(){if(binder&&!loose)openBackupList().catch(failed)};
 $('bbSet').onclick=function(){openBinderSettings().catch(failed)};
 async function openBinderSettings(){
   if(!binder||loose)return;
   // where it is: the real folder in the app; in the browser or on a server, its place there ("In this browser/Sunset Nights")
   $('bsWhere').textContent=isTauri()?binder:binder.replace(/^\/(web|srv)\/?/,fbName+'/').replace(/^\/disk\/[^\/]+\//,'');
+  // the backup schedule: filled in once as the panel opens (not on every refresh, so it never undoes what's being typed)
+  var r=await backupRuleOf(binder);
+  $('bsAge').checked=r.mode==='age';$('bsCount').checked=r.mode==='count';$('bsDays').value=r.days;$('bsKeep').value=r.keep;
+  ruleNote(r);
   $('bsetd').hidden=false;
   await renderBinderSettings();
 }
+// Under the schedule: what saving it means. Chosen, InText thins on it by itself; not yet chosen, the audit asks first.
+function ruleNote(r){
+  $('bsRuleNote').textContent=r.chosen?'Backups beyond this schedule go to the '+trashName+' on their own as the Binder opens, together in one folder.'
+    :'No schedule chosen yet, so the structure audit asks before thinning. Saving one is your go-ahead: from then on, backups beyond it go to the '+trashName+' on their own as the Binder opens.';
+}
+$('bsDays').addEventListener('input',function(){$('bsAge').checked=true});
+$('bsKeep').addEventListener('input',function(){$('bsCount').checked=true});
+$('bsRuleGo').onclick=function(){
+  var b=binder;if(!b||loose)return;
+  var r=backupRule({mode:$('bsCount').checked?'count':'age',days:$('bsDays').value,keep:$('bsKeep').value});
+  $('bsDays').value=r.days;$('bsKeep').value=r.keep;                 // what was kept, if a number was out of range
+  saveBackupRule(b,r).then(function(){ruleNote(Object.assign({chosen:true},r));return renderBinderSettings()}).catch(failed);
+};
 async function renderBinderSettings(){
   if($('bsetd').hidden)return;
   var b=binder;
@@ -1203,13 +1226,8 @@ $('bkX').onclick=function(){$('bkd').hidden=true};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkd').hidden)$('bkd').hidden=true;else if(e.key==='Enter'&&!$('bkd').hidden&&e.target.classList.contains('bkn'))$('bkGo').click()});
 $('bkd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
 $('bkGo').onclick=function(){
-  var b=bkBinder;if(!b)return;
-  var r=backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}),p=join(join(b,'.binder'),'binder.json');
-  readJson(p,{}).then(function(info){return writeJson(p,Object.assign({},info&&typeof info==='object'?info:{},{backups:r}))}).then(function(){
-    $('bkd').hidden=true;
-    toast('Saved. '+ruleText(r),4000);
-    return autoThin(b);                                      // choosing the schedule is the go-ahead: thinned on it now
-  }).catch(failed);
+  var b=bkBinder;if(!b)return;$('bkd').hidden=true;
+  saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value})).catch(failed);
 };
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
 // folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
@@ -2652,14 +2670,57 @@ function whenText(d){
   var hm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   return same?'Today, '+hm:y?'Yesterday, '+hm:d.toLocaleDateString([], {month:'short',day:'numeric',year:d.getFullYear()===now.getFullYear()?undefined:'numeric'})+', '+hm;
 }
-// ⋯ › Compare with a backup: saves first, so the comparison is with what's on screen
-async function openCompare(){
+// ⋯ › Compare with a backup: saves first, so the comparison is with what's on screen. pick: a backup to start on (its file name;
+// from the Backups list, which also shows "‹ All backups" to go back to it)
+async function openCompare(pick){
   if(!native||!binder||!filePath){toast('Backups are kept for screenplays and notes saved on this computer.',4000);return}
   await flush();cmpList=await listBackups();
   if(!cmpList.length){toast('No backups of this '+(mdMode?'note':'screenplay')+' yet. InText makes one about every 15 minutes while you write.',5000);return}
   $('cmpSel').innerHTML=cmpList.map(function(b,i){return '<option value="'+i+'">'+esc(whenText(b.time))+'</option>'}).join('');
-  $('cmpd').hidden=false;await showCompare(0);
+  var at=Math.max(0,cmpList.findIndex(function(b){return b.name===pick}));$('cmpSel').value=String(at);
+  $('cmpAll').hidden=!pick;
+  $('cmpd').hidden=false;await showCompare(at);
 }
+/* --- Backups (the bottom left of the Binder tab) ---
+   Every backup of the Binder's screenplays and notes, one group per file (the open one first, then by name), newest first.
+   A file's ten newest show; "Show all" lists the rest. Choosing one opens that file (if it isn't open) and Compare with a backup
+   on that backup: what changed since, and Restore this backup…, which keeps what's there now as a backup first. */
+var bklOpen={};                                             // files whose whole list is showing
+async function openBackupList(){
+  if(!binder||loose)return;
+  await flush();
+  $('bkld').hidden=false;$('bklH').textContent='Backups of '+baseName(binder);
+  await renderBackupList();
+}
+async function renderBackupList(){
+  var b=binder,names=[];try{names=(await listDir(bpath('backups'))).filter(function(e){return !e.dir}).map(function(e){return e.name})}catch(e){}
+  var byKey={};flatRels(tree).forEach(function(r){byKey[backupBaseOf(r)+'|'+extOf(r).toLowerCase()]=r});
+  var groups={};
+  names.forEach(function(n){
+    var o=backupOwner(n),rel=o&&byKey[o.base+'|'+o.ext.toLowerCase()];if(!rel)return;
+    var t=backupTime(n,backupBaseOf(rel),extOf(rel));if(t)(groups[rel]=groups[rel]||[]).push({name:n,time:t});
+  });
+  if(b!==binder)return;
+  var rels=Object.keys(groups).sort(function(x,y){return (y===fileRel)-(x===fileRel)||x.localeCompare(y)});
+  $('bklList').innerHTML=rels.length?rels.map(function(rel){
+    var g=groups[rel].sort(function(x,y){return y.time-x.time}),all=bklOpen[rel]||g.length<=10,shown=all?g:g.slice(0,10);
+    return '<h4>'+fileIcon(baseName(rel))+esc(isNoteName(rel)?rel:rel.replace(/\.fountain$/i,''))+'<small>'+g.length+' backup'+(g.length===1?'':'s')+'</small>'+(rel===fileRel?'<em>open</em>':'')+'</h4>'
+      +shown.map(function(x){return '<button class="bkr" data-rel="'+esc(rel)+'" data-name="'+esc(x.name)+'"><span>'+esc(whenText(x.time))+'</span><small>Open</small></button>'}).join('')
+      +(all?'':'<button class="bkmore" data-more="'+esc(rel)+'">Show all '+g.length+'</button>');
+  }).join(''):'<p class="hint">No backups yet. InText makes one when a file opens and every 15 minutes while it changes.</p>';
+}
+$('bklList').addEventListener('click',function(e){
+  var m=e.target.closest('[data-more]');if(m){bklOpen[m.dataset.more]=true;renderBackupList().catch(failed);return}
+  var r=e.target.closest('.bkr');if(!r)return;
+  var rel=r.dataset.rel,name=r.dataset.name;
+  $('bkld').hidden=true;
+  (rel===fileRel?Promise.resolve():openScript(rel)).then(function(){return openCompare(name)}).catch(failed);
+});
+function closeBackupList(){$('bkld').hidden=true}
+$('bklX').onclick=closeBackupList;
+$('bkld').addEventListener('click',function(e){if(e.target===this)closeBackupList()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkld').hidden)closeBackupList()});
+$('cmpAll').onclick=function(){closeCompare();openBackupList().catch(failed)};
 // Compare: what changed between a backup and now, line by line, with the changed words marked inside edited lines and long
 // unchanged stretches folded away
 async function showCompare(i){

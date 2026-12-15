@@ -170,19 +170,24 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked
   (today that's the backup schedule: by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
-  Backups can choose them any time.
+  Binder settings can choose them any time.
 - **The bottom of the Binder tab** (This Binder), three buttons:
-  - **Backups** (left): the Binder's backup schedule. **By age** keeps every backup from the last day, one a day for the last
-    30 days (or as many as you set), one a week before that, and each file's newest 10; **by number** keeps each file's newest
-    50 (or as many as you set). Choosing a schedule is your go-ahead: from then on, as the Binder opens, backups beyond it go to
-    the Trash on their own, together as one folder ("Older backups …"), once there are a few to spare (30 by age; a tenth of
-    your number, at least 5, by number). Until you choose one, the structure audit asks first.
+  - **Backups** (left): every backup of the Binder's screenplays and notes, one group per file (the open one first), newest
+    first; a file's ten newest show, and **Show all** lists the rest. Choosing one opens that file in **Compare with a backup**
+    on that backup: what changed since, and **Restore this backup…**, which keeps what's there now as a backup first.
+    **‹ All backups** goes back to the list.
   - **Empty Trash** (middle, red): the one thing in InText that deletes for good. It removes only what InText trashed from
     inside this Binder, and always asks first, saying how many items and that it can't be undone. (A Mac's Trash can't be
     emptied item by item by an app, so on a Mac it tells you to empty it from the Finder.)
-  - The **gear** (right), **Binder settings**: the fonts installed in the Binder (remove one, or Install fonts…), its pictures
-    (with how many screenplays use each; remove one), and what of it is in the Trash (with Restore… in the browser and on a
-    server). Removing a font or picture moves its file to the Trash.
+  - The **gear** (right), **Binder settings**:
+    - **Backup schedule.** **By age** keeps every backup from the last day, one a day for the last 30 days (or as many as you
+      set), one a week before that, and each file's newest 10; **by number** keeps each file's newest 50 (or as many as you
+      set). Saving a schedule is your go-ahead: from then on, as the Binder opens, backups beyond it go to the Trash on their
+      own, together as one folder ("Older backups …"), once there are a few to spare (30 by age; a tenth of your number, at
+      least 5, by number). Until you choose one, the structure audit asks first.
+    - The fonts installed in the Binder (remove one, or Install fonts…), its pictures (with how many screenplays use each;
+      remove one), and what of it is in the Trash (with Restore… in the browser and on a server). Removing a font or picture
+      moves its file to the Trash.
 - **One panel at a time.** Panels and questions that come up on their own (a title page to fix, the Old Drafts offer, an
   update) wait their turn and open one after another, never on top of what you're reading; one you open from inside a panel
   still opens over it.
@@ -198,7 +203,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   - **Leftovers:** backups and remembered folds of files no longer in the Binder, pictures listed but missing, pictures no
     screenplay uses, and, while no backup schedule has been chosen, backups to thin out (30 or more to spare by the usual
     schedule). They go to the Trash together, as one folder ("Older backups …"), so they come back in one step. Once you choose
-    a schedule with **Backups** (bottom of the Binder tab), InText thins on it by itself and the audit stops asking.
+    a schedule in **Binder settings** (the gear at the bottom of the Binder tab), InText thins on it by itself and the audit
+    stops asking.
   - **Folders and names:** notes outside the Notes folder, empty folders, names Windows can't hold (`:` `?` `*` and so on), a sync service's conflict copy.
   - **In the screenplays:** `[[image: …]]` for a picture that isn't there, a title page further down that needs the title
     page repair.

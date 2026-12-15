@@ -147,14 +147,25 @@ try{
   const scriptRel=await js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);   // the screenplay just written in
   await click('#list .hint .bmo');await sleep(200);
   ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards… and Create Scene Cards…');
-  // Backups (the bottom left of the Binder tab): by age or by number, kept in the Binder's .binder/binder.json
-  await js(`document.body.click()`);await sleep(200);await click('#bbBk');await until(`!document.getElementById('bkd').hidden`);
-  const bk0=await js(`document.getElementById('bkAge').checked&&document.getElementById('bkDays').value==='30'&&document.getElementById('bkKeep').value==='50'`);
-  await js(`(()=>{const k=document.getElementById('bkKeep');k.value='25';k.dispatchEvent(new Event('input'))})()`);
-  const bk1=await js(`document.getElementById('bkCount').checked`);
-  await click('#bkGo');await sleep(800);
+  // The backup schedule, in Binder settings (the gear): by age or by number, kept in the Binder's .binder/binder.json
+  await js(`document.body.click()`);await sleep(200);await click('#bbSet');await until(`!document.getElementById('bsetd').hidden`);await sleep(300);
+  const bk0=await js(`document.getElementById('bsAge').checked&&document.getElementById('bsDays').value==='30'&&document.getElementById('bsKeep').value==='50'`);
+  await js(`(()=>{const k=document.getElementById('bsKeep');k.value='25';k.dispatchEvent(new Event('input'))})()`);
+  const bk1=await js(`document.getElementById('bsCount').checked`);
+  await click('#bsRuleGo');await sleep(800);
   const bj=await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();return JSON.parse(await f.text())})()`);
-  ok(bk0&&bk1&&bj.backups&&bj.backups.mode==='count'&&bj.backups.keep===25&&bj.app==='InText'&&await js(`document.getElementById('bkd').hidden`),'Backups… opens on "by age, 30 days"; typing a number picks its option, and Save keeps it in .binder/binder.json');
+  ok(bk0&&bk1&&bj.backups&&bj.backups.mode==='count'&&bj.backups.keep===25&&bj.app==='InText','Binder settings has the backup schedule; typing a number picks its option, and Save schedule keeps it in .binder/binder.json');
+  await click('#bsetX');await sleep(200);
+  // Backups: the list of backups; one opens in Compare, and ‹ All backups goes back
+  await js(`(async()=>{const d=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getDirectoryHandle('backups',{create:true});const w=await (await d.getFileHandle(${JSON.stringify(scriptRel.replace(/\.fountain$/,'')+' 2026-11-01 10-00-00.fountain')},{create:true})).createWritable();await w.write('INT. OLD - DAY\\n');await w.close()})()`);
+  await click('#bbBk');await until(`!document.getElementById('bkld').hidden`);await sleep(400);
+  const nbk=await js(`document.querySelectorAll('#bklList .bkr').length`);
+  ok(nbk>=1&&await js(`/Backups of Pilot/.test(document.getElementById('bklH').textContent)`),'Backups lists the Binder\'s backups ('+nbk+')');
+  await js(`document.querySelector('#bklList .bkr[data-rel="${scriptRel}"]').click()`);await until(`!document.getElementById('cmpd').hidden`);
+  ok(await js(`document.getElementById('bkld').hidden&&!document.getElementById('cmpAll').hidden&&!!document.getElementById('cmpRestore')`),'choosing one opens it in Compare with a backup, with Restore and ‹ All backups');
+  await click('#cmpAll');await until(`!document.getElementById('bkld').hidden`);
+  ok(await js(`document.getElementById('cmpd').hidden`),'‹ All backups goes back to the list');
+  await click('#bklX');await sleep(200);
   if(await js(`!document.getElementById('auditd').hidden`)){await js(`document.getElementById('auditX').click()`);await sleep(300)}   // (nothing to thin here, but the audit may have other findings)
   await click('#list .hint .bmo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Character/.test(b.textContent)).click()`);

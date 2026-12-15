@@ -45,7 +45,7 @@
 <aside id="panel"><div class="tabs"><button class="on" data-t="s">Scenes</button><button data-t="c">Characters</button><button data-t="f" id="tabF" hidden>Binder</button></div><div id="list"></div>
 <!-- The bottom of the Binder tab (This Binder): Backups on the left, Empty Trash (red; asks first) in the middle, Binder settings
      (the gear) on the right -->
-<div id="bbar" hidden><button id="bbBk" title="How this Binder’s backups are thinned out">Backups</button><span class="grow"></span><button id="bbTrash" title="Delete for good what InText moved to the Trash from this Binder (asks first)">Empty Trash</button><span class="grow"></span><button id="bbSet" aria-label="Binder settings" title="Binder settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"/><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
+<div id="bbar" hidden><button id="bbBk" title="This Binder’s backups: open one, see what changed, go back to it">Backups</button><span class="grow"></span><button id="bbTrash" title="Delete for good what InText moved to the Trash from this Binder (asks first)">Empty Trash</button><span class="grow"></span><button id="bbSet" aria-label="Binder settings" title="Binder settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"/><circle cx="8" cy="8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button></div>
 <div id="stats"><div><b id="stPages">1</b><span id="stPagesL">pages</span><small id="stPdf"></small></div><div><b id="stScenes">0</b><span>scenes</span></div><div><b id="stRun">–</b><span>run time</span></div><div><b id="stTime">0:00</b><span>writing time</span></div></div>
 <div id="stDraft"></div>
 <div id="mbar" hidden><span id="mtxt"></span><button id="mx">Cancel</button><button id="mgo" disabled>Merge</button></div></aside>
@@ -87,23 +87,30 @@
   <div class="opts"><label id="packFilesRow"><input type="checkbox" id="pFiles"><span>Include font files installed from files<small>Only tick this if the fonts' licences allow sharing. Fonts from Fontsource and Google Fonts are never copied: the other person's InText downloads them.</small></span></label></div>
   <div class="dbtns"><button id="packX">Cancel</button><button id="packGo" class="pri">Save…</button></div>
 </div></div>
-<!-- Backups: how a Binder's backups are thinned, by age or by count (saved in its .binder/binder.json). Also the setup panel shown
-     once when a Binder is created, with the defaults picked ("Set up <name>"; main.js openBackups). -->
+<!-- Set up <name>: shown once when a Binder is created, with the defaults picked (main.js openSetup). Today its one decision is the
+     backup schedule, by age or by count, saved in .binder/binder.json; Binder settings changes it later. -->
 <div id="bkd" class="modal" hidden><div class="dlg sm" role="dialog" aria-labelledby="bkH">
-  <h2 id="bkH">Backups</h2>
+  <h2 id="bkH">Set up</h2>
   <p id="bkInfo" class="askm"></p>
   <div class="opts bko">
     <label><input type="radio" name="bkMode" value="age" id="bkAge"><span>By age<small>Keep every backup from the last day, one a day for the last <input type="number" id="bkDays" class="bkn" min="2" max="365" step="1" inputmode="numeric" aria-label="Days of daily backups"> days, and one a week before that. Each file's newest 10 always stay.</small></span></label>
     <label><input type="radio" name="bkMode" value="count" id="bkCount"><span>By number<small>Keep each file's newest <input type="number" id="bkKeep" class="bkn" min="5" max="1000" step="1" inputmode="numeric" aria-label="Backups to keep per file"> backups.</small></span></label>
   </div>
-  <p class="askm bkh">Choosing a schedule is your go-ahead: as the Binder opens, backups beyond the schedule go to the Trash on their own, together in one folder (once there are a few to spare, so the Trash isn’t filled one file at a time).</p>
-  <div class="dbtns"><button id="bkX">Cancel</button><button id="bkGo" class="pri">Save</button></div>
+  <p class="askm bkh">Choosing a schedule is your go-ahead (change it any time in Binder settings, the gear at the bottom of the Binder tab): as the Binder opens, backups beyond the schedule go to the Trash on their own, together in one folder (once there are a few to spare, so the Trash isn’t filled one file at a time).</p>
+  <div class="dbtns"><button id="bkX">Later</button><button id="bkGo" class="pri">Use these settings</button></div>
 </div></div>
 <!-- Binder settings: the gear at the bottom of the Binder tab. The fonts and pictures kept in this Binder, and its Trash. -->
 <div id="bsetd" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="bsetH">
   <h2 id="bsetH">Binder settings</h2>
   <div class="pbody">
     <p id="bsWhere" class="hint"></p>
+    <h3 class="fh">Backup schedule</h3>
+    <div class="opts bko bss">
+      <label><input type="radio" name="bsMode" value="age" id="bsAge"><span>By age<small>Keep every backup from the last day, one a day for the last <input type="number" id="bsDays" class="bkn" min="2" max="365" step="1" inputmode="numeric" aria-label="Days of daily backups"> days, and one a week before that. Each file's newest 10 always stay.</small></span></label>
+      <label><input type="radio" name="bsMode" value="count" id="bsCount"><span>By number<small>Keep each file's newest <input type="number" id="bsKeep" class="bkn" min="5" max="1000" step="1" inputmode="numeric" aria-label="Backups to keep per file"> backups.</small></span></label>
+    </div>
+    <p id="bsRuleNote" class="hint"></p>
+    <div class="bsrow"><button id="bsRuleGo">Save schedule</button></div>
     <h3 class="fh">Fonts</h3>
     <div id="bsFonts" class="flist bsl"></div>
     <div class="bsrow"><button id="bsFontAdd">Install fonts…</button></div>
@@ -114,6 +121,16 @@
     <div class="bsrow"><button id="bsRestore" hidden>Restore…</button></div>
   </div>
   <div class="dbtns"><span class="grow"></span><button id="bsetX" class="pri">Done</button></div>
+</div></div>
+<!-- Backups (the bottom left of the Binder tab): every backup of the Binder's screenplays and notes, by file, newest first. One
+     opens in Compare with a backup, which shows what changed since and can restore it (main.js openBackupList). -->
+<div id="bkld" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="bklH">
+  <h2 id="bklH">Backups</h2>
+  <div class="pbody">
+    <p class="hint">Open one to see what changed since, and go back to it if you like. InText makes a backup when a file opens and every 15 minutes while it changes.</p>
+    <div id="bklList" class="bkl"></div>
+  </div>
+  <div class="dbtns"><span class="grow"></span><button id="bklX" class="pri">Done</button></div>
 </div></div>
 <!-- Keyboard shortcuts: every shortcut, each one changeable (keys.js) -->
 <!-- Appearance: how InText looks, in three tabs. The switches show their state (On / Off) and take effect straight away. -->
@@ -226,7 +243,7 @@
       <div class="lbl">Find and focus</div>
       <p><kbd data-k="find"></kbd> finds and replaces (“keep capitalization” renames ROY and Roy alike). <b>Focus mode</b> (⋯ › Appearance… › View<span class="hl-kfocus">, or <kbd data-k="focus"></kbd></span>) dims everything but the line you’re writing.</p>
       <div class="lbl hl-files">Backups</div>
-      <p class="hl-files">⋯ › <b>Compare with a backup…</b> shows what changed since any backup, and can restore it.</p>
+      <p class="hl-files">⋯ › <b>Compare with a backup…</b> shows what changed since any backup, and can restore it. <b>Backups</b>, at the bottom of the Binder tab, lists every backup in the Binder; how many are kept is set in Binder settings (the gear beside it).</p>
       <div class="lbl">Exporting</div>
       <p>⋯ › <b>Export…</b>: a PDF (with a watermark if you like), emailing the PDF, Final Draft (FDX), a Carbon Copy, or the Fountain text. <b>Yeet Binder</b> packs a screenplay with its fonts and styling for another InText user.</p>
     </section>
@@ -347,7 +364,7 @@
   <h2>Compare with a backup</h2>
   <div class="cmpbar"><label for="cmpSel">Backup</label><select id="cmpSel"></select><span id="cmpStat" class="cmpstat"></span></div>
   <div id="cmpOut" class="cmpout" tabindex="0"></div>
-  <div class="dbtns"><button id="cmpRestore">Restore this backup…</button><button id="cmpX" class="pri">Done</button></div>
+  <div class="dbtns"><button id="cmpAll" hidden>‹ All backups</button><span class="grow"></span><button id="cmpRestore">Restore this backup…</button><button id="cmpX" class="pri">Done</button></div>
 </div></div>
 <!-- Choosing a folder in the Android app and the web app (main.js browseFolder): Android's system picker doesn't give folder
      paths, and a browser's own storage has no picker at all -->

@@ -1325,13 +1325,16 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   const t1=trashed.slice(before);
   ok(t1.length===1&&/Older backups \d{4}-/.test(t1[0])&&fs.readdirSync(path.join(trashDir,before+1+' '+path.basename(t1[0]))).length===want.length&&fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>bn.includes(n)).length===bn.length-want.length,'fixed: the extras went to the Trash together, as one folder ("Older backups …")');
   ok(!fs.readdirSync(path.join(tb,'.binder')).some(n=>/^Older backups/.test(n)),'and nothing is left behind in .binder');
-  // the Backups panel (⋯ beside the Binder › Backups…): saved in .binder/binder.json, and the audit follows it at once
+  // the backup schedule, in Binder settings: saved in .binder/binder.json, and thinned on at once
+  await call("$('bkd').hidden=true");
   bn.slice(0,60).forEach(n=>W('.binder/backups/'+n,'x'));
-  await call('openBackups(binder)');
-  ok(!C('$')('bkd').hidden&&C('$')('bkAge').checked&&String(C('$')('bkDays').value)==='30'&&String(C('$')('bkKeep').value)==='50','the Backups panel opens on the Binder\'s rule (by age, 30 days, by default)');
-  await call("$('bkCount').checked=true;$('bkAge').checked=false;$('bkKeep').value='20';$('bkGo').onclick()");await sleep(200);
+  await call('openBinderSettings()');await sleep(100);
+  ok(!C('$')('bsetd').hidden&&C('$')('bsAge').checked&&String(C('$')('bsDays').value)==='30'&&String(C('$')('bsKeep').value)==='50'&&/No schedule chosen yet/.test(C('$')('bsRuleNote').textContent),'Binder settings has the backup schedule (by age, 30 days, by default; not chosen yet)');
+  await call("$('bsCount').checked=true;$('bsAge').checked=false;$('bsKeep').value='20';$('bsRuleGo').onclick()");await sleep(250);
+  ok(/on their own as the Binder opens/.test(C('$')('bsRuleNote').textContent),'once saved, it says backups beyond it go to the Trash on their own');
+  await call("$('bsetX').onclick()");
   const info=JSON.parse(fs.readFileSync(path.join(tb,'.binder/binder.json'),'utf8'));
-  ok(info.backups&&info.backups.mode==='count'&&info.backups.keep===20&&info.app==='InText'&&info.version>=1&&C('$')('bkd').hidden,'saving keeps the rule in .binder/binder.json (the rest of the file as it was)');
+  ok(info.backups&&info.backups.mode==='count'&&info.backups.keep===20&&info.app==='InText'&&info.version>=1,'saving keeps the rule in .binder/binder.json (the rest of the file as it was)');
   const pil=()=>fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>n.startsWith('Pilot '));
   ok(pil().length===20&&trashed.slice(-1)[0].includes('Older backups')&&toasts.some(t=>/^Moved \d+ older backups to the Trash, on this Binder’s backup schedule\./.test(t)),'choosing a schedule is the go-ahead: the spare backups go to the Trash at once, as one folder');
   // and from then on, as the Binder opens, without asking
@@ -1366,8 +1369,22 @@ section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictu
   W('.binder/images/map.png','x');W('.binder/images/spare.png','y');W('.binder/images.json',JSON.stringify({'map.png':{width:4},'spare.png':{width:4}}));
   answers.length=0;answers.push('later');
   await call('openBinder('+JSON.stringify(sb)+')');await sleep(150);await call("$('auditd').hidden||closeAudit()");await sleep(60);
-  await call("$('bbBk').onclick()");await sleep(60);   // (where the bar shows is checked in the real browser: tests/webapp.mjs)
-  ok(!C('$')('bkd').hidden,'Backups opens the Backups panel');await call("$('bkX').onclick()");
+  // Backups: the Binder's backups by file, newest first; one opens in Compare with a backup
+  const stampN=(d)=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'-'+p(d.getMinutes())+'-'+p(d.getSeconds())};
+  for(let i=1;i<=12;i++)W('.binder/backups/Second '+stampN(new Date(2026,10,i,10))+'.fountain','INT. B - DAY\n\nVersion '+i+'.\n');
+  W('.binder/backups/Gone '+stampN(new Date(2026,10,1,10))+'.fountain','x');
+  await call("$('bbBk').onclick()");await sleep(150);   // (where the bar shows is checked in the real browser: tests/webapp.mjs)
+  const bl=C('$')('bklList').innerHTML;
+  ok(!C('$')('bkld').hidden&&C('$')('bklH').textContent==='Backups of '+path.basename(sb)&&/Second<small>12 backups<\/small>/.test(bl)&&(bl.match(/class="bkr" data-rel="Second\.fountain"/g)||[]).length===10&&/data-more="Second\.fountain">Show all 12</.test(bl)&&!/Gone/.test(bl),'Backups lists the Binder\'s backups by file, newest first (ten, then Show all); none of files that are gone');
+  ok(bl.indexOf('Pilot')>-1&&bl.indexOf('Pilot')<bl.indexOf('Second<small>'),'the open file comes first');
+  C('$')('bklList').fire('click',{target:{closest:sel=>sel==='[data-more]'?{dataset:{more:'Second.fountain'}}:null}});await sleep(100);
+  ok((C('$')('bklList').innerHTML.match(/class="bkr" data-rel="Second\.fountain"/g)||[]).length===12,'Show all lists the rest');
+  const newest='Second '+stampN(new Date(2026,10,12,10))+'.fountain';
+  C('$')('bklList').fire('click',{target:{closest:sel=>sel==='.bkr'?{dataset:{rel:'Second.fountain',name:'Second '+stampN(new Date(2026,10,5,10))+'.fountain'}}:null}});await sleep(300);
+  ok(C('fileRel')==='Second.fountain'&&C('$')('bkld').hidden&&!C('$')('cmpd').hidden&&C('cmpList')[+C('$')('cmpSel').value].name==='Second '+stampN(new Date(2026,10,5,10))+'.fountain'&&C('$')('cmpAll').hidden===false,'choosing one opens its file and Compare with a backup on that backup, with ‹ All backups');
+  await call("$('cmpAll').onclick()");await sleep(150);
+  ok(C('$')('cmpd').hidden&&!C('$')('bkld').hidden,'‹ All backups goes back to the list');
+  await call("closeBackupList()");void newest;
   ok(!/Backups…/.test(await call("JSON.stringify(binderMenu(binder).map(i=>i.label))")),'(it is no longer in the Binder\'s ⋯ menu)');
   C('fonts').push({family:'Special Elite',file:'Special-Elite.woff2',source:{type:'google'}});
   await call("$('bbSet').onclick()");await sleep(150);

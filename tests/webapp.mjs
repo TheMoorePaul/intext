@@ -244,7 +244,7 @@ try{
   const bk0=await js(`document.getElementById('bsAge').checked&&document.getElementById('bsDays').value==='30'&&document.getElementById('bsKeep').value==='50'`);
   await js(`(()=>{const k=document.getElementById('bsKeep');k.value='25';k.dispatchEvent(new Event('input'))})()`);
   const bk1=await js(`document.getElementById('bsCount').checked`);
-  await click('#bsRuleGo');await sleep(800);
+  await js(`document.getElementById('bsRuleGo').click()`);await sleep(800);
   const bj=await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();return JSON.parse(await f.text())})()`);
   ok(bk0&&bk1&&bj.backups&&bj.backups.mode==='count'&&bj.backups.keep===25&&bj.app==='InText','Binder settings has the backup schedule; typing a number picks its option, and Save schedule keeps it in .binder/binder.json');
   await click('#bsetX');await sleep(200);

@@ -136,7 +136,7 @@
 <div id="bkld" class="modal" hidden><div class="dlg panel sm" role="dialog" aria-labelledby="bklH">
   <h2 id="bklH">Backups</h2>
   <div class="pbody">
-    <p class="hint">Open one to see what changed since, and go back to it if you like. InText makes a backup when a file opens, and every 30 minutes while it changes (Settings › Saving).</p>
+    <p class="hint" id="bklHint">Open one to see what changed since, and go back to it if you like. InText makes a backup when a file opens, and every 30 minutes while it changes (Settings › Saving).</p>
     <div id="bklList" class="bkl"></div>
   </div>
   <div class="dbtns"><span class="grow"></span><button id="bklX" class="pri">Done</button></div>
@@ -207,7 +207,7 @@
       </div>
       <p class="hint">Your writing itself is saved about a second after you stop typing. This is how often InText also keeps a timecoded copy in the Binder’s backups (only when something changed since the last one), for Compare with a backup and Backups. One is also kept each time a file opens.</p>
       <!-- pictures: optimized as they're added (imgopt.js), on by default -->
-      <button class="row" id="imgOptB" role="switch"><span>Optimize pictures as they’re added<small>Sizes each new picture for print (300 dots per inch at its widest, 4 inches) and makes the file smaller: photos become JPEG, drawings and pictures with transparency stay PNG. Your original file is never changed.</small></span><em id="imgOptS">On</em></button>
+      <button class="row" id="imgOptB" role="switch"><span>Optimize pictures as they’re added<small>Sizes each new picture for print (300 dots per inch even at Full width, 6 inches) and makes the file smaller: photos become JPEG, drawings and pictures with transparency stay PNG. Your original file is never changed.</small></span><em id="imgOptS">On</em></button>
     </section>
     <!-- Spelling: checking on or off, and the two dictionaries' words (central: every Binder; this Binder's own) -->
     <section id="pt-spell" role="tabpanel" aria-labelledby="ptb-spell" hidden>
@@ -242,6 +242,7 @@
           <button data-um="manual" role="radio">Update manually</button><button data-um="scan" role="radio">Scan for updates</button><button data-um="auto" role="radio">Automatic updates</button>
         </div>
         <p id="updModeT" class="hint" aria-live="polite"></p>
+        <p id="updPin" class="hint" hidden><span id="updPinT"></span> <button id="updPinX" class="linkb">Update it again</button></p>
         <p id="updSkip" class="hint" hidden><span id="updSkipT"></span> <button id="updSkipX" class="linkb">Ask about it again</button></p>
         <div class="prow"><button id="updCheck">Check for updates…</button></div>
       </div>
@@ -268,7 +269,7 @@
       <div class="lbl hl-files">The Shelf</div>
       <p class="hl-files">The start screen. <b>Open Binder</b> and <b>Create Binder</b> start a project; <b>New Screenplay</b> and <b>Open Screenplay</b> work with a single file outside any Binder. Your Binders and recent screenplays stand on the Shelf: click one to open it. Click the <b>InText</b> name in the header to come back here.</p>
       <div class="lbl">Saving</div>
-      <p class="hl-files">There’s nothing to remember: InText saves about a second after you stop typing, and keeps a backup copy every 30 minutes (Settings › Saving changes how often). If it ever can’t save (a full disk<span class="hl-srv">, no connection to the server</span>), it says so, keeps your text and keeps trying.</p>
+      <p class="hl-files">There’s nothing to remember: InText saves about a second after you stop typing, and keeps a backup copy every 30 minutes unless Settings › Saving says otherwise. If it ever can’t save (a full disk<span class="hl-srv">, no connection to the server</span>), it says so, keeps your text and keeps trying.</p>
       <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
       <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you press Empty Trash (the red button at the bottom of the Binder tab), which asks first.</p>
     </section>

@@ -1,6 +1,9 @@
 import {EditorState,RangeSetBuilder,StateField,StateEffect,Prec,Compartment} from '@codemirror/state';
 import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder} from '@codemirror/view';
 import {history,undo,redo,defaultKeymap,indentWithTab} from '@codemirror/commands';
+// CodeMirror's own keys, less ⌘[ / ⌘] (Ctrl+[ / Ctrl+] elsewhere): indent and outdent. On a Mac those are InText's Back and
+// Forward (keys.js), which would take them first anyway; in notes, Tab and Shift+Tab indent and outdent instead (indentWithTab).
+const editorDefaults=defaultKeymap.filter(k=>k.key!=='Mod-['&&k.key!=='Mod-]');
 import {search,searchKeymap,openSearchPanel,findNext,findPrevious} from '@codemirror/search';
 import {getKey} from './keys.js';
 import {autocompletion,completionKeymap,acceptCompletion,completionStatus} from '@codemirror/autocomplete';
@@ -460,7 +463,7 @@ function writerKeys(md){
     ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1)),{key:'ArrowDown',run:intoWidget(1)},{key:'ArrowUp',run:intoWidget(-1)}];
   const rest=searchKeymap.filter(b=>b.run!==openSearchPanel&&b.run!==findNext);
   return keymap.of([...fountain,...bind('undo',undo),...bind('redo',redo),...bind('find',openSearchPanel,inPanel),
-    ...bind('findNext',findNext,inPanel),...bind('findPrev',findPrevious,inPanel),...rest,...(md?[indentWithTab]:[]),...defaultKeymap]);
+    ...bind('findNext',findNext,inPanel),...bind('findPrev',findPrevious,inPanel),...rest,...(md?[indentWithTab]:[]),...editorDefaults]);
 }
 // Arrow up/down next to a dual-dialogue pair or a picture. CodeMirror moves over a widget as one block and lands on the line past
 // it, so the arrow keys could never get into a dual-dialogue pair. Step onto its nearest line instead (the first line going down,

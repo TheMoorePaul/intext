@@ -1,6 +1,7 @@
 // Picture optimizer: run on a picture as it's added to a Binder (Insert picture, Replace picture), unless Settings › Saving says
 // not to. Phone photos and downloads are often 4000 px wide and several MB, far more than a screenplay page can show: a picture
-// prints at most 4 inches wide (main.js IMGW), and 300 dots per inch is print quality, so 1200 px across is all a printer can use.
+// prints at most 6 inches wide (Full width, main.js IMGW), and 300 dots per inch is print quality, so 1800 px across is all a
+// printer can use.
 // Bigger files only slow the editor, the PDF and every sync and backup of the Binder.
 //
 // What it does, with the browser's own canvas (no library):
@@ -11,7 +12,7 @@
 //   sideways, and leaves out the rest of the camera's tags (location included);
 // - keeps the original whenever the result wouldn't be smaller, or the picture is an animated GIF (a canvas keeps only its first
 //   frame), or anything fails. Optimizing never stops a picture from being added.
-export const MAX_W=1200,JPEG_Q=0.85;
+export const MAX_W=1800,JPEG_Q=0.85;
 const PHOTO_COLORS=1024;            // more distinct colors than this in the sample: a photo
 
 const typeOf=ext=>({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp'})[ext]||'';
@@ -27,12 +28,26 @@ export function isAnimatedGif(b){
 // The size a picture is brought down to: at most maxW wide, never enlarged
 export function fitSize(w,h,maxW=MAX_W){return w>maxW?[maxW,Math.max(1,Math.round(h*maxW/w))]:[w,h]}
 
+// Every picture InText reads is decoded here (the optimizer, a picture's size in pixels, the PDF's JPEG copies), so all of them
+// see a phone photo the right way up.
+export const mimeOf=name=>typeOf((String(name).match(/\.[^.]+$/)||[''])[0].toLowerCase())||'image/png';
 async function decode(bytes,type){
   const blob=new Blob([bytes],{type});
   if(typeof createImageBitmap==='function'){try{return await createImageBitmap(blob,{imageOrientation:'from-image'})}catch(e){}}
   return await new Promise((res,rej)=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('not a picture'))};i.src=u});
 }
 const toBlob=(c,type,q)=>new Promise(res=>c.toBlob(res,type,q));
+// Width and height in pixels; [800,600] if the browser can't read it (the picture is still added, at a guessed size)
+export async function pictureSize(bytes,name){
+  try{const img=await decode(bytes,mimeOf(name)),r=[img.width,img.height];if(img.close)img.close();return r}catch(e){return [800,600]}
+}
+// A JPEG copy for the PDF, which embeds only JPEG (transparency on white, like the page)
+export async function toJpeg(bytes,name,q=0.92){
+  const img=await decode(bytes,mimeOf(name)),c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0);if(img.close)img.close();
+  const b=await toBlob(c,'image/jpeg',q);if(!b)throw new Error('Could not convert '+name);
+  return new Uint8Array(await b.arrayBuffer());
+}
 
 // Looks at a small copy: does it have transparent pixels, and how many colors (to tell a photo from a drawing)?
 function inspect(img){

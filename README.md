@@ -163,7 +163,7 @@ workspace. Nothing magic, nothing proprietary:
       Notes/Ideas.md                notes: .md and .txt files, which open in a Markdown-only editor, kept in Notes
       Characters/Maya.md            cards (Create Character Cards / Create Scene Cards)
       .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
-        backups/                    timecoded copies, every 30 minutes if the file changed (Settings › Saving)
+        backups/                    timecoded copies while a file changes, every 30 minutes unless Settings › Saving says otherwise
           styles/                   each screenplay backup's fonts, text sizes and picture widths
           files/                    one copy of each picture and font file those backups use
         fonts/ + fonts.json         custom fonts installed for this Binder
@@ -190,7 +190,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   the start screen), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word);
   **Alt+↑** (**Reload**) reads the document you're on again from disk, for changes made outside InText, and rescans the
   Binder's files (if nothing changed, nothing is replaced, so undo and the cursor stay); **Alt+↓** opens On Your Shelf in the
-  infobar. In a text box (Find, the title page, a comment) the keys do what they normally do there. All four can be changed
+  infobar. In a text box (Find, the title page, a comment) the keys do what they normally do there. (In notes, Tab and
+  Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.) All four can be changed
   in Settings › Shortcuts, which marks two actions given the same keys. (Alt+↑/↓ take the place of the editor's "move line".)
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
   A rename or move never replaces another file, and a file's backups and styling go with it.
@@ -295,7 +296,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   ordinary Fountain note, so other apps politely ignore it. It's shown centred. The file is copied to `.binder/images` and its width
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
   As it's added, a picture is optimized for print (Settings › Saving › Optimize pictures as they're added, on unless you turn it
-  off): brought down to 1200 px across (300 dots per inch at the widest a picture prints, 4 inches), photos saved as JPEG,
+  off): brought down to 1800 px across (300 dots per inch at the widest a picture prints, Full width, 6 inches), photos saved as JPEG,
   drawings, screenshots and pictures with transparency kept as PNG, a phone photo turned the right way up and its camera tags
   (location included) left out. The original stays as it was, and if the result wouldn't be smaller, or it's an animated GIF,
   the picture is copied as it is. A 15 MB photo typically ends up around 200 KB.
@@ -566,14 +567,18 @@ has three choices:
 - **Update manually**: InText never looks by itself. Check for updates… (in the same tab) is the only way.
 - **Scan for updates** (the default): about 8 seconds after launch, and once a day, InText checks for the latest published
   release. If there's a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and
-  restarts. "Later" waits until the next launch.
+  restarts. "Later" skips that version: you're asked again when the next one comes out (Settings › Updates can offer the
+  skipped one again; Check for updates… always lists it). Android's "Not now" works the same way.
 - **Automatic updates**: it checks just as often, downloads a new version quietly, and installs it once you've been away (no
   typing, clicking or scrolling) for 30 minutes: your work is saved first, and InText reopens where you were and says it was
   updated. Choosing this is your permission to update without asking; choosing either of the others takes it back, and an update
   already downloaded is then not installed. (On Android, which never lets an app install itself, it downloads the new version
   after 30 idle minutes and Android asks you to install it.)
 
-Every update is verified against InText's signing key before it's installed, whichever schedule you choose.
+If you go back to an earlier version with Check for updates…, InText stays on it: neither schedule updates it by itself until
+you choose a version again or press **Update it again** in Settings › Updates. Every update is verified against InText's signing
+key before it's installed, whichever schedule you choose. An automatic update waits while any panel is open, and a computer
+waking from sleep counts as you coming back.
 
 Local `npm run tauri build` works fine without the private key: signed update bundles are only switched on in CI
 (`src-tauri/tauri.updater.conf.json`). Operating-system code signing (Apple notarisation, a Windows certificate) is separate and

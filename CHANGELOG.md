@@ -15,7 +15,7 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   Restoring a backup brings them back, including a picture or font removed from the Binder since. Changing only a font or a
   text size is now worth a backup too. Styling files follow renames and moves, and go to the Trash with their backups.
 - Pictures are optimized as they're added (Settings › Saving › Optimize pictures as they're added, on by default): sized for
-  print (1200 px across, 300 dpi at 4 inches), photos as JPEG, drawings and transparent pictures as PNG, turned the right way up,
+  print (1800 px across, 300 dpi even at Full width, 6 inches), photos as JPEG, drawings and transparent pictures as PNG, turned the right way up,
   camera tags left out. The original file is never changed, and a picture that wouldn't get smaller is copied as it is.
 - Settings › Updates › Update schedule, in place of "Look for updates by itself": Update manually (no automatic checks),
   Scan for updates (the default: looks when InText opens and once a day, and asks before installing) or Automatic updates
@@ -24,6 +24,12 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   downloads the new version and Android asks to install it. "Look for updates by itself: off" carries over as Update manually.
 ### Changed
 - The automatic update check runs once a day instead of every 6 hours.
+- "Later" on a desktop update now skips that version until the next one comes out, as "Not now" does on Android (it used to
+  ask again at the next launch). Settings › Updates can offer a skipped version again.
+- Going back to an earlier version with Check for updates… now holds there: neither update schedule replaces it by itself.
+  Settings › Updates › "Update it again" ends the hold.
+- Picking the very same picture again (Insert picture) reuses the one already in the Binder instead of storing a copy.
+- In notes, ⌘[ / ⌘] (Ctrl+[ / Ctrl+]) no longer indent or outdent; Tab and Shift+Tab do.
 - On a Mac, Back and Forward are ⌘[ and ⌘] (as in Safari and Finder), so Option+←/→ move by word again.
 - "Keep them here" for older drafts now means never ask again for that Binder; Binder settings has "Offer to move older drafts"
   to switch it back on.
@@ -41,6 +47,11 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Binder settings: keeping backups by number shows how many hours of writing that covers at the backup interval.
 - Renaming a character with Replace all (from the Characters tab) offers to rename their Character Card too: the file, its title
   and its link in the card list. A card already there under the new name is never replaced.
+- An automatic update waited only for a question to be answered; it now waits while any panel is open, and a computer that
+  just woke from sleep no longer counts as having been away.
+- The Backups list said backups are made every 30 minutes whatever Settings › Saving said; it now says the chosen interval.
+  An existing Binder's .binder/binder.md gets a note about the new backup folders added at its end (nothing in it changes).
+- Binder settings: the hours a number of backups covers is given as "up to", since opening a file also makes a backup.
 - Settings › Shortcuts marks two actions given the same keys (a shortcut set before 0.39 could match a new default).
 
 ## [0.39.0] - 2026-12-15

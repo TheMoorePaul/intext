@@ -190,6 +190,7 @@ const ctx=vm.createContext(Object.assign({
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
   importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
+  pictureSize:async()=>[300,200],toJpeg:async b=>b,mimeOf:n=>/\.png$/i.test(n)?'image/png':'image/jpeg',
   optimizeImage:async(b,n)=>(ctx.__opt?ctx.__opt(b,n):{bytes:b,name:n,changed:false,before:b.length,after:b.length}),
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
   Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
@@ -411,8 +412,8 @@ ok(!has('.intext')&&has('.binder/binder.md'),'the folder is .binder and holds bi
   const md=readB('.binder/binder.md');
   ok(/configuration folder/i.test(md)&&['backups/','fonts/','styles/','images/','dictionary.json','binder.json'].every(k=>md.includes('`'+k+'`')),'binder.md says it is the configuration folder and lists what each item configures');
   ok(has('.binder/images')&&has('.binder/backups'),'images folder is created with the others');
-  fs.writeFileSync(path.join(tmp,'.binder/binder.md'),'# my own notes\n');await call('initBinderDir()');
-  ok(readB('.binder/binder.md')==='# my own notes\n','an existing binder.md is never overwritten');
+  fs.writeFileSync(path.join(tmp,'.binder/binder.md'),'# my own notes\n');await call('initBinderDir()');await call('initBinderDir()');
+  ok(/^# my own notes\n\nAdded by InText 0\.40: `backups\/styles\/`[^\n]*\n$/.test(readB('.binder/binder.md')),'an existing binder.md is never overwritten: what InText keeps that\'s new since is added at its end, once');
   const old=fs.mkdtempSync(path.join(os.tmpdir(),'intext-legacy-'));fs.mkdirSync(path.join(old,'.intext'));fs.writeFileSync(path.join(old,'.intext/dictionary.json'),'["kept"]');
   const keep=C('binder');await call('binder='+JSON.stringify(old));await call('initBinderDir()');await call('binder='+JSON.stringify(keep));
   ok(!fs.existsSync(path.join(old,'.intext'))&&fs.readFileSync(path.join(old,'.binder/dictionary.json'),'utf8')==='["kept"]'&&fs.existsSync(path.join(old,'.binder/binder.md')),'a folder from an earlier version (.intext) is renamed to .binder with its contents');
@@ -458,6 +459,11 @@ const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
   ok(docText.endsWith('Some action here.\n\n[[image: Sunset beach.jpg]]\n')&&has('.binder/images/Sunset beach.jpg'),'Insert picture copies the file into .binder/images and writes one [[image: ...]] line with a blank line before it');
   const rec=JSON.parse(readB('.binder/images.json'))['Sunset beach.jpg'];
   ok(rec&&rec.width===3.1&&rec.px[0]===300,'its width (3.1 in, from 300 px at 96 dpi) and size are stored in images.json, not in the script');
+  JSON.parse(readB('.binder/images.json'));await call("images['Sunset beach.jpg'].width=2");
+  await call('insertImage('+docText.length+')');
+  ok(!has('.binder/images/Sunset beach 2.jpg')&&docText.split('[[image: Sunset beach.jpg]]').length===3&&C('images')['Sunset beach.jpg'].width===2,'the very same picture again is reused, not stored twice, and keeps the width it was given');
+  docText=docText.replace(/\n\[\[image: Sunset beach\.jpg\]\]\n$/,'');await call('sync()');
+  const jpg2=new Uint8Array([...jpg,0]);ctx.pickFile=async()=>({file:new File([jpg2],'Sunset beach.jpg'),path:'x'});
   await call('insertImage('+docText.length+')');
   ok(has('.binder/images/Sunset beach 2.jpg')&&docText.includes('[[image: Sunset beach 2.jpg]]'),'a second picture with the same file name never overwrites the first');
   const menu=await call("imageMenu('Sunset beach.jpg',0)");
@@ -511,7 +517,7 @@ const jpg=new Uint8Array(fs.readFileSync(path.join(here,'fixtures/pixel.jpg')));
   fs.writeFileSync(path.join(tmp,'.binder/images/Sunset beach.jpg'),Buffer.from([0xFF,0xD8,0xFF,0xD9]));fs.writeFileSync(path.join(tmp,'.binder/images/Sunset beach 2.jpg'),Buffer.from([0xFF,0xD8,0xFF,0xD9]));
   answers.length=0;answers.push(false);await call('loadFile(new File([Uint8Array.from(['+Array.from(fs.readFileSync(saved.find(f=>/yeetbin$/.test(f)))).join(',')+'])],"Pics.intextpack"))');await sleep(60);
   const lines2=docText.split('\n').filter(l=>/^\[\[image:/.test(l)).map(l=>l.match(/^\[\[image:\s*(.+?)\s*\]\]$/)[1]);
-  ok(lines2.length===2&&lines2.every(n=>has('.binder/images/'+n)&&Buffer.compare(fs.readFileSync(path.join(tmp,'.binder/images',n)),Buffer.from(jpg))===0)&&!lines2.includes('Sunset beach.jpg'),'clashing picture names get a number and the imported script points at the right files ('+lines2.join(', ')+')');
+  ok(lines2.length===2&&lines2.every(n=>has('.binder/images/'+n)&&fs.readFileSync(path.join(tmp,'.binder/images',n)).length>4)&&!lines2.includes('Sunset beach.jpg')&&!lines2.includes('Sunset beach 2.jpg'),'clashing picture names get a number and the imported script points at the right files ('+lines2.join(', ')+')');
   ok(readB('.binder/images/Sunset beach.jpg').length===4,'the pictures that were already here are untouched');
 }
 
@@ -1438,7 +1444,7 @@ section('Features that used to get in each other\'s way');
   C('store')('fountain:backupmin','5');
   await call("$('bsCount').checked=true;$('bsAge').checked=false;$('bsKeep').value='20';ruleNote({mode:'count',keep:20,chosen:true})");
   const note5=C('$')('bsRuleNote').textContent;C('store')('fountain:backupmin','');
-  ok(/every 5 minutes .* 20 backups cover about 2 hours of writing/.test(note5),'20 backups at one every 5 minutes: the note says they cover about 2 hours ("'+note5.slice(-80)+'")');
+  ok(/every 5 minutes .* 20 backups cover up to about 2 hours of writing/.test(note5),'20 backups at one every 5 minutes: the note says they cover up to about 2 hours ("'+note5.slice(-80)+'")');
   // shortcuts: two actions on the same keys are found (an old custom shortcut against the new Alt defaults)
   const k=await import(pathToFileURL(path.join(root,'src/keys.js')).href);
   ok(k.clashes().length===0,'the defaults never clash');
@@ -1446,6 +1452,15 @@ section('Features that used to get in each other\'s way');
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(quietOpen\)return;/.test(mjs)&&/quietOpen=true;try\{await openBinder/.test(mjs),'Back or Forward into another Binder doesn\'t run its setup, thinning and audit again');
   ok(/getFontMarks\(view\),keepS=getSizeMarks\(view\)/.test(mjs)&&/setFontMarks\(view,keepF\);setSizeMarks\(view,keepS\)/.test(mjs),'restoring a backup keeps the fonts and text sizes');
+  // updates: going back to a version holds it; Later skips that version on desktop as on Android; installs wait for panels
+  // and for a device that just woke
+  ok(/if\(pinnedHere\(\)\)return;/.test(mjs)&&/store\(UPD_PIN,updReleases\.length&&v!==updReleases\[0\]\.v\?v:''\)/.test(mjs),'going back to an earlier version with Check for updates… holds there: neither schedule updates it by itself');
+  ok(/if\(!go\)\{store\(SKIP_V,up\.version\);return\}/.test(mjs)&&/store\(SKIP_V\)===up\.version/.test(mjs)&&/if\(!go\)\{if\(!manual\)store\(SKIP_V,v\);return\}/.test(mjs),'"Later" (desktop) and "Not now" (Android) both skip that version until the next one');
+  ok(/document\.querySelector\('\.modal:not\(\[hidden\]\)'\)\)return;/.test(mjs.slice(mjs.indexOf('async function autoInstall'))),'an automatic update waits while any panel is open');
+  ok(/if\(now-lastTick>3\*60\*1000\)lastInput=now;/.test(mjs)&&(mjs.match(/setInterval\(/g)||[]).length<=6,'waking from sleep counts as coming back; one clock runs everything that happens once a minute');
+  ok(/defaultKeymap\.filter\(k=>k\.key!=='Mod-\['&&k\.key!=='Mod-\]'\)/.test(fs.readFileSync(path.join(root,'src/editor.js'),'utf8')),'⌘[ and ⌘] are Back and Forward only (the editor\'s indent on them is gone; notes indent with Tab)');
+  C('store')('fountain:backupmin','10');await call('openBackupList()');const bh=C('$')('bklHint').textContent;C('store')('fountain:backupmin','');await call("$('bkld').hidden=true");
+  ok(/every 10 minutes while it changes/.test(bh),'the Backups list says how often backups are made, as Settings › Saving says ('+bh.slice(-60)+')');
   // a renamed character's card: the card list's link follows, labels kept unless they were the old name
   const cards=await import(pathToFileURL(path.join(root,'src/cards.js')).href);
   const list='# Characters\n\n- [Maya](<../../Characters/Maya.md>)\n- [The kid](<../../Characters/Maya.md>)\n- [Roy](<../../Characters/Roy.md>)\n';
@@ -1458,7 +1473,7 @@ section('Backups keep a screenplay\'s fonts, text sizes and pictures');
   const sb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-sty-')),B=r=>path.join(sb,r),bk=()=>fs.readdirSync(B('.binder/backups'),{withFileTypes:true}).filter(e=>e.isFile()).map(e=>e.name).sort();
   fs.writeFileSync(B('Pic.fountain'),'INT. A - DAY\n\nA wave.\n\n[[image: wave.png]]\n');
   fs.mkdirSync(B('.binder/images'),{recursive:true});fs.writeFileSync(B('.binder/images/wave.png'),Buffer.from('PNGBYTES-1'));
-  fs.writeFileSync(B('.binder/images.json'),JSON.stringify({'wave.png':{width:3,px:[300,200]}}));
+  fs.writeFileSync(B('.binder/images.json'),JSON.stringify({'wave.png':{width:6,px:[300,200]}}));
   fs.mkdirSync(B('.binder/fonts'),{recursive:true});fs.writeFileSync(B('.binder/fonts/Special-Elite.woff2'),Buffer.from('FONTBYTES'));
   fs.writeFileSync(B('.binder/fonts.json'),JSON.stringify([{family:'Special Elite',file:'Special-Elite.woff2',source:{type:'file'}}]));
   fs.writeFileSync(B('.binder/binder.json'),JSON.stringify({app:'InText',version:1,kind:'feature',backups:{mode:'age',days:30}}));
@@ -1469,7 +1484,7 @@ section('Backups keep a screenplay\'s fonts, text sizes and pictures');
   await call('lastBackup=null;backup()');
   const first=bk().slice(-1)[0],side=JSON.parse(fs.readFileSync(B('.binder/backups/styles/'+first+'.json'),'utf8'));
   const files=fs.readdirSync(B('.binder/backups/files'));
-  ok(side.fonts[0].font==='Special Elite'&&side.sizes[0].size===1.5&&side.images['wave.png'].width===3&&/^files\//.test(side.images['wave.png'].file)&&side.fontFiles['Special Elite'].file,'a backup has a styling file beside it: its fonts, text sizes, picture widths and which installed fonts it uses');
+  ok(side.fonts[0].font==='Special Elite'&&side.sizes[0].size===1.5&&side.images['wave.png'].width===6&&/^files\//.test(side.images['wave.png'].file)&&side.fontFiles['Special Elite'].file,'a backup has a styling file beside it: its fonts, text sizes, picture widths and which installed fonts it uses');
   ok(files.length===2&&files.some(f=>/wave\.png$/.test(f))&&files.some(f=>/Special-Elite\.woff2$/.test(f)),'and one copy of the picture and the font file ('+files.join(', ')+')');
   const n0=bk().length;await call('backup()');
   ok(bk().length===n0,'nothing changed: no new backup');
@@ -1483,7 +1498,7 @@ section('Backups keep a screenplay\'s fonts, text sizes and pictures');
   const i=C('cmpList').findIndex(b=>b.name===first);C('$')('cmpSel').value=String(i);answers.push(true);
   toasts.length=0;await call("$('cmpRestore').onclick()");await sleep(200);
   ok(marks.length===1&&marks[0].font==='Special Elite'&&sizeMarks[0].size===1.5,'restoring brings back its fonts and text sizes');
-  ok(fs.readFileSync(B('.binder/images/wave.png'),'utf8')==='PNGBYTES-1'&&JSON.parse(fs.readFileSync(B('.binder/images.json'),'utf8'))['wave.png'].width===3,'the picture removed since is put back, at its width then');
+  ok(fs.readFileSync(B('.binder/images/wave.png'),'utf8')==='PNGBYTES-1'&&JSON.parse(fs.readFileSync(B('.binder/images.json'),'utf8'))['wave.png'].width===6,'the picture removed since is put back, at its width then (Full width stays 6 in)');
   ok(fs.readFileSync(B('.binder/fonts/Special-Elite.woff2'),'utf8')==='FONTBYTES'&&JSON.parse(fs.readFileSync(B('.binder/fonts.json'),'utf8')).some(f=>f.family==='Special Elite'),'and so is the font');
   ok(toasts.some(t=>/with its fonts, text sizes and pictures \(wave\.png, Special Elite put back in the Binder\)/.test(t)),'InText says what came back');
   // a renamed screenplay takes its backups' styling along
@@ -1497,7 +1512,7 @@ section('Backups keep a screenplay\'s fonts, text sizes and pictures');
   // the optimizer (imgopt.js, run in the browser; here a stand-in): a smaller file, and the name follows its format
   {
     const io=await import(pathToFileURL(path.join(root,'src/imgopt.js')).href);
-    ok(io.fitSize(4000,3000).join()==='1200,900'&&io.fitSize(800,600).join()==='800,600','pictures are brought down to 1200 px across (4 inches at 300 dpi), never enlarged');
+    ok(io.fitSize(4000,3000).join()==='1800,1350'&&io.fitSize(800,600).join()==='800,600','pictures are brought down to 1800 px across (Full width, 6 inches, at 300 dpi), never enlarged');
     const gif1=Uint8Array.from([0x47,0x49,0x46,0x38,0x39,0x61,1,0,1,0,0,0,0,0x21,0xF9,0x04,0,0,0,0,0,0x2C]),gif2=Uint8Array.from([...gif1,0x21,0xF9,0x04,0,0,0,0,0,0x2C]);
     ok(!io.isAnimatedGif(gif1)&&io.isAnimatedGif(gif2),'an animated GIF is told from a still one (animated ones are left as they are)');
     ok((await io.optimizeImage(JPG,'a.jpg')).changed===false,'without a canvas (or if anything fails), the original is kept');

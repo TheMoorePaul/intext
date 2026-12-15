@@ -24,7 +24,7 @@ import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFrom
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
-import {optimizeImage} from './imgopt.js';
+import {optimizeImage,pictureSize,toJpeg,mimeOf} from './imgopt.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
 // Fonts ship with the app (not loaded from Google), so the native app looks right offline too
 import '@fontsource/courier-prime/400.css';
@@ -302,7 +302,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&
    The writing itself is saved about a second after typing stops (flush); this is the timed, timecoded copy in .binder/backups
    (backup), made only if the text changed since the last one. 30 minutes unless chosen; kept on this device. */
 $('imgOptB').addEventListener('click',function(){store(IMG_OPT,imgOptOn()?'off':'on');fillSaving()});
-function fillSaving(){$('imgOptS').textContent=imgOptOn()?'On':'Off';syncSwitches();var m=backupMinutes();Array.prototype.forEach.call($('bkEvery').querySelectorAll('[data-min]'),function(x){var on=+x.dataset.min===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($('bkEvery'))}
+function fillSaving(){$('imgOptS').textContent=imgOptOn()?'On':'Off';syncSwitches();pickSeg($('bkEvery'),'min',backupMinutes())}
 $('bkEvery').addEventListener('click',function(e){var x=e.target.closest('[data-min]');if(!x)return;store(BK_EVERY,x.dataset.min);scheduleBackups();fillSaving()});
 
 /* --- Settings › Spelling: checking on or off, and the words in the two dictionaries --- */
@@ -365,17 +365,23 @@ function fillUpdates(){
   $('updApp').hidden=!app;$('updWeb').hidden=app||!webApp;$('updObt').hidden=!(tauri&&isAndroid());   // Obtainium: ANDROID.md
   document.querySelector('#lookd [data-pt="updates"]').hidden=!app&&!webApp;
   $('updVer').textContent='You have InText '+__APP_VERSION__+'.';
-  Array.prototype.forEach.call($('updMode').querySelectorAll('[data-um]'),function(x){var on=x.dataset.um===m;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($('updMode'));
+  pickSeg($('updMode'),'um',m);
   $('updModeT').textContent=m==='auto'&&tauri&&isAndroid()?'InText looks when it opens and once a day, and downloads a new version by itself once you’ve been away for 30 minutes. Android then asks you to install it (it never lets an app install itself). Choose another schedule to stop this.':UPD_HINT[m];
-  var sk=store('fountain:apkskip');$('updSkip').hidden=!sk;if(sk)$('updSkipT').textContent='You chose to skip version '+sk+'.';
+  var sk=store(SKIP_V);$('updSkip').hidden=!sk;if(sk)$('updSkipT').textContent='You chose to skip version '+sk+'.';
+  var pin=store(UPD_PIN);$('updPin').hidden=!pin||m==='manual';if(pin)$('updPinT').textContent='You went back to '+pin+', so InText doesn’t update it by itself.';
 }
-$('updSkipX').onclick=function(){store('fountain:apkskip','');fillUpdates()};
+$('updSkipX').onclick=function(){store(SKIP_V,'');fillUpdates()};
+$('updPinX').onclick=function(){store(UPD_PIN,'');fillUpdates();checkForUpdate(false)};
+// Going back to an earlier version (Check for updates…) holds there: neither schedule updates it again until you choose a
+// version yourself or let it update from here. Installing the newest takes the hold away.
+var UPD_PIN='fountain:updpin';
+function pinnedHere(){var p=store(UPD_PIN);if(p&&p!==__APP_VERSION__){store(UPD_PIN,'');return false}return !!p}
 $('updMode').addEventListener('click',function(e){
   var x=e.target.closest('[data-um]');if(!x)return;var was=updMode(),m=x.dataset.um;
   store(UPD_MODE,m);fillUpdates();if(m===was)return;
-  if(m==='auto'){toast('Automatic updates on: InText will install new versions by itself when you’ve been away for 30 minutes.',5000);updLater=false;checkForUpdate(false)}
+  if(m==='auto'){toast('Automatic updates on: InText will install new versions by itself when you’ve been away for 30 minutes.',5000);checkForUpdate(false)}
   else if(was==='auto'){if(autoPending)toast('Automatic updates off: the update that was waiting won’t be installed.',5000);autoPending=null}
-  else if(m==='scan'){updLater=false;checkForUpdate(false)}
+  else if(m==='scan')checkForUpdate(false);
 });
 $('updCheck').onclick=function(){closeLook();checkForUpdate(true)};
 
@@ -865,7 +871,9 @@ function sideFile(dir,rel){var m=/^files\/([^\/\\]+)$/.exec(String(rel||''));if(
 function fnv(b){var h=0x811c9dc5;for(var i=0;i<b.length;i++){h^=b[i];h=Math.imul(h,0x01000193)>>>0}return ('0000000'+h.toString(16)).slice(-8)}
 async function keepAsset(dir,bytes,name){
   var k=fnv(bytes)+'-'+bytes.length+'-'+String(name).replace(/[\/\\:*?"<>|\x00-\x1f]+/g,'_'),p=join(join(dir,BK_FILES),k);
-  if(!(await exists(p))){await ensureDir(join(dir,BK_FILES));await writeBytes(p,bytes)}
+  // (the checksum names the copy; whether two are the same picture is decided byte for byte, as everywhere: freeImageName)
+  for(var j=2;await exists(p);j++){if(sameBytes(await readBytes(p),bytes))return BK_FILES+'/'+k;k=k.replace(/^([0-9a-f]+-\d+)(-\d+)?-/,'$1-'+j+'-');p=join(join(dir,BK_FILES),k)}
+  await ensureDir(join(dir,BK_FILES));await writeBytes(p,bytes);
   return BK_FILES+'/'+k;
 }
 // the open screenplay's styling as it is now (null for a note)
@@ -898,7 +906,7 @@ async function restoreSide(dir,side){
   for(var n in side.images||{}){
     var si=side.images[n]||{};if(!safeImg(n))continue;
     if(!(await exists(join(imgDir(),n)))&&si.file){try{var ib=await readBytes(sideFile(dir,si.file));await ensureDir(imgDir());await writeBytes(join(imgDir(),n),ib);back.push(n)}catch(e){continue}}
-    if(await exists(join(imgDir(),n))){images[n]={width:Math.min(4,Math.max(1,+si.width||4)),px:Array.isArray(si.px)?si.px:[0,0]};delete imgUrls[n];imgCh=true}
+    if(await exists(join(imgDir(),n))){images[n]={width:Math.min(6,Math.max(1,+si.width||4)),px:Array.isArray(si.px)?si.px:[0,0]};delete imgUrls[n];imgCh=true}
   }
   if(imgCh){await saveImages();refreshImagesUi()}
   var fdir=join(fontDir(),'fonts'),fl=await readJson(join(fontDir(),'fonts.json'),[]),fCh=false,okFile=/^[\w\- ]+\.(woff2?|ttf|otf)$/i;
@@ -970,12 +978,15 @@ function showSplash(){
 }
 // .binder holds everything InText adds to a binder, so scripts stay plain files that any app can open. The name says what it configures.
 // binder.md is written once, for whoever finds the folder; it is never overwritten, so people can add their own notes to it.
+// When InText starts keeping something new in .binder, a short note about it is added at the end instead (BINDER_ADDED: each
+// entry is added once, found by its marker, and nothing already there is changed).
+var BINDER_ADDED=[['backups/styles/','Added by InText 0.40: `backups/styles/` keeps each screenplay backup\'s fonts, text sizes and picture widths, and `backups/files/` one copy of each picture and font file those backups use, so restoring a backup brings back how it looked.']];
 var BINDER_README=['# .binder','',
 'This is the configuration folder of an InText Binder. InText keeps everything it adds to your screenplays and notes here,',
 'so the files themselves stay ordinary `.fountain` screenplays and `.md` or `.txt` notes that any other app can open.','',
 'It is safe to sync or share this folder with the Binder. Deleting it only resets InText\'s extras; your screenplays and notes are not inside it.','',
 '| Item | What it configures |','| --- | --- |',
-'| `backups/` | Timecoded copies of your screenplays and notes, made every 30 minutes while you write (Settings › Saving). `backups/styles/` keeps each screenplay backup\'s fonts, text sizes and picture widths; `backups/files/` one copy of each picture and font file they use. |',
+'| `backups/` | Timecoded copies of your screenplays and notes, made while you write, as often as Settings › Saving says (every 30 minutes unless changed). `backups/styles/` keeps each screenplay backup\'s fonts, text sizes and picture widths; `backups/files/` one copy of each picture and font file they use. |',
 '| `fonts/`, `fonts.json` | Custom fonts installed for this Binder, and the list of them. |',
 '| `styles/` | Which words and lines of each screenplay use which font and which text size. One file per screenplay or note. |',
 '| `images/`, `images.json` | Pictures placed in screenplays with `[[image: name]]`, and the width each is shown at. |',
@@ -1018,6 +1029,10 @@ async function initBinderDir(base){
   var made=!(await exists(join(d,'binder.json')));
   if(made)await writeJson(join(d,'binder.json'),{app:'InText',version:BINDER_FORMAT,created:new Date().toISOString()});
   if(!(await exists(join(d,'binder.md'))))await writeText(join(d,'binder.md'),BINDER_README);
+  else{
+    var bm=await readText(join(d,'binder.md')).catch(function(){return null}),add=BINDER_ADDED.filter(function(a){return bm!=null&&bm.indexOf(a[0])<0});
+    if(add.length)await writeText(join(d,'binder.md'),bm.replace(/\s*$/,'\n')+add.map(function(a){return '\n'+a[1]+'\n'}).join('')).catch(function(){});
+  }
   return made;
 }
 // ---- .binder health check, run every time a binder opens ----
@@ -1341,7 +1356,10 @@ async function saveBinderInfo(b,more){
 // 'undefined' is a choice too ("not saying yet"), and what a Binder without a kind is shown as
 var KINDS={feature:'Feature',series:'Series',short:'Short',undefined:'Undefined'},binderKinds={};   // binder path -> kind
 async function kindOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);var k=info&&typeof info.kind==='string'&&Object.prototype.hasOwnProperty.call(KINDS,info.kind)?info.kind:'undefined';binderKinds[b]=k;return k}
-function showKinds(box,k){Array.prototype.forEach.call($(box).querySelectorAll('[data-kind]'),function(x){var on=x.dataset.kind===k;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark($(box))}
+// A row of choices: the one whose data-<attr> is val is chosen (filled, aria-checked), and the highlight slides to it. Every
+// .kinds row goes through this (what a Binder is for, the backup interval, the update schedule).
+function pickSeg(box,attr,val){Array.prototype.forEach.call(box.querySelectorAll('[data-'+attr+']'),function(x){var on=x.dataset[attr]===String(val);x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark(box)}
+function showKinds(box,k){pickSeg($(box),'kind',k)}
 // A row of choices (.kinds): its highlight slides to the chosen one, like the theme picker's. Columns come from the grid itself
 // (a phone wraps six choices into two rows of three), so the highlight moves across and down in steps of one choice.
 function segMark(box){
@@ -1394,7 +1412,7 @@ async function openBinderSettings(){
 function ruleNote(r){
   // by number, what that comes to in time at the backup interval (Settings › Saving), while writing steadily
   var hrs=function(n){var h=n*backupMinutes()/60;return h<1.5?'about '+Math.round(h*60)+' minutes':h<36?'about '+Math.round(h)+' hours':'about '+Math.round(h/8)+' writing days of 8 hours'};
-  var cover=$('bsCount').checked?' At a backup every '+backupMinutes()+' minutes (Settings › Saving), '+(+$('bsKeep').value||r.keep)+' backups cover '+hrs(+$('bsKeep').value||r.keep)+' of writing.':'';
+  var cover=$('bsCount').checked?' At a backup every '+backupMinutes()+' minutes (Settings › Saving), '+(+$('bsKeep').value||r.keep)+' backups cover up to '+hrs(+$('bsKeep').value||r.keep)+' of writing (less when files are opened often, since each opening also makes one).':'';
   $('bsRuleNote').textContent=(r.chosen?'Backups beyond this schedule go to the '+trashName+' on their own as the Binder opens, together in one folder.'
     :'No schedule chosen yet, so the structure audit asks before thinning. Saving one is your go-ahead: from then on, backups beyond it go to the '+trashName+' on their own as the Binder opens.')+cover;
 }
@@ -1766,10 +1784,10 @@ async function moveFileAcross(srcB,rel,dest,destDir){
     text.split('\n').forEach(function(l){var m=l.trim().match(/^\[\[image:\s*(.+?)\s*\]\]$/i);if(m&&safeImg(m[1])&&used.indexOf(m[1])<0)used.push(m[1])});
     for(var n of used){
       var from=join(c.imgDir,n);if(!(await exists(from)))continue;
-      var bytes=await readBytes(from),e2=extOf(n),st2=n.slice(0,n.length-e2.length),to=n,j=1;
+      var bytes=await readBytes(from);
       await ensureDir(join(db,'images'));
-      while(await exists(join(join(db,'images'),to))){if(sameBytes(await readBytes(join(join(db,'images'),to)),bytes))break;to=st2+' '+(++j)+e2}
-      if(!(await exists(join(join(db,'images'),to))))await writeBytes(join(join(db,'images'),to),bytes);
+      var fm=await freeImageName(join(db,'images'),n,bytes),to=fm.name;
+      if(!fm.same)await writeBytes(join(join(db,'images'),to),bytes);
       di[to]=si[n]||di[to]||{width:4};if(to!==n)ren[n]=to;
     }
     if(used.length)await writeJson(join(db,'images.json'),di);
@@ -2509,13 +2527,8 @@ async function applyPack(p,rel){
   for(var im of man.images||[]){
     var bytes=p.imageFiles&&p.imageFiles[im.name];if(!bytes||!safeImg(im.name))continue;
     await ensureDir(imgDir());
-    var nm=im.name,k=1,ext=extOf(nm),stem=nm.slice(0,nm.length-ext.length);
-    while(await exists(join(imgDir(),nm))){
-      var cur=await readBytes(join(imgDir(),nm));
-      if(sameBytes(cur,bytes))break;                                // the very same picture is already here: reuse it
-      nm=stem+' '+(++k)+ext;
-    }
-    if(!(await exists(join(imgDir(),nm))))await writeBytes(join(imgDir(),nm),bytes);
+    var fi=await freeImageName(imgDir(),im.name,bytes),nm=fi.name;   // the very same picture already here is reused
+    if(!fi.same)await writeBytes(join(imgDir(),nm),bytes);
     images[nm]={width:im.width||4,px:im.px||[0,0]};delete imgUrls[nm];
     if(nm!==im.name)renames[im.name]=nm;
   }
@@ -2754,7 +2767,6 @@ var IMGW=[['Small',2],['Medium',3],['Large',4],['Full width',6]];     // 6 in is
 function imgDir(){return bpath('images')}
 // File names come from the script text, which could come from anybody, so a picture name may never point outside the images folder.
 function safeImg(n){return typeof n==='string'&&n.length>0&&!/[\/\\:*?"<>|\x00-\x1f]/.test(n)&&n[0]!=='.'}
-function imgMime(n){var e=extOf(n).toLowerCase();return e==='.png'?'image/png':e==='.gif'?'image/gif':e==='.webp'?'image/webp':'image/jpeg'}
 function sameBytes(a,b){if(a.length!==b.length)return false;for(var i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true}
 function imageWidth(n){return (images[n]&&images[n].width)||4}
 // The editor asks for a URL while drawing. The first ask starts reading the file and returns null; when it arrives the widgets are redrawn.
@@ -2762,7 +2774,7 @@ function imageUrl(n){
   if(!native||!binder||!safeImg(n))return null;
   if(imgUrls[n]!==undefined)return imgUrls[n]||null;
   imgUrls[n]='';
-  readBytes(join(imgDir(),n)).then(function(b){imgUrls[n]=URL.createObjectURL(new Blob([b],{type:imgMime(n)}));refreshImagesUi()}).catch(function(){});
+  readBytes(join(imgDir(),n)).then(function(b){imgUrls[n]=URL.createObjectURL(new Blob([b],{type:mimeOf(n)}));refreshImagesUi()}).catch(function(){});
   return null;
 }
 function refreshImagesUi(){if(view)view.dispatch({effects:refreshImages.of(null)})}
@@ -2772,14 +2784,13 @@ async function loadImages(){
   images=native&&binder?await readJson(bpath('images.json'),{}):{};
 }
 async function saveImages(){await ensureDir(bpath());await writeJson(bpath('images.json'),images)}
-// Width and height in pixels, read by the browser itself (so every format it can display works).
-function imageSize(bytes,name){
-  return new Promise(function(res){
-    var u=URL.createObjectURL(new Blob([bytes],{type:imgMime(name)})),i=new Image();
-    i.onload=function(){URL.revokeObjectURL(u);res([i.naturalWidth,i.naturalHeight])};
-    i.onerror=function(){URL.revokeObjectURL(u);res([800,600])};
-    i.src=u;
-  });
+// A picture's name in a Binder's images folder (dir): the name it came with, or "<name> 2", "<name> 3"... if that's taken by a
+// different picture. The very same picture already there (byte for byte) is reused rather than stored twice. The one place
+// this is decided: Insert and Replace picture, importing a pack, moving a screenplay to another Binder.
+async function freeImageName(dir,name,bytes){
+  var ext=extOf(name),stem=name.slice(0,name.length-ext.length),to=name,j=1;
+  while(await exists(join(dir,to))){if(sameBytes(await readBytes(join(dir,to)),bytes))return {name:to,same:true};to=stem+' '+(++j)+ext}
+  return {name:to,same:false};
 }
 // Optimize pictures as they're added (imgopt.js): on unless turned off; kept on this device, like the backup interval
 var IMG_OPT='fountain:imgopt';
@@ -2791,14 +2802,15 @@ async function storeImage(){
   var r=await pickFile();if(!r)return null;
   var ext=extOf(r.file.name).toLowerCase();
   if(!/^\.(png|jpe?g|gif|webp)$/.test(ext))throw new Error('Pictures can be PNG, JPEG, GIF or WebP files.');
-  var bytes=new Uint8Array(await r.file.arrayBuffer()),stem=cleanName(r.file.name.slice(0,r.file.name.length-ext.length)).replace(/^\.+/,'')||'picture',name=stem+ext,n=1;
+  var bytes=new Uint8Array(await r.file.arrayBuffer()),stem=cleanName(r.file.name.slice(0,r.file.name.length-ext.length)).replace(/^\.+/,'')||'picture',name=stem+ext;
   // sized for print and made smaller (imgopt.js), unless Settings › Saving says not to; the original file is never changed
   if(imgOptOn()){var o=await optimizeImage(bytes,name);if(o.changed){bytes=o.bytes;ext=extOf(o.name);name=stem+ext;toast('Optimized '+r.file.name+' for print: '+kb(o.before)+' → '+kb(o.after)+'.',3000)}}
   await ensureDir(imgDir());
-  while(await exists(join(imgDir(),name)))name=stem+' '+(++n)+ext;
-  await writeBytes(join(imgDir(),name),bytes);
-  var px=await imageSize(bytes,name);
+  var f=await freeImageName(imgDir(),name,bytes);name=f.name;
+  if(!f.same)await writeBytes(join(imgDir(),name),bytes);
+  var px=await pictureSize(bytes,name);
   // Default width: the picture's natural size at 96 dpi, kept between 1 and 4 inches so a big photo doesn't swallow the page.
+  if(f.same&&images[name]){await saveImages();return name}     // the same picture again: it keeps the width it was given
   images[name]={width:Math.min(4,Math.max(1,Math.round(px[0]/96*10)/10)),px:px};
   await saveImages();return name;
 }
@@ -2845,19 +2857,7 @@ async function packImages(){
 }
 // PDFs embed JPEG data directly. A JPEG file is used as it is; anything else (PNG, GIF, WebP, CMYK JPEGs) is redrawn on a white
 // canvas and re-encoded, because PDF has no simple way to embed those and white is what shows through transparency on paper.
-function toJpeg(bytes,name){
-  return new Promise(function(res,rej){
-    var u=URL.createObjectURL(new Blob([bytes],{type:imgMime(name)})),i=new Image();
-    i.onload=function(){
-      var c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;
-      var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0);
-      URL.revokeObjectURL(u);
-      c.toBlob(function(b){if(!b)return rej(new Error('Could not convert '+name));b.arrayBuffer().then(function(a){res(new Uint8Array(a))},rej)},'image/jpeg',.92);
-    };
-    i.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Could not read picture '+name))};
-    i.src=u;
-  });
-}
+// (toJpeg is in imgopt.js, with the other picture decoding)
 // Custom fonts for the PDF. Like text sizes, a font counts for a line when it covers at least half of the line's text (the PDF
 // lays out whole lines). Each font used is read once (fonts.js pdfFont); one that can't be embedded prints in Courier, and the
 // writer is told which and why.
@@ -2958,6 +2958,7 @@ var bklOpen={};                                             // files whose whole
 async function openBackupList(){
   if(!binder||loose)return;
   await flush();
+  $('bklHint').textContent='Open one to see what changed since, and go back to it if you like. InText makes a backup when a file opens, and every '+(backupMinutes()===60?'hour':backupMinutes()+' minutes')+' while it changes (Settings › Saving).';
   $('bkld').hidden=false;$('bklH').textContent='Backups of '+baseName(binder);
   await renderBackupList();
 }
@@ -3257,7 +3258,18 @@ function applyTheme(){
   Array.prototype.forEach.call(document.querySelectorAll('#themes button'),function(b){var on=b.dataset.th===mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on))});
 }
 function setTheme(mode){store(TKEY,mode);applyTheme()}
-setInterval(function(){if(themeMode()==='daylight')applyTheme()},60000);   // check every minute so the switch happens on time
+/* --- One clock for everything that runs once a minute ---
+   Daylight's switch at sunset, the Draft date box, the daily update check and an automatic update waiting for you to be away
+   all share it. It also notices when the computer slept (or a phone put InText in the background): timers stop then, so a tick
+   that comes much later than a minute means the device just woke, which counts as you coming back (an update mustn't install
+   the moment you open the lid because no key was pressed while it slept). */
+var minuteJobs=[],lastTick=Date.now(),lastInput=Date.now();   // lastInput: the last key, click, scroll or touch (autoInstall)
+function everyMinute(fn){minuteJobs.push(fn)}
+setInterval(function(){
+  var now=Date.now();if(now-lastTick>3*60*1000)lastInput=now;lastTick=now;
+  minuteJobs.forEach(function(fn){try{fn()}catch(e){console.warn(e)}});
+},60*1000);
+everyMinute(function(){if(themeMode()==='daylight')applyTheme()});         // so the switch happens on time
 
 /* --- Location (src/location.js): ⋯ → Location… --- */
 function showLocState(){$('locS').textContent=LOC_MODES[locSetting().mode]}
@@ -3426,21 +3438,31 @@ async function signOut(){
 // installs it over this copy (same key), and Binders stay where they are. A version you said "Not now" to isn't offered again
 // by the automatic check; Check for updates… always looks.
 var APK=/_droid_[\w.-]*\.apk$/;
+// The published releases on GitHub that carry a given file (has: a test on an asset's name), newest first. The one place the
+// list is fetched and filtered (drafts, pre-releases and odd tags left out), for the Android check and Check for updates….
+// Throws a sentence fit to show the writer.
+async function releasesWith(has,n){
+  var r;try{r=await fetch('https://api.github.com/repos/TheMoorePaul/intext/releases?per_page='+n,{headers:{Accept:'application/vnd.github+json'}})}
+  catch(e){throw new Error('Couldn’t reach GitHub to look for versions (are you online?).')}
+  if(!r.ok)throw new Error('GitHub didn’t answer ('+r.status+'). Try again in a little while.');
+  return (await r.json()).filter(function(x){return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&(x.assets||[]).some(function(a){return has(a.name)})})
+    .sort(function(a,b){return semverCmp(b.tag_name.slice(1),a.tag_name.slice(1))});
+}
+// "Not now" or "Later" on an update's offer skips that version: the quiet check doesn't offer it again (the next one, it does).
+// Settings › Updates can offer it again; Check for updates… always shows it. The same on desktop and Android. (The key's name
+// is from when only Android did this.)
+var SKIP_V='fountain:apkskip';
 async function checkAndroid(manual){
   if(updBusy)return;updBusy=true;
   try{
-    var r;try{r=await fetch('https://api.github.com/repos/TheMoorePaul/intext/releases?per_page=30',{headers:{Accept:'application/vnd.github+json'}})}
-    catch(e){if(manual)toast('Couldn’t reach GitHub to look for a new version (are you online?).',4000);return}
-    if(!r.ok){if(manual)toast('GitHub didn’t answer ('+r.status+'). Try again in a little while.',4000);return}
-    var rel=(await r.json()).filter(function(x){return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&(x.assets||[]).some(function(a){return APK.test(a.name)})})
-      .sort(function(a,b){return semverCmp(b.tag_name.slice(1),a.tag_name.slice(1))})[0];
+    var rel;try{rel=(await releasesWith(function(n){return APK.test(n)},30))[0]}catch(e){if(manual)toast(e.message,4000);return}
     var v=rel&&rel.tag_name.slice(1);
     if(!rel||semverCmp(v,__APP_VERSION__)<=0){if(manual)toast('You have the newest version of InText ('+__APP_VERSION__+').',3500);return}
-    if(!manual&&store('fountain:apkskip')===v)return;
+    if(!manual&&store(SKIP_V)===v)return;
     var apk=rel.assets.filter(function(a){return APK.test(a.name)})[0];
     if(!manual&&updMode()==='auto'){apkPending={v:v,apk:apk,page:rel.html_url};return}   // downloaded once the phone's been idle 30 minutes (apkAutoGet)
     var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads to your phone’s Downloads; Android says when it’s done, and tapping that installs it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
-    if(!go){if(!manual)store('fountain:apkskip',v);return}
+    if(!go){if(!manual)store(SKIP_V,v);return}
     await getApk(v,apk,rel.html_url);
   }catch(e){if(manual)failed(e)}                             // an answer GitHub garbled, say: the quiet check stays quiet
   finally{updBusy=false}
@@ -3514,7 +3536,7 @@ if(tauri&&!mobile){
 // Installed copies look for a newer release (the feed set in tauri.conf.json > plugins.updater, published by
 // .github/workflows/release.yml). An update is only installed after you say so, and only if its signature matches the public key
 // built into the app. Your work is saved first; the app restarts into the new version.
-var updBusy=false,updLater=false;
+var updBusy=false;
 // Release notes come from CHANGELOG.md: drop the Markdown headings, keep the bullet points, and keep it short for the dialog.
 function notesText(s){s=(s||'').replace(/^#+\s*/gm,'').replace(/`/g,'').trim();return s.length>700?s.slice(0,700).replace(/\s+\S*$/,'')+' …':s}
 async function checkForUpdate(manual){
@@ -3524,15 +3546,15 @@ async function checkForUpdate(manual){
   if(!tauri||updBusy)return;                                // the web app updates itself (sw.js)
   if(manual){openUpdates().catch(failed);return}            // Check for updates…: the list of versions to choose from
   // From here on it's the quiet check: it only speaks up when there is something to install
+  if(pinnedHere())return;                                   // you went back to this version on purpose: it stays (Settings › Updates)
   if(updMode()==='auto'){if(!autoPending)autoUpdate().catch(function(){});return}
-  if(updLater)return;                                       // "Later": not again this session
   updBusy=true;
   var agreed=false;
   try{
     var up=await (await import('@tauri-apps/plugin-updater')).check();
-    if(!up)return;
+    if(!up||store(SKIP_V)===up.version)return;              // (a version you said Later to: see SKIP_V)
     var go=await ask({title:'InText '+up.version+' is available',message:'You have '+up.currentVersion+'.'+(up.body?'\n\n'+notesText(up.body):''),ok:'Install and restart'});
-    if(!go){updLater=true;return}
+    if(!go){store(SKIP_V,up.version);return}
     agreed=true;
     await flush();                                           // nothing typed is lost to the restart
     // Where the writer is, so the new version opens straight back into it (see "back from an update" at start-up)
@@ -3559,8 +3581,11 @@ async function checkForUpdate(manual){
    Found: downloaded quietly. Then it waits until there's been no typing, clicking or scrolling for 30 minutes (idleFor), and
    installs: saved first, the place remembered, restarted into the new version, which says so. Every step checks that the
    schedule is still Automatic, so choosing another one stops it even with the download done. */
-var autoPending=null,lastInput=Date.now();
+var autoPending=null;lastInput=Date.now();      // (declared with the minute clock, which also resets it when the device wakes)
 ['keydown','pointerdown','wheel','touchstart'].forEach(function(t){document.addEventListener(t,function(){lastInput=Date.now()},{capture:true,passive:true})});
+// coming back to InText's window counts as coming back, even before a key is pressed
+window.addEventListener('focus',function(){lastInput=Date.now()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)lastInput=Date.now()});
 function idleFor(){return Date.now()-lastInput}
 async function autoUpdate(){
   if(updBusy||autoPending)return;
@@ -3578,7 +3603,9 @@ async function autoInstall(){
   var up=autoPending;
   if(!up||updBusy||idleFor()<IDLE_UPD)return;
   if(updMode()!=='auto'){autoPending=null;return}            // permission taken back since it was downloaded
-  if(!$('ask').hidden)return;                                // a question is open: wait for it to be answered
+  // a question or any panel open (Binder settings with changes not saved yet, Compare, a title page being fixed…): wait until
+  // it's closed, so nothing in it is lost to the restart
+  if(document.querySelector('.modal:not([hidden])'))return;
   updBusy=true;
   try{
     await flush();                                           // nothing typed is lost to the restart
@@ -3611,13 +3638,9 @@ async function openUpdates(){
   $('updNow').textContent='You have InText '+__APP_VERSION__+'. Looking for versions…';
   $('updList').innerHTML='';$('updNotes').textContent='';$('updGo').disabled=true;$('updGo').textContent='Install';
   $('updd').hidden=false;
-  var r;
-  try{r=await fetch('https://api.github.com/repos/TheMoorePaul/intext/releases?per_page=50',{headers:{Accept:'application/vnd.github+json'}})}
-  catch(e){$('updNow').textContent='Couldn’t reach GitHub to see the versions (are you online?).';return}
-  if(!r.ok){$('updNow').textContent='GitHub didn’t answer ('+r.status+'). Try again in a little while.';return}
-  updReleases=(await r.json()).filter(function(x){
-    return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&semverCmp(x.tag_name.slice(1),UPD_OLDEST)>=0&&(x.assets||[]).some(function(a){return a.name==='latest.json'});
-  }).map(function(x){return {v:x.tag_name.slice(1),date:x.published_at,notes:x.body||''}}).sort(function(a,b){return semverCmp(b.v,a.v)});
+  var list;try{list=await releasesWith(function(n){return n==='latest.json'},50)}catch(e){$('updNow').textContent=e.message;return}
+  updReleases=list.filter(function(x){return semverCmp(x.tag_name.slice(1),UPD_OLDEST)>=0})
+    .map(function(x){return {v:x.tag_name.slice(1),date:x.published_at,notes:x.body||''}});
   if(!updReleases.length){$('updNow').textContent='You have InText '+__APP_VERSION__+'. No published versions were found.';return}
   var latest=updReleases[0].v,cmp=semverCmp(latest,__APP_VERSION__);
   $('updNow').textContent='You have InText '+__APP_VERSION__+'. '+(cmp>0?'InText '+latest+' is the newest.':'That’s the newest version.')+' You can also go back to an earlier one.';
@@ -3641,6 +3664,7 @@ $('updX').onclick=function(){$('updd').hidden=true};
 $('updGo').onclick=async function(){
   var v=updChoice();if(!v||v===__APP_VERSION__)return;
   $('updGo').disabled=true;$('updd').hidden=true;updBusy=true;
+  store(UPD_PIN,updReleases.length&&v!==updReleases[0].v?v:'');      // an earlier version than the newest: hold there (pinnedHere)
   try{
     await flush();                                           // nothing typed is lost to the restart
     store('fountain:resume',JSON.stringify({b:loose?null:binder,p:loose?filePath:null,v:v}));
@@ -4038,7 +4062,7 @@ initA11y({editor:function(){return view}});                  // keyboard and scr
 function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}
 if(window.ResizeObserver){var ro=new ResizeObserver(updateSbw);ro.observe($('sc'));ro.observe(ed)}
 window.addEventListener('resize',updateSbw);updateSbw();
-setInterval(showDraft,60000);                                              // the Draft date box follows the system clock
+everyMinute(showDraft);                                                   // the Draft date box follows the system clock
 if(!native){loadDicts();warmSpell();loadRoles()}                                       // in a browser there is no splash to wait for; native warms up in openBinder
 if(native){
   $('tabF').hidden=false;$('mNew').hidden=true;$('mMove').hidden=false;showSplash();
@@ -4064,10 +4088,10 @@ if(native){
   }
   // and once a day (a day after the last look, even across restarts), with an automatic update installed once the writer's
   // been away for 30 minutes: checked every minute
-  setInterval(function(){
+  everyMinute(function(){
     var last=+store(UPD_LAST)||0;if(Date.now()-last>=DAY)checkForUpdate(false);
     autoInstall().catch(function(){});apkAutoGet();
-  },60*1000);
+  });
   window.addEventListener('focus',function(){checkExternal().catch(function(){})});                  // changes made outside InText (sync, another editor)
   setInterval(function(){if(!document.hidden)checkExternal().catch(function(){})},15000);
   scheduleBackups();                                                         // a backup copy every 30 minutes, or as Settings › Saving says (if the script changed)

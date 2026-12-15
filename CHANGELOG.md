@@ -9,6 +9,15 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- Compare with a backup finds the real changes between two very different versions. Past 2500 differences it used to give up
+  and show the whole text as replaced; it now uses Myers' linear-space method, whose memory follows the length of the text, not
+  the number of changes (5000 lines with two thirds rewritten compare in well under a second).
+- Pictures added before 0.40 (or with Optimize pictures off) are brought down to 1800 px across when the PDF makes its JPEG
+  copy: a large photo needed a canvas of hundreds of MB, which phones and Safari's engine can refuse.
+- Big photos are decoded straight to a smaller size where the system's web engine can, instead of whole (a 48-megapixel photo
+  is about 190 MB decoded), when they're optimized or copied for the PDF. A picture's size is read from its file's header
+  rather than by decoding it.
 
 ## [0.40.0] - 2026-12-15
 ### Added

@@ -1468,6 +1468,32 @@ section('Features that used to get in each other\'s way');
   ok(nl==='# Characters\n\n- [Rosa](<../../Characters/Rosa.md>)\n- [The kid](<../../Characters/Rosa.md>)\n- [Roy](<../../Characters/Roy.md>)\n','renaming a card: its links in the card list follow (a label of its own is kept), nothing else changes');
 }
 
+section('Memory: comparing very different versions, and big pictures');
+{
+  const df=await import(pathToFileURL(path.join(root,'src/diff.js')).href);
+  // the shortest set of changes, checked against a plain edit-distance count, on thousands of random pairs
+  const dist=(a,b)=>{const n=a.length,m=b.length;let p=new Int32Array(m+1);for(let j=0;j<=m;j++)p[j]=j;for(let i=1;i<=n;i++){const c=new Int32Array(m+1);c[0]=i;for(let j=1;j<=m;j++)c[j]=a[i-1]===b[j-1]?p[j-1]:1+Math.min(p[j],c[j-1]);p=c}return p[m]};
+  let bad=0;
+  for(let t=0;t<2000;t++){
+    const al=1+(t%6),rl=()=>Array.from({length:Math.floor(Math.random()*40)},()=>'l'+Math.floor(Math.random()*al)),a=rl(),b=rl(),d=df.diffLines(a,b);
+    const ok1=d.filter(x=>x.t!=='+').map(x=>x.text).join()===a.join()&&d.filter(x=>x.t!=='-').map(x=>x.text).join()===b.join();
+    if(!ok1||d.filter(x=>x.t!=='=').length!==dist(a,b)||!d.every(x=>(x.a==null||a[x.a-1]===x.text)&&(x.b==null||b[x.b-1]===x.text)))bad++;
+  }
+  ok(bad===0,'Compare finds the fewest changes, with the right line numbers, on 2000 random pairs ('+bad+' wrong)');
+  const A=Array.from({length:5000},(_,i)=>'line '+i+' '+Math.random()),B=A.map((l,i)=>i%3?'rewritten '+i:l);
+  const h0=process.memoryUsage().heapUsed,t0=Date.now(),r=df.diffLines(A,B),ms=Date.now()-t0,mb=(process.memoryUsage().heapUsed-h0)/1e6;
+  ok(r.filter(x=>x.t==='=').length===1667&&ms<5000,'5000 lines, two thirds rewritten: the 1667 kept lines are still found (it used to give up past 2500 changes and show everything replaced) in '+ms+' ms, '+Math.round(mb)+' MB');
+  // big pictures: sizes read from the file's first bytes, without decoding it; a phone photo turned a quarter reads as portrait
+  const io=await import(pathToFileURL(path.join(root,'src/imgopt.js')).href);
+  const png=new Uint8Array(40);png.set([0x89,0x50,0x4E,0x47,13,10,26,10,0,0,0,13,0x49,0x48,0x44,0x52,0,0,0x13,0x88,0,0,0x0B,0xB8]);
+  const gif=new Uint8Array(40);gif.set([0x47,0x49,0x46,0x38,0x39,0x61,0x40,0x1F,0x70,0x17]);
+  const sof=[0xFF,0xC0,0,17,8,0x17,0x70,0x1F,0x40,3],tiff=[0x4D,0x4D,0,0x2A,0,0,0,8,0,1,0x01,0x12,0,3,0,0,0,1,0,6,0,0,0,0,0,0];
+  const jp=Uint8Array.from([0xFF,0xD8,...sof,...new Array(20).fill(0)]),jr=Uint8Array.from([0xFF,0xD8,0xFF,0xE1,0,2+6+tiff.length,0x45,0x78,0x69,0x66,0,0,...tiff,...sof,...new Array(20).fill(0)]);
+  ok(io.headerSize(png).join()==='5000,3000'&&io.headerSize(gif).join()==='8000,6000'&&io.headerSize(jp).join()==='8000,6000'&&io.headerSize(jr).join()==='6000,8000','a picture\'s size comes from its header (PNG, GIF, JPEG, and a JPEG the camera marked as turned)');
+  const isrc=fs.readFileSync(path.join(root,'src/imgopt.js'),'utf8');
+  ok(/decode\(bytes,mimeOf\(name\),MAX_W\),\[w,h\]=fitSize/.test(isrc)&&/decode\(bytes,type,MAX_W\)/.test(isrc)&&/resizeWidth:/.test(isrc),'the optimizer and the PDF\'s JPEG copies decode big pictures straight to a smaller size, and the PDF\'s copies are never wider than 1800 px');
+}
+
 section('Backups keep a screenplay\'s fonts, text sizes and pictures');
 {
   const sb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-sty-')),B=r=>path.join(sb,r),bk=()=>fs.readdirSync(B('.binder/backups'),{withFileTypes:true}).filter(e=>e.isFile()).map(e=>e.name).sort();

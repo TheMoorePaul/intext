@@ -1318,7 +1318,9 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   answers.length=0;answers.push('later');
   await call('openBinder('+JSON.stringify(tb)+')');await sleep(200);
   const f=await call("auditFound.filter(f=>/^thin:/.test(f.id)).map(f=>({text:f.text,fix:!!f.fix}))");
-  const want=A.backupsToThin(bn,new Set(['Pilot.fountain']));
+  // what the rule takes, worked out from what's really in the folder (opening the Binder adds a backup of its own, which counts
+  // among the newest ten; leaving it out made this depend on the day the tests run)
+  const want=A.backupsToThin(fs.readdirSync(path.join(tb,'.binder/backups')),new Set(['Pilot.fountain']));
   ok(f.length===1&&f[0].fix&&f[0].text.startsWith(want.length+' older backups of Pilot can go:')&&fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>bn.includes(n)).length===bn.length,'the audit offers to thin them ('+want.length+' of '+bn.length+'), changing nothing yet');
   const before=trashed.length;
   await call("(async()=>{for(const f of auditFound)if(/^thin:/.test(f.id))await f.fix()})()");

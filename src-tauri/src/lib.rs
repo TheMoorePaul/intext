@@ -319,6 +319,85 @@ async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String
     .map_err(|e| e.to_string())?
 }
 
+// ---- A Binder's Trash: how much of it is there, and emptying it (Binder settings) ----
+// The one place InText deletes anything for good: only when the writer asks for it in Binder settings and confirms there (a
+// question that says it can't be undone), and only what InText's own Trash holds from inside that Binder. The folder has to be
+// a Binder (hold a .binder folder). What happens depends on the system:
+// - Windows and Linux: the items in the Recycle Bin / Trash whose original folder is inside the Binder (trash::os_limited);
+// - macOS: the Finder's Trash can't be read or emptied item by item by an app, so the count is "not supported" and the panel
+//   says to empty it from the Finder;
+// - Android, iOS: InText's own trash folder, <binder>/.binder/trash (see move_to_trash).
+// binder_trash returns (supported, count); empty_binder_trash returns how many items it removed.
+fn binder_root(binder: &str) -> Result<std::path::PathBuf, String> {
+    let p = std::fs::canonicalize(binder).map_err(|e| format!("Can't find that Binder: {e}"))?;
+    if p.join(".binder").is_dir() { Ok(p) } else { Err("That folder isn't a Binder.".into()) }
+}
+
+// A path as plain text to compare with: forward slashes, no trailing slash, and on Windows without the \\?\ prefix that
+// canonicalize adds (the Recycle Bin records C:\...) and in lower case (Windows paths ignore case)
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn plain(p: &std::path::Path) -> String {
+    let s = p.to_string_lossy().replace('\\', "/");
+    let s = match s.strip_prefix("//?/UNC/") {
+        Some(r) => format!("//{r}"),
+        None => match s.strip_prefix("//?/") { Some(r) => r.to_string(), None => s.clone() },
+    };
+    #[cfg(target_os = "windows")]
+    let s = s.to_lowercase();
+    s.trim_end_matches('/').to_string()
+}
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn from_binder(root: &std::path::Path) -> Result<Vec<trash::TrashItem>, String> {
+    let r = plain(root);
+    let inside = format!("{r}/");
+    let items = trash::os_limited::list().map_err(|e| format!("Couldn't read the Trash: {e}"))?;
+    Ok(items.into_iter().filter(|i| { let o = plain(&i.original_parent); o == r || o.starts_with(&inside) }).collect())
+}
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn trash_count(root: &std::path::Path) -> Result<(bool, usize), String> { Ok((true, from_binder(root)?.len())) }
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn trash_empty(root: &std::path::Path) -> Result<usize, String> {
+    let items = from_binder(root)?;
+    let n = items.len();
+    trash::os_limited::purge_all(items).map_err(|e| format!("Couldn't empty the Trash: {e}"))?;
+    Ok(n)
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn trash_count(root: &std::path::Path) -> Result<(bool, usize), String> {
+    Ok((true, std::fs::read_dir(root.join(".binder").join("trash")).map(|d| d.count()).unwrap_or(0)))
+}
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn trash_empty(root: &std::path::Path) -> Result<usize, String> {
+    let dir = root.join(".binder").join("trash");
+    let mut n = 0;
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            let p = e.path();
+            // symlink_metadata: a link is removed itself, never followed out of the trash folder
+            let is_dir = std::fs::symlink_metadata(&p).map(|m| m.is_dir()).unwrap_or(false);
+            let r = if is_dir { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+            r.map_err(|e| format!("Couldn't empty the trash: {e}"))?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "android", target_os = "ios")))]
+fn trash_count(_root: &std::path::Path) -> Result<(bool, usize), String> { Ok((false, 0)) }
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "android", target_os = "ios")))]
+fn trash_empty(_root: &std::path::Path) -> Result<usize, String> { Err("Empty the Trash from the Finder.".into()) }
+
+#[tauri::command]
+async fn binder_trash(binder: String) -> Result<(bool, usize), String> {
+    tauri::async_runtime::spawn_blocking(move || trash_count(&binder_root(&binder)?)).await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn empty_binder_trash(binder: String) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || trash_empty(&binder_root(&binder)?)).await.map_err(|e| e.to_string())?
+}
+
 // ---- Finding binders on this computer ----
 // Called at every launch (in the background, after the splash is showing). Walks the user's home folder, plus iCloud Drive on
 // macOS, and returns every folder that holds a .binder folder (or the .intext folder of an earlier version). Each one found is
@@ -540,7 +619,7 @@ pub fn run() {
             refresh_icon_after_update(_app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, report_problem, open_guide, install_version])
+        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, binder_trash, empty_binder_trash, report_problem, open_guide, install_version])
         .run(tauri::generate_context!())
         .expect("error while running InText");
 }

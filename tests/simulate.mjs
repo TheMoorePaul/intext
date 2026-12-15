@@ -149,7 +149,11 @@ const el=id=>els[id]||(els[id]={id,value:'',textContent:'',innerHTML:'',hidden:f
 const nfs={
   join:(a,b)=>path.join(a,b),baseName:p=>path.basename(p),
   exists:async p=>fs.existsSync(p),fileTime:async p=>{try{return fs.statSync(p).mtimeMs}catch(e){return 0}},readText:async p=>fs.readFileSync(p,'utf8'),writeText:async(p,t)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,t)},
-  ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),caseOnly:(a,b)=>a!==b&&a.toLowerCase()===b.toLowerCase(),renameFile:async(a,b)=>{if(a!==b&&a.toLowerCase()!==b.toLowerCase()&&fs.existsSync(b))throw new Error('“'+path.basename(b)+'” already exists there');fs.renameSync(a,b)},   // like native.js: never over another file
+  ensureDir:async p=>fs.mkdirSync(p,{recursive:true}),caseOnly:(a,b)=>a!==b&&a.toLowerCase()===b.toLowerCase(),
+  // a Binder's Trash, like lib.rs binder_trash on Windows / Linux: what was trashed from inside the Binder (trashed: original paths)
+  binderTrash:async b=>({supported:true,count:trashed.filter((t,i)=>t&&t.startsWith(b+path.sep)&&fs.existsSync(path.join(trashDir,i+1+' '+path.basename(t)))).length}),
+  emptyBinderTrash:async b=>{let n=0;trashed.forEach((t,i)=>{const f=path.join(trashDir,i+1+' '+path.basename(t));if(t&&t.startsWith(b+path.sep)&&fs.existsSync(f)){fs.rmSync(f,{recursive:true});n++}});return n},
+  renameFile:async(a,b)=>{if(a!==b&&a.toLowerCase()!==b.toLowerCase()&&fs.existsSync(b))throw new Error('“'+path.basename(b)+'” already exists there');fs.renameSync(a,b)},   // like native.js: never over another file
   removePath:async p=>{trashed.push(p);fs.mkdirSync(trashDir,{recursive:true});fs.renameSync(p,path.join(trashDir,trashed.length+' '+path.basename(p)))},trashName:'Trash',copyFile:async(a,b)=>fs.copyFileSync(a,b),
   readJson:async(p,fb)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return fb}},writeJson:async(p,o)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(o,null,2))},
   readBytes:async p=>new Uint8Array(fs.readFileSync(p)),writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
@@ -607,7 +611,7 @@ section('Binders found on this computer, and the All binders view');
   const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
   ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
   const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, report_problem)?(, open_guide)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, binder_trash, empty_binder_trash)?(, report_problem)?(, open_guide)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
   // the app's view of the shelf and the All binders view
   const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
   fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');
@@ -785,7 +789,7 @@ section('Text sizes in the PDF');
 section('Android');
 {
   const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),cargo=fs.readFileSync(path.join(root,'src-tauri/Cargo.toml'),'utf8');
-  const mob=rs.slice(rs.indexOf('#[cfg(mobile)]'),rs.indexOf('// ---- Finding binders'));
+  const mob=rs.slice(rs.indexOf('#[cfg(mobile)]'),rs.indexOf("// ---- A Binder's Trash"));
   ok(/fn move_to_trash/.test(mob)&&/std::fs::rename/.test(mob)&&!/remove_file|remove_dir/.test(mob)&&/join\("trash"\)/.test(mob),'on a phone, removing moves into the Binder\'s own trash folder; nothing is deleted');
   ok(/cfg\(not\(any\(target_os = "android", target_os = "ios"\)\)\)'\.dependencies\][\s\S]*trash = "5"/.test(cargo),'the desktop Trash crate is left out of phone builds');
   const desk=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/desktop.json'),'utf8')),def=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/default.json'),'utf8'));
@@ -1338,6 +1342,40 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   ctx.removePath=realRm;
   ok(terr==='Trash unavailable'&&fs.existsSync(path.join(tb,'.binder/backups/x 2026-01-01 10-00-00.fountain'))&&fs.existsSync(path.join(tb,'.binder/backups/x 2026-01-02 10-00-00.fountain')),'if the Trash refuses, the backups go back and the fix reports it');
   await call("$('auditd').hidden||closeAudit()");await sleep(60);
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
+}
+
+section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictures, Trash)');
+{
+  const sb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-set-')),W=(f,t)=>{fs.mkdirSync(path.dirname(path.join(sb,f)),{recursive:true});fs.writeFileSync(path.join(sb,f),t)};
+  W('Pilot.fountain','INT. A - DAY\n\n[[image: map.png]]\n');W('Second.fountain','INT. B - DAY\n\n[[image: map.png]]\n');
+  W('.binder/images/map.png','x');W('.binder/images/spare.png','y');W('.binder/images.json',JSON.stringify({'map.png':{width:4},'spare.png':{width:4}}));
+  answers.length=0;answers.push('later');
+  await call('openBinder('+JSON.stringify(sb)+')');await sleep(150);await call("$('auditd').hidden||closeAudit()");await sleep(60);
+  await call("$('bbBk').onclick()");await sleep(60);   // (where the bar shows is checked in the real browser: tests/webapp.mjs)
+  ok(!C('$')('bkd').hidden,'Backups opens the Backups panel');await call("$('bkX').onclick()");
+  ok(!/Backups…/.test(await call("JSON.stringify(binderMenu(binder).map(i=>i.label))")),'(it is no longer in the Binder\'s ⋯ menu)');
+  C('fonts').push({family:'Special Elite',file:'Special-Elite.woff2',source:{type:'google'}});
+  await call("$('bbSet').onclick()");await sleep(150);
+  const fl=C('$')('bsFonts').innerHTML,il=C('$')('bsImgs').innerHTML;
+  ok(!C('$')('bsetd').hidden&&C('$')('bsWhere').textContent===sb&&/Special Elite/.test(fl)&&/data-rmf="Special Elite"/.test(fl),'the gear opens Binder settings: the fonts installed in the Binder, each with Remove');
+  ok(/map\.png<small>in 2 screenplays<\/small>/.test(il)&&/spare\.png<small>not used<\/small>/.test(il),'its pictures, with how many screenplays use each');
+  ok(/Nothing from this Binder is in the Trash\./.test(C('$')('bsTrash').textContent)&&C('$')('bsEmpty').hidden,'and its Trash (empty: no Empty Trash button)');
+  // removing a picture: asked first, the file to the Trash, images.json without it
+  answers.push(true);
+  C('$')('bsImgs').fire('click',{target:{closest:()=>({dataset:{rmi:'spare.png',uses:'0'}})}});await sleep(150);
+  ok(asked.includes('Remove the picture “spare.png”?')&&!fs.existsSync(path.join(sb,'.binder/images/spare.png'))&&trashed.some(t=>t.endsWith('spare.png'))&&!JSON.parse(fs.readFileSync(path.join(sb,'.binder/images.json'),'utf8'))['spare.png'],'removing a picture asks, moves the file to the Trash and forgets it');
+  ok(/1 item removed from this Binder is in the Trash\./.test(C('$')('bsTrash').textContent)&&C('$')('bsEmpty').hidden===false,'the Trash now shows it, with Empty Trash');
+  // Empty Trash: says it's for good, and asks
+  answers.push(false);await call("$('bsEmpty').onclick()");await sleep(80);
+  ok(asked.includes('Empty the Trash for this Binder?'),'Empty Trash asks first, saying it can\'t be undone');
+  ok((await call('binderTrash(binder)')).count===1,'answering no deletes nothing');
+  answers.push(true);await call("$('bsEmpty').onclick()");await sleep(120);
+  ok((await call('binderTrash(binder)')).count===0&&toasts.some(t=>/^Deleted 1 item from the Trash for good\./.test(t))&&/Nothing from this Binder/.test(C('$')('bsTrash').textContent),'yes empties it for good and says so');
+  await call("$('bsetX').onclick()");C('fonts').length=0;
+  // the native side: only a Binder's own items, only inside .binder/trash on a phone, and macOS points to the Finder
+  const rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8'),bt=rs.slice(rs.indexOf("// ---- A Binder's Trash"),rs.indexOf('// ---- Finding binders'));
+  ok(/join\("\.binder"\)\.is_dir\(\)/.test(bt)&&/original_parent/.test(bt)&&/o == r \|\| o\.starts_with\(&inside\)/.test(bt)&&/root\.join\("\.binder"\)\.join\("trash"\)/.test(bt)&&/symlink_metadata/.test(bt)&&/Empty the Trash from the Finder/.test(bt),'native: only a Binder\'s own Trash items (Windows/Linux), its .binder/trash on a phone (links not followed), the Finder on a Mac');
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
 }
 

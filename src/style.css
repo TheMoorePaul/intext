@@ -221,6 +221,23 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .bko small{line-height:1.9}
 .opts .bkn{width:4.6em;height:22px;box-sizing:border-box;margin:0 3px;padding:0 6px;vertical-align:baseline;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:inherit;font-size:13px;accent-color:var(--accent)}
 .askm.bkh{font-size:12px}
+/* The bottom of the Binder tab: Backups on the left, the Binder settings gear on the right, always in view under the tree */
+#bbar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
+#bbar[hidden]{display:none}
+#bbar .grow{flex:1}
+#bbar button{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r);font-size:12px;color:var(--fg)}
+#bbar #bbSet{padding:4px 6px;line-height:0}
+#bbar svg{width:16px;height:16px}
+#bbar button:hover{background:var(--line)}
+/* Binder settings: the lists sit flush with the panel's own padding */
+#bsetd .flist{padding:4px 0;max-height:none}
+#bsetd .fh{margin:14px 0 4px}
+#bsetd .fi small{color:var(--mute);font-size:12px;margin-left:6px}
+#bsetd .fi>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bsrow{display:flex;gap:8px;padding:6px 0 2px}
+.bsrow button{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r);font-size:12px}
+.bsrow button[hidden]{display:none}
+#bsEmpty{color:#e5534b;border-color:currentColor}
 /* Preview pages are drawn at real PDF size (612x792 pt) and scaled with --s, so what you see is the layout the PDF gets */
 .prev{flex:1;min-height:180px;overflow-y:auto;background:var(--line);padding:12px 8px;--s:.5}
 .pgw{width:calc(612px*var(--s));height:calc(792px*var(--s));margin:0 auto 12px}

@@ -97,6 +97,13 @@ try{
   const back=await (await fetch(B+'/api/trash/restore?id='+list[0].id,{method:'POST',headers:C})).json();
   ok(back.to==='/srv/Pilot/Scene 1 (restored).fountain'&&fs.readFileSync(path.join(data,'Pilot/Scene 1.fountain'),'utf8')==='a new one\n','restoring puts it back, beside anything new that took its name');
   ok((await (await fetch(B+'/api/trash',{headers:C})).json()).length===0,'and it leaves the Trash list');
+  // emptying (Binder settings): an item gone for good, and nothing outside the Trash can be named
+  fs.writeFileSync(path.join(data,'Pilot/Doomed.md'),'x\n');
+  await fetch(B+'/api/fs/trash?p='+encodeURIComponent('Pilot/Doomed.md'),{method:'POST',headers:C});
+  const dl=await (await fetch(B+'/api/trash',{headers:C})).json(),did=dl[0].id;
+  r=await fetch(B+'/api/trash/purge?id='+did,{method:'POST',headers:C});
+  ok(r.ok&&!fs.existsSync(path.join(data,'.intext-trash',did))&&!fs.existsSync(path.join(data,'.intext-trash',did+'.json'))&&(await (await fetch(B+'/api/trash',{headers:C})).json()).length===0,'emptying the Trash removes an item and its note for good');
+  ok((await fetch(B+'/api/trash/purge?id='+encodeURIComponent('../Pilot'),{method:'POST',headers:C})).status===400&&fs.existsSync(path.join(data,'Pilot')),'and refuses anything that isn\'t an item of the Trash');
 
   // signing out
   r=await fetch(B+'/api/logout',{method:'POST',headers:C});

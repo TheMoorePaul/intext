@@ -10,7 +10,7 @@
 // Saving stays safe where the browser allows it: with createWritable (Chrome, Edge, Firefox, newer Safari) the browser writes a
 // new copy and swaps it in only when the write is complete, so a crash mid-save leaves the old file whole. Older Safari can only
 // write in place (writeInWorker); the journal of unsaved changes in main.js still covers a crash there. Nothing is deleted for good: removing a file or folder moves it to InText's Trash (see
-// toTrash), where it can be restored.
+// toTrash), where it can be restored, until the writer empties it in Binder settings (purgeTrash).
 
 // The server version (docs/SERVER.md): the page carries <meta name="intext-server">, and every function below hands its work to
 // serverfs.js, which asks the InText server. Binders are then folders on the server, under /srv, and nothing is kept here.
@@ -200,6 +200,14 @@ export async function restoreFromTrash(item){
   await copyAny(item.key+'/'+item.name,to);
   await dropOriginal(item.key);await dropOriginal(item.key+'.json');
   return to;
+}
+
+// Gone for good: one item of the Trash and its note. Only Binder settings' Empty Trash calls this, after the writer confirms;
+// the key has to be an item of an InText Trash (nothing else can be removed this way).
+export async function purgeTrash(item){
+  if(SRV)return S.purgeTrash(item);
+  const k=String(item&&item.key||'');if(!/\/\.intext-trash\/[a-z0-9]+$/.test(k))throw new Error('Not in the Trash');
+  await dropOriginal(k).catch(e=>{if(!isMissing(e))throw e});await dropOriginal(k+'.json').catch(e=>{if(!isMissing(e))throw e});
 }
 
 /* --- keeping it --- */

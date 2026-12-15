@@ -166,6 +166,21 @@ export async function removePath(path){
   const {invoke}=await import('@tauri-apps/api/core');
   await invoke('move_to_trash',{path});
 }
+// A Binder's Trash, for Binder settings: what InText has removed from inside that Binder. {supported, count, items?}: on a Mac the
+// Finder's Trash can't be read item by item (supported false); in the browser or on a server it's InText's own Trash (items
+// listed, so they can be restored too). emptyBinderTrash deletes them for good: the one permanent deletion in InText, and only
+// after the writer confirms it (main.js emptyTrash). See lib.rs binder_trash / empty_binder_trash.
+const inside=(p,b)=>typeof p==='string'&&p.indexOf(b.replace(/[\/\\]+$/,'')+'/')===0;
+export async function binderTrash(binder){
+  if(!isTauri()){const items=(await (await W()).trashList()).filter(t=>inside(t.from,binder));return {supported:true,count:items.length,items}}
+  const {invoke}=await import('@tauri-apps/api/core');
+  const r=await invoke('binder_trash',{binder});return {supported:!!r[0],count:r[1]||0};
+}
+export async function emptyBinderTrash(binder){
+  if(!isTauri()){const w=await W(),{items}=await binderTrash(binder);for(const t of items)await w.purgeTrash(t);return items.length}
+  const {invoke}=await import('@tauri-apps/api/core');
+  return invoke('empty_binder_trash',{binder});
+}
 // What the system calls it, for messages
 export const trashName=typeof window!=='undefined'&&!('__TAURI_INTERNALS__' in window)?'InText Trash':typeof navigator!=='undefined'&&/Win/.test(navigator.platform||navigator.userAgent||'')?'Recycle Bin':'Trash';
 export async function copyFile(from,to){

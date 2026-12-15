@@ -13,7 +13,7 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,caseOnly,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -147,6 +147,7 @@ function renderDrawer(){
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){b.classList.toggle('on',b.dataset.t===tab)});
   $('mbar').hidden=!(tab==='c'&&merging);
   $('stats').hidden=tab!=='s'||mdMode;$('stTime').textContent=fmtTime(Date.now()-t0);
+  $('bbar').hidden=!(tab==='f'&&treeView==='this'&&binder&&!loose);    // Backups and Binder settings: the open Binder's
   $('mtxt').textContent=sel.length>1?'Keep '+sel[0]+', merge '+(sel.length-1)+' more':'Pick two or more';
   $('mgo').disabled=sel.length<2;
 }
@@ -1093,6 +1094,72 @@ async function openBackups(b){
   $('bkAge').checked=r.mode==='age';$('bkCount').checked=r.mode==='count';$('bkDays').value=r.days;$('bkKeep').value=r.keep;
   $('bkd').hidden=false;
 }
+/* --- The bottom of the Binder tab, and Binder settings ---
+   Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder settings, for the Binder that's
+   open: the fonts installed in it (remove, or install more in the Fonts panel), its pictures (with what uses each; remove), and
+   its Trash. Removing a font or a picture moves its file to the Trash like everything else. Empty Trash is the one thing in
+   InText that deletes for good, so it says exactly that and asks first (native.js binderTrash / emptyBinderTrash). */
+$('bbBk').onclick=function(){if(binder&&!loose)openBackups(binder).catch(failed)};
+$('bbSet').onclick=function(){openBinderSettings().catch(failed)};
+async function openBinderSettings(){
+  if(!binder||loose)return;
+  // where it is: the real folder in the app; in the browser or on a server, its place there ("In this browser/Sunset Nights")
+  $('bsWhere').textContent=isTauri()?binder:binder.replace(/^\/(web|srv)\/?/,fbName+'/').replace(/^\/disk\/[^\/]+\//,'');
+  $('bsetd').hidden=false;
+  await renderBinderSettings();
+}
+async function renderBinderSettings(){
+  if($('bsetd').hidden)return;
+  var b=binder;
+  $('bsFonts').innerHTML=fonts.length?fonts.map(function(f){return '<div class="fi"><span style="font-family:\''+esc(f.family)+'\'">'+esc(f.family)+'</span><button data-rmf="'+esc(f.family)+'">Remove</button></div>'}).join('')
+    :'<p class="hint">No fonts installed. The editor and PDFs use Courier Prime.</p>';
+  // pictures: every file in .binder/images, with how many screenplays use it (unsaved changes saved first, so it's current)
+  await flush();
+  var names=[];try{names=(await listDir(imgDir())).filter(function(e){return !e.dir&&e.name[0]!=='.'}).map(function(e){return e.name}).sort()}catch(e){}
+  var uses={};
+  for(var r of flatRels(tree).filter(function(x){return /\.fountain$/i.test(x)})){
+    var t=await readText(absPath(r)).catch(function(){return ''});
+    new Set(imageRefs(t).map(function(m){return m.name})).forEach(function(n){uses[n]=(uses[n]||0)+1});
+  }
+  if(b!==binder)return;
+  $('bsImgs').innerHTML=names.length?names.map(function(n){var u=uses[n]||0;
+    return '<div class="fi"><span>'+esc(n)+'<small>'+(u?'in '+u+' screenplay'+(u===1?'':'s'):'not used')+'</small></span><button data-rmi="'+esc(n)+'" data-uses="'+u+'">Remove</button></div>'}).join('')
+    :'<p class="hint">No pictures yet. Right-click in a screenplay › Insert picture here… adds one.</p>';
+  // the Trash: what InText removed from inside this Binder
+  var tr={supported:false,count:0};try{tr=await binderTrash(b)}catch(e){tr={supported:false,count:0,error:(e&&e.message)||String(e)}}
+  if(b!==binder)return;
+  $('bsTrash').textContent=tr.error?'Couldn’t read the '+trashName+': '+tr.error
+    :!tr.supported?'Files InText removes from this Binder go to the Finder’s Trash. Empty it from the Finder (InText can’t reach it item by item).'
+    :tr.count?tr.count+' item'+(tr.count===1?'':'s')+' removed from this Binder '+(tr.count===1?'is':'are')+' in the '+trashName+'.'
+    :'Nothing from this Binder is in the '+trashName+'.';
+  $('bsEmpty').hidden=!tr.supported||!tr.count;
+  $('bsRestore').hidden=!tr.items||!tr.count;                 // the browser and the server can put things back from here
+}
+$('bsetX').onclick=function(){$('bsetd').hidden=true};
+$('bsetd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bsetd').hidden&&$('fontd').hidden&&$('ask').hidden)$('bsetd').hidden=true});
+$('bsFontAdd').onclick=function(){openFonts()};
+$('bsRestore').onclick=function(){restoreTrash().then(renderBinderSettings).catch(failed)};
+$('bsFonts').addEventListener('click',function(e){
+  var bt=e.target.closest('button[data-rmf]');if(!bt)return;var fam=bt.dataset.rmf;
+  ask({title:'Remove the font “'+fam+'”?',message:'Its file goes to the '+trashName+'. Text styled with it falls back to the default font.',ok:'Move to '+trashName,danger:true})
+    .then(function(ok){if(ok)return removeFont(fontDir(),fam).then(renderBinderSettings)}).catch(failed);
+});
+$('bsImgs').addEventListener('click',function(e){
+  var bt=e.target.closest('button[data-rmi]');if(!bt)return;var n=bt.dataset.rmi,u=+bt.dataset.uses;
+  ask({title:'Remove the picture “'+n+'”?',message:'Its file goes to the '+trashName+'.'+(u?' '+(u===1?'A screenplay uses it':u+' screenplays use it')+': the [[image: '+n+']] line'+(u===1?' stays and shows':'s stay and show')+' that the picture is missing.':''),ok:'Move to '+trashName,danger:true})
+    .then(function(ok){if(!ok)return;return removePath(join(imgDir(),n)).then(function(){delete images[n];delete imgUrls[n];return saveImages()}).then(renderBinderSettings)}).catch(failed);
+});
+$('bsEmpty').onclick=async function(){
+  try{
+    var b=binder,tr=await binderTrash(b);if(!tr.count)return renderBinderSettings();
+    var ok=await ask({title:'Empty the '+trashName+' for this Binder?',message:tr.count+' item'+(tr.count===1?'':'s')+' that InText removed from '+baseName(b)+' will be deleted for good. This can’t be undone. Anything else in the '+trashName+' is left alone.',ok:'Delete for good',danger:true});
+    if(!ok)return;
+    var n=await emptyBinderTrash(b);
+    toast('Deleted '+n+' item'+(n===1?'':'s')+' from the '+trashName+' for good.',4000);
+    await renderBinderSettings();
+  }catch(e){failed(e)}
+};
 // typing in a number picks its option
 $('bkDays').addEventListener('input',function(){$('bkAge').checked=true});
 $('bkKeep').addEventListener('input',function(){$('bkCount').checked=true});
@@ -1576,8 +1643,7 @@ function binderMo(b){return b?'<button class="mo bmo" data-bm="'+esc(b)+'" aria-
 function binderMenu(b){
   return [{header:baseName(b)},
     {label:'Create Character Cards…',run:function(){openCards('characters',b).catch(failed)}},
-    {label:'Create Scene Cards…',run:function(){openCards('scenes',b).catch(failed)}},
-    {sep:1},{label:'Backups…',run:function(){openBackups(b).catch(failed)}}];
+    {label:'Create Scene Cards…',run:function(){openCards('scenes',b).catch(failed)}}];
 }
 
 /* --- Create Character Cards / Create Scene Cards --- */
@@ -2363,7 +2429,7 @@ $('ffile').onclick=async function(){
     toast('Installed '+fam);renderFontList();
   }catch(e){failed(e)}
 };
-$('fclose').onclick=function(){$('fontd').hidden=true};
+$('fclose').onclick=function(){$('fontd').hidden=true;renderBinderSettings().catch(function(){})};   // Binder settings' list follows
 $('fontd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
 
 /* --- pictures --- */

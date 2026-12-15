@@ -167,6 +167,12 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
   A rename or move never replaces another file, and a file's backups and styling go with it.
+- **The bottom of the Binder tab** (This Binder): **Backups** on the left (how the Binder's backups are thinned, below) and the
+  gear on the right, **Binder settings**: the fonts installed in the Binder (remove one, or Install fonts…), its pictures (with
+  how many screenplays use each; remove one), and its Trash. Removing a font or picture moves its file to the Trash. **Empty
+  Trash…** is the one thing in InText that deletes for good: it removes only what InText trashed from inside this Binder, says
+  it can't be undone, and asks first. (On a Mac the Finder's Trash can't be emptied item by item by an app, so Binder settings
+  points you to the Finder; in the browser and on a server, Restore… is there too.)
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **One panel at a time.** Panels and questions that come up on their own (a title page to fix, the Old Drafts offer, an
   update) wait their turn and open one after another, never on top of what you're reading; one you open from inside a panel
@@ -181,7 +187,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   lists it in a panel, by group, fixing only what you leave ticked:
   - **Cards:** a list linking to a card that's gone, a card listed twice, a card no list has.
   - **Leftovers:** backups and remembered folds of files no longer in the Binder, pictures listed but missing, pictures no
-    screenplay uses, and backups to thin out. ⋯ beside the Binder's name › **Backups…** chooses how: **by age** (every backup
+    screenplay uses, and backups to thin out. **Backups**, at the bottom left of the Binder tab, chooses how: **by age** (every backup
     from the last day, one a day for the last 30 days or as many as you set, one a week before that, and each file's newest
     10) or **by number** (each file's newest 50, or as many as you set). The audit offers the spare ones once there are enough
     to be worth asking about (30 by age; a tenth of your number, at least 5, by number), and they go to the Trash together, as

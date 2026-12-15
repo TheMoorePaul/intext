@@ -11,6 +11,10 @@ listed here first.
 - **A Binder is just a folder** of those files, in any sub-folders you like. InText keeps its extras in a hidden `.binder` folder
   inside it. Delete `.binder` and you lose only the extras (fonts, text sizes, backups ...), never a word of your writing.
 - **Nothing is deleted behind your back.** Anything InText removes goes to your computer's Trash / Recycle Bin, after asking you.
+  The only permanent deletion is **Empty Trash** in Binder settings (the gear at the bottom of the Binder tab): it removes only
+  what InText trashed from inside that Binder, says it can't be undone and asks first. On Windows and Linux that's the Binder's
+  items in the Recycle Bin / Trash; on Android and iOS, `.binder/trash`; in the browser or on a server, InText's own Trash. A
+  Mac's Trash can't be emptied item by item by an app, so there the panel says to empty it from the Finder.
   Files InText finds damaged are moved aside into `.binder/repaired`, not deleted.
 - **Where InText moves files on its own.** Nowhere without asking. The structure audit that runs as a Binder opens offers to move
   notes into its `Notes` folder (keeping any folder they were in: `Research/ideas.md` becomes `Notes/Research/ideas.md`; cards
@@ -52,7 +56,7 @@ Everything in it:
 
 | Item | What's in it |
 | --- | --- |
-| `binder.json` | `{"app": "InText", "version": 1, "created": "<date>"}`. `version` is the **Binder format** (see below), not the app's version. Optional `"backups": {"mode": "age" or "count", "days": 30, "keep": 50}`: how backups are thinned (⋯ beside the Binder › Backups…). |
+| `binder.json` | `{"app": "InText", "version": 1, "created": "<date>"}`. `version` is the **Binder format** (see below), not the app's version. Optional `"backups": {"mode": "age" or "count", "days": 30, "keep": 50}`: how backups are thinned (**Backups** at the bottom of the Binder tab). |
 | `binder.md` | A short note explaining the folder, for anyone who finds it. |
 | `backups/` | Timecoded copies of your screenplays and notes: one when a file opens, then every 15 minutes while it changes, and one before any restore. Named `<file> <date> <time>.<ext>` (`Archive - Draft 2026-12-13 14-05-00.fountain` for `Archive/Draft.fountain`); renamed along with the file when it's renamed or moved. Thinned only when you say so (the structure audit offers it), by the Binder's choice: **by age** keeps every backup from the last day, one a day for the last 30 days (2–365, your choice), one a week before that, and each file's newest 10; **by number** keeps each file's newest 50 (5–1000, your choice). The rest go to the Trash together, in one folder. |
 | `styles/` | One JSON file per screenplay, named after its path in the Binder (`Archive__Draft.fountain.json`): `{"fonts": [{"from", "to", "font", "text"}], "sizes": [{"from", "to", "size", "text"}]}`. `from`/`to` are character positions in the script; `text` is the text they covered, so InText can find it again if the file was edited elsewhere. `size` is a multiple of the page's text size (0.25 to 4). Since 0.36.0 it may also hold `"roles": {"MAYA": "main"}`, the roles chosen in the Characters tab (`main`, `supporting`, `guest` or `extra`), and the answers about its title page: `"above": "fold"` or `"no"` (notes above the title page folded away, or left), `"notTitle": ["Title: …"]` (lines on their own that aren't the title page) and `"tpFixSkip"` (a title page to leave as it is). |

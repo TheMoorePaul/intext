@@ -44,4 +44,5 @@ export async function renameFile(from,to){if(from!==to)await call('POST','fs/ren
 export async function copyFile(from,to){await call('POST','fs/copy'+q({p:rel(from),to:rel(to)}))}
 export async function toTrash(p){await call('POST','fs/trash'+q({p:rel(p)}))}
 export async function trashList(){return (await getJson('trash')).map(t=>Object.assign(t,{key:t.id}))}
+export async function purgeTrash(item){await call('POST','trash/purge'+q({id:item.id}))}
 export async function restoreFromTrash(item){return (await (await call('POST','trash/restore'+q({id:item.id}))).json()).to}

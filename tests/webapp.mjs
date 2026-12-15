@@ -114,6 +114,24 @@ try{
   ok(await js(`/Untitled\\.fountain — from Pilot/.test(document.getElementById('askL').innerText)`),'Restore from Trash lists it, with where it came from');
   await click('#askL button');await sleep(300);if(await js(`!document.getElementById('ask').hidden`))await click('#askOk');await sleep(1500);
   ok((await stored()).includes('Pilot/Untitled.fountain'),'and puts it back where it was');
+  // The bottom of the Binder tab: Backups (left) and the Binder settings gear (right); emptying the Trash from there
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  const bar=await js(`(()=>{const b=document.getElementById('bbar'),l=document.getElementById('list').getBoundingClientRect(),r=b.getBoundingClientRect(),k=document.getElementById('bbBk').getBoundingClientRect(),g=document.getElementById('bbSet').getBoundingClientRect();return {shown:!b.hidden&&r.height>0,below:r.top>=l.bottom-1,left:k.left<r.left+r.width/3,right:g.right>r.right-r.width/3}})()`);
+  ok(bar.shown&&bar.below&&bar.left&&bar.right,'This Binder has Backups at the bottom left and the settings gear at the bottom right');
+  await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(300);
+  ok(await js(`document.getElementById('bbar').hidden`),'(not under On Your Shelf)');
+  await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='this').click()`);await sleep(300);
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle('Gone soon.md',{create:true})).createWritable();await w.write('bye');await w.close()})()`);await click('#bScenes');await sleep(300);await click('#tabF');await sleep(600);
+  await click('#list .fr[data-rel="Gone soon.md"] .mo');await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Delete/.test(b.textContent)).click()`);await answer();await sleep(1200);
+  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await click('#bbSet');await until(`!document.getElementById('bsetd').hidden&&/in the InText Trash/.test(document.getElementById('bsTrash').textContent)`);
+  ok(await js(`/^1 item removed from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)&&!document.getElementById('bsEmpty').hidden&&!document.getElementById('bsRestore').hidden`),'Binder settings shows what of this Binder is in the Trash, with Restore… and Empty Trash…');
+  await click('#bsEmpty');await until(`!document.getElementById('ask').hidden`);
+  ok(await js(`/can’t be undone/.test(document.getElementById('askM').textContent)&&document.getElementById('askOk').textContent==='Delete for good'`),'Empty Trash says it can\'t be undone and asks');
+  await click('#askOk');await sleep(1500);
+  ok(!(await stored()).some(p=>/^\.intext-trash\/[^/]+\/Gone soon\.md$/.test(p))&&await js(`/^Nothing from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)`),'yes deletes it from the Trash for good');
+  await click('#bsetX');await sleep(200);
 
   // Character Cards and Scene Cards, from the Binder's ⋯ in the infobar's Binder tab
   await js(`document.getElementById('sh').click()`);await sleep(300);
@@ -123,9 +141,9 @@ try{
   await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
   const scriptRel=await js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);   // the screenplay just written in
   await click('#list .hint .bmo');await sleep(200);
-  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…|Backups…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards…, Create Scene Cards… and Backups…');
-  // Backups…: by age or by number, kept in the Binder's .binder/binder.json
-  await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Backups…').click()`);await until(`!document.getElementById('bkd').hidden`);
+  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards… and Create Scene Cards…');
+  // Backups (the bottom left of the Binder tab): by age or by number, kept in the Binder's .binder/binder.json
+  await js(`document.body.click()`);await sleep(200);await click('#bbBk');await until(`!document.getElementById('bkd').hidden`);
   const bk0=await js(`document.getElementById('bkAge').checked&&document.getElementById('bkDays').value==='30'&&document.getElementById('bkKeep').value==='50'`);
   await js(`(()=>{const k=document.getElementById('bkKeep');k.value='25';k.dispatchEvent(new Event('input'))})()`);
   const bk1=await js(`document.getElementById('bkCount').checked`);

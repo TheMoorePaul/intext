@@ -11,7 +11,8 @@
 //   PORT=8080
 //
 // Safety rules, same as the installed app: saves are written to a hidden ".Name.saving" file and then swapped in (never a
-// half-written file); nothing is deleted for good (removing moves things to .intext-trash, where they can be restored); and no
+// half-written file); nothing is deleted for good (removing moves things to .intext-trash, where they can be restored, unless
+// the writer empties it in Binder settings); and no
 // path from the browser can reach outside the data folder.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -161,7 +162,8 @@ async function tree(abs,rel='',depth=0){
   return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name));
 }
 
-/* --- the Trash: removing moves things here with a note of where they were; nothing is ever deleted --- */
+/* --- the Trash: removing moves things here with a note of where they were. Nothing leaves it except by restoring, or by the
+   writer emptying it in Binder settings (purge) --- */
 async function toTrash(p){
   const id=Date.now().toString(36)+crypto.randomBytes(3).toString('hex'),dir=path.join(DATA,TRASH,id),name=path.basename(p.abs);
   await fsp.mkdir(dir,{recursive:true});
@@ -185,6 +187,14 @@ async function restore(id){
   await fsp.rmdir(path.join(DATA,TRASH,id)).catch(()=>{});        // the item's folder, empty now
   await fsp.rename(path.join(DATA,TRASH,id+'.json'),path.join(DATA,TRASH,'.restored-'+id+'.json')).catch(()=>{});   // kept, out of the list
   return '/srv/'+to.rel;
+}
+
+// Gone for good: an item of the Trash and its note. Only Binder settings' Empty Trash asks for this, after the writer confirms.
+// The id is checked like restore's, so nothing outside the Trash can be named.
+async function purge(id){
+  if(!/^[a-z0-9]+$/.test(id||''))throw httpErr(400,'Not in the Trash');
+  await fsp.rm(path.join(DATA,TRASH,id),{recursive:true,force:true});
+  await fsp.rm(path.join(DATA,TRASH,id+'.json'),{force:true});
 }
 
 /* --- the file API --- */
@@ -236,6 +246,7 @@ async function api(req,res,url){
   if(op==='fs/trash'&&m==='POST'){const p=await safe(q.get('p'),{write:true});if(!(await kindOf(p.abs)))throw httpErr(404,'Not found');await toTrash(p);json(res,{ok:true});return}
   if(op==='trash'&&m==='GET'){json(res,await trashList());return}
   if(op==='trash/restore'&&m==='POST'){json(res,{to:await restore(q.get('id'))});return}
+  if(op==='trash/purge'&&m==='POST'){await purge(q.get('id'));json(res,{ok:true});return}
   throw httpErr(404,'No such request');
 }
 

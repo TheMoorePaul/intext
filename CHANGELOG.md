@@ -23,7 +23,13 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   Alt+↓ opens On Your Shelf in the infobar. All four are in Settings › Shortcuts and can be changed.
 - What a Binder is for: Feature, Series, Short or Undefined (a Binder never labelled shows Undefined), asked when a Binder is created (Feature picked) and changeable in Binder
   settings. For now it's a label beside the Binder's name under On Your Shelf.
+### Fixed
+- Android: downloading an update no longer depends on the browser. Android's own download manager fetches the new APK into
+  Downloads, and tapping its notification installs it. If the download can't start, InText says why and offers the link to
+  copy or the release page, instead of a message that led nowhere. (The copy you have now still updates the old way, through
+  the browser, once more.)
 ### Changed
+- Android: Settings › Updates mentions Obtainium, and ANDROID.md says how to update InText through it.
 - The PDF panel starts from Settings › Export each time, and a change there is for that PDF only. (Before, it remembered the
   last choices silently.)
 - "Central dictionary" is now called your dictionary.

@@ -10,8 +10,9 @@
 // 3. InText's screen stays clear of the status bar, a camera notch or cut-out, the navigation buttons at the bottom and the
 //    on-screen keyboard: the activity pads its content by exactly the space they take, and paints those strips in the page's
 //    background colour (MainActivity.paintBars, told the colour by the page through InTextBars).
-// 4. InTextLinks lets the page open a web page in the phone's browser, but only InText's own pages on GitHub (a new version's
-//    download, the guide, a problem report). Any other address is ignored.
+// 4. InTextLinks lets the page open a web page in the phone's browser, but only InText's own pages on GitHub (the guide, a
+//    problem report, a release page), and download a new version's APK with Android's download manager (only InText's own
+//    release files). Any other address is ignored.
 // 5. Release builds (release.yml): when the workflow has written keystore.properties from the release key's secrets, the
 //    release build is signed with that key. Test builds (android.yml) don't have it and are signed with the test key as before.
 import fs from 'node:fs';
@@ -45,6 +46,8 @@ const pkg=(fs.readFileSync(act,'utf8').match(/^package\s+[\w.]+/m)||['package ap
 fs.writeFileSync(act,`${pkg}
 
 import android.Manifest
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -59,6 +62,9 @@ import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+
+// The only web addresses the page may hand to Android: InText's own repository on GitHub
+private const val OURS = "https://github.com/TheMoorePaul/intext/"
 
 // InText's main screen. It keeps the app clear of the phone's own bars and cut-outs, and on the first launch it asks for storage
 // access (see scripts/android-patch.mjs); after that, never again.
@@ -101,13 +107,36 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun set(color: String, dark: Boolean) { runOnUiThread { paintBars(color, dark) } }
   }
-  // Opens one of InText's own pages on GitHub in the phone's browser (Check for updates, Help › The full guide, Report a problem).
-  // The address must start with InText's repository; anything else is ignored, so the page can't send you somewhere else.
+  // Opens one of InText's own pages on GitHub in the phone's browser (Help › The full guide, Report a problem, and the update's
+  // page if its download can't start). The address must start with InText's repository; anything else is ignored, so the page
+  // can't send you somewhere else.
   inner class Links {
     @JavascriptInterface
     fun open(url: String): Boolean {
-      if (!url.startsWith("https://github.com/TheMoorePaul/intext/")) return false
-      return try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); true } catch (e: Exception) { false }
+      if (!url.startsWith(OURS)) return false
+      return try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+      } catch (e: Exception) { false }
+    }
+    // A new version's APK, fetched by Android's own download manager into Downloads, not by a browser: no browser settings,
+    // download prompts or storage permissions of another app can stop it. Its notification says when it's done; tapping it
+    // opens Android's installer. Only InText's own release files, under a plain file name. Returns "ok", or why not.
+    @JavascriptInterface
+    fun download(url: String, name: String): String {
+      val plain = name.endsWith(".apk") && name.all { it.isLetterOrDigit() || it == '.' || it == '_' || it == '-' }
+      if (!url.startsWith(OURS + "releases/download/") || !plain) return "refused"
+      return try {
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val req = DownloadManager.Request(Uri.parse(url))
+          .setTitle(name)
+          .setDescription("InText update")
+          .setMimeType("application/vnd.android.package-archive")
+          .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+          .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        dm.enqueue(req)
+        "ok"
+      } catch (e: Exception) { "error: " + (e.message ?: e.javaClass.simpleName) }
     }
   }
   override fun onWebViewCreate(webView: WebView) {

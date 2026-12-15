@@ -351,7 +351,7 @@ var AUTO_UPD='fountain:autoupd';
 function autoUpdates(){return store(AUTO_UPD)!=='0'}
 function fillUpdates(){
   var app=tauri&&(!mobile||isAndroid());
-  $('updApp').hidden=!app;$('updWeb').hidden=app||!webApp;
+  $('updApp').hidden=!app;$('updWeb').hidden=app||!webApp;$('updObt').hidden=!(tauri&&isAndroid());   // Obtainium: ANDROID.md
   document.querySelector('#lookd [data-pt="updates"]').hidden=!app&&!webApp;
   $('updVer').textContent='You have InText '+__APP_VERSION__+'.';
   $('auS').textContent=autoUpdates()?'On':'Off';
@@ -3287,11 +3287,27 @@ async function checkAndroid(manual){
     if(!rel||semverCmp(v,__APP_VERSION__)<=0){if(manual)toast('You have the newest version of InText ('+__APP_VERSION__+').',3500);return}
     if(!manual&&store('fountain:apkskip')===v)return;
     var apk=rel.assets.filter(function(a){return APK.test(a.name)})[0];
-    var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads in your browser: open the download to install it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
+    var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads to your phone’s Downloads; Android says when it’s done, and tapping that installs it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
     if(!go){if(!manual)store('fountain:apkskip',v);return}
-    if(!openLink(apk.browser_download_url))toast('Couldn’t open the browser. The new version is at github.com/TheMoorePaul/intext/releases',8000);
+    await getApk(v,apk,rel.html_url);
   }catch(e){if(manual)failed(e)}                             // an answer GitHub garbled, say: the quiet check stays quiet
   finally{updBusy=false}
+}
+// Getting the new APK, in the most reliable way the app has:
+//   1. Android's own download manager (InTextLinks.download): into Downloads, with a notification that installs it when tapped.
+//      No browser is involved, so a browser's download prompts, settings or missing storage permission can't stop it.
+//   2. An app from before that bridge: the download link in the browser, as before.
+//   3. Neither works: say why, and offer the link to copy (and the release page), rather than a message that leads nowhere.
+async function getApk(v,apk,page){
+  var how='';try{how=window.InTextLinks&&window.InTextLinks.download?String(window.InTextLinks.download(apk.browser_download_url,apk.name)):''}catch(e){how='error: '+((e&&e.message)||e)}
+  if(how==='ok'){toast('Downloading InText '+v+'. When Android says it’s done, tap the notification to install it.',8000);return}
+  if(!how&&openLink(apk.browser_download_url)){toast('The download opened in your browser. When it’s done, open it to install.',6000);return}
+  var why=how&&how!=='refused'?how.replace(/^error:\s*/,''):'the download couldn’t start';
+  toast('Couldn’t download InText '+v+': '+why+'.',6000);         // (kept for Report a problem too)
+  var c=await ask({title:'Download InText '+v+' yourself',message:'The download couldn’t start here ('+why+'). The file is '+apk.name+', at:\n\n'+apk.browser_download_url,
+    choices:[{label:'Copy the link',value:'copy'},{label:'Open the release page',value:'page'}],ok:'OK'});
+  if(c==='copy'){try{await navigator.clipboard.writeText(apk.browser_download_url);toast('Link copied. Paste it into your browser.',4000)}catch(e){toast('Couldn’t copy it. The release page is github.com/TheMoorePaul/intext/releases',6000)}}
+  else if(c==='page'&&!openLink(page||'https://github.com/TheMoorePaul/intext/releases'))toast('Couldn’t open the browser. The release page is github.com/TheMoorePaul/intext/releases',6000);
 }
 // Opens one of InText's own GitHub pages in the phone's browser (the InTextLinks bridge, scripts/android-patch.mjs, which
 // refuses any other address). Returns false where there's no bridge (an older test build).

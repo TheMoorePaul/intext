@@ -308,7 +308,7 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 
 /* Prompt dialog and Fonts dialog */
 .dlg.sm{width:min(420px,100%)}
-.askm{margin:0;padding:2px 18px 8px;font-size:13px;color:var(--mute);line-height:1.45}
+.askm{margin:0;padding:2px 18px 8px;font-size:13px;color:var(--mute);line-height:1.45;overflow-wrap:anywhere}   /* a long link breaks instead of running out of the box */
 .askm[hidden]{display:none}
 .ain{display:block;width:calc(100% - 36px);margin:4px 18px 8px;padding:8px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:16px system-ui,sans-serif}
 .ain[hidden]{display:none}

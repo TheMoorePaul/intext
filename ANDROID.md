@@ -9,8 +9,25 @@ Each release has the Android app next to the desktop installers: **InText_<versi
 nearly every phone from the last several years). Download it on the phone and open it. Android asks once to allow installing
 apps from your browser. It's signed with InText's release key, so every later release installs over it.
 
-**Updates:** ⋯ › Check for updates… (and a quiet check a few seconds after launch) looks for a newer release. If there is one,
-it offers to download it in your browser; open the download to install it over this copy. Your Binders stay where they are.
+**Updates:** Settings › Updates › Check for updates… (and a quiet check a few seconds after launch) looks for a newer release.
+If there is one, it offers to download it: Android's own download manager puts it in Downloads, and its notification installs it
+over this copy when you tap it (the first time, Android asks to allow installing apps from Downloads or Files). Your Binders stay
+where they are. If the download can't start, InText says why and offers the link to copy, or the release page. (Before 0.39,
+the download went through your browser.)
+
+**Updating with Obtainium instead:** [Obtainium](https://github.com/ImranR98/Obtainium) installs and updates apps straight from
+their GitHub releases, and InText's releases already work with it as they are:
+1. In Obtainium, Add app, and paste `https://github.com/TheMoorePaul/intext` (or open
+   `obtainium://add/https://github.com/TheMoorePaul/intext` on the phone).
+2. Leave the source as GitHub. Each release has one APK (`InText_<version>_droid_aarch64.apk`), so no filter is needed; if
+   you'd like one anyway, use `_droid_aarch64\.apk$` as the APK filter.
+3. Add it. If InText is already installed from a release, Obtainium recognises it (same app, same signing key) and takes over
+   from there.
+4. In InText, Settings › Updates, turn **Look for updates by itself** off, so you aren't asked twice.
+
+**F-Droid:** InText isn't in an F-Droid repository yet. The likeliest route is the IzzyOnDroid repository, which serves the
+APKs from InText's own GitHub releases, signed with InText's own key, so it can update a copy installed from a release (see
+CHANGELOG or the README for where that stands).
 
 **Coming from a test build?** Test builds are signed with a different key, so Android won't install a release over one. Uninstall
 the test build first. Your Binders are in shared storage and stay; reopen them from Open Binder to put them back on the Shelf.
@@ -42,7 +59,7 @@ Binders found in shared storage show up On Your Shelf.
 
 ## What's different on a phone
 
-- Updates come as a new APK, downloaded from Check for updates… (later, the Play Store).
+- Updates come as a new APK, downloaded from Settings › Updates › Check for updates…, or through Obtainium (later, the Play Store).
 - No window frame or full screen; the phone handles that.
 - Choosing a folder uses InText's own browser (above).
 - Removing a file moves it into the Binder's own `.binder/trash` folder. Phones have no system Trash, and InText never deletes

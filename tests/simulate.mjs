@@ -1355,6 +1355,22 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(120);await call("$('auditd').hidden||closeAudit()");await sleep(60);
 }
 
+section('Android updates: the download goes through Android\'s download manager, with fallbacks that say what to do');
+{
+  const patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8'),mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/fun download\(url: String, name: String\): String/.test(patch)&&/url\.startsWith\(OURS \+ "releases\/download\/"\)/.test(patch)&&/DownloadManager\.Request/.test(patch)&&/setDestinationInExternalPublicDir\(Environment\.DIRECTORY_DOWNLOADS, name\)/.test(patch)&&/VISIBILITY_VISIBLE_NOTIFY_COMPLETED/.test(patch),'the app\'s bridge downloads only InText\'s own release files, into Downloads, with a notification that installs it');
+  ok(!/\$\{(?!pkg\}|ind\})/.test(patch.slice(patch.indexOf('fs.writeFileSync(act,'),patch.indexOf('console.log(\'Android project patched'))),'(the Kotlin has no stray ${…} the patch script would fill in)');
+  // the page: download manager first, then the browser (an app from before), then the link to copy or the release page
+  const g=mjs.slice(mjs.indexOf('async function getApk('),mjs.indexOf('function openLink('));
+  ok(g.indexOf('InTextLinks.download')>-1&&g.indexOf('InTextLinks.download')<g.indexOf('openLink(apk.browser_download_url)')&&/Copy the link/.test(g)&&/Open the release page/.test(g),'Download tries Android\'s download manager, then the browser, then offers the link to copy or the release page');
+  const shim={};vm.runInNewContext(g+';this.getApk=getApk',Object.assign(shim,{window:{InTextLinks:{download:(u,n)=>(shim.got=[u,n],'ok')}},toast:t=>shim.t=t,openLink:()=>false,ask:async()=>null,navigator:{}}));
+  await shim.getApk('0.39.0',{browser_download_url:'https://github.com/TheMoorePaul/intext/releases/download/v0.39.0/InText_0.39.0_droid_aarch64.apk',name:'InText_0.39.0_droid_aarch64.apk'},'');
+  ok(shim.got&&shim.got[1]==='InText_0.39.0_droid_aarch64.apk'&&/tap the notification to install/.test(shim.t),'(it hands over the APK\'s address and name, and says to tap the notification)');
+  const sh2={asked:null};vm.runInNewContext(g+';this.getApk=getApk',Object.assign(sh2,{window:{InTextLinks:{download:()=>'error: Download manager is disabled'}},toast:t=>sh2.t=t,openLink:()=>false,ask:async o=>{sh2.asked=o;return null},navigator:{}}));
+  await sh2.getApk('0.39.0',{browser_download_url:'https://github.com/x/y.apk',name:'y.apk'},'');
+  ok(/Download manager is disabled/.test(sh2.t)&&sh2.asked&&/https:\/\/github\.com\/x\/y\.apk/.test(sh2.asked.message),'when it can\'t start, it says why and shows the link');
+}
+
 section('Motion: one set of durations and one easing, and none of it with Reduce motion');
 {
   const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8');

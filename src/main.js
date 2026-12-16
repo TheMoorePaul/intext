@@ -6,7 +6,7 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount,parse} from './parser.js';
 import {flag} from './tools.js';
-import {createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
+import {setShowFlags,createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
 import {mdTags} from './markdown.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,defKey,clashes,isMac,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
@@ -238,6 +238,7 @@ function runAction(a){
   else if(a==='spell')setSpell(!spellOn());
   else if(a==='tpage')setShowTp(!showTp);
   else if(a==='snums')setSceneNums(!sceneNums);
+  else if(a==='flags')setFlagsShown(!flagsShown);
   else if(a==='foldall'){if(!mdMode){collapseAll(view);view.focus()}}
   else if(a==='unfoldall'){if(!mdMode){expandAll(view);view.focus()}}
   else if(a==='keys')openLook('keys');                       // Settings › Shortcuts (from Help, or its own shortcut)
@@ -264,7 +265,7 @@ function runAction(a){
 // shortcuts a panel of its own). Its switches and choices take effect at once and the panel stays open, so you see the result;
 // Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder settings, the gear at the
 // bottom of the Binder tab. Export: choosing one closes the panel and starts it.
-var LOOK_STAYS={tpage:1,snums:1,full:1,spell:1};
+var LOOK_STAYS={tpage:1,snums:1,full:1,spell:1,flags:1};
 var LOOK_TABS=['theme','page','view','keys','saving','spell','export','updates'];
 function openLook(tab){
   recording=null;renderKeys();fillSaving();fillSpelling();fillExportDefaults();fillUpdates();
@@ -275,7 +276,9 @@ function showLookTab(t){
   Array.prototype.forEach.call(document.querySelectorAll('#lookd [data-pt]'),function(b){var on=b.dataset.pt===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
     // on a phone the seven tabs scroll sideways: keep the chosen one in view
     if(on){var bar=b.parentNode,l=b.offsetLeft-bar.offsetLeft;if(l<bar.scrollLeft)bar.scrollLeft=l-8;else if(l+b.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=l+b.offsetWidth-bar.clientWidth+8}});
-  Array.prototype.forEach.call(document.querySelectorAll('#lookd section[role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});   // (the tabs' own panels; the dictionaries' inside Spelling have theirs: dictTab)
+  Array.prototype.forEach.call(document.querySelectorAll('#lookd section[role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});
+  // the keyboard focus follows the chosen tab (if it was on the tabs), so the focus ring never stays on a tab that isn't chosen
+  var fb=document.querySelector('#lookd [data-pt="'+t+'"]');if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#lookd .ptabs')&&fb)fb.focus();   // (the tabs' own panels; the dictionaries' inside Spelling have theirs: dictTab)
   if(t==='spell')dictTab(dictTabNow);
   Array.prototype.forEach.call(document.querySelectorAll('#lookd .kinds'),segMark);   // now it's shown, its highlight in place
 }
@@ -487,7 +490,7 @@ $('xWmOp').addEventListener('input',saveExportDefaults);
    app updates itself, so there it just says so. (Before 0.40 this was an on/off switch, fountain:autoupd: off means manual.) */
 var UPD_MODE='fountain:updmode',UPD_MODES=['manual','scan','auto'],UPD_LAST='fountain:updlast',IDLE_UPD=30*60*1000,DAY=24*60*60*1000;
 function updMode(){var m=store(UPD_MODE);if(UPD_MODES.indexOf(m)>-1)return m;return store('fountain:autoupd')==='0'?'manual':'scan'}
-var UPD_HINT={manual:'InText never looks for updates by itself. Use Check for updates… whenever you like.',
+var UPD_HINT={manual:'InText never looks for updates by itself. Use Check for Updates… whenever you like.',
   scan:'InText looks for a new version when it opens and once a day, and tells you when there’s one to install. Nothing is installed unless you say so.',
   auto:'InText looks when it opens and once a day, and installs a new version by itself once you’ve been away for 30 minutes: it saves your work first and reopens where you were. Choosing this is your permission; choose another schedule to take it back.'};
 function fillUpdates(){
@@ -745,6 +748,9 @@ function renderTitlePage(){
 // Scene numbers in the editor's margins (Appearance > Scene numbers), as the PDF prints them when its option is on. The numbers
 // are always on the scene heading lines (editor.js); this class shows them. Remembered on this device.
 var sceneNums=store('fountain:scenenums')==='on';
+// Settings › View › Show Force Flags (editor.js setShowFlags): kept on this device; off unless chosen
+var flagsShown=store('fountain:showflags')==='on';
+function setFlagsShown(on){flagsShown=on;store('fountain:showflags',on?'on':'off');$('flgS').textContent=on?'On':'Off';if(view)setShowFlags(view,on);syncSwitches()}
 function setSceneNums(on){sceneNums=on;store('fountain:scenenums',on?'on':'off');body.classList.toggle('sn-on',on);$('snS').textContent=on?'On':'Off'}
 function setShowTp(on){
   showTp=on;store('fountain:titlepage',on?'on':'off');$('tpgS').textContent=on?'On':'Off';renderTitlePage();
@@ -3495,15 +3501,20 @@ everyMinute(function(){if(themeMode()==='daylight')applyTheme()});         // so
 
 /* --- Location (src/location.js): ⋯ → Location… --- */
 function showLocState(){$('locS').textContent=LOC_MODES[locSetting().mode]}
-function locChoice(){var r=document.querySelector('#lookd input[name=locm]:checked');return r?r.value:'tz'}
-function locFields(){$('locF').hidden=locChoice()!=='manual'}
+// The choice is a row like every other choice in Settings (pickSeg); what each does is said under it
+var LOC_TEXT={tz:'A typical spot in your time zone. Nothing is asked or sent. Sunset can be off by up to an hour or so.',
+  auto:'Your system says where you are. It asks your permission the first time.',
+  manual:'Type where you are. InText looks the city up once, with the free Open-Meteo place search; only the city’s name is sent.'};
+var locPicked='tz';
+function locChoice(){return locPicked}
+function locFields(){$('locF').hidden=locChoice()!=='manual';pickSeg($('locMode'),'loc',locPicked);$('locModeT').textContent=LOC_TEXT[locPicked]||''}
 function fillLocation(){
   var s=locSetting();
-  document.querySelectorAll('#lookd input[name=locm]').forEach(function(r){r.checked=r.value===s.mode});
+  locPicked=LOC_TEXT[s.mode]?s.mode:'tz';
   $('locCity').value=s.city||'';$('locRegion').value=s.region||'';$('locCountry').value=s.country||'';
   locFields();$('locNow').textContent=describeLoc(s);$('locGo').disabled=false;
 }
-document.querySelectorAll('#lookd input[name=locm]').forEach(function(r){r.addEventListener('change',function(){locFields();$('locNow').textContent='';if(locChoice()==='manual')$('locCity').focus()})});
+$('locMode').addEventListener('click',function(e){var x=e.target.closest('[data-loc]');if(!x)return;locPicked=x.dataset.loc;locFields();$('locNow').textContent='';if(locPicked==='manual')$('locCity').focus()});
 $('pt-theme').addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='radio'){e.preventDefault();$('locGo').click()}});
 // Use this location: Automatic and Manual find the place first, and say what went wrong if they can't
 $('locGo').onclick=async function(){
@@ -4281,7 +4292,7 @@ view=createEditor(ed,{
 });
 applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
 if(!native)setTimeout(function(){titleChecks()},0);     // without files: the title page checks (with files they run as a screenplay opens)
-$('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);
+$('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);setFlagsShown(flagsShown);
 initUi();
 initDialogQueue();                                          // before initA11y: see dialogs.js
 initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the infobar

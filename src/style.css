@@ -641,7 +641,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 
 /* --- Keyboard shortcuts dialog --- */
 .klist{max-height:min(60vh,520px);overflow-y:auto;margin:4px 18px}
-.krow{display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid var(--line)}
+.krow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
 .krow>span{flex:1;min-width:0;font-size:14px}
 .krow small{display:block;font-size:11px;color:var(--mute)}
 .kkey{min-width:110px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r);font:13px var(--mono);text-align:center;color:var(--fg)}
@@ -840,7 +840,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .panel .row small{display:block;margin-top:2px;font-weight:400;font-size:12px;color:var(--mute);line-height:1.35}
 .panel .row em{flex:none;min-width:34px;padding:2px 8px;border-radius:var(--r);transition:background-color var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease);font-style:normal;font-size:11px;font-weight:700;text-align:center;border:1px solid var(--line);color:var(--mute)}
 .panel .row[aria-checked="true"] em{background:var(--accent);border-color:var(--accent);color:var(--paper)}
-#pt-page,#pt-view{padding-top:8px}
+
 .tagb:hover{border-color:var(--accent)}
 .tagb i{font-style:normal;font-size:11px;color:var(--mute)}
 
@@ -1210,3 +1210,19 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 #lookd .lwarn{margin:0;padding:0 0 7px;border-bottom:1px solid var(--line);font-size:11px;line-height:1.4;color:var(--mute)}
 #lookd .fi:has(+ .lwarn){border-bottom:0;padding-bottom:2px}   /* the row and its word under it read as one */
 #lookd .lwarn.heavy{color:color-mix(in srgb,#c0392b 60%,var(--mute))}
+
+/* --- Settings: one layout for every tab ---
+   Each tab starts the same distance below the tab bar, whatever comes first (a heading, a hint or a row); rows line their titles
+   up with the headings and hints (their hover reaches a little past them, as before); every On/Off setting is a row with the
+   On/Off on the right, Export's too (its rows keep their checkboxes, shown as the On/Off). */
+#lookd .pbody>section{padding-top:12px}
+#lookd .pbody>section>:first-child{margin-top:0;padding-top:0}
+#lookd .row{width:calc(100% + 16px);margin-left:-8px;margin-right:-8px}
+#lookd .swl{display:block}
+#lookd .swl .row{cursor:pointer;position:relative}
+#lookd .swl .row input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+#lookd .swl .row em::before{content:'Off'}
+#lookd .swl .row:has(input:checked) em{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+#lookd .swl .row:has(input:checked) em::before{content:'On'}
+#lookd .swl .row:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+#lookd .wmopts{margin:0 0 8px}

@@ -9,9 +9,9 @@ Each release has the Android app next to the desktop installers: **InText_<versi
 nearly every phone from the last several years). Download it on the phone and open it. Android asks once to allow installing
 apps from your browser. It's signed with InText's release key, so every later release installs over it.
 
-**Updates:** Settings › Updates › **Update schedule** decides when InText looks: **Scan for updates** (the default) looks a few
-seconds after launch and once a day and asks; **Automatic updates** downloads a new release by itself once you've been away for
-30 minutes (Android then asks you to install it: it never lets an app install itself); **Update manually** never looks, and
+**Updates:** Settings › Updates › **Update Schedule** decides when InText looks: **Scan for Updates** (the default) looks a few
+seconds after launch and once a day and asks; **Automatic Updates** downloads a new release by itself once you've been away for
+30 minutes (Android then asks you to install it: it never lets an app install itself); **Update Manually** never looks, and
 Check for updates… (in the same tab) is the only way. "Not now" skips that version until the next one. When there's an
 update to get, it downloads like this: Android's own download manager puts it in Downloads, and its notification installs it
 over this copy when you tap it (the first time, Android asks to allow installing apps from Downloads or Files). Your Binders stay
@@ -26,7 +26,7 @@ their GitHub releases, and InText's releases already work with it as they are:
    you'd like one anyway, use `_droid_aarch64\.apk$` as the APK filter.
 3. Add it. If InText is already installed from a release, Obtainium recognises it (same app, same signing key) and takes over
    from there.
-4. In InText, Settings › Updates, set the **Update schedule** to **Update manually**, so you aren't asked twice.
+4. In InText, Settings › Updates, set the **Update Schedule** to **Update Manually**, so you aren't asked twice.
 
 **F-Droid:** InText isn't in an F-Droid repository yet. The likeliest route is the IzzyOnDroid repository, which serves the
 APKs from InText's own GitHub releases, signed with InText's own key, so it can update a copy installed from a release (see

@@ -166,7 +166,7 @@ try{
   await click('#dictCentral [data-dw="zorblax"]');await sleep(300);
   ok(await js(`!/zorblax/.test(document.getElementById('dictCentral').textContent)`),'and Remove takes it out');
   // the dictionaries are tabs; the Global dictionary gets other languages (GitHub's folder list and npm's files stood in for here)
-  ok(await js(`[...document.querySelectorAll('#dictTabs [data-dt]')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join('|')==='Your dictionary*|This Binder’s|Global dictionary'&&document.getElementById('dt-binder').hidden&&!document.getElementById('dt-mine').hidden`),'Spelling: Your dictionary, This Binder’s and Global dictionary are tabs, one shown at a time');
+  ok(await js(`[...document.querySelectorAll('#dictTabs [data-dt]')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join('|')==='Your Dictionary*|This Binder’s Dictionary|Global Dictionary'&&document.getElementById('dt-binder').hidden&&!document.getElementById('dt-mine').hidden`),'Spelling: Your dictionary, This Binder’s and Global dictionary are tabs, one shown at a time');
   await js(`(()=>{const real=window.fetch.bind(window);window.__realFetch=real;window.fetch=(u,o)=>{u=String(u);
     if(u==='https://api.github.com/repos/wooorm/dictionaries/contents/dictionaries')return Promise.resolve(new Response(JSON.stringify([{name:'en',type:'dir'},{name:'fr',type:'dir'},{name:'de',type:'dir'},{name:'it',type:'dir'}])));
     if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr/package.json')return Promise.resolve(new Response(JSON.stringify({version:'3.0.0',license:'MPL-2.0'})));
@@ -208,12 +208,12 @@ try{
   ok(await js(`document.getElementById('spS').textContent==='Off'&&localStorage.getItem('fountain:spelloff')==='1'`),'Check spelling can be turned off');
   await click('#lookd [data-m="spell"]');await sleep(200);
   await js(`document.querySelector('#lookd [data-pt=\"export\"]').click()`);await sleep(200);
-  await click('#xNums');await sleep(200);
+  await click('#pt-export label:has(#xNums)');await sleep(200);
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'Export: a default is kept as soon as it changes');
   await js(`document.querySelector('#lookd [data-pt=\"updates\"]').click()`);await sleep(200);
   ok(await js(`!document.getElementById('updWeb').hidden&&document.getElementById('updApp').hidden`),'Updates in the web app says it updates itself');
   // (the installed app's schedule, here in the page all the same: three choices, Scan for updates picked)
-  ok(await js(`[...document.querySelectorAll('#updMode [data-um]')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join('|')==='Update manually|Scan for updates*|Automatic updates'`),'Update schedule: Update manually, Scan for updates (picked by default), Automatic updates');
+  ok(await js(`[...document.querySelectorAll('#updMode [data-um]')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join('|')==='Update Manually|Scan for Updates*|Automatic Updates'`),'Update schedule: Update manually, Scan for updates (picked by default), Automatic updates');
   await js(`document.querySelector('#updMode [data-um="auto"]').click()`);await sleep(200);
   ok(await js(`localStorage.getItem('fountain:updmode')==='auto'&&document.querySelector('#updMode [data-um="auto"]').classList.contains('on')&&/your permission/.test(document.getElementById('updModeT').textContent)`),'choosing Automatic updates keeps it, and says it is your permission');
   await js(`document.querySelector('#updMode [data-um="scan"]').click();localStorage.removeItem('fountain:updmode')`);await sleep(100);

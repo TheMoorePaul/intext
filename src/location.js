@@ -9,7 +9,7 @@ import {guessLocation} from './sun.js';
 
 const KEY='fountain:location';
 const round=x=>Math.round(x*10)/10;
-export const MODES={auto:'Automatic',manual:'Manual',tz:'Time zone'};
+export const MODES={auto:'Automatic',manual:'Manual',tz:'Time Zone'};
 
 // Where the writer is, for Daylight's sunset: Automatic, Manual or Time zone (the default, which asks for nothing)
 export function locSetting(){

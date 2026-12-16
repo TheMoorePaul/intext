@@ -9,6 +9,18 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Settings › View › Show Force Flags: the force flags stay on every line (in gray), not just the one you're editing.
+### Changed
+- Settings, made consistent:
+  - every button's words are capitalized (Title Page, Check for Updates…, Use This Location, 30 Minutes…), and the
+    Spelling tabs read Your Dictionary, This Binder's Dictionary and Global Dictionary;
+  - every tab starts the same distance below the tab bar, and every row's title lines up with the headings and hints;
+  - Export's On/Off settings are rows with On/Off on the right, like the rest (they were checkboxes);
+  - Theme › Location is a row of choices like Theme and the update schedule (it was radio buttons), with what the chosen
+    one does said under it;
+  - the keyboard focus follows the chosen tab, so its outline never stays on a tab that isn't chosen;
+  - curly apostrophes and US spelling throughout.
 
 ## [0.40.5] - 2026-12-15
 ### Fixed

@@ -186,13 +186,13 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
 - **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, location for Daylight), **Page**
-  (fonts, title page, scene numbers), **View** (full screen, collapse/expand), **Shortcuts** (every shortcut,
+  (fonts, title page, scene numbers), **View** (Show Force Flags, full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
-  you choose; your writing itself is always saved a second after you stop typing; and Optimize pictures as they're added, on
+  you choose; your writing itself is always saved a second after you stop typing; and Optimize Pictures as They’re Added, on
   unless you turn it off), **Spelling** (checking on or off, and three
   tabs: your dictionary, which counts in every Binder; this Binder's; and the Global dictionary, for other languages), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
-  a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: the update schedule, Update manually,
-  Scan for updates or Automatic updates; a skipped version or one you went back to; Check for updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
+  a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: the update schedule, Update Manually,
+  Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
   the start screen), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word).
@@ -325,7 +325,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Pictures**: right-click in a screenplay > Insert picture here. A picture is one line, `[[image: name.png]]`, which is just an
   ordinary Fountain note, so other apps politely ignore it. It's shown centred. The file is copied to `.binder/images` and its width
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
-  As it's added, a picture is optimized for print (Settings › Saving › Optimize pictures as they're added, on unless you turn it
+  As it's added, a picture is optimized for print (Settings › Saving › Optimize Pictures as They’re Added, on unless you turn it
   off): brought down to 1800 px across (300 dots per inch at the widest a picture prints, Full width, 6 inches), photos saved as JPEG,
   drawings, screenshots and pictures with transparency kept as PNG, a phone photo turned the right way up and its camera tags
   (location included) left out. The original stays as it was, and if the result wouldn't be smaller, or it's an animated GIF,
@@ -335,6 +335,9 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Emphasis**: Fountain's `**bold**`, `*italic*`, `***bold italic***` and `_underline_` are styled in the editor (the markers hide
   except on the line you're editing) and printed in the PDF with Courier Prime Bold / Italic / Bold Italic and a drawn underline.
   `\*` prints a literal asterisk.
+- **Show Force Flags** (Settings › View): the force flags (`.` `!` `@` `>` `~` `^` and the rest) normally hide on every line but
+  the one you're editing; with this on they stay on every line, in gray. Emphasis marks (`*`, `_`) still hide. Off unless you
+  turn it on, and kept on this device.
 - **The PDF is set in Courier Prime**, the same font as the editor. It's built into the app (in all four styles) and embedded in
   every PDF, so a script prints exactly as it looks and reads the same on any computer. Courier Prime has Courier's measurements,
   so pages break where they would in standard Courier.
@@ -603,21 +606,21 @@ Every update is signed, and the app only installs files whose signature matches 
    builds never trip over each other. Look it over and press Publish. The actions it uses are pinned to exact commits, so nothing
    changes under it without an edit to the workflow. (If GitHub cancels a Mac build for lack of runners, re-run the failed jobs.)
 
-**In the app** (desktop; Android is in [ANDROID.md](ANDROID.md), and the web app updates itself): Settings › Updates › **Update schedule**
+**In the app** (desktop; Android is in [ANDROID.md](ANDROID.md), and the web app updates itself): Settings › Updates › **Update Schedule**
 has three choices:
-- **Update manually**: InText never looks by itself. Check for updates… (in the same tab) is the only way.
-- **Scan for updates** (the default): about 8 seconds after launch, and once a day, InText checks for the latest published
+- **Update Manually**: InText never looks by itself. Check for updates… (in the same tab) is the only way.
+- **Scan for Updates** (the default): about 8 seconds after launch, and once a day, InText checks for the latest published
   release. If there's a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and
   restarts. "Later" skips that version: you're asked again when the next one comes out (Settings › Updates can offer the
   skipped one again; Check for updates… always lists it). Android's "Not now" works the same way.
-- **Automatic updates**: it checks just as often, and once you've been away (no typing, clicking or scrolling) for 30 minutes
+- **Automatic Updates**: it checks just as often, and once you've been away (no typing, clicking or scrolling) for 30 minutes
   it downloads the new version and installs it: your work is saved first, and InText reopens where you were and says it was
   updated. Choosing this is your permission to update without asking; choosing either of the others takes it back, and an update
   that was waiting is then not installed. (On Android, which never lets an app install itself, it downloads the new version
   after 30 idle minutes and Android asks you to install it.)
 
 If you go back to an earlier version with Check for updates…, InText stays on it: neither schedule updates it by itself until
-you choose a version again or press **Update it again** in Settings › Updates. Every update is verified against InText's signing
+you choose a version again or press **Update It Again** in Settings › Updates. Every update is verified against InText's signing
 key before it's installed, whichever schedule you choose. An automatic update waits while any panel is open, and a computer
 waking from sleep counts as you coming back.
 

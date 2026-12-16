@@ -224,18 +224,18 @@ try{
   await click('#expX');await sleep(150);
   // Location now lives in Appearance → Theme
   await look('theme');
-  ok(await js(`document.querySelector('#lookd input[value=tz]').checked&&document.getElementById('locS').textContent==='Time zone'`),'Appearance → Theme shows Location, with Time zone chosen (the default)');
-  await js(`document.querySelector('#lookd input[value=manual]').click()`);await sleep(100);
+  ok(await js(`document.querySelector('#locMode [data-loc=tz]').classList.contains('on')&&document.getElementById('locS').textContent==='Time Zone'&&/typical spot/.test(document.getElementById('locModeT').textContent)`),'Appearance → Theme shows Location, with Time zone chosen (the default)');
+  await click('#locMode [data-loc=manual]');await sleep(100);
   ok(await js(`!document.getElementById('locF').hidden`),'Manual shows city, state or province, and country');
   await js(`locCity.value='Portland';locRegion.value='ME';locCountry.value='USA'`);await click('#locGo');await sleep(400);
   ok(await js(`JSON.parse(localStorage.getItem('fountain:location')).label==='Portland, Maine, United States'&&document.getElementById('locS').textContent==='Manual'&&/Portland, Maine/.test(document.getElementById('locNow').textContent)`),'Use this location looks the place up, saves it and says where (Portland, ME → Maine)');
-  await js(`document.querySelector('#lookd input[value=auto]').click()`);await click('#locGo');await sleep(400);
+  await click('#locMode [data-loc=auto]');await click('#locGo');await sleep(400);
   ok(await js(`(()=>{const s=JSON.parse(localStorage.getItem('fountain:location'));return s.mode==='auto'&&s.lat===51.5&&s.lon===-0.1&&document.getElementById('locS').textContent==='Automatic'})()`),'Automatic asks the system and keeps the answer, rounded to about 10 km');
   await js(`navigator.geolocation.getCurrentPosition=(ok,no)=>setTimeout(()=>no({code:1}),10)`);
-  await js(`document.querySelector('#lookd input[value=auto]').click()`);await click('#locGo');await sleep(300);
+  await click('#locMode [data-loc=auto]');await click('#locGo');await sleep(300);
   ok(await js(`/turned down/.test(document.getElementById('locNow').textContent)`),'if permission is turned down, it says so');
-  await js(`document.querySelector('#lookd input[value=tz]').click()`);await click('#locGo');await sleep(200);
-  ok(await js(`JSON.parse(localStorage.getItem('fountain:location')).mode==='tz'&&document.getElementById('locS').textContent==='Time zone'`),'Time zone goes back to the estimate');
+  await click('#locMode [data-loc=tz]');await click('#locGo');await sleep(200);
+  ok(await js(`JSON.parse(localStorage.getItem('fountain:location')).mode==='tz'&&document.getElementById('locS').textContent==='Time Zone'`),'Time Zone goes back to the estimate');
   await doneLook();
 
   // -- Help: ⋯ › Help… (or F1); its tabs, the shortcuts as they are set, and Report a problem inside it
@@ -286,7 +286,16 @@ try{
   ok(cyc.join(' | ')==='@Rain on the glass. | (Rain on the glass.) | Rain on the glass. | .Rain on the glass. | !Rain on the glass. | @Rain on the glass.','Tab goes round every element from action (character, parenthetical, dialogue, scene heading, action) and on round again ('+cyc.join(' | ')+')');
   const back=[];for(let i=0;i<5;i++){await key('Tab',['Shift']);await sleep(120);back.push(await caretLine())}
   ok(back.join(' | ')==='!Rain on the glass. | .Rain on the glass. | Rain on the glass. | (Rain on the glass.) | @Rain on the glass.','Shift+Tab goes round the other way ('+back.join(' | ')+')');
-  for(let i=0;i<13;i++)await key('z',['Control']);await sleep(200);
+  // Settings › View › Show Force Flags: the "." of that line shows even when the caret is elsewhere
+  await key('Tab',['Shift']);await sleep(120);await key('ArrowUp');await sleep(150);   // (now !Rain…: a forced action)
+  const rainLine=()=>js(`[...document.querySelectorAll('.cm-line')].map(l=>l.textContent).find(t=>/Rain on the glass/.test(t))`);
+  const hidden0=await rainLine();
+  await look('view');await click('#lookd [data-m="flags"]');await doneLook();await sleep(200);
+  const shown=await rainLine();
+  await look('view');await click('#lookd [data-m="flags"]');await doneLook();await sleep(200);
+  ok(hidden0==='Rain on the glass.'&&shown==='!Rain on the glass.'&&await rainLine()==='Rain on the glass.','View › Show Force Flags shows a line’s flag when you’re not on it, and hides it again when turned off ('+hidden0+' / '+shown+')');
+  await click('.cm-content');await key('End',['Control']);await sleep(100);
+  for(let i=0;i<15;i++)await key('z',['Control']);await sleep(200);
   ok(!/Rain on the glass/.test(await js(`document.querySelector('.cm-content').textContent`)),'(each step is one undo)');
   ok(!problems.length,'no errors in the page along the way'+(problems.length?': '+problems.join('; '):''));
 }catch(e){fails++;console.log('  FAIL '+(e&&e.stack||e))}

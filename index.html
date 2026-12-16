@@ -170,52 +170,53 @@
         <input id="hex" type="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Custom hex, e.g. #c2410c" aria-label="Custom hex color"></div></div>
       <div class="lbl" id="locL">Location <em id="locS">Time zone</em></div>
       <p class="hint">For the Daylight theme, which turns dark at sunset and light at sunrise. It stays on this computer.</p>
-      <div class="opts" role="radiogroup" aria-labelledby="locL">
-        <label><input type="radio" name="locm" value="auto"><span>Automatic<small>Your system says where you are. It asks your permission the first time.</small></span></label>
-        <label><input type="radio" name="locm" value="manual"><span>Manual<small>Type where you are. InText looks the city up once, with the free Open-Meteo place search; only the city's name is sent.</small></span></label>
-        <label><input type="radio" name="locm" value="tz"><span>Time zone<small>A typical spot in your time zone. Nothing is asked or sent. Sunset can be off by up to an hour or so.</small></span></label>
+      <!-- (a row of choices, like every other choice in Settings; what the chosen one does is said under it: main.js LOC_TEXT) -->
+      <div class="kinds kinds3" id="locMode" role="radiogroup" aria-labelledby="locL">
+        <button data-loc="tz" role="radio">Time Zone</button><button data-loc="auto" role="radio">Automatic</button><button data-loc="manual" role="radio">Manual</button>
       </div>
+      <p id="locModeT" class="hint"></p>
       <div id="locF" class="locf" hidden>
         <label><span>City</span><input id="locCity" class="ain" autocomplete="address-level2"></label>
         <label><span>State or province</span><input id="locRegion" class="ain" autocomplete="address-level1"></label>
         <label><span>Country</span><input id="locCountry" class="ain" autocomplete="country-name"></label>
       </div>
       <p id="locNow" class="hint" role="status"></p>
-      <div class="prow"><button id="locGo">Use this location</button></div>
+      <div class="prow"><button id="locGo">Use This Location</button></div>
     </section>
     <section id="pt-page" role="tabpanel" aria-labelledby="ptb-page" hidden>
       <button class="row" data-m="fonts"><span>Fonts…<small>Install and choose typefaces for this Binder.</small></span></button>
-      <button class="row" data-m="tpage" role="switch"><span>Title page<small>Show the title page above the script (it hides in Focus mode).</small></span><em id="tpgS">On</em></button>
-      <button class="row" data-m="snums" role="switch"><span>Scene numbers<small>Numbers beside each scene heading, as in a shooting script.</small></span><em id="snS">Off</em></button>
+      <button class="row" data-m="tpage" role="switch"><span>Title Page<small>Show the title page above the script (it hides in Focus mode).</small></span><em id="tpgS">On</em></button>
+      <button class="row" data-m="snums" role="switch"><span>Scene Numbers<small>Numbers beside each scene heading, as in a shooting script.</small></span><em id="snS">Off</em></button>
     </section>
     <section id="pt-view" role="tabpanel" aria-labelledby="ptb-view" hidden>
-      <button class="row" data-m="full" role="switch" id="mFull"><span>Full screen<small>InText fills the screen.</small></span><em id="fullS">Off</em></button>
-      <button class="row" data-m="foldall"><span>Collapse all scenes<small>Every scene folded to its heading. Click a heading's arrow to open one.</small></span></button>
-      <button class="row" data-m="unfoldall"><span>Expand all scenes<small>Open every collapsed scene again.</small></span></button>
+      <button class="row" data-m="flags" role="switch"><span>Show Force Flags<small>The marks that force an element (. ! @ > ~ ^ and the like) stay on every line in gray, not just the one you’re editing.</small></span><em id="flgS">Off</em></button>
+      <button class="row" data-m="full" role="switch" id="mFull"><span>Full Screen<small>InText fills the screen.</small></span><em id="fullS">Off</em></button>
+      <button class="row" data-m="foldall"><span>Collapse All Scenes<small>Every scene folded to its heading. Click a heading’s arrow to open one.</small></span></button>
+      <button class="row" data-m="unfoldall"><span>Expand All Scenes<small>Open every collapsed scene again.</small></span></button>
     </section>
     <!-- Shortcuts: every shortcut, each one changeable (keys.js; main.js renderKeys) -->
     <section id="pt-keys" role="tabpanel" aria-labelledby="ptb-keys" hidden>
       <p class="hint">Click a shortcut and press the keys you want. Shortcuts are saved on this device.</p>
       <div id="klist" class="klist"></div>
       <p id="knote" class="hint knote" aria-live="polite"></p>
-      <div class="prow"><button id="kreset">Reset all shortcuts</button></div>
+      <div class="prow"><button id="kreset">Reset All Shortcuts</button></div>
     </section>
     <!-- Saving: how often a timecoded backup copy is kept (the writing itself is saved a second after typing stops) -->
     <section id="pt-saving" role="tabpanel" aria-labelledby="ptb-saving" hidden>
       <div class="lbl">Autosave a backup copy every</div>
       <div class="kinds kinds6" id="bkEvery" role="radiogroup" aria-label="Autosave a backup copy every">
-        <button data-min="5" role="radio">5 min</button><button data-min="10" role="radio">10 min</button><button data-min="15" role="radio">15 min</button><button data-min="30" role="radio">30 min</button><button data-min="45" role="radio">45 min</button><button data-min="60" role="radio">1 hour</button>
+        <button data-min="5" role="radio">5 Minutes</button><button data-min="10" role="radio">10 Minutes</button><button data-min="15" role="radio">15 Minutes</button><button data-min="30" role="radio">30 Minutes</button><button data-min="45" role="radio">45 Minutes</button><button data-min="60" role="radio">1 Hour</button>
       </div>
       <p class="hint">Your writing itself is saved about a second after you stop typing. This is how often InText also keeps a timecoded copy in the Binder’s backups (only when something changed since the last one), for Compare with a backup and Backups. One is also kept each time a file opens.</p>
       <!-- pictures: optimized as they're added (imgopt.js), on by default -->
-      <button class="row" id="imgOptB" role="switch"><span>Optimize pictures as they’re added<small>Sizes each new picture for print (300 dots per inch even at Full width, 6 inches) and makes the file smaller: photos become JPEG, drawings and pictures with transparency stay PNG. Your original file is never changed.</small></span><em id="imgOptS">On</em></button>
+      <button class="row" id="imgOptB" role="switch"><span>Optimize Pictures as They’re Added<small>Sizes each new picture for print (300 dots per inch even at Full width, 6 inches) and makes the file smaller: photos become JPEG, drawings and pictures with transparency stay PNG. Your original file is never changed.</small></span><em id="imgOptS">On</em></button>
     </section>
     <!-- Spelling: checking on or off, and the two dictionaries' words (central: every Binder; this Binder's own) -->
     <section id="pt-spell" role="tabpanel" aria-labelledby="ptb-spell" hidden>
-      <button class="row" data-m="spell" role="switch"><span>Check spelling<small>Underlines words InText doesn’t know. Right-click one for suggestions, or to add it to a dictionary.</small></span><em id="spS">On</em></button>
+      <button class="row" data-m="spell" role="switch"><span>Check Spelling<small>Underlines words InText doesn’t know. Right-click one for suggestions, or to add it to a dictionary.</small></span><em id="spS">On</em></button>
       <!-- the dictionaries, one at a time: yours (every Binder), this Binder's, and other languages (main.js dictTab) -->
       <div class="kinds kinds3 dtabs" id="dictTabs" role="tablist" aria-label="Dictionaries">
-        <button data-dt="mine" role="tab" id="dtb-mine" aria-controls="dt-mine">Your dictionary</button><button data-dt="binder" role="tab" id="dtb-binder" aria-controls="dt-binder">This Binder’s</button><button data-dt="global" role="tab" id="dtb-global" aria-controls="dt-global">Global dictionary</button>
+        <button data-dt="mine" role="tab" id="dtb-mine" aria-controls="dt-mine">Your Dictionary</button><button data-dt="binder" role="tab" id="dtb-binder" aria-controls="dt-binder">This Binder’s Dictionary</button><button data-dt="global" role="tab" id="dtb-global" aria-controls="dt-global">Global Dictionary</button>
       </div>
       <div id="dt-mine" role="tabpanel" aria-labelledby="dtb-mine">
         <p class="hint">Words that count in every Binder, on this device.</p>
@@ -242,11 +243,12 @@
     <!-- Export: what Export to PDF (and Email PDF) start with; the PDF panel can change them for one PDF -->
     <section id="pt-export" role="tabpanel" aria-labelledby="ptb-export" hidden>
       <p class="hint">What every PDF starts with. Export to PDF can still change them for one PDF; these stay as they are.</p>
-      <div class="opts">
-        <label><input type="checkbox" id="xContd"><span>(CONT’D)<small>Marks a character who speaks again after action, and a speech that continues on the next page.</small></span></label>
-        <label><input type="checkbox" id="xNums"><span>Include scene numbers<small>Printed in both margins.</small></span></label>
-        <label><input type="checkbox" id="xSplit"><span>Break lines across pages<small>Off keeps each paragraph and speech whole, moving it to the next page instead.</small></span></label>
-        <label><input type="checkbox" id="xWm"><span>Watermark<small>Your text, repeated across every page at an angle.</small></span></label>
+      <!-- On/Off rows like the rest of Settings; each keeps its checkbox (main.js reads and watches xContd...), shown as the On/Off -->
+      <div class="swl">
+        <label class="row"><span>(CONT’D)<small>Marks a character who speaks again after action, and a speech that continues on the next page.</small></span><input type="checkbox" id="xContd"><em></em></label>
+        <label class="row"><span>Include Scene Numbers<small>Printed in both margins.</small></span><input type="checkbox" id="xNums"><em></em></label>
+        <label class="row"><span>Break Lines Across Pages<small>Off keeps each paragraph and speech whole, moving it to the next page instead.</small></span><input type="checkbox" id="xSplit"><em></em></label>
+        <label class="row"><span>Watermark<small>Your text, repeated across every page at an angle.</small></span><input type="checkbox" id="xWm"><em></em></label>
         <div class="wmopts" id="xWmOpts" hidden>
           <input type="text" id="xWmText" maxlength="60" placeholder="CONFIDENTIAL" aria-label="Watermark text" spellcheck="false">
           <label class="wmop"><span>Opacity</span><input type="range" id="xWmOp" min="10" max="15" step="1" aria-label="Watermark opacity"><output id="xWmOpV"></output></label>
@@ -259,14 +261,14 @@
       <div id="updApp">
         <div class="lbl">Update schedule</div>
         <div class="kinds kinds3" id="updMode" role="radiogroup" aria-label="Update schedule">
-          <button data-um="manual" role="radio">Update manually</button><button data-um="scan" role="radio">Scan for updates</button><button data-um="auto" role="radio">Automatic updates</button>
+          <button data-um="manual" role="radio">Update Manually</button><button data-um="scan" role="radio">Scan for Updates</button><button data-um="auto" role="radio">Automatic Updates</button>
         </div>
         <p id="updModeT" class="hint" aria-live="polite"></p>
-        <p id="updPin" class="hint" hidden><span id="updPinT"></span> <button id="updPinX" class="linkb">Update it again</button></p>
-        <p id="updSkip" class="hint" hidden><span id="updSkipT"></span> <button id="updSkipX" class="linkb">Ask about it again</button></p>
-        <div class="prow"><button id="updCheck">Check for updates…</button></div>
+        <p id="updPin" class="hint" hidden><span id="updPinT"></span> <button id="updPinX" class="linkb">Update It Again</button></p>
+        <p id="updSkip" class="hint" hidden><span id="updSkipT"></span> <button id="updSkipX" class="linkb">Ask About It Again</button></p>
+        <div class="prow"><button id="updCheck">Check for Updates…</button></div>
       </div>
-      <p id="updObt" class="hint" hidden>Using Obtainium? Add github.com/TheMoorePaul/intext there, and set the update schedule here to Update manually.</p>
+      <p id="updObt" class="hint" hidden>Using Obtainium? Add github.com/TheMoorePaul/intext there, and set the update schedule here to Update Manually.</p>
       <p id="updWeb" class="hint" hidden>The web app updates itself: the newest version loads the next time you open it.</p>
     </section>
   </div>
@@ -294,9 +296,9 @@
       <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
       <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you press Empty Trash (the red button at the bottom of the Binder tab), which asks first.</p>
       <div class="lbl">Settings</div>
-      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b>, <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b> (your dictionary, this Binder’s, and other languages in the Global dictionary), <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
+      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b>, <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (Show Force Flags, full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b> (your dictionary, this Binder’s, and other languages in the Global dictionary), <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
       <div class="lbl hl-app">Updates</div>
-      <p class="hl-app">Settings › Updates › <b>Update schedule</b>: <b>Scan for updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update manually</b> never looks by itself. Every update is checked against InText’s signature first.</p>
+      <p class="hl-app">Settings › Updates › <b>Update Schedule</b>: <b>Scan for Updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic Updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update Manually</b> never looks by itself. Every update is checked against InText’s signature first.</p>
     </section>
     <section id="ht-write" role="tabpanel" aria-labelledby="htb-write" hidden>
       <p>InText writes <b>Fountain</b>: plain text that becomes a properly formatted screenplay. Type it the way it looks, and InText recognizes each element.</p>

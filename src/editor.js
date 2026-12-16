@@ -210,13 +210,18 @@ const hasModel=s=>!!s.field(model,false);
 // Force-flag markers (. @ ! > ~ ^) are real text. On lines you're not editing we hide them with a replace decoration; on the
 // line you are editing they are shown in grey so you can still see and delete them.
 const hide=Decoration.replace({}),grey=Decoration.mark({class:'fm'});
+// Settings › View › Show Force Flags: the markers show in grey on every line, not just the one being edited (emphasis * and _
+// still hide). setShowFlags redraws the page.
+let showFlags=false;
+export const flagsChanged=StateEffect.define();
+export function setShowFlags(v,on){showFlags=!!on;if(v)v.dispatch({effects:flagsChanged.of(null)})}
 
 // One class per line from its Fountain type. Force-flag markers are hidden unless the line is being edited.
 // One class per line from its Fountain type, so CSS can indent and style each element. Rebuilt on any doc/selection/focus change
 // because the active line's markers depend on all three.
 const format=ViewPlugin.fromClass(class{
   constructor(v){this.build(v)}
-  update(u){if(u.docChanged||u.selectionSet||u.focusChanged||u.viewportChanged)this.build(u.view)}
+  update(u){if(u.docChanged||u.selectionSet||u.focusChanged||u.viewportChanged||u.transactions.some(t=>t.effects.some(e=>e.is(flagsChanged))))this.build(u.view)}
   // Only the lines on screen (CodeMirror's viewport, which already includes a margin above and below) get decorations, so typing
   // in a 120-page script costs the same as in a 2-page one. Scrolling changes the viewport and rebuilds them.
   // Two sets: everything that styles the page (deco), and only the hidden markers (atomic). Keeping them apart matters: the caret
@@ -231,7 +236,9 @@ const format=ViewPlugin.fromClass(class{
       all.push(Decoration.line({class:it.type+(it.dual?' dual':'')+(it.f?' f':'')+(act?' cur':''),attributes:it.type==='scene'?{'data-sn':sn[i]}:undefined}).range(l.from));
       const [p,q]=marks(it,l.text),d=act?grey:hide;
       const add=(a,b)=>{if(b<=a)return;all.push(d.range(a,b));if(!act)hid.push(hide.range(a,b))};
-      add(l.from,l.from+p);add(l.to-q,l.to);
+      // the force flags themselves: shown on every line when Show Force Flags is on
+      const flagAdd=showFlags?(a,b)=>{if(b>a)all.push(grey.range(a,b))}:add;
+      flagAdd(l.from,l.from+p);flagAdd(l.to-q,l.to);
       // Bold / italic / underline, styled the way the PDF prints them. The * and _ markers behave like force flags: hidden on other
       // lines, grey on the line being edited.
       if(EMPH.test(it.type)&&/[*_]/.test(l.text)){

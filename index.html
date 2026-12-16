@@ -466,6 +466,8 @@
 <div id="fbd" class="modal" hidden><div class="dlg sm" role="dialog" aria-label="Choose a folder">
   <h2>Choose a folder</h2>
   <div class="fbbar"><button id="fbUp" aria-label="Up one folder">↑</button><code id="fbPath"></code></div>
+  <!-- Android without All files access: InText sees only its own files, so another app's folder (a synced vault) looks empty -->
+  <div id="fbPerm" class="fbperm" hidden><p>InText can only see files it made itself. To open screenplays that another app keeps here (a synced vault, say), turn on <b>All files access</b> for InText.</p><button id="fbPermGo" class="pri">Turn On All Files Access</button></div>
   <div id="fbList" class="fblist"></div>
   <div class="dbtns"><button id="fbNew">New folder</button><button id="fbDisk" hidden>Folder on this computer…</button><span class="grow"></span><button id="fbX">Cancel</button><button id="fbUse" class="pri">Use this folder</button></div>
 </div></div>

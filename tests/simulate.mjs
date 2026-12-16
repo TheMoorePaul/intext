@@ -1525,6 +1525,27 @@ section('Memory: comparing very different versions, and big pictures');
   ok(/decode\(bytes,mimeOf\(name\),MAX_W\),\[w,h\]=fitSize/.test(isrc)&&/decode\(bytes,type,MAX_W\)/.test(isrc)&&/resizeWidth:/.test(isrc),'the optimizer and the PDF\'s JPEG copies decode big pictures straight to a smaller size, and the PDF\'s copies are never wider than 1800 px');
 }
 
+section('Android: a folder another app keeps in sync, without All files access');
+{
+  // Android shows InText only its own files until All files access is on, so a synced vault opens looking empty. InText asks
+  // once (per session) and the answer opens Android's setting; with the access already on, it never asks.
+  const vault=fs.mkdtempSync(path.join(os.tmpdir(),'intext-vault-'));const opened=[];
+  ctx.window={InTextStorage:{allFiles:()=>false,ask:()=>opened.push('settings')}};
+  asked.length=0;answers.push(true);
+  await call('openBinder('+JSON.stringify(vault)+')');await sleep(150);await call("$('bkd').hidden=true");await call("$('auditd').hidden||closeAudit()");await sleep(50);
+  ok(asked.includes('This folder looks empty to InText')&&opened.length===1,'an empty-looking Binder without All files access: InText says why, and Turn On All Files Access opens Android’s setting');
+  asked.length=0;await call('openBinder('+JSON.stringify(vault)+')');await sleep(150);
+  ok(!asked.includes('This folder looks empty to InText'),'(asked once a session, not every time)');
+  ctx.window={InTextStorage:{allFiles:()=>true,ask(){}}};
+  const v2=fs.mkdtempSync(path.join(os.tmpdir(),'intext-vault-'));asked.length=0;
+  await call('askedAllFiles=false;openBinder('+JSON.stringify(v2)+')');await sleep(150);await call("$('bkd').hidden=true");await call("$('auditd').hidden||closeAudit()");
+  ok(!asked.includes('This folder looks empty to InText'),'with All files access on, an empty folder is just empty: nothing asked');
+  delete ctx.window;
+  const ap=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8');
+  ok(/addJavascriptInterface\(Storage\(\), "InTextStorage"\)/.test(ap)&&/fun allFiles\(\): Boolean/.test(ap)&&/fun ask\(\) \{ runOnUiThread \{ askForStorage\(\) \} \}/.test(ap),'the Android app tells the page whether it has All files access, and can open that setting again any time (not only on the first launch)');
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
+}
+
 section('Memory: files and folders too big to open');
 {
   const lb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-big-'));

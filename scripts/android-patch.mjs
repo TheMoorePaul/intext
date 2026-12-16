@@ -6,7 +6,7 @@
 //    earlier.
 // 2. The main activity asks for it once, on the first launch: it opens the system screen where All files access is switched on
 //    (Android 11+), or shows the usual permission prompt (Android 10 and earlier). If you say no, InText still runs; the folder
-//    browser explains how to turn it on later.
+//    browser explains how to turn it on later, with a button that opens that system screen again (InTextStorage).
 // 3. InText's screen stays clear of the status bar, a camera notch or cut-out, the navigation buttons at the bottom and the
 //    on-screen keyboard: the activity pads its content by exactly the space they take, and paints those strips in the page's
 //    background colour (MainActivity.paintBars, told the colour by the page through InTextBars).
@@ -142,12 +142,28 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(Bars(), "InTextBars")
     webView.addJavascriptInterface(Links(), "InTextLinks")
+    webView.addJavascriptInterface(Storage(), "InTextStorage")
+  }
+
+  // Whether InText may see every file in shared storage, and the way to the system screen that allows it. Without it, Android
+  // shows InText only the files InText made itself: a folder another app keeps in sync (a vault, say) looks empty. The page
+  // asks (main.js, the folder browser) and offers to open that screen; it can't change the setting itself, only Android can.
+  inner class Storage {
+    @JavascriptInterface
+    fun allFiles(): Boolean =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+      else checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    @JavascriptInterface
+    fun ask() { runOnUiThread { askForStorage() } }
   }
 
   private fun askForStorageOnce() {
     val prefs = getSharedPreferences("intext", MODE_PRIVATE)
     if (prefs.getBoolean("askedStorage", false)) return
     prefs.edit().putBoolean("askedStorage", true).apply()
+    askForStorage()
+  }
+  private fun askForStorage() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       if (!Environment.isExternalStorageManager()) {
         try {

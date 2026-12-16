@@ -1343,11 +1343,20 @@ async function toScreenplay(rel){
 async function refreshScripts(){tree=await scanTree();renderDrawer()}
 // Opens a Binder: repairs its .binder folder if needed, then opens the screenplay used last (or the first one, or a new one)
 var quietOpen=false;                                         // set by Back and Forward (navShow)
+// Android: does InText have All files access? (scripts/android-patch.mjs InTextStorage; true where there's no such question)
+function allFilesOk(){try{return !(typeof window!=='undefined'&&window.InTextStorage&&!window.InTextStorage.allFiles())}catch(e){return true}}
+var storageOkBefore=allFilesOk(),askedAllFiles=false;   // (asked about it once per session, when a Binder looks empty)
 var tooBigSaid={};                                           // Binders already said to be too big to list (scanTree), this session
 async function openBinder(path){
   try{
     await flush();
     var t=await readTree(path);                             // fails here if the folder is gone or access was lost
+    // Android without All files access: a folder another app keeps in sync shows nothing InText didn't make itself
+    if(!allFilesOk()&&!flatRels(t).length&&!askedAllFiles){
+      askedAllFiles=true;
+      ask({title:'This folder looks empty to InText',message:'Android shows InText only the files InText made itself. If another app keeps your screenplays here (a synced vault, say), turn on All files access for InText, then come back.',ok:'Turn On All Files Access'})
+        .then(function(go){if(go)try{window.InTextStorage.ask()}catch(e){}}).catch(function(){});
+    }
     if(t.over&&!quietOpen){
       if(!(await tooBigBinder(path))){if(!binder)$('splash').classList.remove('closed');pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed);return}
     }
@@ -3580,6 +3589,7 @@ function fbShown(p){return fbName+p.slice(fbRoot.length)}
 // Android's folder browser (choosing where a Binder lives): the folders here, Binders marked, with a way up
 async function fbShow(){
   var p=fbState.path,list=$('fbList');
+  $('fbPerm').hidden=allFilesOk();
   $('fbPath').textContent=fbShown(p);
   $('fbUp').disabled=p===fbRoot;
   var entries;
@@ -3610,6 +3620,13 @@ $('fbNew').onclick=async function(){
   try{await ensureDir(join(fbState.path,n));fbState.path=join(fbState.path,n);await fbShow()}catch(err){failed(err)}
 };
 $('fbUse').onclick=function(){if(fbState)fbClose(fbState.path)};
+// opens Android's screen for All files access; coming back to InText, the folder browser looks again (and the Binder tab)
+$('fbPermGo').onclick=function(){try{window.InTextStorage.ask()}catch(e){}};
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden||!window.InTextStorage)return;
+  if(fbState)fbShow().catch(failed);
+  if(binder&&!loose&&allFilesOk()&&!storageOkBefore){storageOkBefore=true;delete otherTrees[binder];refreshScripts().catch(function(){})}
+});
 $('fbX').onclick=function(){fbClose(null)};
 $('fbDisk').onclick=function(){pickDiskFolder().then(function(p){if(p)fbClose(p)}).catch(failed)};
 if(isAndroid()||webApp)setFolderBrowser(browseFolder);

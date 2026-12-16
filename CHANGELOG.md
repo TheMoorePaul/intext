@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- Android: folders another app keeps in sync (a vault under Internal storage, say) looked empty if All files access wasn't turned on at the first launch, and there was no way to ask again. The folder browser now shows a Turn On All Files Access button that opens Android's setting, a Binder that opens looking empty offers it too, and the folder fills in when you come back.
 
 ## [0.40.6] - 2026-12-15
 ### Added

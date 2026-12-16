@@ -9,6 +9,13 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Changed
+- Help brought up to date: the Settings panel and the update schedule, a new Binder's setup, Getting around (Back, Forward,
+  Reload, On Your Shelf), the Binder tab's bottom buttons, the Old Drafts offer, backups keeping fonts and pictures, pictures
+  sized for print, a renamed character's card, and Shortcuts marking clashes.
+- README brought up to date: the update schedule, Settings › Saving and Updates, the Binder tab's buttons left to right,
+  Binder settings' "Offer to move older drafts" and backup hours note, what a Yeet Binder holds (its pictures), PDF picture
+  copies, Compare with heavily rewritten versions, the new source files, and credits for the methods used.
 
 ## [0.40.1] - 2026-12-15
 ### Fixed

@@ -977,6 +977,7 @@ html.server .sp-note.sp-evict{display:none}
 html.web .hl-app,html:not(.web) .hl-web,html.server .hl-web:not(.hl-srv),html:not(.server) .hl-srv:not(.hl-web),html:not(.native) .hl-files,html.native .hl-nofiles,html:not(.kfocus) .hl-kfocus{display:none}
 html.web .hl-desk,html.android .hl-desk,html:not(.android) .hl-droid{display:none}   /* deleting: desktop (system Trash) or Android (.binder/trash) */
 html:not(.mobile) .hl-touch{display:none}
+html.mobile .hl-nav{display:none}   /* Back, Forward, Reload, On Your Shelf keys: desktop and web only (main.js nav keys) */
 html.android .hl-nodroid{display:none}
 /* The start screen's quote: a quiet line under the Shelf, not a banner */
 .sp-quote{margin:26px auto 0;max-width:440px;text-align:center;color:var(--mute)}

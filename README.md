@@ -24,10 +24,11 @@ Go to [Releases](../../releases), download the installer for your system, run it
 - **On your server**: run InText in Docker or Podman, with your Binders kept on the server and the same on every device you sign
   in from. See [The InText server](docs/SERVER.md).
 
-Once it's installed, InText keeps itself up to date. A few seconds after launch it checks for a newer version, and if there is one it
-*asks* before doing anything. Every update is signed, and the app won't install anything whose signature doesn't match. (On
-Android, the new APK downloads to your phone and you tap to install it; see [ANDROID.md](ANDROID.md).) macOS and Windows will
-warn you the first time you open it, though. That's next.
+Once it's installed, InText keeps itself up to date. Out of the box it checks for a newer version when it starts and once a
+day, and *asks* before doing anything; Settings › Updates can make it update by itself while you're away, or never look at all
+(see [Releases and updates](#releases-and-updates)). Every update is signed, and the app won't install anything whose signature
+doesn't match. (On Android, the new APK downloads to your phone and you tap to install it; see [ANDROID.md](ANDROID.md).) macOS
+and Windows will warn you the first time you open it, though. That's next.
 
 ## "Apple could not verify…" and "Windows protected your PC"
 
@@ -117,6 +118,7 @@ Where things live (each file starts with a comment saying what it's for, and why
 - `src/pdf.js`, `src/pdffont.js`  screenplay PDF export, no library, just math and stubbornness (and embedded fonts); `src/fdx.js` Final Draft export
 - `src/audit.js`  the structure audit's rules, and backup thinning; `src/cards.js` Character and Scene Cards; `src/titlepage.js` title pages
 - `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling; `src/fonts.js` custom fonts; `src/imgopt.js` the picture optimizer; `src/diff.js` Compare with a backup
+- `src/pack.js`  Yeet Binders; `src/limits.js` the safety limits (files and folders too big to open)
 - `src/native.js`  files on disk in the installed app (`src/webfs.js` in the browser's storage, `src/serverfs.js` on an InText server)
 - `src/style.css`  all the styles, with the corner radius and the motion timings at the top
 - `src-tauri/src/lib.rs`  the native side: moving files to the Trash, emptying a Binder's Trash, finding Binders, Email PDF,
@@ -142,9 +144,10 @@ which is the entire point of Fountain. But I know a lot of you grew up on Final 
 am I to fight muscle memory at 11pm. So it's in there: **Tab / Shift+Tab** cycles a line between Scene Heading, Action, Character,
 Parenthetical and Dialogue. Use it, ignore it, it won't judge you either way.
 
-And if Tab, or any other shortcut, isn't where your fingers want it: **Menu > Settings… > Shortcuts** lists every one of them (save,
-open, undo, redo, find, full screen, Focus mode, element cycling, Enter and Shift+Enter) and lets you change or clear any of them.
-Click one, press the keys, done. Redo is Ctrl+Shift+Z (⇧⌘Z on a Mac), not Ctrl+Y.
+And if Tab, or any other shortcut, isn't where your fingers want it: **⋯ › Settings… › Shortcuts** lists every one of them (save,
+open, undo, redo, find, full screen, Focus mode, element cycling, Enter and Shift+Enter, Back, Forward, Reload and the rest) and
+lets you change or clear any of them. Click one, press the keys, done. If two actions end up on the same keys, both are marked in
+red until you change one. Redo is Ctrl+Shift+Z (⇧⌘Z on a Mac), not Ctrl+Y.
 
 ## Saving
 
@@ -181,10 +184,11 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, location for Daylight), **Page**
   (fonts, title page, scene numbers), **View** (Focus mode, full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
-  you choose; your writing itself is always saved a second after you stop typing), **Spelling** (checking on or off; your
+  you choose; your writing itself is always saved a second after you stop typing; and Optimize pictures as they're added, on
+  unless you turn it off), **Spelling** (checking on or off; your
   dictionary, which counts in every Binder, and this Binder's, with words to add or remove), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
-  a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: look for updates by itself or
-  not, a skipped version, Check for updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
+  a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: the update schedule, Update manually,
+  Scan for updates or Automatic updates; a skipped version or one you went back to; Check for updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
   the start screen), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word);
@@ -201,23 +205,26 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   On Your Shelf (a Binder that was never labelled shows **Undefined**),
   and the backup schedule (by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
   Binder settings can choose them any time.
-- **The bottom of the Binder tab** (This Binder), four buttons, evenly spaced:
-  - **Backups** (left): every backup of the Binder's screenplays and notes, one group per file (the open one first), newest
+- **The bottom of the Binder tab** (This Binder), four buttons, evenly spaced, from left to right:
+  - **Backups**: every backup of the Binder's screenplays and notes, one group per file (the open one first), newest
     first; a file's ten newest show, and **Show all** lists the rest. Choosing one opens that file in **Compare with a backup**
     on that backup: what changed since, and **Restore this backup…**, which keeps what's there now as a backup first.
     **‹ All backups** goes back to the list.
-  - **Refresh** (beside Backups): reads the Binder's folder again and updates the tree, for files added, moved or removed
-    outside InText (in Finder or Explorer, or by a sync service). Unsaved typing is saved first.
-  - **Empty Trash** (middle, red): the one thing in InText that deletes for good. It removes only what InText trashed from
+  - **Refresh**: reads the Binder's folder again and updates the tree, for files added, moved or removed outside InText (in
+    Finder or Explorer, or by a sync service). Unsaved typing is saved first. (Reload, Alt+↑, also reads the open document
+    again from disk.)
+  - **Empty Trash** (red): the one thing in InText that deletes for good. It removes only what InText trashed from
     inside this Binder, and always asks first, saying how many items and that it can't be undone. (A Mac's Trash can't be
     emptied item by item by an app, so on a Mac it tells you to empty it from the Finder.)
-  - The **gear** (right), **Binder settings**:
+  - The **gear**, **Binder settings**:
     - **What it's for:** Feature, Series, Short or Undefined.
+    - **Offer to move older drafts**: the Old Drafts offer (below), on unless you chose "Keep them here".
     - **Backup schedule.** **By age** keeps every backup from the last day, one a day for the last 30 days (or as many as you
       set), one a week before that, and each file's newest 10; **by number** keeps each file's newest 50 (or as many as you
       set). Saving a schedule is your go-ahead: from then on, as the Binder opens, backups beyond it go to the Trash on their
       own, together as one folder ("Older backups …"), once there are a few to spare (30 by age; a tenth of your number, at
-      least 5, by number). Until you choose one, the structure audit asks first.
+      least 5, by number). Until you choose one, the structure audit asks first. Keeping by number says how many hours of
+      writing that covers at your backup interval (up to that much: opening a file also makes a backup).
     - The fonts installed in the Binder (remove one, or Install fonts…), its pictures (with how many screenplays use each;
       remove one), and what of it is in the Trash (with Restore… in the browser and on a server). Removing a font or picture
       moves its file to the Trash.
@@ -300,7 +307,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   drawings, screenshots and pictures with transparency kept as PNG, a phone photo turned the right way up and its camera tags
   (location included) left out. The original stays as it was, and if the result wouldn't be smaller, or it's an animated GIF,
   the picture is copied as it is. A 15 MB photo typically ends up around 200 KB.
-  PDFs embed pictures centred (JPEG data as is, other formats converted), and Yeet Binders carry them along.
+  PDFs embed pictures centred (JPEG data as is; other formats converted to JPEG, at most 1800 px across), and Yeet Binders
+  carry them along.
 - **Emphasis**: Fountain's `**bold**`, `*italic*`, `***bold italic***` and `_underline_` are styled in the editor (the markers hide
   except on the line you're editing) and printed in the PDF with Courier Prime Bold / Italic / Bold Italic and a drawn underline.
   `\*` prints a literal asterisk.
@@ -364,15 +372,17 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 with everything InText adds to it (before 0.33 this was called an InText Pack, `.intextpack`; those still open):
 
     Sunset Nights.fountain   the screenplay exactly as it is on disk: any app (or anyone who unzips it) still gets a plain Fountain file
-    intext.json              fonts used (by source), the styled ranges (fonts and text sizes), the Binder dictionary words
+    intext.json              fonts used (by source), the styled ranges (fonts and text sizes), the pictures' widths, the Binder dictionary words
+    images/                  the pictures the screenplay shows (they always travel with it)
     fonts/                   font files, only if you tick "Include font files installed from files"
 
 - Fonts travel as **references**: a Fontsource id or a Google Fonts family. The other person's InText downloads them from the
   publisher, so nobody has to email font files around. Fonts you installed by hand show up as unavailable unless you chose to include
   them.
 - Opening a Yeet Binder (Open…) adds it to the Binder as a **new** screenplay next to the one you have open. Nothing is ever replaced. Styling
-  attaches by font name, so if a font couldn't be fetched (you're offline), it just shows up once it's installed. The sender's
-  dictionary words are offered to you, never slipped in.
+  attaches by font name, so if a font couldn't be fetched (you're offline), it just shows up once it's installed. Pictures come
+  into the Binder's pictures, reusing one that's already there byte for byte, and never replacing a different one with the
+  same name. The sender's dictionary words are offered to you, never slipped in.
 
 **Shared Binders** (a Binder inside Dropbox, iCloud Drive, Syncthing, a network drive...) just work, because a Binder is only files.
 No accounts, no servers, no "collaboration seats":
@@ -410,7 +420,8 @@ Collapse all scenes and Expand all scenes, for seeing the shape of the whole scr
 the next time you open the screenplay (on that device).
 
 **Compare with a backup…** (in the menu, or a backup chosen from **Backups** at the bottom of the Binder tab) shows what changed between the screenplay or note and any of its backups: removed lines
-in red, added lines in green, the changed words marked inside a line, and unchanged stretches folded away. Restore this backup puts
+in red, added lines in green, the changed words marked inside a line, and unchanged stretches folded away. It finds the real
+changes however much was rewritten in between. Restore this backup puts
 that version back, after saving what's there now as a backup of its own. A screenplay's backups also keep how it looked: its
 fonts, text sizes and picture widths, with a copy of each picture and installed font it used (stored once however many backups
 share it). Restoring brings those back too, putting a picture or font removed from the Binder since back in place. (Picture
@@ -575,10 +586,10 @@ has three choices:
   release. If there's a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and
   restarts. "Later" skips that version: you're asked again when the next one comes out (Settings › Updates can offer the
   skipped one again; Check for updates… always lists it). Android's "Not now" works the same way.
-- **Automatic updates**: it checks just as often, downloads a new version quietly, and installs it once you've been away (no
-  typing, clicking or scrolling) for 30 minutes: your work is saved first, and InText reopens where you were and says it was
+- **Automatic updates**: it checks just as often, and once you've been away (no typing, clicking or scrolling) for 30 minutes
+  it downloads the new version and installs it: your work is saved first, and InText reopens where you were and says it was
   updated. Choosing this is your permission to update without asking; choosing either of the others takes it back, and an update
-  already downloaded is then not installed. (On Android, which never lets an app install itself, it downloads the new version
+  that was waiting is then not installed. (On Android, which never lets an app install itself, it downloads the new version
   after 30 idle minutes and Android asks you to install it.)
 
 If you go back to an earlier version with Check for updates…, InText stays on it: neither schedule updates it by itself until
@@ -647,7 +658,10 @@ money, the last column says where. If InText is useful to you, they deserve it m
 
 - [Fountain](https://fountain.io), the plain-text screenplay format, created by John August and Stu Maschwitz.
 - Sunrise and sunset (the Daylight theme) use the NOAA solar-position approximation.
-- Compare with a backup uses Eugene Myers's diff algorithm (1986), written for InText.
+- Compare with a backup uses Eugene Myers's diff algorithm (1986), in its linear-space form, written for InText.
+- Backups name their copies of pictures and fonts with the FNV-1a checksum (Glenn Fowler, Landon Curt Noll and Kiem-Phong Vo),
+  which is in the public domain. The picture optimizer is InText's own, on top of the web engine's built-in image decoding and
+  encoding.
 
 The full license texts of everything bundled into the app ship with it (`third-party-licenses.txt`); `THIRD_PARTY_NOTICES.md`
 says what each license asks for.

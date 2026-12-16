@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.40.1] - 2026-12-15
 ### Fixed
 - Compare with a backup finds the real changes between two very different versions. Past 2500 differences it used to give up
   and show the whole text as replaced; it now uses Myers' linear-space method, whose memory follows the length of the text, not

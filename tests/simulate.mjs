@@ -98,6 +98,26 @@ for(const l of lines){if(!l.trim())continue;n++;
     const again=tools.retype(t,to).t;if(again!==t){cycleBad++;break}}   // applying the same element twice must change nothing
 }
 ok(cycleBad===0,'retyping is stable (idempotent) for all '+n+' lines');
+// Every line of the screenplay, Tab after Tab, as Fountain reads it in place: five Tabs bring each one back round to where it
+// started, through all five elements (it used to stick wherever context outweighs the flag: @ with no dialogue under it, a "."
+// line inside a speech)
+{
+  let stuck=0,round=0,ex='';
+  const seq=(ls,k,dir)=>{const view={state:{doc:{lineAt:()=>({number:k+1,from:0,to:ls[k].length,text:ls[k]})},selection:{main:{head:0}}},dispatch(tr){ls[k]=tr.changes.insert},focus(){}};
+    const out=[];for(let j=0;j<5;j++){tools.cycleElement(view,parser.parse(ls),dir);out.push(ls[k])}return out};
+  for(let k=0;k<Math.min(lines.length,400);k++){
+    if(!lines[k].trim())continue;
+    const ls=lines.slice(),a=seq(ls,k,1);
+    const kinds=a.map(t=>/^\.(?!\.)/.test(t)||/^(INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]/i.test(t)?'scene':t[0]==='!'?'action':t[0]==='@'?'char':/^\(.*\)$/.test(t)?'par':'dia');
+    // every Tab changes the line, and it comes round: all five elements (four for a line that reads INT./EXT. on its own,
+    // which skips Dialogue: there it would look the same as a scene heading)
+    const want=/^(INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]/i.test(lines[k].trim().replace(/^[.!@]/,'').replace(/^\((.*)\)$/,'$1'))?4:5;
+    const changes=a.every((t,j)=>t!==(j?a[j-1]:lines[k]));
+    if(new Set(kinds).size!==want||!changes){stuck++;if(!ex)ex=lines[k]+' → '+a.join(' → ')}
+    const b=seq(ls,k,1);if(b.join()!==a.join()&&want===5)round++;
+  }
+  ok(!stuck&&!round,'Tab takes every line through all five elements and round again, the same each time ('+stuck+' stuck, '+round+' not round'+(ex?': '+ex:'')+')');
+}
 ok(tools.retype('ROY DRAGE (O.S.)','par').t==='(ROY DRAGE (O.S.))'&&tools.retype('(ROY DRAGE (O.S.))','char').t==='@ROY DRAGE (O.S.)','nested parentheses survive a round trip');
 
 // ============ 4. spell tokens ============

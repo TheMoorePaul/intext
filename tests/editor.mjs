@@ -279,6 +279,15 @@ try{
   await key('Escape');await sleep(400);
   ok(await js(`document.getElementById('helpd').hidden&&!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Text above the title page'`),'Escape closes the panel, not the waiting question, which then shows');
   await key('Escape');await sleep(300);
+  // -- Tab and Shift+Tab: the line's Force Flag goes round Scene Heading › Action › Character › Parenthetical › Dialogue, and back
+  //    to Scene Heading (they used to stick: a forced character with no dialogue under it read as action, so Tab gave it @ again)
+  await click('.cm-content');await key('End',['Control']);await key('Enter');await type('Rain on the glass.');await sleep(200);
+  const cyc=[];for(let i=0;i<6;i++){await key('Tab');await sleep(120);cyc.push(await caretLine())}
+  ok(cyc.join(' | ')==='@Rain on the glass. | (Rain on the glass.) | Rain on the glass. | .Rain on the glass. | !Rain on the glass. | @Rain on the glass.','Tab goes round every element from action (character, parenthetical, dialogue, scene heading, action) and on round again ('+cyc.join(' | ')+')');
+  const back=[];for(let i=0;i<5;i++){await key('Tab',['Shift']);await sleep(120);back.push(await caretLine())}
+  ok(back.join(' | ')==='!Rain on the glass. | .Rain on the glass. | Rain on the glass. | (Rain on the glass.) | @Rain on the glass.','Shift+Tab goes round the other way ('+back.join(' | ')+')');
+  for(let i=0;i<13;i++)await key('z',['Control']);await sleep(200);
+  ok(!/Rain on the glass/.test(await js(`document.querySelector('.cm-content').textContent`)),'(each step is one undo)');
   ok(!problems.length,'no errors in the page along the way'+(problems.length?': '+problems.join('; '):''));
 }catch(e){fails++;console.log('  FAIL '+(e&&e.stack||e))}
 finally{try{ws.close()}catch(e){};proc.kill();server.close();try{fs.rmSync(profile,{recursive:true,force:true})}catch(e){}}

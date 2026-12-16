@@ -9,14 +9,23 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.40.4] - 2026-12-15
 ### Added
 - Settings › Spelling has three tabs: Your dictionary, This Binder's, and a new Global dictionary, where you can get spelling
   for other languages from wooorm/dictionaries, the open-source collection of Hunspell dictionaries InText's English comes
   from. A word is spelled right if any of your languages knows it; each language can be turned off or removed (asks first,
   files to the Trash), and each shows its own license. Kept on this device.
+- Languages that are heavy for InText's spellchecker say so: a note under the large ones (how long they take to load and how
+  much memory, measured), and a stronger one under the very large ones, which also ask before downloading.
 ### Changed
 - Spelling checks words with accents whole (café, niño), instead of cutting them at the accent.
 ### Fixed
+- Tab and Shift+Tab could stick on a line, giving it the same force flag again and again instead of moving on: a line flagged
+  as a character with no dialogue under it yet, or one flagged as a scene heading inside a speech, still read as what it was
+  before, so Tab started from there each time. Tab now goes by the line's own flag, and goes round all five elements (Scene
+  Heading, Action, Character, Parenthetical, Dialogue) and back to the first. A line that reads INT./EXT. on its own skips
+  Dialogue (it would look unchanged), and an empty line skips the steps that would leave it empty.
 - (Tests) The browser tests click like a person: they wait for what they click to stop moving (menus and panels slide in), and
   stop with its name if something covers it, instead of clicking whatever was passing under the pointer. Waiting for something
   that never happens now fails at that step instead of quietly moving on. This found steps that had been passing without doing

@@ -1205,3 +1205,8 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 .krow.clash .kkey{border-color:#c0392b;color:#c0392b}
 .kinds3{grid-template-columns:repeat(3,1fr)}
 #lookd .dadd[hidden],#lookd .hint[hidden]{display:none}
+
+/* Global dictionary: a word under a language that's heavy for the spellchecker (main.js LANG_COST), quiet; the heaviest in the danger red, softened */
+#lookd .lwarn{margin:0;padding:0 0 7px;border-bottom:1px solid var(--line);font-size:11px;line-height:1.4;color:var(--mute)}
+#lookd .fi:has(+ .lwarn){border-bottom:0;padding-bottom:2px}   /* the row and its word under it read as one */
+#lookd .lwarn.heavy{color:color-mix(in srgb,#c0392b 60%,var(--mute))}

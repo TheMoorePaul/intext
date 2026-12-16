@@ -341,6 +341,22 @@ $('dictTabs').addEventListener('click',function(e){var x=e.target.closest('[data
    and sends its files to the Trash. */
 var LANG_REPO='https://api.github.com/repos/wooorm/dictionaries/contents/dictionaries',LANG_CDN='https://cdn.jsdelivr.net/npm/';
 var langList=null,langBusy={},langMine=null;
+// How heavy each language is for InText's spellchecker (nspell), measured by loading every dictionary in the collection on a
+// modest 2-core computer (December 2026; English, for comparison: 0.1 s and 12 MB). Only the ones worth a word are here:
+//   'h'       didn't finish loading within 45 seconds (or ran out of memory): it may stall InText as it starts, or never load
+//   [s, MB]   loads, but takes s seconds and MB of memory each time InText starts (1.5 s or 100 MB and up)
+//   'slow'    loads quickly, but checking each word is slow, so typing can lag
+// A faster computer does better, but the order holds. Very heavy ones ask before they're downloaded.
+var LANG_COST={bg:[2.1,195],br:[1.8,160],ca:'h','ca-valencia':'h',cs:[7.2,360],da:[1.6,104],el:[0.7,106],'el-polyton':[1.9,184],eo:'h',et:'h',eu:'h',
+  fa:[1.4,160],fr:[3.6,295],gl:'h',he:'h',hu:'h',hy:'h',hyw:'h',it:'h',ko:'slow',la:'h',lt:'h',ltg:[2.2,165],lv:'h',mn:'h',nb:[1.5,96],ne:[2.5,204],
+  oc:[2.7,167],pl:[7.8,345],pt:'h','pt-PT':'h',ru:[2,161],rw:'h',sk:[2.4,172],tlh:[1.4,154],'tlh-Latn':[1.3,145],tr:[1.4,137],uk:[6.7,351]};
+function langWarn(code){
+  var c=LANG_COST[code];if(!c)return '';
+  var t=c==='h'?'Very large for InText’s spellchecker: in testing it didn’t finish loading in 45 seconds. It can make InText slow to start, or not load at all.'
+    :c==='slow'?'Loads quickly, but checking each word is slow, so typing can lag.'
+    :'Large: about '+c[0]+' s to load and '+c[1]+' MB of memory each time InText starts.';
+  return '<p class="lwarn'+(c==='h'?' heavy':'')+'">'+t+'</p>';
+}
 function langName(code){try{var n=new Intl.DisplayNames([navigator.language||'en'],{type:'language'}).of(code);return n&&n!==code?n:code}catch(e){return code}}
 async function langDir(){return join(await appConfigPath(),'dictionaries')}
 async function myLanguages(){
@@ -362,7 +378,7 @@ async function fillLanguages(){
   if(!native){$('dictLangs').innerHTML='';$('dictAvail').innerHTML='';$('dictGlobalNote').textContent='Other languages need InText’s own storage, which this browser doesn’t have.';return}
   var mine=await myLanguages();
   $('dictLangs').innerHTML='<div class="fi"><span>English (US)<small>built in</small></span></div>'+mine.map(function(l){
-    return '<div class="fi"><label><input type="checkbox" data-lon="'+esc(l.code)+'"'+(l.on?' checked':'')+'> '+esc(l.name)+'<small>'+esc(l.code)+' · '+esc(l.license||'')+'</small></label><button data-ldel="'+esc(l.code)+'">Remove</button></div>';
+    return '<div class="fi"><label><input type="checkbox" data-lon="'+esc(l.code)+'"'+(l.on?' checked':'')+'> '+esc(l.name)+'<small>'+esc(l.code)+' · '+esc(l.license||'')+'</small></label><button data-ldel="'+esc(l.code)+'">Remove</button></div>'+langWarn(l.code);
   }).join('');
   if(!langList){
     $('dictGlobalNote').textContent='Looking up the languages…';
@@ -382,11 +398,13 @@ function renderAvail(){
   var list=langList.filter(function(l){return !q||l.name.toLowerCase().indexOf(q)>-1||l.code.toLowerCase().indexOf(q)>-1});
   $('dictAvail').innerHTML=list.length?list.map(function(l){
     var have=mine.indexOf(l.code)>-1,busy=langBusy[l.code];
-    return '<div class="fi"><span>'+esc(l.name)+'<small>'+esc(l.code)+'</small></span><button data-lget="'+esc(l.code)+'"'+(have||busy?' disabled':'')+'>'+(have?'Added':busy?'Getting…':'Get')+'</button></div>';
+    return '<div class="fi"><span>'+esc(l.name)+'<small>'+esc(l.code)+'</small></span><button data-lget="'+esc(l.code)+'"'+(have||busy?' disabled':'')+'>'+(have?'Added':busy?'Getting…':'Get')+'</button></div>'+(have?'':langWarn(l.code));
   }).join(''):'<p class="hint">No language matches.</p>';
 }
 async function getLanguage(code){
-  if(langBusy[code])return;langBusy[code]=1;renderAvail();
+  if(langBusy[code])return;
+  if(LANG_COST[code]==='h'&&!await ask({title:'Get '+langName(code)+' anyway?',message:'This dictionary is very large for InText’s spellchecker: in testing it didn’t finish loading in 45 seconds. With it turned on, InText can be slow to start, or the language may never load. You can turn it off or remove it later.',ok:'Get it anyway'}))return;
+  langBusy[code]=1;renderAvail();
   try{
     var pkg=LANG_CDN+'dictionary-'+code.toLowerCase();
     var pr=await fetch(pkg+'/package.json');if(!pr.ok)throw new Error('npm didn’t answer ('+pr.status+')');

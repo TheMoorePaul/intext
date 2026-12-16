@@ -41,15 +41,33 @@ export function editLine(view,fn){
 }
 
 // ---- Tab / Shift+Tab: change a line between Scene Heading, Action, Character, Parenthetical and Dialogue ----
+// Each Tab gives the line the next element's Force Flag (. ! @ and parentheses), replacing the one it had; Dialogue has no flag,
+// and after it Tab goes round to Scene Heading again. Shift+Tab goes the other way.
+// Where the line is in the cycle is read from the line itself (its flag), not from how Fountain reads it in place: a forced
+// character with no dialogue under it yet still reads as action, and a "." line inside a speech still reads as dialogue, so
+// going by that made Tab stick (it gave the same flag again and again) and never come round. Dialogue is the one step with no
+// flag to see, so the last line Tab wrote is remembered (lastTab) and recognised by its text.
 const ORDER=['scene','action','char','par','dia'];
 const SCENE_RE=/^(INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]/i;
+let lastTab=null;                                    // {line, text, to}: what the last Tab wrote, and as what
 
-// The line's text without the flag it carries now (. ! @ or the parentheses around a parenthetical).
+// The line's text without the flag it carries now: any leading Force Flag (. ! @ ~ = > #) and the parentheses round a parenthetical
 function bare(t){
   t=t.trim();
-  if(/^\.(?!\.)/.test(t)||/^[@!]/.test(t))return t.slice(1).trim();
-  const m=t.match(/^\((.*)\)$/);
-  return m?m[1].trim():t;
+  if(/^\((.*)\)$/.test(t))return t.slice(1,-1).trim();
+  return strip(t).trim();
+}
+// Where a line stands in the cycle, by its own flag first; then as Fountain reads it there (type, from the parser)
+function stepOf(text,type){
+  const t=text.trim();
+  if(!t)return -1;                                   // an empty line: before the start
+  if(/^\.(?!\.)/.test(t))return 0;
+  if(t[0]==='!')return 1;
+  if(t[0]==='@')return 2;
+  if(/^\(.*\)$/.test(t))return 3;
+  if(SCENE_RE.test(t))return 0;
+  const i=ORDER.indexOf(type);
+  return i<0?1:i;                                    // transitions, centred text, sections... count as action
 }
 // Rewrite a line as another element by giving it that element's Force Flag. Dialogue has no flag: it is whatever follows a character.
 // A heading that already starts INT./EXT. needs no "." to be a scene heading, so none is added.
@@ -59,12 +77,24 @@ export function retype(text,to){
   const t={scene:SCENE_RE.test(b)?b:'.'+b,action:'!'+b,char:'@'+b,par:'('+b+')',dia:b}[to];
   return {t,col:t.length};
 }
-// Move the caret's line one step round the cycle (dir = 1 forward, -1 back). Other element kinds (transitions, centred text...)
-// count as action; an empty line starts the cycle at Scene Heading.
+// The next element for a line (dir = 1 forward, -1 back), round the cycle: after Dialogue comes Scene Heading, and before Scene
+// Heading, Dialogue. An empty line starts at Scene Heading (Tab) or Parenthetical (Shift+Tab).
+// A line that reads INT./EXT. on its own skips Dialogue: without a flag it's a scene heading again, so that step would change
+// nothing on the page (Tab would seem to do nothing).
+export function nextStep(text,type,dir,remembered){
+  let i=remembered!==undefined?ORDER.indexOf(remembered):stepOf(text,type);
+  if(i<0)i=dir>0?-1:ORDER.length;
+  let to=ORDER[(i+dir+ORDER.length)%ORDER.length];
+  if(to==='dia'&&SCENE_RE.test(bare(text)))to=ORDER[(ORDER.indexOf(to)+dir+ORDER.length)%ORDER.length];
+  // an empty line has nothing to show Action or Dialogue by: it goes on to the next step that puts something on the line
+  while(!text.trim()&&(to==='action'||to==='dia'))to=ORDER[(ORDER.indexOf(to)+dir+ORDER.length)%ORDER.length];
+  return to;
+}
 export function cycleElement(view,items,dir){
-  const ln=view.state.doc.lineAt(view.state.selection.main.head).number,it=items[ln-1],type=it?it.type:'blank';
-  let i=ORDER.indexOf(type);
-  if(i<0)i=type==='blank'?-1:1;
-  const to=ORDER[(i+dir+ORDER.length)%ORDER.length];
-  editLine(view,text=>retype(text,to));
+  const l=view.state.doc.lineAt(view.state.selection.main.head),it=items[l.number-1],type=it?it.type:'blank';
+  const mine=lastTab&&lastTab.line===l.number&&lastTab.text===l.text?lastTab.to:undefined;
+  const to=nextStep(l.text,type,dir,mine);
+  let wrote='';
+  editLine(view,text=>{const r=retype(text,to);wrote=r.t;return r});
+  lastTab={line:l.number,text:wrote,to};
 }

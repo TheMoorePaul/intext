@@ -142,7 +142,11 @@ is in [ANDROID.md](ANDROID.md). iOS is on hold.
 I don't use it. I never have. I'd rather just *type* `INT. KITCHEN - NIGHT` and have the software figure out it's a scene heading,
 which is the entire point of Fountain. But I know a lot of you grew up on Final Draft and your fingers go to Tab on their own, and who
 am I to fight muscle memory at 11pm. So it's in there: **Tab / Shift+Tab** cycles a line between Scene Heading, Action, Character,
-Parenthetical and Dialogue. Use it, ignore it, it won't judge you either way.
+Parenthetical and Dialogue, by giving it that element's force flag (`.` `!` `@` and parentheses; Dialogue has none) in place of
+the one it had. After Dialogue, Tab comes round to Scene Heading again (Shift+Tab goes the other way). A line that reads
+INT./EXT. on its own skips Dialogue, where it would look the same as a scene heading, and an empty line starts at Scene Heading.
+(A character flag shows as a character once there's dialogue under it, as Fountain has it.) Use it, ignore it, it won't
+judge you either way.
 
 And if Tab, or any other shortcut, isn't where your fingers want it: **⋯ › Settings… › Shortcuts** lists every one of them (save,
 open, undo, redo, find, full screen, Focus mode, element cycling, Enter and Shift+Enter, Back, Forward, Reload and the rest) and
@@ -300,7 +304,13 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   English or any language you've turned on knows it, and suggestions come from all of them, so a line of French or Spanish in a
   screenplay isn't covered in underlines. Each language can be turned off, or removed (it asks, and its files go to the Trash).
   Each dictionary keeps its own license, shown beside it (many are GPL, LGPL or MPL): InText doesn't ship them, it fetches the
-  one you ask for. Big ones take a few seconds to load as InText starts. Words with accents (café, niño) are checked whole.
+  one you ask for. Words with accents (café, niño) are checked whole.
+  Some dictionaries are heavy for the spellchecker InText uses (nspell): every language in the collection was loaded on a modest
+  2-core computer to find out (English: 0.1 s, 12 MB). The large ones (French, Polish, Czech, Ukrainian, Russian and a dozen
+  more: 1.5 to 8 seconds and 100 to 360 MB each time InText starts) have a note under them saying so; Korean loads quickly but
+  checks each word slowly. The very large ones, which didn't finish loading in 45 seconds (Italian, Portuguese, Catalan,
+  Hungarian, Hebrew, Latin and others, 18 in all), have a stronger note and ask before downloading, since they can make InText
+  slow to start or never load at all.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
   Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
 - **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,

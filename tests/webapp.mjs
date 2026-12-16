@@ -168,13 +168,19 @@ try{
   // the dictionaries are tabs; the Global dictionary gets other languages (GitHub's folder list and npm's files stood in for here)
   ok(await js(`[...document.querySelectorAll('#dictTabs [data-dt]')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join('|')==='Your dictionary*|This Binder’s|Global dictionary'&&document.getElementById('dt-binder').hidden&&!document.getElementById('dt-mine').hidden`),'Spelling: Your dictionary, This Binder’s and Global dictionary are tabs, one shown at a time');
   await js(`(()=>{const real=window.fetch.bind(window);window.__realFetch=real;window.fetch=(u,o)=>{u=String(u);
-    if(u==='https://api.github.com/repos/wooorm/dictionaries/contents/dictionaries')return Promise.resolve(new Response(JSON.stringify([{name:'en',type:'dir'},{name:'fr',type:'dir'},{name:'de',type:'dir'}])));
+    if(u==='https://api.github.com/repos/wooorm/dictionaries/contents/dictionaries')return Promise.resolve(new Response(JSON.stringify([{name:'en',type:'dir'},{name:'fr',type:'dir'},{name:'de',type:'dir'},{name:'it',type:'dir'}])));
     if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr/package.json')return Promise.resolve(new Response(JSON.stringify({version:'3.0.0',license:'MPL-2.0'})));
     if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr@3.0.0/index.aff')return Promise.resolve(new Response('SET UTF-8\\n'));
     if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr@3.0.0/index.dic')return Promise.resolve(new Response('3\\nbonjour\\ncafé\\nmerci\\n'));
     return real(u,o)}})()`);
   await click('#dictTabs [data-dt="global"]');await sleep(800);
-  ok(await js(`document.getElementById('dictAvail').textContent==='FrenchfrGetGermandeGet'`),'Global dictionary lists the collection’s languages by name (English, built in, isn’t offered again) ['+JSON.stringify(await js(`document.getElementById('dictAvail').innerText`))+']');
+  ok(await js(`[...document.querySelectorAll('#dictAvail .fi span')].map(e=>e.firstChild.textContent).join('|')==='French|German|Italian'`),'Global dictionary lists the collection’s languages by name (English, built in, isn’t offered again)');
+  const warns=await js(`[...document.querySelectorAll('#dictAvail .fi')].map(f=>{const w=f.nextElementSibling;return f.querySelector('small').textContent+':'+(w&&w.classList.contains('lwarn')?(w.classList.contains('heavy')?'heavy':'large'):'-')}).join(' ')`);
+  ok(warns==='fr:large de:- it:heavy'&&/about 3\.6 s to load and 295 MB/.test(await js(`document.getElementById('dictAvail').textContent`)),'a large dictionary has a word about load time and memory under it, a very large one a stronger one ('+warns+')');
+  await click('[data-lget="it"]');await sleep(300);
+  ok(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Get Italian anyway?'`),'a very large one asks before it’s downloaded');
+  await click('#askX');await sleep(300);
+  ok(!/Italian/.test(await js(`document.getElementById('dictLangs').innerText`)),'(and “no” gets nothing)');
   await click('[data-lget="fr"]');await sleep(1500);
   const lj=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('dictionaries')).then(async d=>JSON.stringify([await (await (await d.getFileHandle('languages.json')).getFile()).text(),(await (await d.getFileHandle('fr.dic')).getFile()).size]))`).then(JSON.parse);
   ok(/French\s*fr · MPL-2\.0/.test(await js(`document.getElementById('dictLangs').innerText`))&&JSON.parse(lj[0])[0].code==='fr'&&JSON.parse(lj[0])[0].on===true&&lj[1]>10,'Get downloads French, keeps it on this device with its license, and turns it on');

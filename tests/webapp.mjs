@@ -176,7 +176,7 @@ try{
   await click('#dictTabs [data-dt="global"]');await sleep(800);
   ok(await js(`[...document.querySelectorAll('#dictAvail .fi span')].map(e=>e.firstChild.textContent).join('|')==='French|German|Italian'`),'Global dictionary lists the collection’s languages by name (English, built in, isn’t offered again)');
   const warns=await js(`[...document.querySelectorAll('#dictAvail .fi')].map(f=>{const w=f.nextElementSibling;return f.querySelector('small').textContent+':'+(w&&w.classList.contains('lwarn')?(w.classList.contains('heavy')?'heavy':'large'):'-')}).join(' ')`);
-  ok(warns==='fr:large de:- it:heavy'&&/about 3\.6 s to load and 295 MB/.test(await js(`document.getElementById('dictAvail').textContent`)),'a large dictionary has a word about load time and memory under it, a very large one a stronger one ('+warns+')');
+  ok(warns==='fr:large de:- it:heavy'&&/about 3\.6 s to load in the background.*295 MB of memory/.test(await js(`document.getElementById('dictAvail').textContent`)),'a large dictionary has a word about load time and memory under it, a very large one a stronger one ('+warns+')');
   await click('[data-lget="it"]');await sleep(300);
   ok(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Get Italian anyway?'`),'a very large one asks before it’s downloaded');
   await click('#askX');await sleep(300);
@@ -187,7 +187,14 @@ try{
   await click('#lookX');await sleep(300);
   await js(`(()=>{const v=document.querySelector('.cm-content');v.focus()})()`);await send('Input.insertText',{text:'\nBonjour, merci beaucoup.\n'});await sleep(900);
   const bad=await js(`[...document.querySelectorAll('.misspelled')].map(e=>e.textContent).join(',')`);
-  ok(/beaucoup/.test(bad)&&!/merci|bonjour/i.test(bad),'French words it knows aren’t underlined any more; one it doesn’t is ('+bad+') ['+JSON.stringify(await js(`document.querySelector('.cm-content').innerText.slice(-200)`))+' '+await js(`document.activeElement.className`)+']');
+  ok(/beaucoup/.test(bad)&&!/merci|bonjour/i.test(bad),'French words it knows aren’t underlined any more (French loaded in a background worker); one it doesn’t is ('+bad+')');
+  // turned off: its worker ends, and its words are underlined again
+  await click('#bMenu');await click('#menu [data-m="look"]');await sleep(300);await click('#lookd [data-pt="spell"]');await sleep(300);
+  await click('[data-lon="fr"]');await sleep(300);await click('#lookX');await sleep(600);
+  ok(/merci/.test(await js(`[...document.querySelectorAll('.misspelled')].map(e=>e.textContent).join(',')`)),'turned off, French no longer counts (its worker is ended, its memory given back)');
+  await click('#bMenu');await click('#menu [data-m="look"]');await sleep(300);await click('#lookd [data-pt="spell"]');await sleep(300);
+  await click('[data-lon="fr"]');await sleep(300);await click('#lookX');await sleep(800);
+  ok(!/merci/.test(await js(`[...document.querySelectorAll('.misspelled')].map(e=>e.textContent).join(',')`)),'and on again, it loads again in the background');
   for(let i=0;i<1;i++){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'z',code:'KeyZ',modifiers:2,windowsVirtualKeyCode:90});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'z',code:'KeyZ',modifiers:2,windowsVirtualKeyCode:90})}
   await sleep(300);
   ok(!/beaucoup/.test(await js(`document.querySelector('.cm-content').innerText`)),'(the test line undone)');

@@ -117,7 +117,7 @@ Where things live (each file starts with a comment saying what it's for, and why
 - `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old screenplays deserve to come with you
 - `src/pdf.js`, `src/pdffont.js`  screenplay PDF export, no library, just math and stubbornness (and embedded fonts); `src/fdx.js` Final Draft export
 - `src/audit.js`  the structure audit's rules, and backup thinning; `src/cards.js` Character and Scene Cards; `src/titlepage.js` title pages
-- `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling; `src/fonts.js` custom fonts; `src/imgopt.js` the picture optimizer; `src/diff.js` Compare with a backup
+- `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling (other languages each in a `src/spellworker.js` worker); `src/fonts.js` custom fonts; `src/imgopt.js` the picture optimizer; `src/diff.js` Compare with a backup
 - `src/pack.js`  Yeet Binders; `src/limits.js` the safety limits (files and folders too big to open)
 - `src/native.js`  files on disk in the installed app (`src/webfs.js` in the browser's storage, `src/serverfs.js` on an InText server)
 - `src/style.css`  all the styles, with the corner radius and the motion timings at the top
@@ -305,12 +305,15 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   screenplay isn't covered in underlines. Each language can be turned off, or removed (it asks, and its files go to the Trash).
   Each dictionary keeps its own license, shown beside it (many are GPL, LGPL or MPL): InText doesn't ship them, it fetches the
   one you ask for. Words with accents (café, niño) are checked whole.
-  Some dictionaries are heavy for the spellchecker InText uses (nspell): every language in the collection was loaded on a modest
-  2-core computer to find out (English: 0.1 s, 12 MB). The large ones (French, Polish, Czech, Ukrainian, Russian and a dozen
-  more: 1.5 to 8 seconds and 100 to 360 MB each time InText starts) have a note under them saying so; Korean loads quickly but
-  checks each word slowly. The very large ones, which didn't finish loading in 45 seconds (Italian, Portuguese, Catalan,
-  Hungarian, Hebrew, Latin and others, 18 in all), have a stronger note and ask before downloading, since they can make InText
-  slow to start or never load at all.
+  Each language loads and checks words in a background worker of its own (`src/spellworker.js`), so even a huge one never holds
+  up typing: while Polish (one of the big ones) loaded, the page's longest pause was 43 ms. Until a language is ready, its words
+  are underlined as they would be without it, and the list says it's loading; turning one off ends its worker and gives its
+  memory back. Some dictionaries are still heavy for the spellchecker InText uses (nspell): every language in the collection
+  was loaded on a modest 2-core computer to find out (English: 0.1 s, 12 MB). The large ones (French, Polish, Czech,
+  Ukrainian, Russian and a dozen more: 1.5 to 8 seconds and 100 to 360 MB each time InText starts) have a note under them
+  saying so; Korean loads quickly but checks each word slowly. The very large ones, which didn't finish loading in 45 seconds
+  (Italian, Portuguese, Catalan, Hungarian, Hebrew, Latin and others, 18 in all), have a stronger note and ask before
+  downloading: they use a lot of memory and may never finish loading.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
   Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
 - **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,

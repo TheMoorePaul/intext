@@ -23,7 +23,7 @@ import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestio
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
-import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord,addLanguage,dropLanguage} from './spell.js';
+import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord,addLanguage,dropLanguage,languageState,onSpellChange,suggestMore} from './spell.js';
 import {optimizeImage,pictureSize,toJpeg,mimeOf} from './imgopt.js';
 import {MAX_TEXT,MAX_PICTURE,MAX_FONT,MAX_IMPORT,TREE_FILES,TREE_DIRS,tooBig} from './limits.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
@@ -337,7 +337,8 @@ $('dictTabs').addEventListener('click',function(e){var x=e.target.closest('[data
    files (index.aff, index.dic) and its license come from npm through jsDelivr, as fonts from Fontsource do. Each dictionary
    keeps its own license (shown beside it): InText doesn't ship them, it fetches the one you ask for.
    Kept on this device, in the app's configuration folder: dictionaries/<code>.aff and .dic, and dictionaries/languages.json,
-   [{code, name, version, license, on}]. Turned-on languages load after English, when the app is idle. Removing one asks first
+   [{code, name, version, license, on}]. Turned-on languages load after English, each in a background worker of its own
+   (spellworker.js), so even a huge one never holds up typing; the list says which are still loading. Removing one asks first
    and sends its files to the Trash. */
 var LANG_REPO='https://api.github.com/repos/wooorm/dictionaries/contents/dictionaries',LANG_CDN='https://cdn.jsdelivr.net/npm/';
 var langList=null,langBusy={},langMine=null;
@@ -346,15 +347,16 @@ var langList=null,langBusy={},langMine=null;
 //   'h'       didn't finish loading within 45 seconds (or ran out of memory): it may stall InText as it starts, or never load
 //   [s, MB]   loads, but takes s seconds and MB of memory each time InText starts (1.5 s or 100 MB and up)
 //   'slow'    loads quickly, but checking each word is slow, so typing can lag
-// A faster computer does better, but the order holds. Very heavy ones ask before they're downloaded.
+// A faster computer does better, but the order holds. Languages load in the background (spellworker.js), so none of this holds up
+// writing; it's the wait before their words stop being underlined, and memory. Very heavy ones ask before they're downloaded.
 var LANG_COST={bg:[2.1,195],br:[1.8,160],ca:'h','ca-valencia':'h',cs:[7.2,360],da:[1.6,104],el:[0.7,106],'el-polyton':[1.9,184],eo:'h',et:'h',eu:'h',
   fa:[1.4,160],fr:[3.6,295],gl:'h',he:'h',hu:'h',hy:'h',hyw:'h',it:'h',ko:'slow',la:'h',lt:'h',ltg:[2.2,165],lv:'h',mn:'h',nb:[1.5,96],ne:[2.5,204],
   oc:[2.7,167],pl:[7.8,345],pt:'h','pt-PT':'h',ru:[2,161],rw:'h',sk:[2.4,172],tlh:[1.4,154],'tlh-Latn':[1.3,145],tr:[1.4,137],uk:[6.7,351]};
 function langWarn(code){
   var c=LANG_COST[code];if(!c)return '';
-  var t=c==='h'?'Very large for InText’s spellchecker: in testing it didn’t finish loading in 45 seconds. It can make InText slow to start, or not load at all.'
-    :c==='slow'?'Loads quickly, but checking each word is slow, so typing can lag.'
-    :'Large: about '+c[0]+' s to load and '+c[1]+' MB of memory each time InText starts.';
+  var t=c==='h'?'Very large for InText’s spellchecker: in testing it didn’t finish loading in 45 seconds, and it uses a lot of memory. It loads in the background, so writing isn’t held up, but its words may stay underlined for a long time, or for good.'
+    :c==='slow'?'Loads quickly, but checks each word slowly: underlines can take a moment to appear or go.'
+    :'Large: takes about '+c[0]+' s to load in the background each time InText starts (its words are underlined until then), and '+c[1]+' MB of memory.';
   return '<p class="lwarn'+(c==='h'?' heavy':'')+'">'+t+'</p>';
 }
 function langName(code){try{var n=new Intl.DisplayNames([navigator.language||'en'],{type:'language'}).of(code);return n&&n!==code?n:code}catch(e){return code}}
@@ -366,19 +368,25 @@ async function myLanguages(){
   return langMine;
 }
 async function saveLanguages(){await ensureDir(await langDir());await writeJson(join(await langDir(),'languages.json'),langMine)}
-// the turned-on languages, loaded one after another (a big one takes a few seconds), after English
+// the turned-on languages, each started in its own background worker (they load side by side, beside the page)
 async function loadLanguages(){
-  for(var l of (await myLanguages()).filter(function(x){return x.on})){
-    try{var d=await langDir();await addLanguage(l.code,await readText(join(d,l.code+'.aff')),await readText(join(d,l.code+'.dic')))}
-    catch(e){console.warn('dictionary '+l.code,e)}
-  }
-  refreshSpellUi();
+  for(var l of (await myLanguages()).filter(function(x){return x.on}))startLanguage(l.code).catch(function(){});
 }
+// read a language's files and start it loading; the list shows Loading… until it's ready (or why it couldn't)
+async function startLanguage(code){
+  var d=await langDir(),aff=await readText(join(d,code+'.aff')),dic=await readText(join(d,code+'.dic'));
+  var p=addLanguage(code,aff,dic);langUi();
+  return p.then(langUi,function(e){langUi();console.warn('dictionary '+code,e);throw e});
+}
+// the underlines are drawn again when a language finishes loading or answers about words; the list, if it's showing, too
+function langUi(){if(!$('lookd').hidden&&!$('dt-global').hidden)fillLanguages().catch(function(){})}
+onSpellChange(function(){refreshSpellUi();langUi()});
 async function fillLanguages(){
   if(!native){$('dictLangs').innerHTML='';$('dictAvail').innerHTML='';$('dictGlobalNote').textContent='Other languages need InText’s own storage, which this browser doesn’t have.';return}
   var mine=await myLanguages();
   $('dictLangs').innerHTML='<div class="fi"><span>English (US)<small>built in</small></span></div>'+mine.map(function(l){
-    return '<div class="fi"><label><input type="checkbox" data-lon="'+esc(l.code)+'"'+(l.on?' checked':'')+'> '+esc(l.name)+'<small>'+esc(l.code)+' · '+esc(l.license||'')+'</small></label><button data-ldel="'+esc(l.code)+'">Remove</button></div>'+langWarn(l.code);
+    var st=l.on?languageState(l.code):null,now=!st?'':st.state==='loading'?' · loading…':st.state==='failed'?' · couldn’t load: '+st.why:'';
+    return '<div class="fi"><label><input type="checkbox" data-lon="'+esc(l.code)+'"'+(l.on?' checked':'')+'> '+esc(l.name)+'<small>'+esc(l.code)+' · '+esc(l.license||'')+esc(now)+'</small></label><button data-ldel="'+esc(l.code)+'">Remove</button></div>'+langWarn(l.code);
   }).join('');
   if(!langList){
     $('dictGlobalNote').textContent='Looking up the languages…';
@@ -403,7 +411,7 @@ function renderAvail(){
 }
 async function getLanguage(code){
   if(langBusy[code])return;
-  if(LANG_COST[code]==='h'&&!await ask({title:'Get '+langName(code)+' anyway?',message:'This dictionary is very large for InText’s spellchecker: in testing it didn’t finish loading in 45 seconds. With it turned on, InText can be slow to start, or the language may never load. You can turn it off or remove it later.',ok:'Get it anyway'}))return;
+  if(LANG_COST[code]==='h'&&!await ask({title:'Get '+langName(code)+' anyway?',message:'This dictionary is very large for InText’s spellchecker: in testing it didn’t finish loading in 45 seconds. It loads in the background, so writing isn’t held up, but it uses a lot of memory and may never finish loading. You can turn it off or remove it later.',ok:'Get it anyway'}))return;
   langBusy[code]=1;renderAvail();
   try{
     var pkg=LANG_CDN+'dictionary-'+code.toLowerCase();
@@ -411,13 +419,13 @@ async function getLanguage(code){
     var meta=await pr.json(),v=String(meta.version||'');if(!/^\d+\.\d+\.\d+$/.test(v))throw new Error('no version to download');
     var get=async function(f){var x=await fetch(pkg+'@'+v+'/'+f);if(!x.ok)throw new Error(f+' ('+x.status+')');var t=await x.text();if(t.length>MAX_TEXT*2.5)throw new Error(f+' is too big');return t};
     var aff=await get('index.aff'),dic=await get('index.dic');
-    await addLanguage(code,aff,dic);                         // (a dictionary nspell can't read fails here, before anything is kept)
     var d=await langDir();await ensureDir(d);
     await writeText(join(d,code+'.aff'),aff);await writeText(join(d,code+'.dic'),dic);
     var mine=await myLanguages();mine=langMine=mine.filter(function(l){return l.code!==code});
     mine.push({code:code,name:langName(code),version:v,license:typeof meta.license==='string'?meta.license:'see its package',on:true});
-    await saveLanguages();refreshSpellUi();
-    toast(langName(code)+' added to spelling.',3000);
+    await saveLanguages();
+    toast(langName(code)+' added to spelling. It loads in the background; its words stop being underlined once it’s ready.',5000);
+    startLanguage(code).catch(function(e){toast(langName(code)+' couldn’t be loaded: '+((e&&e.message)||e)+'. Remove it, or try another.',8000)});
   }catch(e){toast('Couldn’t get '+langName(code)+': '+((e&&e.message)||e)+'.',6000)}
   finally{delete langBusy[code];fillLanguages().catch(failed)}
 }
@@ -427,8 +435,8 @@ $('dictLangs').addEventListener('change',function(e){
   var c=e.target.closest('[data-lon]');if(!c)return;var code=c.dataset.lon,on=c.checked;
   myLanguages().then(async function(mine){
     var l=mine.filter(function(x){return x.code===code})[0];if(!l)return;l.on=on;await saveLanguages();
-    if(on){var d=await langDir();await addLanguage(code,await readText(join(d,code+'.aff')),await readText(join(d,code+'.dic')))}else dropLanguage(code);
-    refreshSpellUi();
+    if(on)startLanguage(code).catch(function(){});else dropLanguage(code);        // (off: its worker ends, and its memory goes back)
+    langUi();
   }).catch(failed);
 });
 $('dictLangs').addEventListener('click',function(e){
@@ -2846,13 +2854,18 @@ function forceItems(line){
     view.dispatch({changes:{from:l.from,to:l.to,insert:r.t},selection:{anchor:l.from+r.col},scrollIntoView:true,userEvent:'input'});view.focus();
   }}});
 }
-function editorMenu(pos){
+// Suggestions from the other languages for the word at pos, if it's misspelled (they answer from their workers; at most 300 ms)
+function moreSuggestionsAt(pos){
+  var line=view.state.doc.lineAt(pos),off=pos-line.from,tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
+  return tok&&isMisspelled(tok.word)?suggestMore(tok.word):Promise.resolve([]);
+}
+function editorMenu(pos,more){
   var st=view.state,sel=st.selection.main,line=st.doc.lineAt(pos),off=pos-line.from,items=[];
   var tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
   if(tok){
     var w=tok.word,a=line.from+tok.from,z=line.from+tok.to;
     if(isMisspelled(w)){
-      var sg=suggest(w);
+      var sg=suggest(w);(more||[]).forEach(function(x){if(sg.length<8&&sg.indexOf(x)<0)sg.push(x)});   // English's first, then the other languages'
       if(sg.length)sg.forEach(function(s){items.push({label:s,style:'font-weight:700',run:function(){view.dispatch({changes:{from:a,to:z,insert:s}})}})});
       else items.push({label:'No suggestions',disabled:true});
       items.push({sep:1},{label:'Ignore',run:function(){ignoreWord(w);refreshSpellUi()}},
@@ -2891,7 +2904,7 @@ ed.addEventListener('keydown',function(e){
   if(!(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))||!view.hasFocus)return;
   e.preventDefault();e.stopPropagation();
   var head=view.state.selection.main.head,c=view.coordsAtPos(head);
-  showCtx(c?c.left:100,c?c.bottom+4:100,editorMenu(head));
+  moreSuggestionsAt(head).then(function(more){showCtx(c?c.left:100,c?c.bottom+4:100,editorMenu(head,more))});
 },true);
 ed.addEventListener('contextmenu',function(e){
   if(e.button!==2&&e.clientX===0&&e.clientY===0)return;      // a keyboard-made one with no position: handled just above
@@ -2901,7 +2914,7 @@ ed.addEventListener('contextmenu',function(e){
   if(pos==null)return;
   // On a phone the long press also selects a word and shows Android's text toolbar just above it, so InText's menu opens a
   // little below the finger instead of on top of that toolbar
-  e.preventDefault();showCtx(e.clientX,e.clientY+(mobile?28:0),editorMenu(pos));
+  e.preventDefault();var x=e.clientX,y=e.clientY+(mobile?28:0);moreSuggestionsAt(pos).then(function(more){showCtx(x,y,editorMenu(pos,more))});
 });
 
 /* --- fonts dialog --- */

@@ -16,6 +16,9 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   for other languages from wooorm/dictionaries, the open-source collection of Hunspell dictionaries InText's English comes
   from. A word is spelled right if any of your languages knows it; each language can be turned off or removed (asks first,
   files to the Trash), and each shows its own license. Kept on this device.
+- Each language loads and checks words in a background worker of its own, so even a huge dictionary never holds up typing
+  (loading Polish, the page's longest pause was 43 ms); the list says which are still loading, and turning one off gives its
+  memory back. Right-click suggestions include the other languages'.
 - Languages that are heavy for InText's spellchecker say so: a note under the large ones (how long they take to load and how
   much memory, measured), and a stronger one under the very large ones, which also ask before downloading.
 ### Changed

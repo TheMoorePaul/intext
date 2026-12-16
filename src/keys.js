@@ -18,8 +18,10 @@ export const ACTIONS=[
   {id:'focus',label:'Focus mode',def:''},
   {id:'help',label:'Help',def:'F1'},
   {id:'foldScene',label:'Collapse or expand this scene',def:'',where:'screenplays'},
-  {id:'foldAll',label:'Collapse all scenes',def:'',where:'screenplays'},
-  {id:'unfoldAll',label:'Expand all scenes',def:'',where:'screenplays'},
+  // Alt+↑ and Alt+↓: the whole screenplay folded to its scene headings, and opened again (in place of the editor's "move line
+  // up/down"; in notes, which have no scenes, they still move a line)
+  {id:'foldAll',label:'Collapse all scenes',def:'Alt-ArrowUp',where:'screenplays'},
+  {id:'unfoldAll',label:'Expand all scenes',def:'Alt-ArrowDown',where:'screenplays'},
   {id:'sizeUp',label:'Larger text',def:'',where:'screenplays'},
   {id:'sizeDown',label:'Smaller text',def:'',where:'screenplays'},
   {id:'nextEl',label:'Next element type',def:'Tab',where:'screenplays'},
@@ -27,12 +29,13 @@ export const ACTIONS=[
   {id:'para',label:'New paragraph (with a blank line)',def:'Enter',where:'screenplays'},
   {id:'lineBreak',label:'Line break',def:'Shift-Enter',where:'screenplays'},
   // Getting around, like a browser: back and forward through the screens you've had open, reload the one you're on, and the
-  // Shelf in the infobar. Desktop and web only (main.js navKeys). Alt+Up and Alt+Down replace the editor's "move line up/down".
+  // Shelf in the infobar. Desktop and web only (main.js navKeys). Reload and On Your Shelf had Alt+↑ and Alt+↓ until 0.41, which
+  // now fold and unfold the scenes; they have no keys of their own unless you give them some (Settings › Shortcuts).
   // On a Mac, Back and Forward are ⌘[ and ⌘] (as in Safari, Finder and Xcode): Option+←/→ moves the cursor a word at a time there.
   {id:'navBack',label:'Back (the previous screen)',def:'Alt-ArrowLeft',mac:'Mod-['},
   {id:'navFwd',label:'Forward (the next screen)',def:'Alt-ArrowRight',mac:'Mod-]'},
-  {id:'reloadDoc',label:'Reload this document and the Binder’s files from disk',def:'Alt-ArrowUp'},
-  {id:'showShelf',label:'On Your Shelf (in the infobar)',def:'Alt-ArrowDown'},
+  {id:'reloadDoc',label:'Reload this document and the Binder’s files from disk',def:''},
+  {id:'showShelf',label:'On Your Shelf (in the infobar)',def:''},
 ];
 
 const STORE='fountain:keys';

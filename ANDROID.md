@@ -9,8 +9,11 @@ Each release has the Android app next to the desktop installers: **InText_<versi
 nearly every phone from the last several years). Download it on the phone and open it. Android asks once to allow installing
 apps from your browser. It's signed with InText's release key, so every later release installs over it.
 
-**Updates:** Settings › Updates › Check for updates… (and a quiet check a few seconds after launch) looks for a newer release.
-If there is one, it offers to download it: Android's own download manager puts it in Downloads, and its notification installs it
+**Updates:** Settings › Updates › **Update schedule** decides when InText looks: **Scan for updates** (the default) looks a few
+seconds after launch and once a day and asks; **Automatic updates** downloads a new release by itself once you've been away for
+30 minutes (Android then asks you to install it: it never lets an app install itself); **Update manually** never looks, and
+Check for updates… (in the same tab) is the only way. "Not now" skips that version until the next one. When there's an
+update to get, it downloads like this: Android's own download manager puts it in Downloads, and its notification installs it
 over this copy when you tap it (the first time, Android asks to allow installing apps from Downloads or Files). Your Binders stay
 where they are. If the download can't start, InText says why and offers the link to copy, or the release page. (Before 0.39,
 the download went through your browser.)
@@ -59,7 +62,9 @@ Binders found in shared storage show up On Your Shelf.
 
 ## What's different on a phone
 
-- Updates come as a new APK, downloaded from Settings › Updates › Check for updates…, or through Obtainium (later, the Play Store).
+- Updates come as a new APK, downloaded by InText (Settings › Updates), or through Obtainium (later, the Play Store).
+- No Back, Forward or collapse-all keys (they need a keyboard's Alt key). Collapse all scenes and Expand all scenes are in
+  Settings › View.
 - No window frame or full screen; the phone handles that.
 - Choosing a folder uses InText's own browser (above).
 - Removing a file moves it into the Binder's own `.binder/trash` folder. Phones have no system Trash, and InText never deletes

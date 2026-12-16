@@ -199,15 +199,30 @@ try{
   await js(`(()=>{const i=document.createElement('input');i.id='altT';i.value='some words';document.body.append(i);i.focus()})()`);
   await altKey('ArrowLeft',37);const inBox=await cur();await js(`document.getElementById('altT').remove()`);
   ok(inBox===tops[1],'Alt+← typed in a text box doesn\'t go back ('+inBox+')');
-  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t+'\\nINT. CHANGED OUTSIDE - DAY\\n');await w.close()})()`);
-  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowUp',38);
-  ok(/CHANGED OUTSIDE/.test(await js(`document.querySelector('.cm-content').innerText`)),'Alt+↑ reloads the document from disk');
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t+'\\nINT. CHANGED OUTSIDE - DAY\\n\\nRain on the glass.\\n');await w.close()})()`);
+  await js(`window.dispatchEvent(new Event('focus'))`);await sleep(800);
+  ok(/CHANGED OUTSIDE/.test(await js(`document.querySelector('.cm-content').innerText`)),'a change made outside InText is picked up when the window gets focus back');
+  // Alt+↑ collapses every scene to its heading, Alt+↓ opens them all again (in place of the editor's "move line")
+  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowUp',38);await sleep(200);
+  const folded=await js(`document.querySelectorAll('.sfoldph').length`);
+  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowDown',40);await sleep(200);
+  const unfolded=await js(`document.querySelectorAll('.sfoldph').length`);
+  ok(folded>0&&unfolded===0,'Alt+↑ collapses all scenes ('+folded+' folded), Alt+↓ expands them again');
   // put it back as it was (later tests use this screenplay)
-  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t.replace('\\nINT. CHANGED OUTSIDE - DAY\\n',''));await w.close()})()`);
-  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowUp',38);
-  await js(`document.querySelector('.cm-content').focus()`);await altKey('ArrowDown',40);
-  ok(await js(`document.body.classList.contains('open')&&document.querySelector('.tv [data-tv="all"]').classList.contains('on')`),'Alt+↓ opens On Your Shelf in the infobar');
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t.replace('\\nINT. CHANGED OUTSIDE - DAY\\n\\nRain on the glass.\\n',''));await w.close()})()`);
+  await js(`window.dispatchEvent(new Event('focus'))`);await sleep(800);
+  await click('#bScenes');await sleep(300);await click('.tabs [data-t="f"]');await sleep(300);
+  await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(400);
   ok(await js(`(document.querySelector('.bh[data-bh="/web/Pilot"] .bkind')||{}).textContent==='Series'`),'(where the Binder still says what it is for)');
+  // right-click the label: choose what the Binder is for; Undefined is tinted red
+  await js(`(()=>{const e=document.querySelector('.bh[data-bh="/web/Pilot"] .bkind'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+3,clientY:r.top+3}))})()`);await sleep(200);
+  const km=await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')`);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Undefined/.test(b.textContent)).click()`);await sleep(500);
+  const undef=await js(`(()=>{const e=document.querySelector('.bh[data-bh="/web/Pilot"] .bkind');return e.textContent+'|'+e.classList.contains('undef')+'|'+getComputedStyle(e).color})()`);
+  const kj=JSON.parse(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getFileHandle('binder.json')).then(f=>f.getFile()).then(f=>f.text())`));
+  ok(/Feature\|Series✓\|Short\|Undefined/.test(km)&&/^Undefined\|true\|/.test(undef)&&kj.kind==='undefined','right-clicking the label under On Your Shelf changes what the Binder is for ('+km+'); Undefined is tinted ('+undef.split('|')[2]+')');
+  await js(`(()=>{const e=document.querySelector('.bh[data-bh="/web/Pilot"] .bkind'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+3,clientY:r.top+3}))})()`);await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Series/.test(b.textContent)).click()`);await sleep(500);
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='this').click()`);await sleep(300);
   // alignment: file and folder names at the top level start at the same place; the Binder's name isn't squeezed by its buttons
   ok(await js(`(()=>{const ls=[...document.querySelectorAll('#list > .fr .fn')].map(e=>Math.round(e.getBoundingClientRect().left));return ls.length>1&&new Set(ls).size===1})()`),'file and folder names line up in the Binder tab');

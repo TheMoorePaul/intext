@@ -1175,6 +1175,8 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 #bkd .bkl2{margin:6px 18px 4px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 /* the label beside a Binder's name under On Your Shelf */
 .bkind{flex:none;margin-left:6px;padding:1px 6px;border:1px solid var(--line);border-radius:var(--r);font-size:10px;line-height:1.5;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+/* Undefined: a quiet red tint, a nudge to say what the Binder is for without shouting (right-click the label to change it) */
+.bkind.undef{color:color-mix(in srgb,#c0392b 55%,var(--mute));border-color:color-mix(in srgb,#c0392b 35%,var(--line))}
 /* Settings › Spelling: each dictionary's words, and an Add field under each */
 #lookd .dictl{padding:0;max-height:none}
 #lookd .dadd{padding:4px 0 8px}

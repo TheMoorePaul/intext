@@ -191,18 +191,20 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   Scan for updates or Automatic updates; a skipped version or one you went back to; Check for updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
-  the start screen), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word);
-  **Alt+↑** (**Reload**) reads the document you're on again from disk, for changes made outside InText, and rescans the
-  Binder's files (if nothing changed, nothing is replaced, so undo and the cursor stay); **Alt+↓** opens On Your Shelf in the
-  infobar. In a text box (Find, the title page, a comment) the keys do what they normally do there. (In notes, Tab and
-  Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.) All four can be changed
-  in Settings › Shortcuts, which marks two actions given the same keys. (Alt+↑/↓ take the place of the editor's "move line".)
+  the start screen), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word).
+  In a screenplay, **Alt+↑** collapses every scene to its heading and **Alt+↓** expands them all again (in notes, which have no
+  scenes, they still move a line up or down). In a text box (Find, the title page, a comment) the keys do what they normally do
+  there. **Reload** (read the document you're on again from disk, and rescan the Binder's files; if nothing changed, nothing is
+  replaced, so undo and the cursor stay) and **On Your Shelf** (opens it in the infobar) had Alt+↑ and Alt+↓ before 0.41; they
+  have no keys now unless you give them some. Everything here can be changed in Settings › Shortcuts, which marks two actions
+  given the same keys. (In notes, Tab and Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.)
 - The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:
   what it's for (**Feature**, **Series**, **Short** or **Undefined**; Feature picked), shown as a label beside its name under
-  On Your Shelf (a Binder that was never labelled shows **Undefined**),
+  On Your Shelf (a Binder that was never labelled shows **Undefined**, tinted a quiet red as a nudge; right-click any Binder's
+  label there to change it),
   and the backup schedule (by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
   Binder settings can choose them any time.
 - **The bottom of the Binder tab** (This Binder), four buttons, evenly spaced, from left to right:
@@ -211,8 +213,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
     on that backup: what changed since, and **Restore this backup…**, which keeps what's there now as a backup first.
     **‹ All backups** goes back to the list.
   - **Refresh**: reads the Binder's folder again and updates the tree, for files added, moved or removed outside InText (in
-    Finder or Explorer, or by a sync service). Unsaved typing is saved first. (Reload, Alt+↑, also reads the open document
-    again from disk.)
+    Finder or Explorer, or by a sync service). Unsaved typing is saved first. (Reload, a shortcut you can set in Settings › Shortcuts, also reads the open document again from disk.)
   - **Empty Trash** (red): the one thing in InText that deletes for good. It removes only what InText trashed from
     inside this Binder, and always asks first, saying how many items and that it can't be undone. (A Mac's Trash can't be
     emptied item by item by an app, so on a Mac it tells you to empty it from the Finder.)

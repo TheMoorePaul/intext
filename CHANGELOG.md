@@ -9,13 +9,26 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.40.2] - 2026-12-15
 ### Changed
+- Alt+↑ collapses all scenes and Alt+↓ expands them all again (in screenplays; in notes they still move a line). Reload and
+  On Your Shelf, which had those keys, have none now unless you give them some in Settings › Shortcuts.
+- Right-click a Binder's label (Feature, Series, Short, Undefined) under On Your Shelf in the Binder tab to change what it's
+  for. Undefined is tinted a quiet red, as a nudge to choose.
+- Help: the Binder tab has a section of its own, and Character and Scene Cards another.
+- docs/ and ANDROID.md brought up to date: what binder.json's "kind" is, the backup styling files and copies, settings kept on
+  each device, the sizes InText won't open, Empty Trash on the server, and the update schedule on Android.
 - Help brought up to date: the Settings panel and the update schedule, a new Binder's setup, Getting around (Back, Forward,
   Reload, On Your Shelf), the Binder tab's bottom buttons, the Old Drafts offer, backups keeping fonts and pictures, pictures
   sized for print, a renamed character's card, and Shortcuts marking clashes.
 - README brought up to date: the update schedule, Settings › Saving and Updates, the Binder tab's buttons left to right,
   Binder settings' "Offer to move older drafts" and backup hours note, what a Yeet Binder holds (its pictures), PDF picture
   copies, Compare with heavily rewritten versions, the new source files, and credits for the methods used.
+### Fixed
+- In the web app on a Mac, ⌘[ and ⌘] in a text box or with a panel open no longer leave InText for the browser's previous page.
+  (This was meant to be in 0.40.0 but didn't make it in.)
+- Restoring a backup kept picture widths between 1 and 6 inches; it now keeps any width the Binder allows (0.5 to 6.5).
 
 ## [0.40.1] - 2026-12-15
 ### Fixed

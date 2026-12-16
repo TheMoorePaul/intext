@@ -18,7 +18,8 @@ folders and `.fountain`, `.md` and `.txt` files in a volume you can back up, ope
 - **Install it** from the browser's menu to have it in your dock or on your home screen.
 - **Safe saving, nothing lost**: every save is written to a hidden `.Name.saving` file and then swapped in, so a crash never
   leaves a half-written screenplay. Removing a file moves it to the Trash (`.intext-trash` in the volume). ⋯ › Restore from
-  Trash… puts it back. InText never deletes anything for good.
+  Trash… puts it back. Nothing is deleted for good unless you press Empty Trash (the red button at the bottom of the Binder
+  tab), which asks first.
 
 ## Run it
 
@@ -76,6 +77,9 @@ Binders are folders at the top of the volume (`/data` in the container), and new
 Two folders there are InText's own: `.intext-trash` (the Trash) and `.intext-server` (the key that signs sign-in cookies; it
 is never served). To see the files: `docker run --rm -v intext-data:/data alpine ls -la /data`, or use a bind mount instead of the
 volume (below).
+
+A folder with more than 20,000 screenplays and notes, or 5,000 folders, is listed only that far (InText asks whether it's the
+folder you meant), and folders like `node_modules` aren't looked into.
 
 **Back up the volume** like any other. Because the files are plain text, a copy of the folder is a complete backup.
 

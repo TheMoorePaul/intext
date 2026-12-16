@@ -947,7 +947,8 @@ async function restoreSide(dir,side){
   for(var n in side.images||{}){
     var si=side.images[n]||{};if(!safeImg(n))continue;
     if(!(await exists(join(imgDir(),n)))&&si.file){try{var ib=await readBytes(sideFile(dir,si.file));await ensureDir(imgDir());await writeBytes(join(imgDir(),n),ib);back.push(n)}catch(e){continue}}
-    if(await exists(join(imgDir(),n))){images[n]={width:Math.min(6,Math.max(1,+si.width||4)),px:Array.isArray(si.px)?si.px:[0,0]};dropImgUrl(n);imgCh=true}
+    if(await exists(join(imgDir(),n))){images[n]={width:Math.min(6.5,Math.max(0.5,+si.width||4)),   // (the range the health check accepts too)
+      px:Array.isArray(si.px)?si.px:[0,0]};dropImgUrl(n);imgCh=true}
   }
   if(imgCh){await saveImages();refreshImagesUi()}
   var fdir=join(fontDir(),'fonts'),fl=await readJson(join(fontDir(),'fonts.json'),[]),fCh=false,okFile=/^[\w\- ]+\.(woff2?|ttf|otf)$/i;
@@ -1439,6 +1440,21 @@ $('bsKinds').addEventListener('click',function(e){
   showKinds('bsKinds',k);binderKinds[b]=k;
   saveBinderInfo(b,{kind:k}).then(function(){renderDrawer()}).catch(failed);
 });
+// Right-click a Binder's label under On Your Shelf: choose what it's for, for any Binder on the Shelf (open or not). The same
+// choice as Binder settings › What it's for, kept in that Binder's binder.json.
+function kindMenu(b){
+  var cur=binderKinds[b]||'undefined';
+  return [{header:'What '+baseName(b)+' is for'}].concat(Object.keys(KINDS).map(function(k){
+    return {label:KINDS[k],hint:k===cur?'✓':'',run:function(){setKind(b,k).catch(failed)}};
+  }));
+}
+async function setKind(b,k){
+  if(!Object.prototype.hasOwnProperty.call(KINDS,k))return;
+  binderKinds[b]=k;
+  await saveBinderInfo(b,{kind:k});
+  if(b===binder&&!loose&&!$('bsetd').hidden)showKinds('bsKinds',k);     // Binder settings open on it: follow
+  renderDrawer();
+}
 /* --- The bottom of the Binder tab, and Binder settings ---
    Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder settings, for the Binder that's
    open: the fonts installed in it (remove, or install more in the Fonts panel), its pictures (with what uses each; remove), and
@@ -2025,7 +2041,8 @@ function allBindersHtml(){
     var kids=!open?'':t==='loading'?'<div class="empty sm">Opening…</div>':t==='error'?'<div class="empty sm">Can’t read this Binder right now.</div>':Array.isArray(t)?(otherHtml(b,t,0)||'<div class="empty sm">No screenplays or notes yet.</div>'):'';
     // what the Binder is for, read from its binder.json the first time it's shown (then drawn again with the label)
     if(binderKinds[b]===undefined){binderKinds[b]='undefined';kindOf(b).then(function(k){if(k!=='undefined'&&treeView==='all')renderDrawer()}).catch(function(){})}
-    var kd=binderKinds[b]?'<span class="bkind">'+KINDS[binderKinds[b]]+'</span>':'';
+    // (right-click it to change it; Undefined is tinted, a nudge to pick one)
+    var kd=binderKinds[b]?'<span class="bkind'+(binderKinds[b]==='undefined'?' undef':'')+'" data-bkind="'+esc(b)+'" title="What this Binder is for (right-click to change it)">'+KINDS[binderKinds[b]]+'</span>':'';
     return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg"></span><b>'+esc(baseName(b))+'</b>'+kd+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
   }).join('')+add;
 }
@@ -2373,6 +2390,9 @@ async function deleteItem(rel,isDir){
 $('list').addEventListener('contextmenu',function(e){
   var rn=e.target.closest&&e.target.closest('.rn');
   if(rn&&tab==='c'&&!merging){e.preventDefault();charMenu(rn.dataset.rn,e.clientX,e.clientY);return}
+  // a Binder's label (Feature, Series…) under On Your Shelf: what it's for
+  var bk=tab==='f'&&e.target.closest('[data-bkind]');
+  if(bk){e.preventDefault();showCtx(e.clientX,e.clientY,kindMenu(bk.dataset.bkind));return}
   // a Binder's name (This Binder's header, or any Binder in All binders): the Binder's own menu
   var bh=tab==='f'&&e.target.closest('[data-bh],.hint[data-bin]');
   if(bh){e.preventDefault();showCtx(e.clientX,e.clientY,binderMenu(bh.dataset.bh||bh.dataset.bin));return}
@@ -3107,7 +3127,7 @@ $('cmpRestore').onclick=async function(){
   }catch(err){failed(err)}
 };
 
-/* --- Getting around: Back, Forward, Reload, On Your Shelf (Alt+←, Alt+→, Alt+↑, Alt+↓ by default) ---
+/* --- Getting around: Back, Forward (Alt+←, Alt+→ by default), Reload, On Your Shelf (no keys unless given some) ---
    Desktop and web. Every screen you open goes into a history, like a browser's: a screenplay or note (in its Binder, or loose),
    a card grid (a list of cards is a file too), and the start screen. Back and Forward walk it; opening something new after going
    back drops what was ahead, as a browser does. A file that's gone since is skipped. Reload saves what's typed, then reads the
@@ -4064,19 +4084,23 @@ applyTheme();
 $('hex').value=tint;applyTint();
 // Keep the writing-time box live while the drawer is open (no work when it's closed)
 setInterval(function(){if(body.classList.contains('open')&&tab==='s')$('stTime').textContent=fmtTime(Date.now()-t0)},1000);
-// Capture phase: these come before the editor's own keys (CodeMirror's Alt+↑/↓ move a line) and the browser's (Alt+← is Back).
+// Capture phase: these come before the editor's own keys (CodeMirror's Alt+↑/↓ move a line; in a screenplay they collapse and
+// expand all scenes instead) and the browser's (Alt+← is Back).
 // Not while a panel is open (its own keys), not in a text box other than the page itself (the Find bar, the title page panel, a
 // comment card: there the keys move the cursor as usual), and not on phones and tablets (no Alt key).
-// In a browser on Windows or Linux, Alt+← and Alt+→ are the browser's Back and Forward, which would leave InText: those two are
-// always held back, even where InText doesn't use them (a panel open, a text box). (On a Mac the browser's are ⌘[ and ⌘].)
+// In a browser, Alt+← and Alt+→ (on a Mac ⌘[ and ⌘]) are the browser's own Back and Forward, which would leave InText: those
+// are always held back, even where InText doesn't use them (a panel open, a text box).
 function inTextBox(t){return !!(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]')&&!t.closest('.cm-content'))}
 document.addEventListener('keydown',function(e){
   if(recording||mobile)return;
-  var browserNav=!tauri&&!isMac&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight');
+  var browserNav=!tauri&&!e.shiftKey&&(isMac?e.metaKey&&!e.altKey&&!e.ctrlKey&&(e.key==='['||e.key===']')
+    :e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'));
   if(document.querySelector('.modal:not([hidden])')||inTextBox(e.target)){if(browserNav)e.preventDefault();return}
-  var a=['navBack','navFwd','reloadDoc','showShelf'].filter(function(id){return matches(e,id)})[0];
+  var a=['navBack','navFwd','reloadDoc','showShelf'].concat(mdMode?[]:['foldAll','unfoldAll']).filter(function(id){return matches(e,id)})[0];
   if(!a){if(browserNav)e.preventDefault();return}
   e.preventDefault();e.stopPropagation();
+  if(a==='foldAll'){collapseAll(view);return}
+  if(a==='unfoldAll'){expandAll(view);return}
   (a==='navBack'?navGo(-1):a==='navFwd'?navGo(1):a==='reloadDoc'?reloadDoc():Promise.resolve(showShelfTab())).catch(failed);
 },true);
 

@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.40.6] - 2026-12-15
 ### Added
 - Settings › View › Show Force Flags: the force flags stay on every line (in gray), not just the one you're editing.
 ### Changed

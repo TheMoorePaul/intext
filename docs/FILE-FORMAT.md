@@ -99,6 +99,8 @@ A few things are settings of the app on one computer, not part of a Binder, so t
 - Settings › Saving (how often backups are made, whether pictures are optimized as they're added), spelling on or off, the
   export defaults, and Settings › Updates (the update schedule, a skipped version, a version you went back to);
 - your Location setting (⋯ → Settings… → Theme), with the place it found, rounded to about 10 km;
+- spelling languages from Settings › Spelling › Global dictionary, in the app's configuration folder: `dictionaries/<code>.aff`
+  and `.dic` (Hunspell files, as downloaded) and `dictionaries/languages.json`, `[{"code", "name", "version", "license", "on"}]`;
 - the safety copy of unsaved changes (below).
 
 ## In the web app

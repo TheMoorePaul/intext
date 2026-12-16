@@ -23,7 +23,7 @@ import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestio
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
-import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord} from './spell.js';
+import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord,addLanguage,dropLanguage} from './spell.js';
 import {optimizeImage,pictureSize,toJpeg,mimeOf} from './imgopt.js';
 import {MAX_TEXT,MAX_PICTURE,MAX_FONT,MAX_IMPORT,TREE_FILES,TREE_DIRS,tooBig} from './limits.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
@@ -275,7 +275,8 @@ function showLookTab(t){
   Array.prototype.forEach.call(document.querySelectorAll('#lookd [data-pt]'),function(b){var on=b.dataset.pt===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
     // on a phone the seven tabs scroll sideways: keep the chosen one in view
     if(on){var bar=b.parentNode,l=b.offsetLeft-bar.offsetLeft;if(l<bar.scrollLeft)bar.scrollLeft=l-8;else if(l+b.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=l+b.offsetWidth-bar.clientWidth+8}});
-  Array.prototype.forEach.call(document.querySelectorAll('#lookd [role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});
+  Array.prototype.forEach.call(document.querySelectorAll('#lookd section[role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});   // (the tabs' own panels; the dictionaries' inside Spelling have theirs: dictTab)
+  if(t==='spell')dictTab(dictTabNow);
   Array.prototype.forEach.call(document.querySelectorAll('#lookd .kinds'),segMark);   // now it's shown, its highlight in place
 }
 // A switch's state is its On/Off label; screen readers get it as aria-checked
@@ -316,9 +317,111 @@ function fillSpelling(){
   var row=function(which){return function(w){return '<div class="fi"><span>'+esc(w)+'</span><button data-dw="'+esc(w)+'" data-dict="'+which+'">Remove</button></div>'}};
   var c=getDict('central'),b=binder&&!loose?getDict('binder'):null;
   $('dictCentral').innerHTML=c.length?c.map(row('central')).join(''):'<p class="hint">No words yet.</p>';
-  $('dictBinderL').hidden=$('dictBinder').hidden=$('dictBinderRow').hidden=!b;
+  $('dictBinderL').hidden=$('dictBinder').hidden=$('dictBinderRow').hidden=!b;$('dictBinderNone').hidden=!!b;
   if(b){$('dictBinderN').textContent=baseName(binder);$('dictBinder').innerHTML=b.length?b.map(row('binder')).join(''):'<p class="hint">No words yet.</p>'}
+  dictTab(dictTabNow);
 }
+// The three dictionaries are tabs (a .kinds row): Your dictionary, This Binder's, Global dictionary (other languages)
+var dictTabNow='mine';
+function dictTab(t){
+  dictTabNow=t;pickSeg($('dictTabs'),'dt',t);
+  ['mine','binder','global'].forEach(function(x){$('dt-'+x).hidden=x!==t;$('dtb-'+x).setAttribute('aria-selected',String(x===t))});
+  if(t==='global')fillLanguages().catch(failed);
+}
+$('dictTabs').addEventListener('click',function(e){var x=e.target.closest('[data-dt]');if(x)dictTab(x.dataset.dt)});
+
+/* --- Settings › Spelling › Global dictionary: spelling in other languages ---
+   Dictionaries come from wooorm/dictionaries (github.com/wooorm/dictionaries), an open-source collection of Hunspell
+   dictionaries, normalized to UTF-8 and published on npm as dictionary-<code>, the same collection InText's built-in English
+   comes from. The list of languages is the collection's folder list (GitHub's API, as Check for updates uses); a language's two
+   files (index.aff, index.dic) and its license come from npm through jsDelivr, as fonts from Fontsource do. Each dictionary
+   keeps its own license (shown beside it): InText doesn't ship them, it fetches the one you ask for.
+   Kept on this device, in the app's configuration folder: dictionaries/<code>.aff and .dic, and dictionaries/languages.json,
+   [{code, name, version, license, on}]. Turned-on languages load after English, when the app is idle. Removing one asks first
+   and sends its files to the Trash. */
+var LANG_REPO='https://api.github.com/repos/wooorm/dictionaries/contents/dictionaries',LANG_CDN='https://cdn.jsdelivr.net/npm/';
+var langList=null,langBusy={},langMine=null;
+function langName(code){try{var n=new Intl.DisplayNames([navigator.language||'en'],{type:'language'}).of(code);return n&&n!==code?n:code}catch(e){return code}}
+async function langDir(){return join(await appConfigPath(),'dictionaries')}
+async function myLanguages(){
+  if(langMine)return langMine;
+  var l=native?await readJson(join(await langDir(),'languages.json'),[]):[];
+  langMine=Array.isArray(l)?l.filter(function(x){return x&&/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(x.code||'')}):[];
+  return langMine;
+}
+async function saveLanguages(){await ensureDir(await langDir());await writeJson(join(await langDir(),'languages.json'),langMine)}
+// the turned-on languages, loaded one after another (a big one takes a few seconds), after English
+async function loadLanguages(){
+  for(var l of (await myLanguages()).filter(function(x){return x.on})){
+    try{var d=await langDir();await addLanguage(l.code,await readText(join(d,l.code+'.aff')),await readText(join(d,l.code+'.dic')))}
+    catch(e){console.warn('dictionary '+l.code,e)}
+  }
+  refreshSpellUi();
+}
+async function fillLanguages(){
+  if(!native){$('dictLangs').innerHTML='';$('dictAvail').innerHTML='';$('dictGlobalNote').textContent='Other languages need InText’s own storage, which this browser doesn’t have.';return}
+  var mine=await myLanguages();
+  $('dictLangs').innerHTML='<div class="fi"><span>English (US)<small>built in</small></span></div>'+mine.map(function(l){
+    return '<div class="fi"><label><input type="checkbox" data-lon="'+esc(l.code)+'"'+(l.on?' checked':'')+'> '+esc(l.name)+'<small>'+esc(l.code)+' · '+esc(l.license||'')+'</small></label><button data-ldel="'+esc(l.code)+'">Remove</button></div>';
+  }).join('');
+  if(!langList){
+    $('dictGlobalNote').textContent='Looking up the languages…';
+    try{
+      var r=await fetch(LANG_REPO,{headers:{Accept:'application/vnd.github+json'}});
+      if(!r.ok)throw new Error('GitHub didn’t answer ('+r.status+')');
+      langList=(await r.json()).filter(function(x){return x.type==='dir'&&x.name!=='en'}).map(function(x){return {code:x.name,name:langName(x.name)}})
+        .sort(function(a,b){return a.name.localeCompare(b.name)});
+      $('dictGlobalNote').textContent='';
+    }catch(e){$('dictGlobalNote').textContent='Couldn’t get the list of languages ('+((e&&e.message)||e)+'). Are you online?';return}
+  }
+  renderAvail();
+}
+function renderAvail(){
+  if(!langList)return;
+  var q=$('dictFind').value.trim().toLowerCase(),mine=(langMine||[]).map(function(l){return l.code});
+  var list=langList.filter(function(l){return !q||l.name.toLowerCase().indexOf(q)>-1||l.code.toLowerCase().indexOf(q)>-1});
+  $('dictAvail').innerHTML=list.length?list.map(function(l){
+    var have=mine.indexOf(l.code)>-1,busy=langBusy[l.code];
+    return '<div class="fi"><span>'+esc(l.name)+'<small>'+esc(l.code)+'</small></span><button data-lget="'+esc(l.code)+'"'+(have||busy?' disabled':'')+'>'+(have?'Added':busy?'Getting…':'Get')+'</button></div>';
+  }).join(''):'<p class="hint">No language matches.</p>';
+}
+async function getLanguage(code){
+  if(langBusy[code])return;langBusy[code]=1;renderAvail();
+  try{
+    var pkg=LANG_CDN+'dictionary-'+code.toLowerCase();
+    var pr=await fetch(pkg+'/package.json');if(!pr.ok)throw new Error('npm didn’t answer ('+pr.status+')');
+    var meta=await pr.json(),v=String(meta.version||'');if(!/^\d+\.\d+\.\d+$/.test(v))throw new Error('no version to download');
+    var get=async function(f){var x=await fetch(pkg+'@'+v+'/'+f);if(!x.ok)throw new Error(f+' ('+x.status+')');var t=await x.text();if(t.length>MAX_TEXT*2.5)throw new Error(f+' is too big');return t};
+    var aff=await get('index.aff'),dic=await get('index.dic');
+    await addLanguage(code,aff,dic);                         // (a dictionary nspell can't read fails here, before anything is kept)
+    var d=await langDir();await ensureDir(d);
+    await writeText(join(d,code+'.aff'),aff);await writeText(join(d,code+'.dic'),dic);
+    var mine=await myLanguages();mine=langMine=mine.filter(function(l){return l.code!==code});
+    mine.push({code:code,name:langName(code),version:v,license:typeof meta.license==='string'?meta.license:'see its package',on:true});
+    await saveLanguages();refreshSpellUi();
+    toast(langName(code)+' added to spelling.',3000);
+  }catch(e){toast('Couldn’t get '+langName(code)+': '+((e&&e.message)||e)+'.',6000)}
+  finally{delete langBusy[code];fillLanguages().catch(failed)}
+}
+$('dictAvail').addEventListener('click',function(e){var b=e.target.closest('[data-lget]');if(b&&!b.disabled)getLanguage(b.dataset.lget)});
+$('dictFind').addEventListener('input',renderAvail);
+$('dictLangs').addEventListener('change',function(e){
+  var c=e.target.closest('[data-lon]');if(!c)return;var code=c.dataset.lon,on=c.checked;
+  myLanguages().then(async function(mine){
+    var l=mine.filter(function(x){return x.code===code})[0];if(!l)return;l.on=on;await saveLanguages();
+    if(on){var d=await langDir();await addLanguage(code,await readText(join(d,code+'.aff')),await readText(join(d,code+'.dic')))}else dropLanguage(code);
+    refreshSpellUi();
+  }).catch(failed);
+});
+$('dictLangs').addEventListener('click',function(e){
+  var b=e.target.closest('[data-ldel]');if(!b)return;var code=b.dataset.ldel;
+  ask({title:'Remove '+langName(code)+'?',message:'Its dictionary files go to the Trash. You can get it again any time.',ok:'Remove',danger:true}).then(async function(ok){
+    if(!ok)return;var d=await langDir();
+    for(var f of [code+'.aff',code+'.dic'])if(await exists(join(d,f)))await removePath(join(d,f));
+    langMine=(await myLanguages()).filter(function(l){return l.code!==code});await saveLanguages();
+    dropLanguage(code);refreshSpellUi();fillLanguages().catch(failed);
+  }).catch(failed);
+});
 function setSpell(on){store(SPELL_OFF,on?'0':'1');setSpellOn(on);refreshSpellUi();fillSpelling()}
 setSpellOn(spellOn());                                      // as it was left
 ['dictCentral','dictBinder'].forEach(function(id){$(id).addEventListener('click',function(e){
@@ -2659,7 +2762,7 @@ async function saveDict(which){
 var spellWarm=false;
 function warmSpell(){
   if(spellWarm)return;spellWarm=true;
-  var go=function(){ensureEngine().then(refreshSpellUi).catch(function(){})};
+  var go=function(){ensureEngine().then(refreshSpellUi).then(function(){if(native)return loadLanguages()}).catch(function(){})};
   if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:5000});else setTimeout(go,1500);
 }
 function refreshSpellUi(){if(view)view.dispatch({effects:refreshSpell.of(null)})}

@@ -213,12 +213,31 @@
     <!-- Spelling: checking on or off, and the two dictionaries' words (central: every Binder; this Binder's own) -->
     <section id="pt-spell" role="tabpanel" aria-labelledby="ptb-spell" hidden>
       <button class="row" data-m="spell" role="switch"><span>Check spelling<small>Underlines words InText doesn’t know. Right-click one for suggestions, or to add it to a dictionary.</small></span><em id="spS">On</em></button>
-      <div class="lbl">Your dictionary <em>every Binder</em></div>
-      <div id="dictCentral" class="flist dictl"></div>
-      <div class="frow dadd"><input id="dictCentralIn" class="ain" placeholder="Add a word" autocomplete="off" spellcheck="false" aria-label="Add a word to your dictionary"><button id="dictCentralGo">Add</button></div>
-      <div class="lbl" id="dictBinderL">This Binder’s dictionary <em id="dictBinderN"></em></div>
-      <div id="dictBinder" class="flist dictl"></div>
-      <div class="frow dadd" id="dictBinderRow"><input id="dictBinderIn" class="ain" placeholder="Add a word" autocomplete="off" spellcheck="false" aria-label="Add a word to this Binder’s dictionary"><button id="dictBinderGo">Add</button></div>
+      <!-- the dictionaries, one at a time: yours (every Binder), this Binder's, and other languages (main.js dictTab) -->
+      <div class="kinds kinds3 dtabs" id="dictTabs" role="tablist" aria-label="Dictionaries">
+        <button data-dt="mine" role="tab" id="dtb-mine" aria-controls="dt-mine">Your dictionary</button><button data-dt="binder" role="tab" id="dtb-binder" aria-controls="dt-binder">This Binder’s</button><button data-dt="global" role="tab" id="dtb-global" aria-controls="dt-global">Global dictionary</button>
+      </div>
+      <div id="dt-mine" role="tabpanel" aria-labelledby="dtb-mine">
+        <p class="hint">Words that count in every Binder, on this device.</p>
+        <div id="dictCentral" class="flist dictl"></div>
+        <div class="frow dadd"><input id="dictCentralIn" class="ain" placeholder="Add a word" autocomplete="off" spellcheck="false" aria-label="Add a word to your dictionary"><button id="dictCentralGo">Add</button></div>
+      </div>
+      <div id="dt-binder" role="tabpanel" aria-labelledby="dtb-binder" hidden>
+        <p class="hint" id="dictBinderL">Words for <b id="dictBinderN"></b> only. They’re kept in the Binder, so whoever shares it shares them.</p>
+        <p class="hint" id="dictBinderNone" hidden>Open a Binder to see its dictionary.</p>
+        <div id="dictBinder" class="flist dictl"></div>
+        <div class="frow dadd" id="dictBinderRow"><input id="dictBinderIn" class="ain" placeholder="Add a word" autocomplete="off" spellcheck="false" aria-label="Add a word to this Binder’s dictionary"><button id="dictBinderGo">Add</button></div>
+      </div>
+      <!-- other languages: Hunspell dictionaries from the open-source wooorm/dictionaries collection, downloaded on request -->
+      <div id="dt-global" role="tabpanel" aria-labelledby="dtb-global" hidden>
+        <p class="hint">Spelling in other languages, from <b>wooorm/dictionaries</b>, an open-source collection of Hunspell dictionaries. English (US) is built in; a word is spelled right if any of your languages knows it. Each dictionary keeps its own license, shown beside it.</p>
+        <div class="lbl">Your languages</div>
+        <div id="dictLangs" class="flist dictl"></div>
+        <div class="lbl">Get another language</div>
+        <div class="frow dadd"><input id="dictFind" class="ain" placeholder="Find a language" autocomplete="off" spellcheck="false" aria-label="Find a language"></div>
+        <div id="dictAvail" class="flist dictl dictav"></div>
+        <p class="hint" id="dictGlobalNote"></p>
+      </div>
     </section>
     <!-- Export: what Export to PDF (and Email PDF) start with; the PDF panel can change them for one PDF -->
     <section id="pt-export" role="tabpanel" aria-labelledby="ptb-export" hidden>
@@ -275,7 +294,7 @@
       <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
       <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you press Empty Trash (the red button at the bottom of the Binder tab), which asks first.</p>
       <div class="lbl">Settings</div>
-      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b>, <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b>, <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
+      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b>, <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b> (your dictionary, this Binder’s, and other languages in the Global dictionary), <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
       <div class="lbl hl-app">Updates</div>
       <p class="hl-app">Settings › Updates › <b>Update schedule</b>: <b>Scan for updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update manually</b> never looks by itself. Every update is checked against InText’s signature first.</p>
     </section>

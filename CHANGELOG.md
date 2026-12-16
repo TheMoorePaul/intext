@@ -9,6 +9,16 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Settings › Spelling has three tabs: Your dictionary, This Binder's, and a new Global dictionary, where you can get spelling
+  for other languages from wooorm/dictionaries, the open-source collection of Hunspell dictionaries InText's English comes
+  from. A word is spelled right if any of your languages knows it; each language can be turned off or removed (asks first,
+  files to the Trash), and each shows its own license. Kept on this device.
+### Changed
+- Spelling checks words with accents whole (café, niño), instead of cutting them at the accent.
+### Fixed
+- (Tests) The web app test opened the Export panel by clicking where the ⋯ menu's item had been before Focus mode joined the
+  menu; it now clicks the item itself.
 
 ## [0.40.3] - 2026-12-15
 ### Changed

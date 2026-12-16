@@ -137,7 +137,7 @@ try{
   await click('#bMenu');await sleep(200);
   ok(await js(`!document.querySelector('#menu [data-m="keys"]')&&/^Settings/.test(document.querySelector('#menu [data-m="look"]').textContent)`),'⋯ has Settings… (Keyboard shortcuts is inside it now)');
   await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(400);
-  ok(await js(`!document.getElementById('lookd').hidden`)&&await js(`[...document.querySelectorAll('#lookd [role=tab]')].filter(t=>!t.hidden).map(t=>t.textContent).join('|')==='Theme|Page|View|Shortcuts|Saving|Spelling|Export|Updates'&&document.getElementById('lookH').textContent==='Settings'`),'Settings has Theme, Page, View, Shortcuts, Saving, Spelling, Export and Updates');
+  ok(await js(`!document.getElementById('lookd').hidden`)&&await js(`[...document.querySelectorAll('#lookd .ptabs [role=tab]')].filter(t=>!t.hidden).map(t=>t.textContent).join('|')==='Theme|Page|View|Shortcuts|Saving|Spelling|Export|Updates'&&document.getElementById('lookH').textContent==='Settings'`),'Settings has Theme, Page, View, Shortcuts, Saving, Spelling, Export and Updates');
   await js(`document.querySelector('#lookd [data-pt=\"keys\"]').click()`);await sleep(200);
   ok(await js(`document.querySelectorAll('#klist .krow').length>8&&!document.getElementById('pt-keys').hidden`),'Shortcuts lists every shortcut');
   await js(`document.querySelector('#lookd [data-pt=\"spell\"]').click()`);await sleep(200);
@@ -145,6 +145,32 @@ try{
   ok(await js(`/zorblax/.test(document.getElementById('dictCentral').textContent)`),'Spelling: a word added to your dictionary is listed');
   await click('#dictCentral [data-dw="zorblax"]');await sleep(300);
   ok(await js(`!/zorblax/.test(document.getElementById('dictCentral').textContent)`),'and Remove takes it out');
+  // the dictionaries are tabs; the Global dictionary gets other languages (GitHub's folder list and npm's files stood in for here)
+  ok(await js(`[...document.querySelectorAll('#dictTabs [data-dt]')].map(b=>b.textContent+(b.classList.contains('on')?'*':'')).join('|')==='Your dictionary*|This Binder’s|Global dictionary'&&document.getElementById('dt-binder').hidden&&!document.getElementById('dt-mine').hidden`),'Spelling: Your dictionary, This Binder’s and Global dictionary are tabs, one shown at a time');
+  await js(`(()=>{const real=window.fetch.bind(window);window.__realFetch=real;window.fetch=(u,o)=>{u=String(u);
+    if(u==='https://api.github.com/repos/wooorm/dictionaries/contents/dictionaries')return Promise.resolve(new Response(JSON.stringify([{name:'en',type:'dir'},{name:'fr',type:'dir'},{name:'de',type:'dir'}])));
+    if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr/package.json')return Promise.resolve(new Response(JSON.stringify({version:'3.0.0',license:'MPL-2.0'})));
+    if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr@3.0.0/index.aff')return Promise.resolve(new Response('SET UTF-8\\n'));
+    if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr@3.0.0/index.dic')return Promise.resolve(new Response('3\\nbonjour\\ncafé\\nmerci\\n'));
+    return real(u,o)}})()`);
+  await js(`document.querySelector('#dictTabs [data-dt="global"]').click()`);await sleep(800);
+  ok(await js(`document.getElementById('dictAvail').textContent==='FrenchfrGetGermandeGet'`),'Global dictionary lists the collection’s languages by name (English, built in, isn’t offered again) ['+JSON.stringify(await js(`document.getElementById('dictAvail').innerText`))+']');
+  await js(`document.querySelector('[data-lget="fr"]').click()`);await sleep(1500);
+  const lj=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('dictionaries')).then(async d=>JSON.stringify([await (await (await d.getFileHandle('languages.json')).getFile()).text(),(await (await d.getFileHandle('fr.dic')).getFile()).size]))`).then(JSON.parse);
+  ok(/French\s*fr · MPL-2\.0/.test(await js(`document.getElementById('dictLangs').innerText`))&&JSON.parse(lj[0])[0].code==='fr'&&JSON.parse(lj[0])[0].on===true&&lj[1]>10,'Get downloads French, keeps it on this device with its license, and turns it on');
+  await js(`document.getElementById('lookX').click()`);await sleep(300);
+  await js(`(()=>{const v=document.querySelector('.cm-content');v.focus()})()`);await send('Input.insertText',{text:'\nBonjour, merci beaucoup.\n'});await sleep(900);
+  const bad=await js(`[...document.querySelectorAll('.misspelled')].map(e=>e.textContent).join(',')`);
+  ok(/beaucoup/.test(bad)&&!/merci|bonjour/i.test(bad),'French words it knows aren’t underlined any more; one it doesn’t is ('+bad+') ['+JSON.stringify(await js(`document.querySelector('.cm-content').innerText.slice(-200)`))+' '+await js(`document.activeElement.className`)+']');
+  for(let i=0;i<1;i++){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'z',code:'KeyZ',modifiers:2,windowsVirtualKeyCode:90});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'z',code:'KeyZ',modifiers:2,windowsVirtualKeyCode:90})}
+  await sleep(300);
+  ok(!/beaucoup/.test(await js(`document.querySelector('.cm-content').innerText`)),'(the test line undone)');
+  await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(300);await js(`document.querySelector('#lookd [data-pt="spell"]').click()`);await sleep(300);
+  await js(`document.querySelector('[data-ldel="fr"]').click()`);await sleep(300);
+  ok(await js(`document.getElementById('askT').textContent==='Remove French?'`),'removing a language asks first');
+  await js(`document.getElementById('askOk').click()`);await sleep(800);
+  ok(await js(`!/French/.test(document.getElementById('dictLangs').innerText)`),'and then it’s gone (its files to the Trash)');
+  await js(`document.querySelector('#dictTabs [data-dt="mine"]').click();window.fetch=window.__realFetch`);
   await click('#lookd [data-m="spell"]');await sleep(200);
   ok(await js(`document.getElementById('spS').textContent==='Off'&&localStorage.getItem('fountain:spelloff')==='1'`),'Check spelling can be turned off');
   await click('#lookd [data-m="spell"]');await sleep(200);
@@ -163,7 +189,7 @@ try{
   ok(await js(`localStorage.getItem('fountain:imgopt')==='off'&&document.getElementById('imgOptS').textContent==='Off'`),'and can be turned off');
   await js(`document.getElementById('imgOptB').click();localStorage.removeItem('fountain:imgopt')`);
   await click('#lookX');await sleep(200);
-  await click('#bMenu');await click('#menu [data-m="export"]');await sleep(300);await click('#expd [data-m="pdf"]');await until(`!document.getElementById('pdfd').hidden`);await sleep(1500);
+  await js(`document.querySelector('#menu [data-m="export"]').click()`);await sleep(300);await js(`document.querySelector('#expd [data-m="pdf"]').click()`);await until(`!document.getElementById('pdfd').hidden`);await sleep(1500);
   ok(await js(`document.getElementById('oNums').checked`),'Export to PDF starts from the defaults');
   await click('#oNums');await sleep(300);await click('#pdfX');await sleep(300);
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'and a change there is for that PDF only (the default stays)');

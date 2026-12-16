@@ -1181,6 +1181,10 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 #lookd .dictl{padding:0;max-height:none}
 #lookd .dadd{padding:4px 0 8px}
 #lookd .dadd button{padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);font-size:12px}
+/* Settings › Spelling: the three dictionaries as tabs (a .kinds row), and the list of languages to get (scrolls on its own) */
+#lookd .dtabs{margin:12px 0 6px}
+#lookd .dictav{max-height:240px;overflow-y:auto}
+#lookd .dictl .fi small{color:var(--mute);margin-left:6px;font-size:11px}
 /* Settings: the shortcut list sits in the panel's own column, not a box of its own */
 #lookd .klist{max-height:none;margin:4px 0}
 /* a button that reads as a link (Settings › Updates: "Ask about it again") */
@@ -1200,3 +1204,4 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 /* Settings › Shortcuts: two actions on the same keys are marked until one gets others */
 .krow.clash .kkey{border-color:#c0392b;color:#c0392b}
 .kinds3{grid-template-columns:repeat(3,1fr)}
+#lookd .dadd[hidden],#lookd .hint[hidden]{display:none}

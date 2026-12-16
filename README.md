@@ -185,8 +185,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   (fonts, title page, scene numbers), **View** (full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
   you choose; your writing itself is always saved a second after you stop typing; and Optimize pictures as they're added, on
-  unless you turn it off), **Spelling** (checking on or off; your
-  dictionary, which counts in every Binder, and this Binder's, with words to add or remove), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
+  unless you turn it off), **Spelling** (checking on or off, and three
+  tabs: your dictionary, which counts in every Binder; this Binder's; and the Global dictionary, for other languages), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
   a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: the update schedule, Update manually,
   Scan for updates or Automatic updates; a skipped version or one you went back to; Check for updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
@@ -291,7 +291,16 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Watermark** (Export to PDF): your text (CONFIDENTIAL, a reader's name) repeated across every page at 50°, on top of the
   script, at 10-15% opacity: faint enough to read through, impossible to crop out. The preview shows it as it will print.
 - Your dictionary lives in the app's configuration folder (one per user) and counts in every Binder; each Binder's dictionary
-  lives in `.binder/dictionary.json`. Settings… → Spelling lists both (add or remove words there) and turns checking on or off.
+  lives in `.binder/dictionary.json`. Settings… → Spelling has each in a tab of its own (add or remove words there) and turns
+  checking on or off.
+- **Other languages** (Settings › Spelling › **Global dictionary**): the list comes from
+  [wooorm/dictionaries](https://github.com/wooorm/dictionaries), the open-source collection of Hunspell dictionaries InText's
+  English comes from (about 90 languages and regional variants). Find one and press **Get**: its two files are downloaded from
+  npm through jsDelivr and kept in the app's configuration folder (`dictionaries/`), on this device. A word is spelled right if
+  English or any language you've turned on knows it, and suggestions come from all of them, so a line of French or Spanish in a
+  screenplay isn't covered in underlines. Each language can be turned off, or removed (it asks, and its files go to the Trash).
+  Each dictionary keeps its own license, shown beside it (many are GPL, LGPL or MPL): InText doesn't ship them, it fetches the
+  one you ask for. Big ones take a few seconds to load as InText starts. Words with accents (café, niño) are checked whole.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
   Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
 - **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,
@@ -645,7 +654,8 @@ money, the last column says where. If InText is useful to you, they deserve it m
 | [GeoNames](https://www.geonames.org), founded by Marc Wick (the place data behind Open-Meteo's search) | the same | CC BY 4.0 | [geonames.org/donations](https://www.geonames.org/donations.html) |
 | [Fontsource](https://fontsource.org) and the [jsDelivr](https://www.jsdelivr.com) CDN | Settings › Page › Fonts… : finding and installing open-licensed fonts | each font's own license | Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito); jsDelivr: [GitHub Sponsors](https://github.com/sponsors/jsdelivr) or [Open Collective](https://opencollective.com/jsdelivr) |
 | [Google Fonts](https://fonts.google.com) | Settings › Page › Fonts… : installing a Google font by name | each font's own license | no donation page |
-| GitHub (Releases, Issues) | updates, Report a problem | GitHub's terms | — |
+| [wooorm/dictionaries](https://github.com/wooorm/dictionaries), by Titus Wormer and the dictionaries' authors, through npm and jsDelivr | Settings › Spelling › Global dictionary: spelling in other languages | the collection: MIT; each dictionary its own (shown beside it) | [GitHub Sponsors (wooorm)](https://github.com/sponsors/wooorm) |
+| GitHub (Releases, Issues, the API) | updates, Report a problem, the list of dictionary languages | GitHub's terms | — |
 
 **Building it** (not shipped in the app)
 

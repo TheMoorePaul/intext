@@ -824,6 +824,14 @@ section('Android');
   ok(/cfg\(not\(any\(target_os = "android", target_os = "ios"\)\)\)'\.dependencies\][\s\S]*trash = "5"/.test(cargo),'the desktop Trash crate is left out of phone builds');
   const desk=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/desktop.json'),'utf8')),def=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/default.json'),'utf8'));
   ok(desk.platforms.join()==='macOS,windows,linux'&&desk.permissions.includes('updater:default')&&!def.permissions.includes('updater:default'),'updates and window memory are desktop-only permissions');
+  // Everything main.js keeps in the app's configuration folder must be inside the installed app's file scope (a path outside it
+  // fails there with "forbidden path", and only there: the web app and these tests have no such scope). 0.40.4 shipped the
+  // Global dictionary's dictionaries/ folder without it.
+  {const msrc=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),used=new Set([...msrc.matchAll(/join\(await appConfigPath\(\),'([^']+)'\)/g)].map(m=>m[1]));
+   const scope=def.permissions.find(p=>p&&p.identifier==='fs:scope').allow.map(a=>a.path);
+   const missing=[...used].filter(n=>!scope.includes('$APPCONFIG/'+n)||(!/\.json$/.test(n)&&!scope.includes('$APPCONFIG/'+n+'/**')));
+   const lib=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
+   ok(used.has('dictionaries')&&!missing.length&&/app_config_dir\(\)\.ok\(\)\.map\(\|d\| d\.join\("dictionaries"\)\)/.test(lib),'everything kept in the configuration folder ('+[...used].join(', ')+') is inside the app’s file access, and a removed spelling language can go to the Trash'+(missing.length?' (missing: '+missing.join(', ')+')':''));}
   const mobcap=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/mobile.json'),'utf8')),patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8');
   ok(mobcap.platforms.includes('android')&&JSON.stringify(mobcap).includes('/storage/emulated/0/**')&&/MANAGE_EXTERNAL_STORAGE/.test(patch)&&/askedStorage/.test(patch),'Android: Binders can live in shared storage; All files access is asked for once, on the first launch');
   const deny=JSON.stringify(mobcap.permissions[0].deny);

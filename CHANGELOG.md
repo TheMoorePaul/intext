@@ -9,6 +9,10 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- Settings › Spelling › Global dictionary failed in the installed app with "forbidden path": the folder its languages are kept
+  in (dictionaries/, in InText's configuration folder) wasn't in the app's file access, and a removed language couldn't go to
+  the Trash. Both are allowed now, and a test checks that everything InText keeps in that folder is.
 
 ## [0.40.4] - 2026-12-15
 ### Added

@@ -37,6 +37,12 @@
           "path": "$APPCONFIG/dictionary.json"
         },
         {
+          "path": "$APPCONFIG/dictionaries"
+        },
+        {
+          "path": "$APPCONFIG/dictionaries/**"
+        },
+        {
           "path": "$APPCONFIG/.binder"
         },
         {

@@ -60,11 +60,22 @@ async function key(name,mods=[]){
   await sleep(40);
 }
 const type=async t=>{await send('Input.insertText',{text:t});await sleep(40)};
-async function click(sel){
-  const b=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+Math.min(r.width/2,40),y:r.top+r.height/2}})()`);
+const SETTLE=80;
+// Clicks the way a person does, at the element's place on screen. It waits for the element to stop moving first (menus and
+// panels slide in for a fraction of a second: a click aimed while they move lands on whatever is passing under it), and checks
+// that the element really is what's under that point (not a panel or a neighbor covering it), so a click that would land
+// somewhere else fails here, by name, instead of quietly doing the wrong thing and breaking a later test.
+async function click(sel,tries=12){
+  const b=await js(`(async()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});
+    let r=e.getBoundingClientRect();
+    for(let i=0;i<20;i++){await new Promise(f=>setTimeout(f,50));const n=e.getBoundingClientRect();if(n.left===r.left&&n.top===r.top&&n.width===r.width&&n.height===r.height)break;r=n}
+    const x=r.left+Math.min(r.width/2,40),y=r.top+r.height/2,at=document.elementFromPoint(x,y);
+    return {x,y,hit:!!at&&(at===e||e.contains(at)||at.contains(e)),what:at?(at.id?'#'+at.id:at.tagName.toLowerCase()+(at.className&&typeof at.className==='string'?'.'+at.className.split(' ')[0]:'')):'nothing'}})()`);
   if(!b)throw new Error('nothing to click: '+sel);
+  // something passing over it (a shade fading out as the infobar closes): wait a moment and look again, then give up by name
+  if(!b.hit){if(tries>0){await sleep(100);return click(sel,tries-1)}throw new Error('can\'t click '+sel+': '+b.what+' is in the way')}
   for(const t of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type:t,x:b.x,y:b.y,button:'left',clickCount:1});
-  await sleep(80);
+  await sleep(SETTLE);
 }
 const menu=async m=>{await js(`document.querySelector('[data-m="${m}"]').click()`);await sleep(250)};
 // The Appearance and Export panels, opened from ⋯ as a person would; then an item inside them

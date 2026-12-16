@@ -49,13 +49,32 @@ ws.onmessage=e=>{
 };
 const send=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,{r,j});ws.send(JSON.stringify({id,method,params}))});
 const js=async expr=>{const r=await send('Runtime.evaluate',{expression:expr,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
-async function click(sel){
-  const b=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+Math.min(r.width/2,40),y:r.top+r.height/2}})()`);
+const SETTLE=120;
+// Clicks the way a person does, at the element's place on screen. It waits for the element to stop moving first (menus and
+// panels slide in for a fraction of a second: a click aimed while they move lands on whatever is passing under it), and checks
+// that the element really is what's under that point (not a panel or a neighbor covering it), so a click that would land
+// somewhere else fails here, by name, instead of quietly doing the wrong thing and breaking a later test.
+async function click(sel,tries=12){
+  const b=await js(`(async()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});
+    let r=e.getBoundingClientRect();
+    for(let i=0;i<20;i++){await new Promise(f=>setTimeout(f,50));const n=e.getBoundingClientRect();if(n.left===r.left&&n.top===r.top&&n.width===r.width&&n.height===r.height)break;r=n}
+    const x=r.left+Math.min(r.width/2,40),y=r.top+r.height/2,at=document.elementFromPoint(x,y);
+    return {x,y,hit:!!at&&(at===e||e.contains(at)||at.contains(e)),what:at?(at.id?'#'+at.id:at.tagName.toLowerCase()+(at.className&&typeof at.className==='string'?'.'+at.className.split(' ')[0]:'')):'nothing'}})()`);
   if(!b)throw new Error('nothing to click: '+sel);
+  // something passing over it (a shade fading out as the infobar closes): wait a moment and look again, then give up by name
+  if(!b.hit){if(tries>0){await sleep(100);return click(sel,tries-1)}throw new Error('can\'t click '+sel+': '+b.what+' is in the way')}
   for(const t of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type:t,x:b.x,y:b.y,button:'left',clickCount:1});
-  await sleep(120);
+  await sleep(SETTLE);
 }
-const until=async(expr,ms=8000)=>{for(let i=0;i<ms/100;i++){if(await js(expr).catch(()=>false))return true;await sleep(100)}return false};
+// Waiting for something to happen. until() stops the run if it never does (it used to give up quietly, so a step that didn't
+// happen, a panel that never opened, showed up later as a puzzling failure somewhere else); seen() just answers yes or no, for
+// tests that check it themselves.
+// (each look is cut off after 2 seconds, so a promise that never settles, like serviceWorker.ready with no worker, can't hang the run)
+const seen=async(expr,ms=8000)=>{for(let i=0;i<ms/100;i++){if(await js(`Promise.race([(async()=>(${expr}))(),new Promise(r=>setTimeout(()=>r(false),2000))])`).catch(()=>false))return true;await sleep(100)}return false};
+// The infobar open on one of its tabs (f: Binder, c: Characters, s: Scenes), as a person would get there: ≡ only if it's
+// closed (pressing it while open closes it), then the tab.
+const infobar=async t=>{if(!(await js(`document.body.classList.contains('open')`))){await click('#bScenes');await sleep(300)}await click(t==='f'?'#tabF':'.tabs [data-t="'+t+'"]');await sleep(400)};
+const until=async(expr,ms=8000)=>{if(!(await seen(expr,ms)))throw new Error('waited '+ms/1000+'s and this never came true: '+expr);return true};
 async function answer(text){                                   // InText's own question box (ui.js ask)
   await until(`!document.getElementById('ask').hidden`);
   if(text!==undefined)await js(`(()=>{const i=document.getElementById('askI');i.value=${JSON.stringify(text)};i.dispatchEvent(new Event('input'))})()`);
@@ -111,7 +130,7 @@ try{
   ok(await js(`!document.getElementById('bHome').disabled&&!document.getElementById('splash').classList.contains('closed')`),'the wordmark goes back to the Shelf');
   await click('#spRecent .rc');await sleep(1500);
   // Removing goes to InText's Trash, after asking; Restore from Trash puts it back
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   await click('#list button.mi[data-act="newscript"]');await sleep(1500);
   ok((await files()).length===2,'+ Screenplay adds a second screenplay');
   await click('#list .fr[data-rel="Untitled.fountain"] .mo');await sleep(200);
@@ -126,7 +145,7 @@ try{
   await click('#askL button');await sleep(300);if(await js(`!document.getElementById('ask').hidden`))await click('#askOk');await sleep(1500);
   ok((await stored()).includes('Pilot/Untitled.fountain'),'and puts it back where it was');
   // The bottom of the Binder tab: Backups (left) and the Binder settings gear (right); emptying the Trash from there
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   const bar=await js(`(()=>{const b=document.getElementById('bbar'),l=document.getElementById('list').getBoundingClientRect(),r=b.getBoundingClientRect(),k=document.getElementById('bbBk').getBoundingClientRect(),g=document.getElementById('bbSet').getBoundingClientRect();return {shown:!b.hidden&&r.height>0,below:r.top>=l.bottom-1,left:k.left<r.left+r.width/3,right:g.right>r.right-r.width/3}})()`);
   ok(await js(`(()=>{const k=document.getElementById('bbBk').getBoundingClientRect(),f=document.getElementById('bbRef').getBoundingClientRect(),t=document.getElementById('bbTrash').getBoundingClientRect();return f.left>k.right&&f.right<t.left})()`),'Refresh sits between Backups and Empty Trash');
   await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');await d.getDirectoryHandle('From outside',{create:true})})()`);
@@ -134,6 +153,7 @@ try{
   await click('#bbRef');await sleep(800);
   ok(!seen0&&await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`),'Refresh rescans the Binder: a folder added outside InText appears in the tree');
   // Settings: one panel with Theme, Page, View, Shortcuts, Spelling, Export and Updates (Appearance and Keyboard shortcuts were two)
+  await js(`document.getElementById('sh').click()`);await sleep(400);          // (the infobar is open: close it, as a person would, before the menu)
   await click('#bMenu');await sleep(200);
   ok(await js(`!document.querySelector('#menu [data-m="keys"]')&&/^Settings/.test(document.querySelector('#menu [data-m="look"]').textContent)`),'⋯ has Settings… (Keyboard shortcuts is inside it now)');
   await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(400);
@@ -153,22 +173,22 @@ try{
     if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr@3.0.0/index.aff')return Promise.resolve(new Response('SET UTF-8\\n'));
     if(u==='https://cdn.jsdelivr.net/npm/dictionary-fr@3.0.0/index.dic')return Promise.resolve(new Response('3\\nbonjour\\ncafé\\nmerci\\n'));
     return real(u,o)}})()`);
-  await js(`document.querySelector('#dictTabs [data-dt="global"]').click()`);await sleep(800);
+  await click('#dictTabs [data-dt="global"]');await sleep(800);
   ok(await js(`document.getElementById('dictAvail').textContent==='FrenchfrGetGermandeGet'`),'Global dictionary lists the collection’s languages by name (English, built in, isn’t offered again) ['+JSON.stringify(await js(`document.getElementById('dictAvail').innerText`))+']');
-  await js(`document.querySelector('[data-lget="fr"]').click()`);await sleep(1500);
+  await click('[data-lget="fr"]');await sleep(1500);
   const lj=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('dictionaries')).then(async d=>JSON.stringify([await (await (await d.getFileHandle('languages.json')).getFile()).text(),(await (await d.getFileHandle('fr.dic')).getFile()).size]))`).then(JSON.parse);
   ok(/French\s*fr · MPL-2\.0/.test(await js(`document.getElementById('dictLangs').innerText`))&&JSON.parse(lj[0])[0].code==='fr'&&JSON.parse(lj[0])[0].on===true&&lj[1]>10,'Get downloads French, keeps it on this device with its license, and turns it on');
-  await js(`document.getElementById('lookX').click()`);await sleep(300);
+  await click('#lookX');await sleep(300);
   await js(`(()=>{const v=document.querySelector('.cm-content');v.focus()})()`);await send('Input.insertText',{text:'\nBonjour, merci beaucoup.\n'});await sleep(900);
   const bad=await js(`[...document.querySelectorAll('.misspelled')].map(e=>e.textContent).join(',')`);
   ok(/beaucoup/.test(bad)&&!/merci|bonjour/i.test(bad),'French words it knows aren’t underlined any more; one it doesn’t is ('+bad+') ['+JSON.stringify(await js(`document.querySelector('.cm-content').innerText.slice(-200)`))+' '+await js(`document.activeElement.className`)+']');
   for(let i=0;i<1;i++){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'z',code:'KeyZ',modifiers:2,windowsVirtualKeyCode:90});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'z',code:'KeyZ',modifiers:2,windowsVirtualKeyCode:90})}
   await sleep(300);
   ok(!/beaucoup/.test(await js(`document.querySelector('.cm-content').innerText`)),'(the test line undone)');
-  await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(300);await js(`document.querySelector('#lookd [data-pt="spell"]').click()`);await sleep(300);
-  await js(`document.querySelector('[data-ldel="fr"]').click()`);await sleep(300);
-  ok(await js(`document.getElementById('askT').textContent==='Remove French?'`),'removing a language asks first');
-  await js(`document.getElementById('askOk').click()`);await sleep(800);
+  await click('#bMenu');await click('#menu [data-m="look"]');await sleep(300);await click('#lookd [data-pt="spell"]');await sleep(300);
+  await click('[data-ldel="fr"]');await sleep(300);
+  ok(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Remove French?'`),'removing a language asks first');
+  await click('#askOk');await sleep(800);
   ok(await js(`!/French/.test(document.getElementById('dictLangs').innerText)`),'and then it’s gone (its files to the Trash)');
   await js(`document.querySelector('#dictTabs [data-dt="mine"]').click();window.fetch=window.__realFetch`);
   await click('#lookd [data-m="spell"]');await sleep(200);
@@ -189,12 +209,12 @@ try{
   ok(await js(`localStorage.getItem('fountain:imgopt')==='off'&&document.getElementById('imgOptS').textContent==='Off'`),'and can be turned off');
   await js(`document.getElementById('imgOptB').click();localStorage.removeItem('fountain:imgopt')`);
   await click('#lookX');await sleep(200);
-  await js(`document.querySelector('#menu [data-m="export"]').click()`);await sleep(300);await js(`document.querySelector('#expd [data-m="pdf"]').click()`);await until(`!document.getElementById('pdfd').hidden`);await sleep(1500);
+  await click('#bMenu');await click('#menu [data-m="export"]');await sleep(300);await click('#expd [data-m="pdf"]');await until(`!document.getElementById('pdfd').hidden`);await sleep(1500);
   ok(await js(`document.getElementById('oNums').checked`),'Export to PDF starts from the defaults');
   await click('#oNums');await sleep(300);await click('#pdfX');await sleep(300);
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'and a change there is for that PDF only (the default stays)');
   await js(`localStorage.removeItem('fountain:pdf')`);
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   // Motion: everything moves on the same three durations and easing; Reduce motion stops it all
   ok(await js(`(()=>{const m=getComputedStyle(document.getElementById('menu')),d=getComputedStyle(document.querySelector('.dlg')),p=getComputedStyle(document.getElementById('panel'));return m.transitionDuration.startsWith('0.18s')&&d.transitionDuration==='0.18s'&&p.transitionDuration==='0.26s'&&m.transitionTimingFunction.startsWith('cubic-bezier(0.2, 0.7, 0.2, 1)')})()`),'menus and panels move on the shared timings (0.18 s, the infobar 0.26 s; one easing)');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await sleep(100);
@@ -237,7 +257,7 @@ try{
   // put it back as it was (later tests use this screenplay)
   await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const h=await d.getFileHandle(${JSON.stringify(tops[1])}),t=await (await h.getFile()).text(),w=await h.createWritable();await w.write(t.replace('\\nINT. CHANGED OUTSIDE - DAY\\n\\nRain on the glass.\\n',''));await w.close()})()`);
   await js(`window.dispatchEvent(new Event('focus'))`);await sleep(800);
-  await click('#bScenes');await sleep(300);await click('.tabs [data-t="f"]');await sleep(300);
+  await infobar('f');
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(400);
   ok(await js(`(document.querySelector('.bh[data-bh="/web/Pilot"] .bkind')||{}).textContent==='Series'`),'(where the Binder still says what it is for)');
   // right-click the label: choose what the Binder is for; Undefined is tinted red
@@ -261,10 +281,10 @@ try{
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(300);
   ok(await js(`document.getElementById('bbar').hidden`),'(not under On Your Shelf)');
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='this').click()`);await sleep(300);
-  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle('Gone soon.md',{create:true})).createWritable();await w.write('bye');await w.close()})()`);await click('#bScenes');await sleep(300);await click('#tabF');await sleep(600);
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle('Gone soon.md',{create:true})).createWritable();await w.write('bye');await w.close()})()`);await click('#bbRef');await sleep(800);   // (the infobar is open: Refresh shows the new file, as a person would do)
   await click('#list .fr[data-rel="Gone soon.md"] .mo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Delete/.test(b.textContent)).click()`);await answer();await sleep(1200);
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   await click('#bbSet');await until(`!document.getElementById('bsetd').hidden&&/in the InText Trash/.test(document.getElementById('bsTrash').textContent)`);
   ok(await js(`/^1 item removed from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)&&!document.getElementById('bsRestore').hidden`),'Binder settings shows what of this Binder is in the Trash, with Restore…');
   await click('#bsetX');await sleep(200);
@@ -279,7 +299,7 @@ try{
   await click('.cm-content');await js(`(()=>{const v=document.querySelector('.cm-content');v.focus()})()`);
   await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});
   await send('Input.insertText',{text:'\n\nINT. DINER - NIGHT\n\nMAYA\nWe close at two.\n\nWAITRESS\nMore coffee?\n\nEXT. ROOF - DAWN\n\nMAYA (CONT\'D)\nAgain?\n'});await sleep(2500);
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   const scriptRel=await js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);   // the screenplay just written in
   await click('#list .hint .bmo');await sleep(200);
   ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards… and Create Scene Cards…');
@@ -330,7 +350,7 @@ try{
   await click('#cardMore');await sleep(1800);
   const maya=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`);
   ok(/## How do they see themselves\?[\s\S]*## What is their biggest fear\?\n\n\n## Notes/.test(maya)&&await js(`document.getElementById('cardMore').hidden`),'More questions adds the other nine to the card (and goes once it has them all)');
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   ok(st.includes('Pilot/Characters/Maya.md')&&!st.some(p=>/Waitress/.test(p)),'Create makes Pilot › Characters › Maya.md, and nothing for the unticked Waitress');
   ok(/^# Maya\n[\s\S]*Scenes:\*\* 1ˢ, 2ˢ  \(ˢ speaks\)\n[\s\S]*#character/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`)),'the card holds what the screenplay says about Maya (two speeches), tagged #character');
   await click('#list .hint .bmo');await sleep(200);
@@ -340,7 +360,7 @@ try{
   await click('#cardGo');await sleep(2000);
   st=await stored();
   ok(st.some(p=>/^Pilot\/\.binder\/cards\/.+-scncards\.md$/.test(p))&&await js(`document.querySelectorAll('#boardGrid .fc').length>=2`),'Scene Cards get their list too (<title>-scncards.md), shown as a grid');
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   ok(st.some(p=>/^Pilot\/Scenes\/.+ Scene 1\.md$/.test(p))&&st.some(p=>/^Pilot\/Scenes\/.+ Scene 2\.md$/.test(p)),'and makes Pilot › Scenes › <title> Scene 1.md, <title> Scene 2.md …');
   await click('#list .hint .bmo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Character/.test(b.textContent)).click()`);
@@ -357,10 +377,10 @@ try{
   {const st2=await stored(),lt=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(d=>d.getFileHandle('Pilot-charcards.md')).then(f=>f.getFile()).then(f=>f.text())`);
    ok(st2.includes('Pilot/.binder/cards/Pilot-charcards.md')&&!st2.includes('Pilot/Characters/Character Cards.md')&&/my own line/.test(lt)&&/\]\(<\.\.\/\.\.\/Characters\/Maya\.md>\)/.test(lt),'a list from before (Characters › Character Cards.md) moves to .binder/cards as Pilot-charcards.md, its links rewritten, keeping what was added to it');}
   // the Binder tab: Characters and Scenes are card folders, one row each with its own icon and no files under it
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   ok(await js(`(()=>{const c=document.querySelector('#list .fr[data-rel="Characters"]'),s=document.querySelector('#list .fr[data-rel="Scenes"]');return c&&s&&c.dataset.cards==='characters'&&s.dataset.cards==='scenes'&&c.querySelector('.ficon.cards svg')&&s.querySelector('.ficon.cards svg')&&c.querySelector('.ficon').innerHTML!==s.querySelector('.ficon').innerHTML&&!document.querySelector('#list .kids.open .fr[data-rel^="Characters/"]')&&!document.querySelector('#list .fr[data-rel^=".binder"]')&&!c.classList.contains('open')})()`),'Characters and Scenes show as card folders, each with its own icon, folded (their cards not showing; the lists never listed)');
   await click('#list .fr[data-rel$=".fountain"]');await sleep(1200);                    // a screenplay open (Create left the grid open)
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   // a real double-click: two presses, the second with clickCount 2 (as a mouse sends them)
   const dbl=async sel=>{const b=await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});const r=e.getBoundingClientRect();return {x:r.left+Math.min(r.width/2,60),y:r.top+r.height/2}})()`);
     for(const n of [1,2])for(const t of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type:t,x:b.x,y:b.y,button:'left',clickCount:n});};
@@ -368,7 +388,7 @@ try{
   ok(await js(`(()=>{const r=document.querySelector('#list .fr[data-rel="Characters"]'),k=r.nextElementSibling;const rows=[...k.querySelectorAll('.fr.card')].map(x=>x.dataset.rel+'='+x.querySelector('.fn').textContent);return r.classList.contains('open')&&k.classList.contains('open')&&rows.join()==='Characters/Maya.md=Maya'&&document.getElementById('board').hidden})()`),'a double-click unfolds the cards its list links to, under it (and doesn\'t open the grid)');
   await click('#list .fr.card[data-rel="Characters/Maya.md"]');await sleep(1200);
   ok(await js(`/Maya/.test(document.querySelector('.cm-content').textContent)&&document.getElementById('board').hidden`),'a card there opens like any note');
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   ok(await js(`document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&document.querySelector('#list .fr.card.cur[data-rel="Characters/Maya.md"]')`),'it stays unfolded, the open card marked');
   await dbl('#list .fr[data-rel="Characters"]');await sleep(900);
   ok(await js(`!document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&!document.querySelector('#list .fr[data-rel="Characters"]').nextElementSibling.classList.contains('open')`),'a second double-click folds it again');
@@ -378,15 +398,15 @@ try{
   ok(await js(`!document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('open')&&document.getElementById('board').hidden`),'a double-click on the arrow counts once (folds it), with no flicker back');
   await click('#list .fr[data-rel="Characters"]');await sleep(1600);
   ok(await js(`!document.getElementById('board').hidden&&document.getElementById('boardH').textContent==='Character Cards'&&!!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]')`),'a single click opens the Character Cards grid, its cards found through the rewritten links');
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   ok(await js(`document.querySelector('#list .fr[data-rel="Characters"]').classList.contains('cur')`),'while its grid is open, the folder is marked as the open one');
   await click('#list .fr[data-rel="Scenes"]');await sleep(1600);
   ok(await js(`!document.getElementById('board').hidden&&/Scene Cards/.test(document.getElementById('boardH').textContent)`),'and a click on Scenes opens the Scene Cards');
   await js(`document.getElementById('sh').click()`);await sleep(300);
   // a character's role is kept with the screenplay, in the Binder's .binder/styles (back to the screenplay first)
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(300);
+  await infobar('f');
   await click('#list .fr[data-rel="'+scriptRel+'"]');await sleep(1200);
-  await click('#bScenes');await sleep(300);await click('.tabs [data-t="c"]');await sleep(300);
+  await infobar('c');
   await click('#list .role[data-role="MAYA"]');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Main').click()`);await sleep(800);
   ok(await js(`(async()=>{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder');const st=await d.getDirectoryHandle('styles');for await(const [n,h] of st.entries()){const j=JSON.parse(await (await h.getFile()).text());if(j.roles&&j.roles.MAYA==='main')return true}return false})()`),'a role (Maya: Main) is kept in the Binder, in .binder/styles beside the screenplay\'s fonts and sizes');
@@ -395,7 +415,7 @@ try{
   await js(`document.getElementById('sh').click()`);await sleep(300);
   // renaming a character (Find and replace from the Characters tab, Replace all) offers to rename their card too
   const renameChar=async(from,to)=>{
-    await click('#bScenes');await sleep(300);await click('.tabs [data-t="c"]');await sleep(300);
+    await infobar('c');
     await js(`(()=>{const e=document.querySelector('#list [data-rn="${from}"]'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+5,clientY:r.top+5}))})()`);await sleep(200);
     await js(`[...document.querySelectorAll('#ctx button')].find(b=>/Find and replace/.test(b.textContent)).click()`);await sleep(300);
     await js(`(()=>{const i=document.querySelector('.cm-search input[name=replace]');i.value=${JSON.stringify(to)};i.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('.cm-search button[name=replaceAll]').click()})()`);
@@ -424,7 +444,7 @@ try{
     await js(`document.getElementById('auditX').click()`);await sleep(400);
   };
   const keepDrafts=async()=>{await leaveAudit();if(await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Move older drafts?'`)){await js(`[...document.querySelectorAll('#ask button')].find(b=>b.textContent==='Keep them here').click()`);draftsAsked++;await sleep(300)}};
-  const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await keepDrafts();await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await keepDrafts();await infobar('f');
     if(name.includes('/')){const d=name.split('/')[0];if(!(await js(`document.querySelector('#list .fr[data-rel="${d}"]').classList.contains('open')`))){await click('#list .fr[data-rel="'+d+'"]');await sleep(500)}}
     await click('#list .fr[data-rel="'+name+'"]');await sleep(1500)};
   // Notes hide their Markdown like force flags: hidden on other lines, grey on the line being edited
@@ -446,7 +466,7 @@ try{
   {
     const bks=()=>js(`(async()=>{const d=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getDirectoryHandle('backups',{create:true});const o=[];for await(const [n] of d.entries())o.push(n);return o})()`);
     await js(`(async()=>{const d=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getDirectoryHandle('backups',{create:true});const w=await (await d.getFileHandle('Hide 2026-12-01 10-00-00.md',{create:true})).createWritable();await w.write('old');await w.close()})()`);
-    const ren=async(rel,to)=>{await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list .fr[data-rel="'+rel+'"] .mo');await sleep(200);await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Rename/.test(b.textContent)).click()`);await answer(to);await sleep(1200)};
+    const ren=async(rel,to)=>{await infobar('f');await click('#list .fr[data-rel="'+rel+'"] .mo');await sleep(200);await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Rename/.test(b.textContent)).click()`);await answer(to);await sleep(1200)};
     await ren('Hide.md','Seen');
     const b=await bks();
     ok((await stored()).includes('Pilot/Seen.md')&&b.includes('Seen 2026-12-01 10-00-00.md')&&!b.includes('Hide 2026-12-01 10-00-00.md'),'renaming a note in the browser takes its backups along');
@@ -460,7 +480,7 @@ try{
   await put('Broken.fountain','  title: Night Shift\nWritten by\nPaul Moore\n\nINT. DINER - NIGHT\n\nRain.\n\nTitle: The Long Night\n\nMAYA\nHi.\n');
   await openFile('Broken.fountain');
   ok(await js(`(()=>{const r=[...document.querySelectorAll('#list .fr')].map(e=>e.dataset.rel).filter(x=>!x.includes('/'));const k=r.findIndex(x=>!/\.fountain$/.test(x));return k>0&&r.slice(k).every(x=>!/\.fountain$/.test(x))&&r[0]==='Broken.fountain'})()`),'in the Binder tab, the screenplays come first, above the folders');
-  ok(await until(`!document.getElementById('tpfixd').hidden`)&&await js(`document.getElementById('tpfixRaw').textContent.startsWith('  title: Night Shift')&&document.getElementById('tpfixNew').textContent===${JSON.stringify('title: Night Shift\nCredit: Written by\nAuthor: Paul Moore')}&&document.querySelectorAll('#tpfixNotes li').length>=2`),'a title page that can\'t be sorted out opens the repair panel: as it is, and fixed, with what\'s wrong');
+  ok(await seen(`!document.getElementById('tpfixd').hidden`)&&await js(`document.getElementById('tpfixRaw').textContent.startsWith('  title: Night Shift')&&document.getElementById('tpfixNew').textContent===${JSON.stringify('title: Night Shift\nCredit: Written by\nAuthor: Paul Moore')}&&document.querySelectorAll('#tpfixNotes li').length>=2`),'a title page that can\'t be sorted out opens the repair panel: as it is, and fixed, with what\'s wrong');
   await click('#tpfixGo');await sleep(1800);
   ok(/^title: Night Shift\nCredit: Written by\nAuthor: Paul Moore\n[\s\S]*\n\nINT\. DINER - NIGHT/.test(await read('Broken.fountain'))&&await js(`document.getElementById('tTitle').textContent==='Night Shift'`),'"Fix the title page" saves it fixed, and the header shows it');
   ok(await js(`document.querySelectorAll('#ed .tflag').length===1`),'the "Title:" on its own further down has a ⚠ flag');
@@ -482,27 +502,28 @@ try{
   await click('#bScenes');await sleep(200);await js(`document.getElementById('sh').click()`);await sleep(300);
 
   // Offline: the service worker has stored the whole app
-  ok(await until(`navigator.serviceWorker.controller!==null||navigator.serviceWorker.ready.then(r=>!!r.active)`),'the offline service worker is running');
+  ok(await seen(`navigator.serviceWorker.controller!==null||navigator.serviceWorker.ready.then(r=>!!r.active)`),'the offline service worker is running');
   ok(await js(`caches.keys().then(async k=>k.length===1&&/^intext-/.test(k[0])&&(await (await caches.open(k[0])).keys()).length>5)`),'it has stored this version\'s files');
   online=false;
   await load();
   ok(await js(`(document.querySelectorAll('#spRecent .rc').length>0)`),'with no connection at all InText still opens, with the Shelf');
   await click('#spRecent .rc');await sleep(2000);
   // the Binder reopens on the screenplay used last (the new, empty one): open the diner scene from the Binder tab
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list .fr[data-rel="Untitled.fountain"]');await sleep(1500);
+  await infobar('f');await click('#list .fr[data-rel="Untitled.fountain"]');await sleep(1500);
   ok(/INT\. DINER - NIGHT/.test(await js(`document.querySelector('.cm-content').innerText`)),'and the Binder and its screenplays open, offline');
   online=true;
 
   // On Your Shelf: Create Binder, the same folder chooser as the start screen's
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);
+  await infobar('f');
   await click('#list [data-tv="all"]');await sleep(500);
   ok(await js(`!!document.querySelector('#list [data-newbinder]')`),'On Your Shelf ends with Create Binder');
   await click('#list [data-newbinder]');
-  ok(await until(`!document.getElementById('fbd').hidden`),'which opens the folder chooser');
+  ok(await seen(`!document.getElementById('fbd').hidden`),'which opens the folder chooser');
   await js(`(async()=>{while(!document.getElementById('fbUp').disabled){document.getElementById('fbUp').click();await new Promise(r=>setTimeout(r,300))}})()`);await sleep(400);
   await click('#fbNew');await answer('Second');await sleep(400);
   await click('#fbUse');await sleep(2000);
-  await click('#bScenes');await sleep(300);await click('#tabF');await sleep(400);await click('#list [data-tv="all"]');await sleep(600);
+  await until(`!document.getElementById('bkd').hidden`);await click('#bkX');await sleep(400);   // a new Binder's setup comes first: Later
+  await infobar('f');await click('#list [data-tv="all"]');await sleep(600);
   ok((await stored()).includes('Second/.binder/')&&await js(`!!document.querySelector('#list [data-bh="/web/Second"].here')&&!!document.querySelector('#list [data-bh="/web/Pilot"]')`),'a new folder made there becomes a Binder, opened, and on the Shelf beside the others');
 
   ok(await js(`window.__csp.length===0`),'still nothing blocked after using it (Binders, the Trash, the service worker)'+(await js(`window.__csp.join(', ')`).then(x=>x?': '+x:'')));

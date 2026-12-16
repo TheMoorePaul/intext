@@ -17,8 +17,11 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 ### Changed
 - Spelling checks words with accents whole (café, niño), instead of cutting them at the accent.
 ### Fixed
-- (Tests) The web app test opened the Export panel by clicking where the ⋯ menu's item had been before Focus mode joined the
-  menu; it now clicks the item itself.
+- (Tests) The browser tests click like a person: they wait for what they click to stop moving (menus and panels slide in), and
+  stop with its name if something covers it, instead of clicking whatever was passing under the pointer. Waiting for something
+  that never happens now fails at that step instead of quietly moving on. This found steps that had been passing without doing
+  what they said (opening Export from a sliding menu, pressing ≡ with the infobar already open, clicking behind a new Binder's
+  setup), all in the tests, not the app; each now does what a person would.
 
 ## [0.40.3] - 2026-12-15
 ### Changed

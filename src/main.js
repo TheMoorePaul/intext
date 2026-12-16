@@ -264,7 +264,7 @@ function runAction(a){
 // shortcuts a panel of its own). Its switches and choices take effect at once and the panel stays open, so you see the result;
 // Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder settings, the gear at the
 // bottom of the Binder tab. Export: choosing one closes the panel and starts it.
-var LOOK_STAYS={tpage:1,snums:1,focus:1,full:1,spell:1};
+var LOOK_STAYS={tpage:1,snums:1,full:1,spell:1};
 var LOOK_TABS=['theme','page','view','keys','saving','spell','export','updates'];
 function openLook(tab){
   recording=null;renderKeys();fillSaving();fillSpelling();fillExportDefaults();fillUpdates();
@@ -3848,7 +3848,7 @@ $('list').addEventListener('drop',function(e){
 // Turning Focus mode on before you've put the caret anywhere in this file (it opened, and you went straight to Focus mode): start
 // at the end of the script's last line, where you most likely carry on writing, instead of at the very top.
 function toggleFocus(){
-  var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';
+  var on=body.classList.toggle('focus');$('fS').textContent=on?'On':'Off';$('mFocus').setAttribute('aria-checked',String(on));   // (shown in the ⋯ menu)
   if(on&&!caretMoved){
     var doc=view.state.doc,n=doc.lines;
     while(n>1&&!doc.line(n).text.trim())n--;                 // the last line with writing on it, not the blank lines after it
@@ -4168,7 +4168,7 @@ if(native){
     root.classList.toggle('evict',!standalone&&/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|Android/.test(navigator.userAgent));
     keepStorage().catch(function(){});                                     // ask the browser not to clear its storage when space runs low
   }
-  // phones and tablets: no scene collapsing and no full screen, so Appearance → View offers neither (Focus mode stays)
+  // phones and tablets: no scene collapsing and no full screen, so Settings › View offers neither (Focus mode is in the ⋯ menu)
   if(mobile){$('spUpd').hidden=!isAndroid();['foldall','unfoldall','full'].forEach(function(m){var b=document.querySelector('#lookd [data-m="'+m+'"]');if(b)b.hidden=true})}
   setTimeout(function(){checkForUpdate(false)},8000);                       // quietly, once the app has settled
   // Back from an update: reopen the binder (or loose screenplay) that was open, instead of stopping at the splash screen

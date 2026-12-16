@@ -54,6 +54,8 @@
   <button data-m="new" id="mNew">New screenplay</button>
   <button data-m="open">Open…</button>
   <button data-m="find">Find and replace…</button>
+  <!-- Focus mode: here, one click away while writing (it was in Settings › View for a while); its state on the right -->
+  <button data-m="focus" role="menuitemcheckbox" aria-checked="false" id="mFocus">Focus mode<em id="fS">Off</em></button>
   <button data-m="compare">Compare with a backup…</button>
   <button data-m="tobinder" id="mMove" hidden>Move to Binder…</button>
   <button data-m="export">Export…</button>
@@ -187,7 +189,6 @@
       <button class="row" data-m="snums" role="switch"><span>Scene numbers<small>Numbers beside each scene heading, as in a shooting script.</small></span><em id="snS">Off</em></button>
     </section>
     <section id="pt-view" role="tabpanel" aria-labelledby="ptb-view" hidden>
-      <button class="row" data-m="focus" role="switch"><span>Focus mode<small>Dims everything but the line you're writing, and keeps it in the middle.</small></span><em id="fS">Off</em></button>
       <button class="row" data-m="full" role="switch" id="mFull"><span>Full screen<small>InText fills the screen.</small></span><em id="fullS">Off</em></button>
       <button class="row" data-m="foldall"><span>Collapse all scenes<small>Every scene folded to its heading. Click a heading's arrow to open one.</small></span></button>
       <button class="row" data-m="unfoldall"><span>Expand all scenes<small>Open every collapsed scene again.</small></span></button>
@@ -274,7 +275,7 @@
       <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
       <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you press Empty Trash (the red button at the bottom of the Binder tab), which asks first.</p>
       <div class="lbl">Settings</div>
-      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b>, <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (Focus mode, full screen), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b>, <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
+      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b>, <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b>, <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
       <div class="lbl hl-app">Updates</div>
       <p class="hl-app">Settings › Updates › <b>Update schedule</b>: <b>Scan for updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update manually</b> never looks by itself. Every update is checked against InText’s signature first.</p>
     </section>
@@ -320,7 +321,7 @@
       <div class="lbl hl-nav">Getting around</div>
       <p class="hl-nav"><kbd data-k="navBack"></kbd> goes back to the screen you had before, and <kbd data-k="navFwd"></kbd> forward again, as in a browser. In a screenplay, <kbd data-k="foldAll"></kbd> collapses every scene to its heading and <kbd data-k="unfoldAll"></kbd> opens them all again. In a text box, those keys do what they normally do there. Reload (read the document again from disk) and On Your Shelf can have keys of their own in Settings › Shortcuts.</p>
       <div class="lbl">Find and focus</div>
-      <p><kbd data-k="find"></kbd> finds and replaces (“keep capitalization” renames ROY and Roy alike). <b>Focus mode</b> (⋯ › Settings… › View<span class="hl-kfocus">, or <kbd data-k="focus"></kbd></span>) dims everything but the line you’re writing.</p>
+      <p><kbd data-k="find"></kbd> finds and replaces (“keep capitalization” renames ROY and Roy alike). <b>Focus mode</b> (⋯ › Focus mode<span class="hl-kfocus">, or <kbd data-k="focus"></kbd></span>) dims everything but the line you’re writing.</p>
       <div class="lbl hl-files">Backups</div>
       <p class="hl-files">⋯ › <b>Compare with a backup…</b> shows what changed since any backup, and can restore it. <b>Backups</b>, at the bottom of the Binder tab, lists every backup in the Binder; how many are kept is set in Binder settings (the gear beside it). Restoring a screenplay’s backup brings back its fonts, text sizes and pictures as they were.</p>
       <div class="lbl">Exporting</div>

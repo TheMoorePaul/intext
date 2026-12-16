@@ -10,6 +10,10 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+## [0.40.3] - 2026-12-15
+### Changed
+- Focus mode is back in the ⋯ menu, with On or Off beside it, instead of Settings › View.
+
 ## [0.40.2] - 2026-12-15
 ### Changed
 - Alt+↑ collapses all scenes and Alt+↓ expands them all again (in screenplays; in notes they still move a line). Reload and

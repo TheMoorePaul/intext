@@ -121,12 +121,14 @@ try{
   // -- saving and reopening, and Focus mode on a freshly opened script
   await load();
   ok(body(await saved()).startsWith('INT. DINER - NIGHT\nMaya wipes')&&(await js(`document.querySelector('.cm-content').textContent`)).includes('Maya wipes the counter.'),'reopening shows the saved script');
-  await look('view');await click('#lookd [data-m="focus"]');await sleep(150);
-  ok(await js(`document.querySelector('#lookd [data-m="focus"]').getAttribute('aria-checked')==='true'`),'Appearance → View → Focus mode switches on, and the switch says so');
-  await doneLook();await sleep(300);
+  await click('#bMenu');await sleep(150);
+  ok(await js(`!!document.querySelector('#menu [data-m="focus"]')&&!document.querySelector('#lookd [data-m="focus"]')`),'Focus mode is in the ⋯ menu (not in Settings › View)');
+  await click('#menu [data-m="focus"]');await sleep(300);
+  ok(await js(`document.querySelector('#menu [data-m="focus"]').getAttribute('aria-checked')==='true'&&document.getElementById('fS').textContent==='On'`),'⋯ › Focus mode switches on, and the menu says so');
   ok(await js(`document.body.classList.contains('focus')`)&&await caretLine()==='She flips the sign.','Focus mode on a freshly opened script puts the caret on its last line');
   ok(await js(`getComputedStyle(document.querySelector('.dual-grp')).opacity`)==='0.3','Focus mode dims the dual-dialogue columns like other lines');
-  await look('view');await click('#lookd [data-m="focus"]');await doneLook();
+  await click('#bMenu');await sleep(150);await click('#menu [data-m="focus"]');await sleep(200);
+  ok(await js(`!document.body.classList.contains('focus')&&document.getElementById('fS').textContent==='Off'`),'and off again');
 
   // -- find and replace (the panel's own fields and buttons)
   await click('.cm-content');await key('f',['Control']);await sleep(200);

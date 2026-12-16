@@ -182,7 +182,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
 - **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, location for Daylight), **Page**
-  (fonts, title page, scene numbers), **View** (Focus mode, full screen, collapse/expand), **Shortcuts** (every shortcut,
+  (fonts, title page, scene numbers), **View** (full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
   you choose; your writing itself is always saved a second after you stop typing; and Optimize pictures as they're added, on
   unless you turn it off), **Spelling** (checking on or off; your
@@ -503,7 +503,8 @@ system, and the last few error messages (paths shortened so your user name isn't
 - On Windows and Linux the window has no system frame (`decorations: false`): the header is the title bar and InText draws the window
   buttons itself. macOS keeps its traffic lights over the header (`src-tauri/tauri.macos.conf.json`: `titleBarStyle: "Overlay"`).
 - Full screen: Settings… → View → Full screen, F11, or Ctrl+Cmd+F on macOS.
-- Focus mode, with a mouse or trackpad, keeps the line you're writing just below the middle of the window. It's the closest thing to
+- Focus mode is in the ⋯ menu (On or Off shows beside it), and can have a shortcut of its own in Settings › Shortcuts. It dims
+  everything but the line you're writing. With a mouse or trackpad, it also keeps the line you're writing just below the middle of the window. It's the closest thing to
   a quiet room I could build.
 
 ## Planned

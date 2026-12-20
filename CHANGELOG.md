@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.40.8] - 2026-12-20
 ### Fixed
 - Phones: a long press in the editor no longer loses its menu when the keyboard comes back. The keyboard made the page shorter and the editor scroll to the caret, and either closed the menu as it opened; now the menu moves to stay on screen.
 - Android: tapping the InText logo in the header goes to the start page. Only the empty space to its left did before (the small-screen logo sat outside its button); the tap area is now finger-sized.

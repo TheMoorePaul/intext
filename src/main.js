@@ -930,6 +930,7 @@ async function checkUnsaved(p,disk){
 // Saves now (autosave calls this a second after typing stops; switching files, closing and exporting call it first so nothing
 // is lost). It never overwrites a change someone else made to the file: see resolveConflict.
 async function flush(){
+  await flushCard().catch(failed);                          // a card open beside the screenplay saves with it
   clearTimeout(saveT);
   if(!native||!filePath||!dirty)return;
   dirty=false;                                              // cleared first: anything typed during the write marks it dirty again
@@ -1292,6 +1293,7 @@ async function repairBinder(d,scripts){
 function setScript(rel,text,auto){
   fileRel=rel;filePath=absPath(rel);autoNamed=auto;dirty=false;lastBackup=null;diskText=text;fileEol=/\r\n/.test(text)?'\r\n':'\n';
   var note=isNoteName(rel);closeTitlePanel();
+  if(cardp&&(cardp.b!==binder||cardp.rel===rel))closeCardPanel().catch(failed);   // one file is never open twice
   // A note is just text: no title page to split off and nothing hidden from the editor.
   var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;
   resetDoc(view,s.body,note?'md':'fountain');caretMoved=false;applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
@@ -2238,15 +2240,35 @@ async function loadCards(rel){
   if(run!==cardsRun)return;                                  // another screenplay was chosen meanwhile
   var title=screenplayTitle(isOpen?{title:mget('Title')}:its.meta,baseName(rel));
   cards.rel=rel;cards.title=title;
-  var common=function(w){return isCommonWord(w)};
-  cards.list=cards.kind==='characters'
-    ?(function(cs){var ld=leadCharacter(cs);return cs.map(function(c){var p=isProperName(c.name,common);return {key:c.name,label:titleCase(c.name),sub:(c.appears||c.scenes).length+((c.appears||c.scenes).length===1?' scene':' scenes'),name:titleCase(c.name),file:'Characters/'+characterFile(c),text:characterCard(c,{title:title,role:roleLabel(rl[c.name]),lead:c===ld}),proper:p,on:p}})})(charactersOf(its,al))
-    :scenesOf(its).map(function(x){return {key:x.num,label:x.num+'  '+x.heading,name:'Scene '+x.num+': '+x.heading,sub:'',file:'Scenes/'+sceneFile(x,title),text:sceneCard(x,{title:title}),proper:true,on:true}});
+  cards.list=cardCandidates(cards.kind,its,al,rl,title);
   // which cards are already there (they stay as they are)
   await Promise.all(cards.list.map(function(c){return exists(c.file.split('/').reduce(join,b)).then(function(x){c.have=x;if(x)c.on=false}).catch(function(){})}));
   if(run!==cardsRun)return;
   if(cards.kind==='characters'&&!$('cardProper').checked)cards.list.forEach(function(c){if(!c.have)c.on=true});
   renderCards();
+}
+// Every card a screenplay could have, in order (characters most present first, scenes as they come): what each card is
+// called, its file in the Binder and the text a new one starts with. The Create Cards panel lists them, and a card made from
+// the editor's menu (createCard) takes its place among them in the card list.
+function cardCandidates(kind,its,al,rl,title){
+  var common=function(w){return isCommonWord(w)};
+  return kind==='characters'
+    ?(function(cs){var ld=leadCharacter(cs);return cs.map(function(c){var p=isProperName(c.name,common);return {key:c.name,label:titleCase(c.name),sub:(c.appears||c.scenes).length+((c.appears||c.scenes).length===1?' scene':' scenes'),name:titleCase(c.name),file:CARD_FOLDERS.characters+'/'+characterFile(c),text:characterCard(c,{title:title,role:roleLabel(rl[c.name]),lead:c===ld}),proper:p,on:p}})})(charactersOf(its,al))
+    :scenesOf(its).map(function(x){return {key:x.num,label:x.num+'  '+x.heading,name:'Scene '+x.num+': '+x.heading,sub:'',file:CARD_FOLDERS.scenes+'/'+sceneFile(x,title),text:sceneCard(x,{title:title}),proper:true,on:true,i:x.i}});
+}
+// The list of cards (<Binder>-charcards.md, or <Title>-scncards.md, in .binder/cards): every card of this screenplay that
+// exists now, in order. New ones are added to an existing list; what the writer changed in it stays. A list from before
+// the move to .binder is moved there first (cardListsIn). A note of the writer's own with that name (no #cards tag) stays.
+// Answers the list's place in the Binder, or null when it was left alone.
+async function writeCardList(b,kind,title,list){
+  await cardListsIn(b);
+  var listRel=CARDS_DIR+'/'+(kind==='characters'?characterListFile(baseName(b)):sceneListFile(title)),lp=listRel.split('/').reduce(join,b);
+  var old=await exists(lp)?await readText(lp):null;
+  if(old!==null&&!isCardList(old))return null;
+  var next=cardList(old,{heading:kind==='characters'?'Character Cards':title+': Scene Cards',
+    cards:list.filter(function(c){return c.have}).map(function(c){return {label:c.name,file:cardHref(c.file)}})});
+  if(next!==old){await ensureDir(join(b,CARDS_DIR));await writeText(lp,next)}
+  return listRel;
 }
 // Create Cards panel: one row per character or scene; cards that already exist are shown, ticked off and left alone
 function renderCards(){
@@ -2278,18 +2300,7 @@ $('cardGo').onclick=async function(){
       if(await exists(p)){kept++;todo[i].have=true;continue}   // made meanwhile (another device, a sync service): left alone
       await writeText(p,todo[i].text);made++;todo[i].have=true;
     }
-    // The list of cards (<Binder>-charcards.md, or <Title>-scncards.md, in .binder/cards): every card of this screenplay that
-    // exists now, in order. New ones are added to an existing list; what the writer changed in it stays. A list from before
-    // the move to .binder is moved there first (cardListsIn). A note of the writer's own with that name (no #cards tag) stays.
-    await cardListsIn(b);
-    var listRel=CARDS_DIR+'/'+(cards.kind==='characters'?characterListFile(baseName(b)):sceneListFile(cards.title)),lp=listRel.split('/').reduce(join,b);
-    var old=await exists(lp)?await readText(lp):null,listed=null;
-    if(old===null||isCardList(old)){
-      var next=cardList(old,{heading:cards.kind==='characters'?'Character Cards':cards.title+': Scene Cards',
-        cards:cards.list.filter(function(c){return c.have}).map(function(c){return {label:c.name,file:cardHref(c.file)}})});
-      if(next!==old){await ensureDir(join(b,CARDS_DIR));await writeText(lp,next)}
-      listed=listRel;
-    }
+    var listed=await writeCardList(b,cards.kind,cards.title,cards.list);
   }finally{$('cardGo').disabled=false}
   $('cardd').hidden=true;
   if(b===binder&&!loose){tree=await scanTree()}else delete otherTrees[b];
@@ -2874,7 +2885,7 @@ function moreSuggestionsAt(pos){
   var line=view.state.doc.lineAt(pos),off=pos-line.from,tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
   return tok&&isMisspelled(tok.word)?suggestMore(tok.word):Promise.resolve([]);
 }
-function editorMenu(pos,more){
+function editorMenu(pos,more,card){
   var st=view.state,sel=st.selection.main,line=st.doc.lineAt(pos),off=pos-line.from,items=[];
   var tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
   if(tok){
@@ -2906,6 +2917,8 @@ function editorMenu(pos,more){
     if(!mobile)items.push({label:'Collapse or expand scene',run:function(){view.dispatch({selection:{anchor:pos}});toggleScene(view)}});
     items.push({label:'Force element',sub:forceItems(line)});
   }
+  // the card of the scene or character on this line, beside the screenplay (made first if there isn't one yet)
+  if(card)items.push({label:(card.have?'Open ':'Create and Open ')+card.kindLabel,run:function(){(card.have?openCardPanel(card.rel):createCard(card)).catch(failed)}});
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
   items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}});
   // Cut, Copy and Paste are on the phone's own text toolbar, which appears with a long press anyway
@@ -2919,7 +2932,7 @@ ed.addEventListener('keydown',function(e){
   if(!(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))||!view.hasFocus)return;
   e.preventDefault();e.stopPropagation();
   var head=view.state.selection.main.head,c=view.coordsAtPos(head);
-  moreSuggestionsAt(head).then(function(more){showCtx(c?c.left:100,c?c.bottom+4:100,editorMenu(head,more))});
+  Promise.all([moreSuggestionsAt(head),cardAt(head).catch(function(){return null})]).then(function(r){showCtx(c?c.left:100,c?c.bottom+4:100,editorMenu(head,r[0],r[1]))});
 },true);
 ed.addEventListener('contextmenu',function(e){
   if(e.button!==2&&e.clientX===0&&e.clientY===0)return;      // a keyboard-made one with no position: handled just above
@@ -2929,8 +2942,114 @@ ed.addEventListener('contextmenu',function(e){
   if(pos==null)return;
   // On a phone the long press also selects a word and shows Android's text toolbar just above it, so InText's menu opens a
   // little below the finger instead of on top of that toolbar
-  e.preventDefault();var x=e.clientX,y=e.clientY+(mobile?28:0);moreSuggestionsAt(pos).then(function(more){showCtx(x,y,editorMenu(pos,more))});
+  e.preventDefault();var x=e.clientX,y=e.clientY+(mobile?28:0);
+  Promise.all([moreSuggestionsAt(pos),cardAt(pos).catch(function(){return null})]).then(function(r){showCtx(x,y,editorMenu(pos,r[0],r[1]))});
 });
+
+/* --- A card beside the screenplay ---
+   Right-click (or long-press) a scene heading or a character's cue: Open Scene Card / Open Character Card shows that card in a
+   small panel floating over the page, so the writer can look something up or jot it down without leaving the screenplay,
+   which stays editable underneath. Where there's no card yet, Create and Open makes it first, just as Create Scene Cards or
+   Create Character Cards would (same file, same text, and its place in the card list). The panel is a second editor (a note,
+   editor.js createEditor) on the card's file: it saves on its own, a moment after typing stops and whenever the screenplay
+   saves (flush), and asks before overwriting a card that changed outside InText. Open in Editor hands the card to the main
+   editor (with its board and questions); the panel closes then, so one file is never open twice. */
+var cardp=null;      // the open card: {b, rel, path, view, disk (its text on disk as last read or written), eol, dirty, t}
+// The card for the line at pos: a scene heading's Scene Card or a cue's Character Card, and whether it exists yet
+async function cardAt(pos){
+  if(!binder||loose||mdMode||!fileRel)return null;
+  var its=getItems(view.state),ln=view.state.doc.lineAt(pos).number-1,it=its[ln];
+  if(!it||(it.type!=='scene'&&it.type!=='char'))return null;
+  var kind=it.type==='scene'?'scenes':'characters',title=screenplayTitle({title:mget('Title')},baseName(fileRel));
+  var list=cardCandidates(kind,its,aliases,roles,title),c;
+  if(kind==='scenes')c=list.find(function(x){return x.i===ln});
+  else{var n=cueName(it.text),k=0;while(aliases[n]&&k++<20)n=aliases[n];c=list.find(function(x){return x.key===n})}
+  if(!c)return null;
+  return {kind:kind,kindLabel:kind==='scenes'?'Scene Card':'Character Card',rel:c.file,b:binder,title:title,its:its,have:await exists(absPath(c.file))};
+}
+// Create and Open: the card file as Create Cards would make it (never over one that's there by now), its place in the card list
+async function createCard(card){
+  var b=card.b;if(b!==binder)return;
+  var list=cardCandidates(card.kind,card.its,aliases,roles,card.title);
+  await ensureDir(join(b,CARD_FOLDERS[card.kind]));
+  var me=list.find(function(x){return x.file===card.rel});
+  if(me&&!(await exists(absPath(me.file))))await writeText(absPath(me.file),me.text);
+  await Promise.all(list.map(function(c){return exists(c.file.split('/').reduce(join,b)).then(function(x){c.have=x}).catch(function(){})}));
+  await writeCardList(b,card.kind,card.title,list);
+  if(b!==binder)return;
+  cardKinds=await cardListsIn(b).catch(function(){return cardKinds});
+  tree=await scanTree();renderDrawer();
+  await openCardPanel(card.rel);
+}
+async function openCardPanel(rel){
+  if(!binder||loose)return;
+  if(cardp&&cardp.b===binder&&cardp.rel===rel){cardp.view.focus();return}
+  await closeCardPanel();
+  if(fileRel===rel){view.focus();return}                    // it's the file the editor is showing: nothing to float
+  var path=absPath(rel),text=await readDoc(path);
+  var c={b:binder,rel:rel,path:path,disk:text,eol:/\r\n/.test(text)?'\r\n':'\n',dirty:false,t:0};
+  $('cardpT').textContent=baseName(rel).replace(/\.md$/i,'');$('cardp').hidden=false;placeCardPanel();
+  c.view=createEditor($('cardpEd'),{mode:'md',doc:text.replace(/\r\n?/g,'\n'),
+    onChange:function(){c.dirty=true;clearTimeout(c.t);c.t=setTimeout(function(){flushCard().catch(failed)},800)},
+    onRenamed:function(){},onFocus:function(){},onBlur:function(){flushCard().catch(failed)}});
+  cardp=c;
+  if(!mobile)c.view.focus();                                // (on a phone, no keyboard until the writer taps into the card)
+}
+// Save the open card if it has changes. If its file changed outside InText meanwhile (a sync service, another device),
+// nothing is overwritten without asking: the same three choices a screenplay offers.
+async function flushCard(){
+  var c=cardp;if(!c||!c.dirty)return;
+  clearTimeout(c.t);c.dirty=false;
+  var text=c.view.state.doc.toString();if(c.eol!=='\n')text=text.replace(/\n/g,c.eol);
+  try{
+    var disk=await exists(c.path)?await readText(c.path):null;
+    if(disk!==null&&disk!==c.disk&&disk!==text){
+      var ch=await ask({title:'This card changed outside InText',message:'Another app, person or sync service saved a different version of “'+baseName(c.rel)+'”. Which should win?',choices:[
+        {label:'Keep my version (replace theirs)',value:'mine'},
+        {label:'Use the version on disk (discard my unsaved changes)',value:'theirs'},
+        {label:'Keep both (save mine as a separate copy)',value:'both'}]});
+      if(ch===null){c.dirty=true;return}                       // asked again at the next save
+      if(ch!=='mine'){
+        if(ch==='both'&&c.b===binder){var rel=await uniqueRel(dirOf(c.rel),baseName(c.rel).replace(/\.md$/i,'')+' (mine)','.md');await writeText(absPath(rel),text);tree=await scanTree();renderDrawer();toast('Your version is kept as “'+baseName(rel)+'”.',4000)}
+        c.disk=disk;if(cardp===c)resetDoc(c.view,disk.replace(/\r\n?/g,'\n'),'md');
+        return;
+      }
+    }
+    await writeText(c.path,text);c.disk=text;
+  }catch(e){c.dirty=true;throw e}
+}
+async function closeCardPanel(){
+  var c=cardp;if(!c)return;
+  await flushCard().catch(failed);
+  if(cardp!==c)return;
+  cardp=null;clearTimeout(c.t);c.view.destroy();$('cardpEd').textContent='';$('cardp').hidden=true;
+}
+// Where the panel was last put (and how big), kept on screen; the first time, at the right, clear of the header
+function placeCardPanel(){
+  var p=$('cardp'),r=null;try{r=JSON.parse(store('fountain:cardpanel')||'null')}catch(e){}
+  if(!r)return;
+  var w=Math.min(Math.max(260,r.w||380),innerWidth-16),h=Math.min(Math.max(180,r.h||480),innerHeight-16);
+  p.style.width=w+'px';p.style.height=h+'px';
+  p.style.left=Math.max(8,Math.min(r.x,innerWidth-w-8))+'px';p.style.top=Math.max(8,Math.min(r.y,innerHeight-h-8))+'px';p.style.right='auto';
+}
+function keepCardPlace(){
+  var p=$('cardp');if(p.hidden||mobile||innerWidth<=600)return;
+  var r=p.getBoundingClientRect();store('fountain:cardpanel',JSON.stringify({x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height)}));
+}
+// Dragged by its title bar (not its buttons); resized from its corner (CSS resize), remembered either way
+$('cardpH').addEventListener('pointerdown',function(e){
+  if(e.button!==0||e.target.closest('button')||mobile||innerWidth<=600)return;
+  var p=$('cardp'),r=p.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+  e.preventDefault();$('cardpH').setPointerCapture(e.pointerId);
+  function mv(ev){p.style.right='auto';p.style.left=Math.max(0,Math.min(ev.clientX-dx,innerWidth-r.width))+'px';p.style.top=Math.max(0,Math.min(ev.clientY-dy,innerHeight-40))+'px'}
+  function up(){$('cardpH').removeEventListener('pointermove',mv);$('cardpH').removeEventListener('pointerup',up);$('cardpH').removeEventListener('pointercancel',up);keepCardPlace()}
+  $('cardpH').addEventListener('pointermove',mv);$('cardpH').addEventListener('pointerup',up);$('cardpH').addEventListener('pointercancel',up);
+});
+$('cardp').addEventListener('pointerup',function(){keepCardPlace()});          // (after a resize from the corner)
+$('cardpX').onclick=function(){closeCardPanel().then(function(){view.focus()}).catch(failed)};
+$('cardpOpen').onclick=function(){var rel=cardp&&cardp.rel;if(!rel)return;closeCardPanel().then(function(){return openScript(rel)}).catch(failed)};
+// Escape in the card closes it (after whatever the card's own editor uses Escape for: its find bar, suggestions)
+$('cardp').addEventListener('keydown',function(e){if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();$('cardpX').click()}});
 
 /* --- fonts dialog --- */
 var fqT;
@@ -3327,6 +3446,7 @@ function androidBack(){
     return true;
   }
   if(!$('tp').hidden){closeTitlePanel();return true}
+  if(cardp){if(!closeOverlays(cardp.view))$('cardpX').click();return true}
   if(view&&closeOverlays(view))return true;
   if(body.classList.contains('open')){body.classList.remove('open');return true}
   if(navAt>0){navGo(-1).catch(failed);return true}

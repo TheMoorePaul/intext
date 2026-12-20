@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Open a scene's or a character's card beside the screenplay: right-click (or long-press) a scene heading or a character's cue › Open Scene Card / Open Character Card. The card opens in a small floating panel (drag it by its title, resize it from its corner; the bottom half of the screen on a phone) while the screenplay stays editable, and saves as you type. Where there's no card yet, Create and Open makes it, as Create Cards would, and adds it to the card list. Open in Editor gives it the whole page.
 
 ## [0.40.8] - 2026-12-20
 ### Fixed

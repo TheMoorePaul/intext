@@ -71,6 +71,9 @@
 </div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <!-- Title page: opened from the title box in the header. Fields are built by main.js (fillTitlePanel); the Draft date is automatic. -->
+<!-- A Scene or Character Card beside the screenplay (right-click a scene heading or a character's cue). Not a modal: the
+     screenplay stays editable while it's open. main.js openCardPanel. -->
+<div id="cardp" hidden role="dialog" aria-labelledby="cardpT"><div id="cardpH" class="cardph"><b id="cardpT"></b><button id="cardpOpen" title="Open this card in the editor">Open in Editor</button><button id="cardpX" class="x" aria-label="Close the card" title="Close">×</button></div><div id="cardpEd"></div></div>
 <div id="tp" hidden role="dialog" aria-label="Title page"><div id="tpF"></div><p class="tph">Empty fields are left off the title page. The draft date is set each time the screenplay is saved.</p></div>
 <!-- Hidden on purpose: the menu's Open file button clicks it. No accept filter, so every file stays selectable on iOS. -->
 <input type="file" id="file" hidden aria-hidden="true" tabindex="-1">
@@ -337,6 +340,7 @@
       <p class="hl-files">Each time a Binder opens, InText checks how it’s put together and, if anything needs a look, lists it for you to fix or leave. If several screenplays sit at the top of a Binder, it offers to move the older ones into <b>Old Drafts</b> (never in a Series).</p>
       <div class="lbl hl-files">Character and Scene Cards</div>
       <p class="hl-files">The ⋯ beside a Binder’s name makes <b>Character Cards</b> or <b>Scene Cards</b>: a note for each character or scene of a screenplay, in the Binder’s Characters or Scenes folder, with a list that opens as a grid of cards. Character Cards ask four questions about the character; <b>More questions</b> on an open card adds nine more. In the Binder tab, click <b>Characters</b> or <b>Scenes</b> to open the grid, or the dot beside one (or double-click) to list the cards there.</p>
+      <p class="hl-files">To look at one card while you write, right-click (or long-press) a scene heading or a character’s name above their dialogue › <b>Open Scene Card</b> or <b>Open Character Card</b>. It opens in a small panel over the page that you can drag by its title and resize from its corner; the screenplay stays editable underneath, and the card saves as you type. <b>Create and Open</b> makes the card first if there isn’t one yet, and <b>Open in Editor</b> gives the card the whole page.</p>
       <div class="lbl">Right-click</div>
       <p><span class="hl-touch">On a touch screen, press and hold. </span>In the text: spelling suggestions, Force element, comments<span class="hl-files">, Change font… and Text size for a word or a line, pictures</span>.</p>
       <div class="lbl hl-nav">Getting around</div>

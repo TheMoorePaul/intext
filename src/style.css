@@ -1235,3 +1235,32 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 .fbperm{margin:0 0 10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:var(--r);font-size:13px;line-height:1.45}
 .fbperm p{margin:0 0 8px}
 .fbperm[hidden]{display:none}
+
+/* ---------- A card beside the screenplay (main.js openCardPanel) ---------- */
+/* Floats over the page, out of the way at the right, and can be dragged by its title bar and resized from its corner; the
+   screenplay underneath stays editable. Under the infobar's shade (10) and every panel, over the page. */
+#cardp{position:fixed;z-index:9;right:24px;top:calc(72px + var(--sat));width:380px;height:min(480px,calc(100% - 96px));min-width:260px;min-height:180px;
+  max-width:calc(100vw - 16px);max-height:calc(100% - 16px);display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:0 8px 28px #0003;resize:both;overflow:hidden}
+#cardp[hidden]{display:none}
+#cardp .cardph{flex:none;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);cursor:move;
+  touch-action:none;user-select:none;-webkit-user-select:none;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#cardp .cardph b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#cardp .cardph button{cursor:pointer;flex:none;font:12px system-ui,sans-serif;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--fg)}
+#cardp .cardph button:hover{border-color:var(--mute)}
+#cardp .cardph .x{border:0;font-size:18px;line-height:1;padding:2px 8px;color:var(--mute)}
+#cardpEd{flex:1;min-height:0;position:relative}
+#cardpEd .cm-editor{height:100%;background:none}
+#cardpEd .cm-editor.cm-focused{outline:0}
+#cardpEd .cm-scroller{overflow:auto;padding:12px 16px 40px;font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#cardpEd .cm-content{padding:0;caret-color:var(--accent)}
+#cardpEd .cm-line{padding:0;min-height:1.6em}
+/* Phones: across the bottom half of the screen, under the screenplay's text, with no dragging or resizing */
+@media (max-width:600px){#cardp{left:0!important;right:0;top:auto!important;bottom:0;width:auto!important;height:55%!important;max-width:none;resize:none;
+  border-width:1px 0 0;border-radius:var(--r) var(--r) 0 0}
+  #cardp .cardph{cursor:default}}
+.mobile #cardp{left:0!important;right:0;top:auto!important;bottom:0;width:auto!important;height:55%!important;max-width:none;resize:none;border-width:1px 0 0}
+.mobile #cardp .cardph{cursor:default}
+/* a card's headings, scaled to the small panel (the full-size ones are for a note on the page) */
+#cardpEd .md-h1{font-size:1.3em}#cardpEd .md-h2{font-size:1.15em}#cardpEd .md-h3{font-size:1.05em}#cardpEd .md-h4,#cardpEd .md-h5,#cardpEd .md-h6{font-size:1em}
+#cardpEd .md-h{padding-top:.35em}

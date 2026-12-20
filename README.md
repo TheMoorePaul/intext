@@ -258,6 +258,11 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 
   Some only need your eyes (a conflict copy, a missing picture) and have no checkbox. Fixes rename or move; anything taken
   away goes to the Trash. "Leave it" keeps the panel away until something new turns up.
+- **A card beside the screenplay**: right-click (or long-press) a scene heading or a character's cue › **Open Scene Card** or
+  **Open Character Card** shows that card in a small panel floating over the page (drag it by its title, resize it from its
+  corner; on a phone it takes the bottom half of the screen). The screenplay stays editable underneath, and the card saves a
+  moment after you stop typing. Where there's no card yet, **Create and Open** makes it the way Create Character Cards or
+  Create Scene Cards would (and adds it to the card list). **Open in Editor** gives the card the whole page; Escape or × closes it.
 - **Character Cards and Scene Cards** (every version, the Android app too): ⋯ beside the Binder's name (or right-click it) › Create Character
   Cards… makes a note for each character of a screenplay in the Binder's `Characters` folder (`Maya.md`): the screenplay, the
   first scene and the scenes they're in (`1ˢ, 4, 7ˢ`: a scene whose action names them counts, and ˢ marks the ones where

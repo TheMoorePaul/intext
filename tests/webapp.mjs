@@ -425,6 +425,33 @@ try{
   ok(await js(`(async()=>{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder');const st=await d.getDirectoryHandle('styles');for await(const [n,h] of st.entries()){const j=JSON.parse(await (await h.getFile()).text());if(j.roles&&j.roles.MAYA==='main')return true}return false})()`),'a role (Maya: Main) is kept in the Binder, in .binder/styles beside the screenplay\'s fonts and sizes');
   await sleep(600);
   ok(/\n- \*\*Role:\*\* Lead, Main\n/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`)),'and Maya\'s card follows: Role: Lead, Main');
+  // A card beside the screenplay: right-click a cue or a scene heading › Open Character Card (Maya has one by now) or
+  // Create and Open (the Waitress, a description, gets no card from Create Character Cards by default)
+  {
+    await js(`document.getElementById('sh').click()`);await sleep(300);
+    const menuAt=async t=>{await js(`[...document.querySelectorAll('.cm-line')].find(x=>x.textContent.replace(/^[▾▸]/,'')===${JSON.stringify(t)}).scrollIntoView({block:'center',behavior:'instant'})`);await sleep(600);await js(`(()=>{const l=[...document.querySelectorAll('.cm-line')].find(x=>x.textContent.replace(/^[▾▸]/,'')===${JSON.stringify(t)});const g=document.createRange();g.selectNodeContents(l);const r=g.getClientRects()[0];l.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+r.height/2}))})()`);await sleep(500);return js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent)`)};
+    const fileIn=(dir,name)=>js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle(${JSON.stringify(dir)})).then(d=>d.getFileHandle(${JSON.stringify(name)})).then(f=>f.getFile()).then(f=>f.text()).catch(()=>null)`);
+    const m1=await menuAt('MAYA');
+    ok(m1.includes('Open Character Card'),'a character’s cue offers Open Character Card when there is one ('+m1.join('|')+')');
+    await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Open Character Card').click()`);await until(`!document.getElementById('cardp').hidden`);await sleep(300);
+    ok(await js(`document.getElementById('cardpT').textContent==='Maya'&&/Maya/.test(document.querySelector('#cardpEd .cm-content').innerText)`),'it opens in a panel beside the screenplay, which stays as it was underneath');
+    await js(`(()=>{const c=document.querySelector('#cardpEd .cm-content');c.focus()})()`);
+    await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});
+    await send('Input.insertText',{text:'\nAllergic to cats.'});await sleep(1500);
+    ok(/Allergic to cats\./.test(await fileIn('Characters','Maya.md')),'what’s typed in the card is saved to its file, a moment after typing stops');
+    const m2=await menuAt('WAITRESS');const had=!!(await fileIn('Characters','Waitress.md'));
+    ok(had?m2.includes('Open Character Card'):m2.includes('Create and Open Character Card'),'a character with no card yet: Create and Open Character Card ('+m2.join('|')+')');
+    if(!had){
+      await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Create and Open Character Card').click()`);await sleep(1500);
+      const w=await fileIn('Characters','Waitress.md'),list=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(async d=>{let t='';for await(const [n,h] of d.entries())if(/charcards/.test(n))t+=await (await h.getFile()).text();return t})`);
+      ok(w&&/#character/.test(w)&&/Waitress\.md/.test(list)&&await js(`document.getElementById('cardpT').textContent==='Waitress'`),'Create and Open makes the card as Create Character Cards would, adds it to the card list, and shows it (the panel switches to it)');
+    }
+    const m3=await menuAt('EXT. ROOF - DAWN');
+    ok(m3.some(x=>/^(Open|Create and Open) Scene Card$/.test(x)),'a scene heading offers its Scene Card ('+m3.join('|')+')');
+    await js(`document.body.click()`);await sleep(200);
+    await js(`document.querySelector('#cardpEd .cm-content').focus()`);await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await sleep(400);
+    ok(await js(`document.getElementById('cardp').hidden`),'Escape closes the card');
+  }
   await js(`document.getElementById('sh').click()`);await sleep(300);
   // renaming a character (Find and replace from the Characters tab, Replace all) offers to rename their card too
   const renameChar=async(from,to)=>{

@@ -1,4 +1,4 @@
-// One of these is shown on the start screen, picked at random each time InText opens (boot.js). Every quote was checked
+// One of these is shown on the start page, picked at random each time InText opens (boot.js). Every quote was checked
 // against the book, talk or transcript it comes from (the "from" line), not taken from a quotation website, because famous
 // lines about writing are very often misattributed. Add to the list the same way: a source you can point to.
 import {esc} from './html.js';

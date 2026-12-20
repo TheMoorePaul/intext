@@ -6,7 +6,7 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount,parse} from './parser.js';
 import {flag} from './tools.js';
-import {setShowFlags,createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
+import {closeOverlays,setShowFlags,createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
 import {mdTags} from './markdown.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,defKey,clashes,isMac,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
@@ -17,7 +17,7 @@ import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
-import {ask,showCtx,initUi} from './ui.js';
+import {ask,showCtx,hideCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
 import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
@@ -154,7 +154,7 @@ function renderDrawer(){
   $('mgo').disabled=sel.length<2;
 }
 window.addEventListener('intext:shelf',function(){if(tab==='f'&&treeView==='all'&&body.classList.contains('open'))renderDrawer()});   // the binder search finished
-// The wordmark in the header goes back to the start screen (the Shelf), after saving. The browser version has no start screen.
+// The wordmark in the header goes back to the start page (the Shelf), after saving. The browser version has no start page.
 // (isNative() here, not the native variable: this runs before that is set further down, when it was still undefined. That left the
 // wordmark disabled in every version from 0.32.0 to 0.34.1.)
 $('bHome').onclick=function(){if(isNative())flush().then(showSplash).catch(failed)};
@@ -872,7 +872,7 @@ function saveInBrowser(){
 }
 // Settings kept for files and Binders InText no longer knows (not on the Shelf, not recent): which scenes were folded, which
 // folders open, the file used last, the Old Drafts choice. They pile up over years; this lets them go. Run when a save in the
-// browser runs out of room, and when the start screen shows.
+// browser runs out of room, and when the start page shows.
 function pruneStore(){
   try{
     var known=shelfAll().concat(recents()).concat(binder&&!loose?[binder]:[]).concat(filePath?[filePath]:[]);
@@ -1145,7 +1145,7 @@ var FOUND='fountain:found';
 function shelfAll(){var r=recents(),f=[];try{f=JSON.parse(store(FOUND)||'[]')}catch(e){}return r.concat(f.filter(function(p){return r.indexOf(p)<0}))}
 function shelfBinders(){return shelfAll().filter(function(p){return !SCRIPTX.test(p)})}
 function addRecent(p){store(RECENT,JSON.stringify([p].concat(recents().filter(function(x){return x!==p})).slice(0,6)))}
-// Back to the start screen with the Shelf (the last screenplay was closed, or none could be opened)
+// Back to the start page with the Shelf (the last screenplay was closed, or none could be opened)
 function showSplash(){
   pruneStore();
   var r=shelfAll();
@@ -2176,7 +2176,7 @@ function otherHtml(b,nodes,depth){
   }).join('');
 }
 // The "On Your Shelf" side of the Binder tab: every Binder on the Shelf, each one opening in place to show its files
-// Create Binder at the end: the same as on the start screen (the folder chooser; a new folder made there becomes the Binder)
+// Create Binder at the end: the same as on the start page (the folder chooser; a new folder made there becomes the Binder)
 function allBindersHtml(){
   var list=shelfBinders(),add='<button class="newbinder" data-newbinder>+ Create Binder…</button>';
   if(!list.length)return '<div class="empty">No Binders on your Shelf yet.</div>'+add;
@@ -3278,7 +3278,7 @@ $('cmpRestore').onclick=async function(){
 
 /* --- Getting around: Back, Forward (Alt+←, Alt+→ by default), Reload, On Your Shelf (no keys unless given some) ---
    Desktop and web. Every screen you open goes into a history, like a browser's: a screenplay or note (in its Binder, or loose),
-   a card grid (a list of cards is a file too), and the start screen. Back and Forward walk it; opening something new after going
+   a card grid (a list of cards is a file too), and the start page. Back and Forward walk it; opening something new after going
    back drops what was ahead, as a browser does. A file that's gone since is skipped. Reload saves what's typed, then reads the
    document (and the Binder's tree) from disk again, for changes made outside InText. On Your Shelf opens the infobar there. */
 var navHist=[],navAt=-1,navBusy=false;
@@ -3307,6 +3307,34 @@ async function navGo(d){
   }
   toast(d<0?'Nothing further back.':'Nothing further forward.',2000);
 }
+/* --- Android's Back button ---
+   scripts/android-patch.mjs hands each press to window.intextBack and asks whether InText used it. One thing per press, the top
+   one first: a menu, a question, a panel (the folder browser goes up a folder first, as Android's own file pickers do), the title
+   page, the name suggestions or the find bar, the infobar. Then the history, as Back (Alt+←) does: the screenplay, card grid or
+   start page you were on before. Then the start page. Only on the start page with nothing behind it does Android get the press,
+   and it moves InText to the background (still open, as Home would), never closes it. */
+function androidBack(){
+  if(!$('ctx').hidden){hideCtx();return true}
+  if(!$('menu').hidden){$('bMenu').click();return true}
+  if(!$('ask').hidden){$('askX').click();return true}
+  var m=[].slice.call(document.querySelectorAll('.modal')).filter(function(x){return !x.hidden}).pop();
+  if(m){
+    if(m.id==='fbd'){if(!$('fbUp').disabled)$('fbUp').click();else fbClose(null);return true}
+    // every other panel closes on Escape (a11y.js and each panel's own keys), so Back does what Escape does; if one ever didn't,
+    // its close button (…X) does it, so Back can never get stuck on a panel
+    (document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    if(!m.hidden){var x=m.querySelector('button[id$="X"]');if(x)x.click()}
+    return true;
+  }
+  if(!$('tp').hidden){closeTitlePanel();return true}
+  if(view&&closeOverlays(view))return true;
+  if(body.classList.contains('open')){body.classList.remove('open');return true}
+  if(navAt>0){navGo(-1).catch(failed);return true}
+  if($('splash').classList.contains('closed')){$('bHome').click();return true}
+  return false;
+}
+window.intextBack=androidBack;
+
 async function reloadDoc(){
   if(!$('splash').classList.contains('closed')){showSplash();return}
   if(!filePath)return;
@@ -3319,7 +3347,7 @@ async function reloadDoc(){
   renderDrawer();toast('Reloaded '+baseName(fileRel)+' (it was changed outside InText).',3000);
 }
 function showShelfTab(){
-  if(!$('splash').classList.contains('closed')||!native)return;   // the start screen is the Shelf already
+  if(!$('splash').classList.contains('closed')||!native)return;   // the start page is the Shelf already
   tab='f';treeView='all';merging=false;sel=[];body.classList.add('open');renderDrawer();
 }
 /* --- PDF export dialog --- */

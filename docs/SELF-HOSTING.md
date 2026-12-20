@@ -21,7 +21,7 @@ Binders are kept in their own browser, on their own device.
   which says so and asks first.
 - **Safari (Mac, iPhone, iPad):** writers should **install it**: Share › Add to Home Screen, or File › Add to Dock. In a plain
   Safari tab, Safari may clear a site's storage after seven days of browsing without a visit, and that includes Binders. An
-  installed web app isn't subject to that. InText says so on its start screen when it's opened in a Safari tab.
+  installed web app isn't subject to that. InText says so on its start page when it's opened in a Safari tab.
 - **Storage:** InText asks the browser to keep its storage when the device runs low on space. Installed web apps are usually
   granted that.
 - **Updates:** when you put a new version on the server, each writer's copy fetches it in the background and offers to start it.

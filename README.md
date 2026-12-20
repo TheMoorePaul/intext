@@ -110,7 +110,7 @@ The same web app also runs in a plain browser, without the native window:
 
 Where things live (each file starts with a comment saying what it's for, and why):
 
-- `src/boot.js`  the first script: draws the start screen and your Shelf at once, then loads the rest
+- `src/boot.js`  the first script: draws the start page and your Shelf at once, then loads the rest
 - `src/main.js`  the app itself: Binders and files, autosave and backups, the infobar, menus, Settings and the other panels
 - `src/editor.js`  CodeMirror setup: per-line styling, hidden force flags and Markdown symbols, history; `src/parser.js` the
   Fountain line parser; `src/tools.js` force flags and Tab / Shift+Tab element cycling
@@ -161,7 +161,7 @@ Highland…) is opened as a new `.fountain` next to it, so the original is never
 
 ## Binders, autosave and backups
 
-When you launch it you get a splash screen asking for a **Binder**. A Binder is just a folder, like an Obsidian vault or a VS Code
+When you launch it you get a start page asking for a **Binder**. A Binder is just a folder, like an Obsidian vault or a VS Code
 workspace. Nothing magic, nothing proprietary:
 
     My Binder/
@@ -195,7 +195,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
-  the start screen), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word).
+  the start page), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word).
+  On Android, the phone's Back button does the same, after first closing whatever menu or panel is open.
   In a screenplay, **Alt+↑** collapses every scene to its heading and **Alt+↓** expands them all again (in notes, which have no
   scenes, they still move a line up or down). In a text box (Find, the title page, a comment) the keys do what they normally do
   there. **Reload** (read the document you're on again from disk, and rescan the Binder's files; if nothing changed, nothing is
@@ -349,11 +350,11 @@ nowhere to put them. On a phone or tablet the file is saved next to the screenpl
 
 ⋯ → Export… → Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. The web app keeps Binders in the
 browser's own storage (or on an InText server); in a browser without that storage, there are no Binders: one screenplay lives
-in the browser and the start screen is skipped.
+in the browser and the start page is skipped.
 
 ## The Shelf, loose screenplays, and moving between Binders
 
-The splash screen's **On Your Shelf** is a shelf of covers, side by side: your recent Binders (with a coloured spine and rings),
+The start page's **On Your Shelf** is a shelf of covers, side by side: your recent Binders (with a colored spine and rings),
 loose screenplays (with brass brads) and loose notes. Scroll or swipe it sideways when it's full, or grab it with the mouse.
 Once there are more than five, they stand spine-out, like a real shelf; point at a spine (or tap it) to see its cover. Besides Open Binder / Create
 Binder, it offers:
@@ -370,7 +371,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 
 ## Start-up and Binder health
 
-- `src/boot.js` is the only script the page loads at first. It draws the splash screen and your Shelf right away, then loads the rest
+- `src/boot.js` is the only script the page loads at first. It draws the start page and your Shelf right away, then loads the rest
   of the app (`main.js`) in the background. If you click a splash button before that's done, it shows "Starting…" and runs the moment
   the app is ready. No staring at a spinner.
 - Every launch, InText also quietly looks through your home folder (and iCloud Drive on macOS) for Binders and adds them to "On Your
@@ -386,7 +387,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 - Every launch, the Shelf is also checked: a Binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
   dropped from "On Your Shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
 - The infobar's Binder tab has its own **On Your Shelf** view (every Binder, each opening in place), ending in **Create Binder…**,
-  the same as the start screen's.
+  the same as the start page's.
 - Every time a Binder opens, its `.binder` folder gets a checkup and any repairs it needs: unreadable JSON files are rebuilt
   (dictionary words are rescued from a broken file), a file sitting where a folder belongs (or the reverse) is fixed, invalid entries
   in `fonts.json`, `images.json` and the styling files are dropped, and styling left over from deleted screenplays and notes is cleared. **Nothing is
@@ -517,7 +518,7 @@ ways: **Time zone** (the default: a typical spot in your time zone, worked out o
 InText looks it up once with the free Open-Meteo place search, sending only the city's name). Whatever you choose stays on your
 computer, rounded to about 10 km.
 
-The InText wordmark in the header takes you back to the start screen, with your Shelf of Binders and screenplays.
+The InText wordmark in the header takes you back to the start page, with your Shelf of Binders and screenplays.
 
 ## Report a problem
 

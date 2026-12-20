@@ -4,9 +4,9 @@ import {history,undo,redo,defaultKeymap,indentWithTab} from '@codemirror/command
 // CodeMirror's own keys, less ⌘[ / ⌘] (Ctrl+[ / Ctrl+] elsewhere): indent and outdent. On a Mac those are InText's Back and
 // Forward (keys.js), which would take them first anyway; in notes, Tab and Shift+Tab indent and outdent instead (indentWithTab).
 const editorDefaults=defaultKeymap.filter(k=>k.key!=='Mod-['&&k.key!=='Mod-]');
-import {search,searchKeymap,openSearchPanel,findNext,findPrevious} from '@codemirror/search';
+import {search,searchKeymap,openSearchPanel,closeSearchPanel,searchPanelOpen,findNext,findPrevious} from '@codemirror/search';
 import {getKey} from './keys.js';
-import {autocompletion,completionKeymap,acceptCompletion,completionStatus} from '@codemirror/autocomplete';
+import {autocompletion,completionKeymap,acceptCompletion,completionStatus,closeCompletion} from '@codemirror/autocomplete';
 import {parse,marks,enterBreaksFor} from './parser.js';
 import {cycleElement} from './tools.js';
 import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
@@ -420,6 +420,8 @@ export const applySize=sizes.apply,getSizeMarks=sizes.get,setSizeMarks=sizes.put
 // ---------- Find and replace ----------
 // CodeMirror's own search panel (Ctrl/Cmd+F, and Ctrl/Cmd+Alt+F or the menu for replace), shown at the top of the page.
 export const openFind=v=>openSearchPanel(v);
+// Android's Back button (main.js, androidBack): closes the name suggestions, else the find bar. True if it closed one.
+export const closeOverlays=v=>closeCompletion(v)||(searchPanelOpen(v.state)&&closeSearchPanel(v));
 // Collapsing scenes (folding.js): the scene the caret is in, or every scene at once
 export const toggleScene=v=>toggleSceneIn(v,getItems);
 export {collapseAll,expandAll};

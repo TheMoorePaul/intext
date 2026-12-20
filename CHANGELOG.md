@@ -9,10 +9,14 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- Android: tapping the InText logo in the header goes to the start page. Only the empty space to its left did before (the small-screen logo sat outside its button); the tap area is now finger-sized.
+- Android: the Back button (or gesture) steps back inside InText instead of leaving it: it closes the open menu, panel or infobar (the folder browser goes up a folder first), then goes back through the screenplays you've been on, then to the start page. Only from the start page, with nothing further back, does InText step aside, into the background, still open.
 ### Changed
 - Enter after a scene heading leaves a blank line, as Fountain expects (other Fountain apps read action right under a heading as more action).
 - Enter on an empty line adds one line, not two, so extra space builds up a line at a time.
 - Enter always starts a new line, even while name suggestions are showing; Tab accepts a suggestion. Typing DEV when there's a DEVON no longer turns into DEVON.
+- The splash screen is now called the start page, everywhere it's named.
 
 ## [0.40.7] - 2026-12-16
 ### Fixed

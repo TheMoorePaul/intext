@@ -118,11 +118,11 @@ try{
   await click('.cm-content');await js(`document.querySelector('.cm-content').focus()`);
   await send('Input.insertText',{text:'INT. DINER - NIGHT'});await sleep(3500);
   ok(/INT\. DINER - NIGHT/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle('Untitled.fountain')).then(f=>f.getFile()).then(f=>f.text())`)),'what is typed is saved to Pilot/Untitled.fountain in the browser\'s storage');
-  // settings left behind by files and Binders InText no longer knows are let go when the start screen shows (pruneStore)
+  // settings left behind by files and Binders InText no longer knows are let go when the start page shows (pruneStore)
   await js(`localStorage.setItem('fountain:folds:/web/Gone/A.fountain','[1]');localStorage.setItem('fountain:last:/web/Gone','A.fountain');localStorage.setItem('fountain:folds:/web/Pilot/Untitled.fountain','[2]')`);
   await load();
   ok((await shelf()).includes('/web/Pilot'),'after a reload the Binder is on the Shelf');
-  ok(await js(`localStorage.getItem('fountain:folds:/web/Gone/A.fountain')===null&&localStorage.getItem('fountain:last:/web/Gone')===null&&localStorage.getItem('fountain:folds:/web/Pilot/Untitled.fountain')==='[2]'`),'settings for a Binder that\'s gone are let go at the start screen; those for one on the Shelf stay');
+  ok(await js(`localStorage.getItem('fountain:folds:/web/Gone/A.fountain')===null&&localStorage.getItem('fountain:last:/web/Gone')===null&&localStorage.getItem('fountain:folds:/web/Pilot/Untitled.fountain')==='[2]'`),'settings for a Binder that\'s gone are let go at the start page; those for one on the Shelf stay');
   await click('#spRecent .rc');await until(`document.getElementById('splash').classList.contains('closed')`);await sleep(1500);
   ok(/INT\. DINER - NIGHT/.test(await js(`document.querySelector('.cm-content').innerText`)),'opening it from the Shelf brings back the screenplay as it was');
 
@@ -526,7 +526,28 @@ try{
   ok(/INT\. DINER - NIGHT/.test(await js(`document.querySelector('.cm-content').innerText`)),'and the Binder and its screenplays open, offline');
   online=true;
 
-  // On Your Shelf: Create Binder, the same folder chooser as the start screen's
+  // Android's Back button (the app calls window.intextBack, and leaves InText only when it answers false): one thing per press,
+  // the top one first, then back through the screenplays you've been on, then the start page
+  {
+    const back=()=>js(`window.intextBack()`);
+    await infobar('f');await click('#list .fr[data-rel="Untitled 2.fountain"]');await sleep(1500);
+    await click('#bMenu');await sleep(300);
+    const m1=await js(`!document.getElementById('menu').hidden`);const r1=await back();await sleep(300);
+    ok(m1&&r1===true&&await js(`document.getElementById('menu').hidden`),'Back closes the ⋯ menu');
+    await infobar('f');const r2=await back();await sleep(400);
+    ok(r2===true&&!(await js(`document.body.classList.contains('open')`)),'then the infobar');
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="help"]');await until(`!document.getElementById('helpd').hidden`);await sleep(300);
+    const r3=await back();await sleep(600);ok(r3===true&&await js(`document.getElementById('helpd').hidden`),'then a panel (Help)');
+    const r4=await back();await sleep(1800);
+    ok(r4===true&&/INT\. DINER - NIGHT/.test(await js(`document.querySelector('.cm-content').innerText`)),'then the screenplay you were on before');
+    let r5=true,n=0;while(r5&&n<6&&await js(`document.getElementById('splash').classList.contains('closed')`)){r5=await back();await sleep(1500);n++}
+    ok(await js(`!document.getElementById('splash').classList.contains('closed')`),'and back to the start page');
+    let r6=true;n=0;while(r6===true&&n<6){r6=await back();await sleep(1200);n++}
+    ok(r6===false&&await js(`!document.getElementById('splash').classList.contains('closed')`),'only on the start page, with nothing further back, does Back go to Android (which puts InText in the background)');
+    await click('#spRecent .rc');await sleep(2000);await keepDrafts();
+  }
+
+  // On Your Shelf: Create Binder, the same folder chooser as the start page's
   await infobar('f');
   await click('#list [data-tv="all"]');await sleep(500);
   ok(await js(`!!document.querySelector('#list [data-newbinder]')`),'On Your Shelf ends with Create Binder');

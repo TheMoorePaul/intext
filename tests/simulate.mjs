@@ -835,6 +835,9 @@ section('Android');
    ok(used.has('dictionaries')&&!missing.length&&/app_config_dir\(\)\.ok\(\)\.map\(\|d\| d\.join\("dictionaries"\)\)/.test(lib),'everything kept in the configuration folder ('+[...used].join(', ')+') is inside the app’s file access, and a removed spelling language can go to the Trash'+(missing.length?' (missing: '+missing.join(', ')+')':''));}
   const mobcap=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/mobile.json'),'utf8')),patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8');
   ok(mobcap.platforms.includes('android')&&JSON.stringify(mobcap).includes('/storage/emulated/0/**')&&/MANAGE_EXTERNAL_STORAGE/.test(patch)&&/askedStorage/.test(patch),'Android: Binders can live in shared storage; All files access is asked for once, on the first launch');
+  ok(/onBackPressedDispatcher\.addCallback/.test(patch)&&/evaluateJavascript\("\(function\(\)\{try\{return !!\(window\.intextBack&&window\.intextBack\(\)\)/.test(patch)&&/moveTaskToBack\(true\)/.test(patch)&&!/\bfinish\(\)/.test(patch)&&/page = webView/.test(patch),'Android: Back steps back inside InText (window.intextBack), and when there\'s nothing left to go back to InText moves to the background instead of closing');
+  {const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),a=html.indexOf('id="bHome"'),end=html.indexOf('</button>',a),mk=html.indexOf('class="logo mark"');
+   ok(a>0&&mk>a&&mk<end,'the small-screen logo (the I/E) is inside the start page button, so tapping the logo itself goes to the start page');}
   const deny=JSON.stringify(mobcap.permissions[0].deny);
   ok(['Android','DCIM','Pictures','Movies','Music'].every(f=>deny.includes('/storage/emulated/0/'+f+'/**'))&&/allowBackup="false"/.test(patch),'Android: app data and media folders are off limits, and private data isn\'t backed up off the phone');
   const nat=fs.readFileSync(path.join(root,'src/native.js'),'utf8'),mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
@@ -1125,9 +1128,9 @@ section('The web app (PWA): files, Trash, offline, self-hosting');
    ok(/os: mac \}[\s\S]*os: mac \}[\s\S]*os: win \}[\s\S]*os: linux \}/.test(rel)&&/releaseAssetNamePattern: '\[name\]_\[version\]_\$\{\{ matrix\.os \}\}_\[arch\]\[setup\]\[ext\]'/.test(rel)&&res.length===4&&Object.values(names).every((n,i)=>res[i].test(n)),'release files say which system they are for (mac, win, linux), and the update feed still finds each one');}
   {const {QUOTES,quoteHtml}=await import(pathToFileURL(path.join(root,'src/quotes.js')).href);
    const all=new Set(Array.from({length:QUOTES.length},(_,i)=>quoteHtml((i+.5)/QUOTES.length)));
-   ok(QUOTES.length>=8&&QUOTES.every(x=>x.q&&x.by&&x.from)&&all.size===QUOTES.length&&/<blockquote>Nobody knows anything\.<\/blockquote><figcaption>William Goldman <cite>Adventures in the Screen Trade, 1983<\/cite>/.test(quoteHtml(0)),'the start screen\'s quotes: each with who said it and where it comes from, and every one can come up');
-   ok(!/A Binder is a folder\./.test(rd('index.html').split('id="splash"')[1].split('</div>\n</div>')[0])&&/id="spQuote"/.test(rd('index.html'))&&/quoteHtml\(\)/.test(rd('src/boot.js')),'the start screen has a quote instead of the explanation of Binders (that\'s in Help now)');}
-  ok(/\.sp-upd\[hidden\]\{display:none\}/.test(rd('src/style.css')),'the phone apps really hide Check for updates on the start screen (its display rule no longer overrides hidden)');
+   ok(QUOTES.length>=8&&QUOTES.every(x=>x.q&&x.by&&x.from)&&all.size===QUOTES.length&&/<blockquote>Nobody knows anything\.<\/blockquote><figcaption>William Goldman <cite>Adventures in the Screen Trade, 1983<\/cite>/.test(quoteHtml(0)),'the start page\'s quotes: each with who said it and where it comes from, and every one can come up');
+   ok(!/A Binder is a folder\./.test(rd('index.html').split('id="splash"')[1].split('</div>\n</div>')[0])&&/id="spQuote"/.test(rd('index.html'))&&/quoteHtml\(\)/.test(rd('src/boot.js')),'the start page has a quote instead of the explanation of Binders (that\'s in Help now)');}
+  ok(/\.sp-upd\[hidden\]\{display:none\}/.test(rd('src/style.css')),'the phone apps really hide Check for updates on the start page (its display rule no longer overrides hidden)');
   ok(/tests\/webapp\.mjs/.test(rd('.github/workflows/tests.yml'))&&/intext-web-\$v\.zip/.test(rd('.github/workflows/release.yml')),'the web app is tested on every push, and each release gets intext-web-<version>.zip');
 }
 section('Character Cards and Scene Cards');

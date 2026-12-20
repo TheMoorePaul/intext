@@ -65,8 +65,12 @@ Binders found in shared storage show up On Your Shelf.
 ## What's different on a phone
 
 - Updates come as a new APK, downloaded by InText (Settings › Updates), or through Obtainium (later, the Play Store).
-- No Back, Forward or collapse-all keys (they need a keyboard's Alt key). Collapse all scenes and Expand all scenes are in
+- Android's Back button (or gesture) is InText's Back: it closes what's open (a menu, a panel, the infobar; in the folder
+  browser it goes up a folder first), then goes back through the screenplays you've been on, then to the start page. From the
+  start page, with nothing further back, it puts InText in the background (still open), as Home does.
+- No Forward or collapse-all keys (they need a keyboard's Alt key). Collapse all scenes and Expand all scenes are in
   Settings › View.
+- Tap the InText logo in the header for the start page.
 - No window frame or full screen; the phone handles that.
 - Choosing a folder uses InText's own browser (above).
 - Removing a file moves it into the Binder's own `.binder/trash` folder. Phones have no system Trash, and InText never deletes

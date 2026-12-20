@@ -8,7 +8,7 @@ import {quoteHtml} from './quotes.js';
 const root=document.documentElement,native=root.classList.contains('native'),tauri='__TAURI_INTERNALS__' in window;
 let pending=null;
 
-// A screenwriter's line on the start screen, a different one (at random) each time InText opens
+// A screenwriter's line on the start page, a different one (at random) each time InText opens
 try{document.getElementById('spQuote').innerHTML=quoteHtml()}catch(e){}
 // The version under the splash text (set at build time by vite.config.js)
 try{document.getElementById('spVer').textContent='Version '+__APP_VERSION__}catch(e){}

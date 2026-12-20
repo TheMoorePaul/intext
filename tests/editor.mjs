@@ -208,7 +208,7 @@ try{
 
   // -- the menu, the wordmark, and Location
   ok(await js(`!document.querySelector('[data-m="newnote"]')&&!document.querySelector('[data-m="binder"]')&&!!document.querySelector('[data-m="new"]')`),'the menu has no New note or Change Binder (the browser version keeps New screenplay: it has no Binder tab)');
-  ok(await js(`document.getElementById('bHome').disabled`),'the wordmark is a button back to the start screen in the app, and does nothing in the browser (which has none)');
+  ok(await js(`document.getElementById('bHome').disabled`),'the wordmark is a button back to the start page in the app, and does nothing in the browser (which has none)');
   await js(`window.fetch=async u=>({ok:true,json:async()=>({results:[{name:'Portland',admin1:'Maine',country:'United States',country_code:'US',latitude:43.66,longitude:-70.26,population:66881},{name:'Portland',admin1:'Oregon',country:'United States',country_code:'US',latitude:45.52,longitude:-122.68,population:632309}]})});
     navigator.geolocation.getCurrentPosition=(ok,no)=>setTimeout(()=>ok({coords:{latitude:51.5072,longitude:-0.1276}}),10)`);
   // the ⋯ menu now opens panels instead of submenus

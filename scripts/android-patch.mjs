@@ -13,6 +13,8 @@
 // 4. InTextLinks lets the page open a web page in the phone's browser, but only InText's own pages on GitHub (the guide, a
 //    problem report, a release page), and download a new version's APK with Android's download manager (only InText's own
 //    release files). Any other address is ignored.
+//    Back (the button or the gesture) steps back inside InText (MainActivity.backGoesBack, main.js androidBack): it closes what's
+//    open, then goes back through the screens you've been on, then to the start page. Only from there does InText step aside.
 // 5. Release builds (release.yml): when the workflow has written keystore.properties from the release key's secrets, the
 //    release build is signed with that key. Test builds (android.yml) don't have it and are signed with the test key as before.
 import fs from 'node:fs';
@@ -59,6 +61,7 @@ import android.provider.Settings
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -73,6 +76,25 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
     keepClearOfSystemBars()
     askForStorageOnce()
+    backGoesBack()
+  }
+
+  // Android's Back button (or the back gesture) steps back inside InText instead of leaving it: the page's intextBack
+  // (main.js, androidBack) closes the top menu or panel, or goes back to the previous screenplay or the start page, and says
+  // whether it did. Only when it has nothing left to go back to (the start page, nothing open, no history) does InText step
+  // aside: it moves to the background, still open, as Home does, instead of being closed. The page has no web history of its
+  // own, so the WebView never goes "back" by itself.
+  private var page: WebView? = null
+  private fun backGoesBack() {
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        val w = page
+        if (w == null) { moveTaskToBack(true); return }
+        w.evaluateJavascript("(function(){try{return !!(window.intextBack&&window.intextBack())}catch(e){return false}})()") { used ->
+          if (used != "true") moveTaskToBack(true)
+        }
+      }
+    })
   }
 
   // Newer Android versions draw apps edge to edge, under the status bar, the camera notch and the navigation buttons. Instead
@@ -140,6 +162,7 @@ class MainActivity : TauriActivity() {
     }
   }
   override fun onWebViewCreate(webView: WebView) {
+    page = webView
     webView.addJavascriptInterface(Bars(), "InTextBars")
     webView.addJavascriptInterface(Links(), "InTextLinks")
     webView.addJavascriptInterface(Storage(), "InTextStorage")
@@ -178,7 +201,7 @@ class MainActivity : TauriActivity() {
   }
 }
 `);
-console.log('Android project patched: storage permissions, first-launch request, clear of system bars, InText links ('+path.relative('.',act)+')');
+console.log('Android project patched: storage permissions, first-launch request, clear of system bars, InText links, Back ('+path.relative('.',act)+')');
 
 // 5. The release key. keystore.properties (storeFile, password, keyAlias) is written by release.yml from the repository's secrets,
 // next to the generated project, and never committed. The release build type then signs with it. (A PKCS12 keystore, as

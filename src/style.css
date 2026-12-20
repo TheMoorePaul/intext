@@ -5,7 +5,7 @@
 :root{--r:3px;
   /* Motion: three durations and one easing, used by every transition and animation in InText, so things move alike. Fast is
      for hover and small fades, the middle one for anything that appears (menus, panels, the toast), slow for what travels
-     or grows (the infobar sliding in, folders opening, the start screen fading, a choice's highlight sliding over). The easing
+     or grows (the infobar sliding in, folders opening, the start page fading, a choice's highlight sliding over). The easing
      starts quickly and settles gently, which reads as smooth both ways. "Reduce motion" turns all of it off (see the end). */
   --t-fast:120ms;--t:180ms;--t-slow:260ms;--ease:cubic-bezier(.2,.7,.2,1);
   --bg:#f5f6f8;--paper:#fff;--fg:#1b1f2a;--mute:#666c7b;--line:#e2e5ec;--accent:#007b6b;--logo:#2aa996;
@@ -39,7 +39,7 @@ header{flex:none;border-bottom:1px solid var(--line);position:relative;z-index:6
 .ib:hover,.ib:active{background:var(--line);color:var(--fg)}
 .ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 .logo{display:block;flex:none;height:13px;width:54.3px;margin-left:6px;overflow:visible}
-/* the wordmark is a button (back to the start screen): no button look, just the logo, slightly dimmed on hover */
+/* the wordmark is a button (back to the start page): no button look, just the logo, slightly dimmed on hover */
 .home{flex:none;display:flex;align-items:center;padding:6px 2px;background:none;border:0;color:inherit;cursor:pointer;border-radius:var(--r)}
 .home:hover .logo{opacity:.75}
 .home:disabled{cursor:default}.home:disabled:hover .logo{opacity:1}
@@ -519,12 +519,16 @@ html.native #splash .sp-in{padding-top:56px}
 #ctx button{display:flex;align-items:baseline;gap:16px}
 #ctx button .k{margin-left:auto;color:var(--mute);font:12px var(--mono)}
 
-/* Small screens: the wordmark is swapped for the icon's I/E (same shapes, same cut slash in the accent colour), which leaves the
+/* Small screens: the wordmark is swapped for the icon's I/E (same shapes, same cut slash in the accent color), which leaves the
    centred title box room for the title */
 .logo.mark{display:none;height:18px;width:18.4px;margin-left:6px}
 @media (max-width:600px){
   .side.l .logo:not(.mark){display:none}
   .side.l .logo.mark{display:block}
+  /* the I/E alone is a small target for a finger (28×30): an invisible margin makes the tap area about 48 wide and the header's
+     full height, reaching into the empty space beside it but not the ≡ button on its left */
+  .home{position:relative}
+  .home::after{content:"";position:absolute;inset:-11px -16px -11px -4px}
   .bar{--clear:96px}
 }
 
@@ -979,7 +983,7 @@ html.web .hl-desk,html.android .hl-desk,html:not(.android) .hl-droid{display:non
 html:not(.mobile) .hl-touch{display:none}
 html.mobile .hl-nav{display:none}   /* Back, Forward, Reload, On Your Shelf keys: desktop and web only (main.js nav keys) */
 html.android .hl-nodroid{display:none}
-/* The start screen's quote: a quiet line under the Shelf, not a banner */
+/* The start page's quote: a quiet line under the Shelf, not a banner */
 .sp-quote{margin:26px auto 0;max-width:440px;text-align:center;color:var(--mute)}
 .sp-quote blockquote{margin:0;font:italic 15px/1.5 var(--mono);color:var(--fg)}
 .sp-quote blockquote::before{content:"“"}.sp-quote blockquote::after{content:"”"}
@@ -1152,7 +1156,7 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
   #cmpd .dbtns button{white-space:nowrap;flex:1 1 auto}
   #cmpd #cmpRestore{order:-1;flex-basis:100%}
 }
-/* The start screen's line under the logo breaks evenly, not with one word left on its own */
+/* The start page's line under the logo breaks evenly, not with one word left on its own */
 .sp-sub{text-wrap:balance}
 /* The Binder's ⋯ beside its name looks like the ⋯ on every row below it */
 #list .hint .bmo{font:14px var(--mono)}

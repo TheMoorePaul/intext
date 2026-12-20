@@ -302,6 +302,23 @@ try{
   await type('MAY');await sleep(400);const offered=await js(`!!document.querySelector('.cm-tooltip-autocomplete')`);await key('Enter');
   await type('Hello.');await sleep(150);const helloLine=await caretLine();await key('ArrowUp');await sleep(100);const mayLine=await caretLine();
   ok(offered&&helloLine==='Hello.'&&mayLine==='MAY','Enter always starts a new line: with MAYA offered, typing MAY and Enter keeps MAY ('+JSON.stringify([offered,mayLine,helloLine])+')');
+  // The phone's keyboard coming back (a long press brings it back if it was hidden) makes the page shorter and the editor scroll
+  // to the caret: the long-press menu stays open, moved onto the screen. A real scroll later, or a change of width, closes it.
+  {
+    const W=await js('innerWidth'),H=await js('innerHeight');
+    const openMenu=()=>js(`(()=>{const r=document.querySelector('.cm-line').getBoundingClientRect();document.querySelector('.cm-content').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+20,clientY:innerHeight-60}))})()`);
+    await openMenu();await sleep(300);
+    const before=await js(`!document.getElementById('ctx').hidden`);
+    await send('Emulation.setDeviceMetricsOverride',{width:W,height:Math.round(H*0.55),deviceScaleFactor:1,mobile:false});await sleep(150);
+    await js(`document.querySelector('.cm-scroller').dispatchEvent(new Event('scroll'))`);await sleep(150);
+    const kept=await js(`(()=>{const m=document.getElementById('ctx'),r=m.getBoundingClientRect();return !m.hidden&&r.bottom<=innerHeight&&r.top>=0})()`);
+    await sleep(900);await js(`document.querySelector('.cm-scroller').dispatchEvent(new Event('scroll'))`);await sleep(100);
+    const scrolled=await js(`document.getElementById('ctx').hidden`);
+    await openMenu();await sleep(300);await send('Emulation.setDeviceMetricsOverride',{width:W-80,height:Math.round(H*0.55),deviceScaleFactor:1,mobile:false});await sleep(200);
+    const turned=await js(`document.getElementById('ctx').hidden`);
+    await send('Emulation.clearDeviceMetricsOverride');await sleep(300);
+    ok(before&&kept&&scrolled&&turned,'the keyboard coming back leaves the long-press menu open, moved onto the screen; a later scroll or a change of width closes it ('+JSON.stringify([before,kept,scrolled,turned])+')');
+  }
   ok(!problems.length,'no errors in the page along the way'+(problems.length?': '+problems.join('; '):''));
 }catch(e){fails++;console.log('  FAIL '+(e&&e.stack||e))}
 finally{try{ws.close()}catch(e){};proc.kill();server.close();try{fs.rmSync(profile,{recursive:true,force:true})}catch(e){}}

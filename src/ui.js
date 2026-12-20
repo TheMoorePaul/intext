@@ -30,8 +30,20 @@ export function showCtx(x,y,items,back){
 export function initUi(){
   document.addEventListener('pointerdown',e=>{if(!$('ctx').hidden&&!$('ctx').contains(e.target))hideCtx()},true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideCtx()});
-  addEventListener('resize',hideCtx);
-  addEventListener('scroll',hideCtx,true);
+  // A resize or a scroll would leave the menu floating in the wrong place, so either closes it, except when the phone's keyboard
+  // comes or goes. A long press in the editor brings the keyboard back if it was hidden: the page gets shorter (same width) and
+  // the editor scrolls to keep the caret in view, which closed the menu the moment it opened. A change of height alone moves
+  // the menu back onto the screen instead, and scrolls just after it (the editor following the caret) leave it be.
+  let lastW=innerWidth,kbAt=0;
+  addEventListener('resize',()=>{
+    if(innerWidth!==lastW){lastW=innerWidth;hideCtx();return}
+    kbAt=Date.now();
+    const m=$('ctx');if(m.hidden)return;
+    const r=m.getBoundingClientRect();
+    m.style.left=Math.max(4,Math.min(r.left,innerWidth-r.width-4))+'px';
+    m.style.top=Math.max(4,Math.min(r.top,innerHeight-r.height-4))+'px';
+  });
+  addEventListener('scroll',()=>{if(Date.now()-kbAt>800)hideCtx()},true);
 }
 
 // Prompt / confirm / pick-one dialog. Resolves to: the typed text (input), true (confirm), the chosen value (choices), or null (cancelled).

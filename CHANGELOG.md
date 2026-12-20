@@ -10,6 +10,7 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 ### Fixed
+- Phones: a long press in the editor no longer loses its menu when the keyboard comes back. The keyboard made the page shorter and the editor scroll to the caret, and either closed the menu as it opened; now the menu moves to stay on screen.
 - Android: tapping the InText logo in the header goes to the start page. Only the empty space to its left did before (the small-screen logo sat outside its button); the tap area is now finger-sized.
 - Android: the Back button (or gesture) steps back inside InText instead of leaving it: it closes the open menu, panel or infobar (the folder browser goes up a folder first), then goes back through the screenplays you've been on, then to the start page. Only from the start page, with nothing further back, does InText step aside, into the background, still open.
 ### Changed

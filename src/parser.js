@@ -104,13 +104,16 @@ export function marks(it,t){
   return [p,q];
 }
 
-// How many line breaks Enter should make: 1 where the next element follows directly (after a scene heading, a character cue or a
-// parenthetical) or where Enter splits a line (text after the caret), otherwise 2, a blank line between elements.
+// How many line breaks Enter should make: 1 where the next element follows directly (after a character cue or a parenthetical),
+// where Enter splits a line (text after the caret), or on an empty line (so extra presses add space one line at a time instead
+// of in pairs); otherwise 2, a blank line between elements. A scene heading gets 2: Fountain wants a blank line after it (other
+// Fountain apps read a heading with action right under it as action), and the page shows one there anyway.
 // text: the line, col: the caret's column, it: the line's parsed entry, prevBlank: whether the line above is empty.
 export function enterBreaksFor(text,col,it,prevBlank){
   if(text.slice(col).trim())return 1;                                   // breaking a line apart
   const t=text.trim(),ty=it&&it.type;
-  if(ty==='scene'||ty==='char'||ty==='par')return 1;
+  if(!t)return 1;                                                       // an empty line: one more line, not two
+  if(ty==='char'||ty==='par')return 1;
   // A cue being typed: the parser only calls a line a character once a line follows it, so an all-caps line after a blank line
   // (or one starting with @) counts as a cue here. Transitions (CUT TO:) are left out: a blank line follows them.
   if(ty==='action'&&!it.f&&prevBlank&&t&&(t[0]==='@'||(t===t.toUpperCase()&&/[A-Z]/.test(t)&&!/TO:$/.test(t))))return 1;

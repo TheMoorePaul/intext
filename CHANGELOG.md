@@ -9,6 +9,10 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Changed
+- Enter after a scene heading leaves a blank line, as Fountain expects (other Fountain apps read action right under a heading as more action).
+- Enter on an empty line adds one line, not two, so extra space builds up a line at a time.
+- Enter always starts a new line, even while name suggestions are showing; Tab accepts a suggestion. Typing DEV when there's a DEVON no longer turns into DEVON.
 
 ## [0.40.7] - 2026-12-16
 ### Fixed

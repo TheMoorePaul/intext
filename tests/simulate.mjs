@@ -795,7 +795,8 @@ section('Add comment in the editor menu');
 section('Enter: one line break or two');
 {
   const at=(src,lineNo,col)=>{const L=src.split('\n'),it=parser.parse(L),i=lineNo-1;return parser.enterBreaksFor(L[i],col===undefined?L[i].length:col,it[i],i===0||!L[i-1].trim())};
-  ok(at('INT. KITCHEN - NIGHT',1)===1,'after a scene heading: one');
+  ok(at('INT. KITCHEN - NIGHT',1)===2,'after a scene heading: two (Fountain wants a blank line after a heading)');
+  ok(at('She waits.\n',2)===1&&at('She waits.\n\n',3)===1&&at('',1)===1,'on an empty line: one (extra presses add one line at a time)');
   ok(at('INT. A - DAY\n\nMAYA',3)===1&&at('INT. A - DAY\n\nMAYA\nHi.',3)===1&&at('INT. A - DAY\n\n@McCOY',3)===1,'after a character cue, even one still being typed: one');
   ok(at('INT. A - DAY\n\nMAYA\n(beat)\nHi.',4)===1,'after a parenthetical: one');
   ok(at('INT. A - DAY\n\nShe waits by the door.',3)===2&&at('INT. A - DAY\n\nMAYA\nHi.',4)===2&&at('INT. A - DAY\n\nCUT TO:',3)===2,'after action, dialogue or a transition: two (a blank line)');

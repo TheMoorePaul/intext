@@ -314,8 +314,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   saying so; Korean loads quickly but checks each word slowly. The very large ones, which didn't finish loading in 45 seconds
   (Italian, Portuguese, Catalan, Hungarian, Hebrew, Latin and others, 18 in all), have a stronger note and ask before
   downloading: they use a lot of memory and may never finish loading.
-- **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on devices with a mouse or trackpad.
-  Because in a screenplay you basically always want the blank line. Touch screens keep the normal single Enter for now.
+- **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on every device.
+  Because in a screenplay you basically always want the blank line.
 - **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,
   emphasis, code, quotes, lists, links). The raw text is never changed. Like force flags in a screenplay, the Markdown symbols
   (`#`, `>`, `**`, `_`, `` ` ``, a link's brackets and address) are hidden except on the line you're editing, where they show in
@@ -429,9 +429,10 @@ like the PDF. What you see is what you'll hand to someone. It scales to fit the 
 The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Settings… → Page → Title page
 hides it if you'd rather not scroll past it, and Focus mode hides it anyway.
 
-Enter leaves a blank line between elements, except where the next element follows directly: after a scene heading, a character
-cue and a parenthetical, Enter makes a single line break, and so it does when it splits a line in two. Shift+Enter is always a
-single line break.
+Enter leaves a blank line between elements (a scene heading included, as Fountain expects), except where the next element
+follows directly: after a character cue and a parenthetical, Enter makes a single line break, and so it does when it splits a
+line in two or is pressed on an empty line. Shift+Enter is always a single line break. Enter always starts a new line, even
+while name suggestions are showing; Tab accepts a suggestion.
 
 Right-click a word, a selection or a line for **Change font…** and **Text size** (75% to 200%). Both are saved in the Binder's
 `.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.

@@ -113,14 +113,14 @@ try{
   await type('She flips the sign.');
   await sleep(700);
   const t1=body(await saved()||'');if(process.env.DEBUG)console.log(JSON.stringify(t1));
-  ok(t1.startsWith('INT. DINER - NIGHT\nMaya wipes the counter.\n\nMAYA\n(quietly)\nWe\'re closed.\n\nSAM ^\nThe sign says open.\n\nShe flips the sign.'),
-    'Enter: one line break after a scene heading, a character or a parenthetical; a blank line after action and dialogue'+(t1.startsWith('INT. DINER - NIGHT\nMaya')?'':' (got '+JSON.stringify(t1.slice(0,200))+')'));
+  ok(t1.startsWith('INT. DINER - NIGHT\n\nMaya wipes the counter.\n\nMAYA\n(quietly)\nWe\'re closed.\n\nSAM ^\nThe sign says open.\n\nShe flips the sign.'),
+    'Enter: one line break after a character or a parenthetical; a blank line after a scene heading, action and dialogue'+(t1.startsWith('INT. DINER - NIGHT\n\nMaya')?'':' (got '+JSON.stringify(t1.slice(0,200))+')'));
   ok(await js(`!!document.querySelector('.dual-grp')`),'the dual-dialogue pair is drawn as two columns when the caret is elsewhere');
 
   // -- the arrow keys step into dual dialogue
   await key('ArrowUp');ok(await caretLine()==='',  'Up from the last line goes to the blank line');
   await key('ArrowUp');ok(await caretLine()==='The sign says open.'&&!(await js(`!!document.querySelector('.dual-grp')`)),'Up again steps into the pair (its last line) and opens it for editing');
-  await key('Home',['Control']);await key('ArrowDown');await key('ArrowDown');await key('ArrowDown');
+  await key('Home',['Control']);await key('ArrowDown');await key('ArrowDown');await key('ArrowDown');await key('ArrowDown');   // (heading, blank line, action, blank line)
   ok(await caretLine()==='MAYA','Down from above steps onto the pair\'s first line');
 
   // -- Undo
@@ -131,7 +131,7 @@ try{
 
   // -- saving and reopening, and Focus mode on a freshly opened script
   await load();
-  ok(body(await saved()).startsWith('INT. DINER - NIGHT\nMaya wipes')&&(await js(`document.querySelector('.cm-content').textContent`)).includes('Maya wipes the counter.'),'reopening shows the saved script');
+  ok(body(await saved()).startsWith('INT. DINER - NIGHT\n\nMaya wipes')&&(await js(`document.querySelector('.cm-content').textContent`)).includes('Maya wipes the counter.'),'reopening shows the saved script');
   await click('#bMenu');await sleep(150);
   ok(await js(`!!document.querySelector('#menu [data-m="focus"]')&&!document.querySelector('#lookd [data-m="focus"]')`),'Focus mode is in the ⋯ menu (not in Settings › View)');
   await click('#menu [data-m="focus"]');await sleep(300);
@@ -297,6 +297,11 @@ try{
   await click('.cm-content');await key('End',['Control']);await sleep(100);
   for(let i=0;i<15;i++)await key('z',['Control']);await sleep(200);
   ok(!/Rain on the glass/.test(await js(`document.querySelector('.cm-content').textContent`)),'(each step is one undo)');
+  // a new character whose name begins like one already used: the list offers MAYA, but Enter keeps MAY and starts the line
+  await key('End',['Control']);await key('Enter',['Shift']);await key('Enter',['Shift']);
+  await type('MAY');await sleep(400);const offered=await js(`!!document.querySelector('.cm-tooltip-autocomplete')`);await key('Enter');
+  await type('Hello.');await sleep(150);const helloLine=await caretLine();await key('ArrowUp');await sleep(100);const mayLine=await caretLine();
+  ok(offered&&helloLine==='Hello.'&&mayLine==='MAY','Enter always starts a new line: with MAYA offered, typing MAY and Enter keeps MAY ('+JSON.stringify([offered,mayLine,helloLine])+')');
   ok(!problems.length,'no errors in the page along the way'+(problems.length?': '+problems.join('; '):''));
 }catch(e){fails++;console.log('  FAIL '+(e&&e.stack||e))}
 finally{try{ws.close()}catch(e){};proc.kill();server.close();try{fs.rmSync(profile,{recursive:true,force:true})}catch(e){}}

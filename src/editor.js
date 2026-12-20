@@ -427,8 +427,9 @@ export const getCollapsed=v=>v.md?[]:collapsedScenes(v.state,getItems),setCollap
 
 // ---------- Completing names and places ----------
 // While typing a character cue or a scene heading, InText offers the names and locations the script already uses. It stays quiet
-// until two letters are typed, shows at most eight suggestions, and Tab or Enter accepts one (Escape, or simply typing on,
-// dismisses it). Suggestions come only from this script.
+// until two letters are typed, shows at most eight suggestions, and Tab accepts one (Escape, or simply typing on,
+// dismisses it). Enter never does: it always starts a new line, so a new character whose name begins like an old one
+// (DEV when there's a DEVON) stays as typed, and Enter takes the same number of presses whether or not the list is showing. Suggestions come only from this script.
 function fountainCompletions(ctx){
   const line=ctx.state.doc.lineAt(ctx.pos),before=line.text.slice(0,ctx.pos-line.from);
   if(line.to!==ctx.pos&&line.text.slice(ctx.pos-line.from).trim())return null;      // only at the end of what's typed
@@ -438,14 +439,14 @@ function fountainCompletions(ctx){
   return r&&{from:line.from+r.from,options:r.list.map(label=>({label}))};
 }
 const completion=[
-  autocompletion({override:[fountainCompletions],icons:false,maxRenderedOptions:8,closeOnBlur:true}),
+  autocompletion({override:[fountainCompletions],icons:false,maxRenderedOptions:8,closeOnBlur:true,defaultKeymap:false}),   // (its own keys include Enter; ours below leave it out)
   // Tab accepts a suggestion when one is showing; otherwise Tab keeps cycling the line's element
-  Prec.highest(keymap.of([{key:'Tab',run:v=>completionStatus(v.state)==='active'&&acceptCompletion(v)},...completionKeymap]))
+  Prec.highest(keymap.of([{key:'Tab',run:v=>completionStatus(v.state)==='active'&&acceptCompletion(v)},...completionKeymap.filter(b=>b.key!=='Enter')]))
 ];
 
 // Enter writes TWO line breaks (a blank line, which is what separates screenplay elements) and Shift+Enter writes one.
-// Enter writes just one where the next element follows directly: after a scene heading, a character cue or a parenthetical,
-// and when it splits a line in two (there is text after the caret). See enterBreaks.
+// Enter writes just one where the next element follows directly: after a character cue or a parenthetical, when it splits a
+// line in two (there is text after the caret), and on an empty line. See enterBreaks.
 // The same on a phone or tablet: CodeMirror turns the on-screen keyboard's Enter into an Enter key press, so these rules apply
 // there too (an on-screen keyboard has no Shift+Enter, but a plugged-in keyboard does).
 // How many line breaks Enter makes at the caret: 1 or 2 (the rules are in parser.js, enterBreaksFor).

@@ -302,6 +302,16 @@ try{
   await type('MAY');await sleep(400);const offered=await js(`!!document.querySelector('.cm-tooltip-autocomplete')`);await key('Enter');
   await type('Hello.');await sleep(150);const helloLine=await caretLine();await key('ArrowUp');await sleep(100);const mayLine=await caretLine();
   ok(offered&&helloLine==='Hello.'&&mayLine==='MAY','Enter always starts a new line: with MAYA offered, typing MAY and Enter keeps MAY ('+JSON.stringify([offered,mayLine,helloLine])+')');
+  // Names in the script are never misspellings: the list of them is gathered after a pause in typing (not on every key), so a
+  // new character's name in a line of action loses its underline a moment after it's typed
+  {
+    await key('End',['Control']);await key('Enter');await key('Enter');
+    await type('ZELDA');await key('Enter');await type('Hi.');await key('Enter');await type('Zelda waves at the qwzxv.');
+    await sleep(2500);
+    const marked=await js(`[...document.querySelectorAll('#ed .misspelled')].map(e=>e.textContent)`);
+    ok(marked.includes('qwzxv')&&!marked.includes('Zelda'),'after a pause, a new character’s name isn’t underlined (a made-up word still is): '+JSON.stringify(marked.slice(-4)));
+    for(let i=0;i<5;i++)await key('z',['Control']);
+  }
   // The phone's keyboard coming back (a long press brings it back if it was hidden) makes the page shorter and the editor scroll
   // to the caret: the long-press menu stays open, moved onto the screen. A real scroll later, or a change of width, closes it.
   {

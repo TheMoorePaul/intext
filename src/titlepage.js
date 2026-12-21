@@ -52,7 +52,9 @@ export function keyLine(line){
   return {key:m[2].trim(),value:m[3].trim(),indent:m[1].length};
 }
 // A key line whose key is a title page key (Title, TITLE, Writer, Tittle ...)
-export function knownKeyLine(line){const k=keyLine(line);if(!k)return null;const c=canonKey(k.key);return c?Object.assign(k,{canon:c}):null}
+// (Every key line has a colon: a line without one is answered at once. The parser asks this of every line on every keystroke,
+// so skipping the pattern there makes typing in a long screenplay noticeably lighter on a phone, with the same answers.)
+export function knownKeyLine(line){if(line.indexOf(':')<0)return null;const k=keyLine(line);if(!k)return null;const c=canonKey(k.key);return c?Object.assign(k,{canon:c}):null}
 
 // Lines that are clearly screenplay, not title page: a scene heading, a transition, a forced element, a section, a page break
 const SCRIPTY=/^\s*((INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]|\.[^.]|FADE (IN|OUT)|[A-Z ]+TO:\s*$|>|!|@|~|=|#|\[\[|\/\*|===)/;

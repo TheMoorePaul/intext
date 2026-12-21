@@ -346,7 +346,12 @@ const spellFor=(checked,skip)=>ViewPlugin.fromClass(class{
   }
   build(v){
     const s=v.state,items=getItems(s),b=new RangeSetBuilder(),head=v.hasFocus?s.selection.main.head:-1;
-    if(this.items!==items){this.items=items;if(hasModel(s))setKnown(knownFrom(items))}          // names in the script are never misspellings
+    // Names in the script are never misspellings. Collecting them means reading every cue and heading, so after the first time
+    // it waits for a pause in typing (0.4 s), then redraws the underlines: a brand-new name typed into a line of action may be
+    // underlined until then. Done on every key, it was one of the larger costs of typing in a long screenplay on a phone.
+    if(this.items!==items){this.items=items;if(hasModel(s)){clearTimeout(this.kt);
+      if(!this.kOnce){this.kOnce=true;setKnown(knownFrom(items))}
+      else this.kt=setTimeout(()=>{if(!v.dom.isConnected)return;setKnown(knownFrom(getItems(v.state)));v.dispatch({effects:refreshSpell.of(null)})},400)}}
     eachVisibleLine(v,i=>{
       const it=items[i];if(!it||!checked(it.type))return;
       const line=s.doc.line(i+1),sk=skip?skip(line.text):[];

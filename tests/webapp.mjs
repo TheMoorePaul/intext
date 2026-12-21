@@ -356,10 +356,14 @@ try{
   ok(await js(`(()=>{const c=document.querySelector('#boardGrid [data-card="Characters/Maya.md"]');return c.classList.contains('fold')&&getComputedStyle(c.querySelector('.qa')).display==='none'&&!document.getElementById('board').hidden})()`),'tapping a card\'s header folds it to the header (and doesn\'t open it)');
   await click('#boardGrid [data-card="Characters/Maya.md"] h3');await sleep(300);
   ok(await js(`!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]').classList.contains('fold')`),'tapping it again unfolds it');
-  await send('Emulation.clearDeviceMetricsOverride');await sleep(700);
-  ok(await js(`!document.getElementById('boardGrid').classList.contains('one')`),'side by side again on a wide screen, where headers don\'t fold');
-  await click('#boardGrid [data-card="Characters/Maya.md"]');await sleep(1200);
-  ok(await js(`document.getElementById('board').hidden&&/Maya/.test(document.querySelector('.cm-content').innerText)&&!document.getElementById('cardMore').hidden`),'clicking a card opens it, with More questions');
+  // (waits for what's on screen rather than a fixed time: after the window goes back to full size, and after the card opens,
+  // the layout takes a moment to settle, and a click during it can land on the header instead)
+  await send('Emulation.clearDeviceMetricsOverride');
+  ok(await seen(`!document.getElementById('boardGrid').classList.contains('one')`,4000),'side by side again on a wide screen, where headers don\'t fold');
+  await sleep(500);
+  await click('#boardGrid [data-card="Characters/Maya.md"]');
+  ok(await seen(`document.getElementById('board').hidden&&/Maya/.test(document.querySelector('.cm-content').innerText)&&!document.getElementById('cardMore').hidden`,6000),'clicking a card opens it, with More questions');
+  await js(`document.getElementById('cardMore').scrollIntoView({block:'center',behavior:'instant'})`);await sleep(400);
   await click('#cardMore');await sleep(1800);
   const maya=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Maya.md')).then(f=>f.getFile()).then(f=>f.text())`);
   ok(/## How do they see themselves\?[\s\S]*## What is their biggest fear\?\n\n\n## Notes/.test(maya)&&await js(`document.getElementById('cardMore').hidden`),'More questions adds the other nine to the card (and goes once it has them all)');

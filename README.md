@@ -362,7 +362,7 @@ in the browser and the start page is skipped.
 ## The Shelf, loose screenplays, and moving between Binders
 
 The start page's **On Your Shelf** is a shelf of covers, side by side: your recent Binders (with a colored spine and rings),
-loose screenplays (with brass brads) and loose notes. Scroll or swipe it sideways when it's full, or grab it with the mouse.
+loose screenplays (with brass brads) and loose notes. Scroll or swipe it sideways when it's full (the scrollbar runs along its top), or grab it with the mouse.
 Once there are more than five, they stand spine-out, like a real shelf; point at a spine (or tap it) to see its cover. Besides Open Binder / Create
 Binder, it offers:
 

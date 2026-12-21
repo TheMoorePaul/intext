@@ -1325,3 +1325,14 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 .bgblur[hidden],#bgCredit[hidden]{display:none}
 /* (the picture is scaled up a little as it blurs: kept inside the area behind the page, off the header) */
 :root.bgpic main{overflow:hidden}
+/* The shelf's scrollbar sits along its top edge, not under the covers, and its room is always kept, so the shelf is the same
+   height whether it scrolls or not (a scrollbar that only appeared once there were enough covers used to push the shelf
+   taller). The shelf box is turned upside down, which puts its scrollbar on top, and the row of covers inside it is turned back
+   the right way up; so the padding and the lip shadow are written upside down here. The track is invisible: with nothing to
+   scroll it's just the same few pixels of shelf. (An empty shelf has no row and no scrolling, so it stays as it is.) */
+.shelf:not(.empty){transform:scaleY(-1);overflow-x:scroll;padding:0 12px 14px;box-shadow:inset 0 6px 0 color-mix(in srgb,var(--shelf) 80%,#000)}
+.shelf:not(.empty)>.srow{transform:scaleY(-1)}
+#movShelf .shelf:not(.empty){padding-top:0;padding-bottom:18px}   /* (the Move to Binder panel's extra room above the covers, upside down like the rest) */
+/* (Chromium: the shelf uses InText's own scrollbar, like everything else, which has no ◂ ▸ arrows; its standard thin one has them,
+   and with the track always there they showed on a shelf with nothing to scroll) */
+@supports selector(::-webkit-scrollbar){.shelf:not(.empty){scrollbar-width:auto}}

@@ -446,6 +446,41 @@ try{
       const w=await fileIn('Characters','Waitress.md'),list=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(async d=>{let t='';for await(const [n,h] of d.entries())if(/charcards/.test(n))t+=await (await h.getFile()).text();return t})`);
       ok(w&&/#character/.test(w)&&/Waitress\.md/.test(list)&&await js(`document.getElementById('cardpT').title==='Waitress'`),'Create and Open makes the card as Create Character Cards would, adds it to the card list, and shows it (the panel switches to it)');
     }
+    // (the panel now shows the Waitress's card) Keys typed in the card stay in the card: Alt+↑ moves its line, the screenplay
+    // keeps its scenes open, and Alt+← doesn't take the screenplay away
+    {
+      const press=async(key,code,vk,mod)=>{await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key,code,windowsVirtualKeyCode:vk,modifiers:mod||0});await send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk,modifiers:mod||0});await sleep(250)};
+      await js(`document.querySelector('#cardpEd .cm-content').focus()`);
+      await press('End','End',35,2);await send('Input.insertText',{text:'\nline one\nline two'});await sleep(200);
+      const shut0=await js(`document.querySelectorAll('.sfold.shut').length`);await press('ArrowUp','ArrowUp',38,1);
+      const card=await js(`document.querySelector('#cardpEd .cm-content').innerText`),shut=await js(`document.querySelectorAll('.sfold.shut').length`);
+      await press('ArrowLeft','ArrowLeft',37,1);
+      ok(/line two\s*\n\s*line one/.test(card)&&shut===shut0&&await js(`!document.getElementById('cardp').hidden&&document.getElementById('splash').classList.contains('closed')`),
+        'Alt+↑ in the card moves the card’s line, not the screenplay’s scenes; Alt+← leaves the screenplay where it is ('+JSON.stringify([shut0,shut,card.slice(-40)])+')');
+      // right-click in the card: InText's menu, with the card's own items (no Force element, no pictures)
+      await js(`(()=>{const l=[...document.querySelectorAll('#cardpEd .cm-line')].find(x=>x.textContent==='line one');const g=document.createRange();g.selectNodeContents(l);const r=g.getClientRects()[0];l.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+r.width/2,clientY:r.top+r.height/2}))})()`);await sleep(500);
+      const cm=await js(`document.getElementById('ctx').hidden?[]:[...document.querySelectorAll('#ctx button')].map(b=>b.textContent)`);
+      ok(cm.some(x=>/^Undo/.test(x))&&!cm.some(x=>/Force element|Insert picture|Add comment/.test(x)),'right-click in the card opens InText’s menu for a note ('+cm.join('|')+')');
+      await js(`document.body.click()`);await sleep(200);await js(`window.intextBack&&!document.getElementById('ctx').hidden&&window.intextBack()`);await sleep(200);
+      // the card changes on disk while it's open: one question, however much is typed meanwhile, and nothing else waits for it
+      await sleep(1200);
+      await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Characters')).then(d=>d.getFileHandle('Waitress.md')).then(f=>f.createWritable()).then(async w=>{await w.write('# Waitress\\n\\nChanged on another device.\\n');await w.close()})`);
+      await js(`document.querySelector('#cardpEd .cm-content').focus()`);await press('End','End',35,2);
+      await send('Input.insertText',{text:'\nmine A'});await sleep(1500);
+      const asked1=await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='This card changed outside InText'`);
+      await js(`document.querySelector('#cardpEd .cm-content').focus()`);await press('End','End',35,2);await send('Input.insertText',{text:' and B'});await sleep(1500);
+      await js(`[...document.querySelectorAll('#ask button')].find(b=>b.textContent==='Keep my version (replace theirs)').click()`);await sleep(1800);
+      const again=await js(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='This card changed outside InText'`);
+      const disk=await fileIn('Characters','Waitress.md');
+      ok(asked1&&!again&&/mine A and B/.test(disk)&&!/another device/.test(disk),'a card changed elsewhere asks once; Keep my version saves everything typed meanwhile ('+JSON.stringify([asked1,again])+')');
+      // the window gets smaller: the panel moves back inside it
+      await js(`(()=>{const p=document.getElementById('cardp');p.style.right='auto';p.style.left=(innerWidth-p.offsetWidth-10)+'px'})()`);
+      const W=await js('innerWidth'),H=await js('innerHeight');
+      await send('Emulation.setDeviceMetricsOverride',{width:W-300,height:H,deviceScaleFactor:1,mobile:false});await sleep(400);
+      const inside=await js(`(()=>{const r=document.getElementById('cardp').getBoundingClientRect();return r.right<=innerWidth+1&&r.left>=0})()`);
+      await send('Emulation.clearDeviceMetricsOverride');await sleep(300);
+      ok(inside,'when the window gets smaller, the card panel moves back inside it');
+    }
     const m3=await menuAt('EXT. ROOF - DAWN');
     ok(m3.some(x=>/^(Open|Create and open) Scene Card$/.test(x)),'a scene heading offers its Scene Card ('+m3.join('|')+')');
     await js(`document.body.click()`);await sleep(200);

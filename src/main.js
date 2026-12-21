@@ -2893,18 +2893,20 @@ function forceItems(line){
   }}});
 }
 // Suggestions from the other languages for the word at pos, if it's misspelled (they answer from their workers; at most 300 ms)
-function moreSuggestionsAt(pos){
-  var line=view.state.doc.lineAt(pos),off=pos-line.from,tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
+function moreSuggestionsAt(pos,v){
+  v=v||view;var line=v.state.doc.lineAt(pos),off=pos-line.from,tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
   return tok&&isMisspelled(tok.word)?suggestMore(tok.word):Promise.resolve([]);
 }
-function editorMenu(pos,more,card){
-  var st=view.state,sel=st.selection.main,line=st.doc.lineAt(pos),off=pos-line.from,items=[];
+// Spelling at pos, for the top of a right-click menu: suggestions (or No suggestions), Ignore and Add to a dictionary for a
+// word InText doesn't know, Remove from a dictionary for one that's there. v: the screenplay's editor or the card panel's.
+function spellItems(v,pos,more){
+  var line=v.state.doc.lineAt(pos),off=pos-line.from,items=[];
   var tok=tokens(line.text).filter(function(t){return off>=t.from&&off<=t.to})[0];
   if(tok){
     var w=tok.word,a=line.from+tok.from,z=line.from+tok.to;
     if(isMisspelled(w)){
       var sg=suggest(w);(more||[]).forEach(function(x){if(sg.length<8&&sg.indexOf(x)<0)sg.push(x)});   // English's first, then the other languages'
-      if(sg.length)sg.forEach(function(s){items.push({label:s,style:'font-weight:700',run:function(){view.dispatch({changes:{from:a,to:z,insert:s}})}})});
+      if(sg.length)sg.forEach(function(s){items.push({label:s,style:'font-weight:700',run:function(){v.dispatch({changes:{from:a,to:z,insert:s}})}})});
       else items.push({label:'No suggestions',disabled:true});
       items.push({sep:1},{label:'Ignore',run:function(){ignoreWord(w);refreshSpellUi()}},
         {label:'Add “'+w+'” to this Binder’s dictionary',run:function(){addToDict('binder',w)}},
@@ -2914,6 +2916,10 @@ function editorMenu(pos,more,card){
     }
     if(items.length)items.push({sep:1});
   }
+  return items;
+}
+function editorMenu(pos,more,card){
+  var st=view.state,sel=st.selection.main,line=st.doc.lineAt(pos),items=spellItems(view,pos,more);
   // Add comment comes first among the editing actions, on every screen size: on a short or narrow window the menu may have to
   // scroll, and this is the one way to make a comment there without typing the [[ ]] or <!-- --> yourself. It makes a Fountain
   // note ([[ ]]) or, in notes, an HTML comment: a card in the margin when there's room, otherwise a flag that opens it.
@@ -3012,22 +3018,29 @@ async function openCardPanel(rel){
 // Save the open card if it has changes. If its file changed outside InText meanwhile (a sync service, another device),
 // nothing is overwritten without asking: the same three choices a screenplay offers.
 async function flushCard(){
-  var c=cardp;if(!c||!c.dirty)return;
+  var c=cardp;if(!c||!c.dirty||c.asking)return;              // (while its question is open, typing waits in the panel)
   clearTimeout(c.t);c.dirty=false;
   var text=c.view.state.doc.toString();if(c.eol!=='\n')text=text.replace(/\n/g,c.eol);
   try{
     var disk=await exists(c.path)?await readText(c.path):null;
     if(disk!==null&&disk!==c.disk&&disk!==text){
-      var ch=await ask({title:'This card changed outside InText',message:'Another app, person or sync service saved a different version of “'+baseName(c.rel)+'”. Which should win?',choices:[
+      // The question is asked once, and nothing waits for the answer: the screenplay goes on saving (flush calls this),
+      // and what's typed in the card meanwhile is saved once it's answered, by the rule chosen.
+      c.asking=true;c.dirty=true;
+      ask({title:'This card changed outside InText',message:'Another app, person or sync service saved a different version of “'+baseName(c.rel)+'”. Which should win?',choices:[
         {label:'Keep my version (replace theirs)',value:'mine'},
         {label:'Use the version on disk (discard my unsaved changes)',value:'theirs'},
-        {label:'Keep both (save mine as a separate copy)',value:'both'}]});
-      if(ch===null){c.dirty=true;return}                       // asked again at the next save
-      if(ch!=='mine'){
-        if(ch==='both'&&c.b===binder){var rel=await uniqueRel(dirOf(c.rel),baseName(c.rel).replace(/\.md$/i,'')+' (mine)','.md');await writeText(absPath(rel),text);tree=await scanTree();renderDrawer();toast('Your version is kept as “'+baseName(rel)+'”.',4000)}
-        c.disk=disk;if(cardp===c)resetDoc(c.view,disk.replace(/\r\n?/g,'\n'),'md');
-        return;
-      }
+        {label:'Keep both (save mine as a separate copy)',value:'both'}]}).then(async function(ch){
+        c.asking=false;
+        var now=c.view&&cardp===c?c.view.state.doc.toString():text.replace(/\r\n/g,'\n');if(c.eol!=='\n')now=now.replace(/\n/g,c.eol);
+        if(ch==='mine'){c.disk=await readText(c.path).catch(function(){return disk});c.dirty=true;return flushCard()}
+        if(ch==='theirs'||ch==='both'){
+          if(ch==='both'&&c.b===binder){var rel=await uniqueRel(dirOf(c.rel),baseName(c.rel).replace(/\.md$/i,'')+' (mine)','.md');await writeText(absPath(rel),now);tree=await scanTree();renderDrawer();toast('Your version is kept as “'+baseName(rel)+'”.',4000)}
+          c.disk=disk;c.dirty=false;if(cardp===c)resetDoc(c.view,disk.replace(/\r\n?/g,'\n'),'md');
+        }
+        // (no answer: asked again at the next save)
+      }).catch(function(e){c.asking=false;failed(e)});
+      return;
     }
     await writeText(c.path,text);c.disk=text;
   }catch(e){c.dirty=true;throw e}
@@ -3062,6 +3075,28 @@ $('cardpH').addEventListener('pointerdown',function(e){
 $('cardp').addEventListener('pointerup',function(){keepCardPlace()});          // (after a resize from the corner)
 $('cardpX').onclick=function(){closeCardPanel().then(function(){view.focus()}).catch(failed)};
 $('cardpOpen').onclick=function(){var rel=cardp&&cardp.rel;if(!rel)return;closeCardPanel().then(function(){return openScript(rel)}).catch(failed)};
+// Right-click (or long-press) in the card: its spelling, then the editing basics. Nothing that only makes sense in a screenplay
+// (Force element, fonts, pictures, comments in the margin).
+function cardMenu(v,pos,more){
+  var items=spellItems(v,pos,more);
+  items.push({label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(v);v.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(v);v.focus()}});
+  if(mobile)return items;                                   // (Cut, Copy and Paste are on the phone's own toolbar)
+  items.push({sep:1},{label:'Cut',run:function(){v.focus();document.execCommand('cut')}},{label:'Copy',run:function(){v.focus();document.execCommand('copy')}},
+    {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){v.dispatch(v.state.replaceSelection(t))}).catch(function(){})}});
+  return items;
+}
+$('cardpEd').addEventListener('contextmenu',function(e){
+  var v=cardp&&cardp.view;if(!v)return;
+  var pos=v.posAtCoords({x:e.clientX,y:e.clientY});if(pos==null)return;
+  e.preventDefault();var x=e.clientX,y=e.clientY+(mobile?28:0);
+  moreSuggestionsAt(pos,v).then(function(more){if(cardp&&cardp.view===v)showCtx(x,y,cardMenu(v,pos,more))});
+});
+// The panel stays inside the window when the window gets smaller (and remembers where it ended up)
+addEventListener('resize',function(){
+  var p=$('cardp');if(p.hidden||mobile||innerWidth<=600||!p.style.left)return;
+  var r=p.getBoundingClientRect(),x=Math.max(0,Math.min(r.left,innerWidth-r.width)),y=Math.max(0,Math.min(r.top,innerHeight-40));
+  if(x!==r.left||y!==r.top){p.style.left=x+'px';p.style.top=y+'px';clearTimeout(p.keepT);p.keepT=setTimeout(keepCardPlace,400)}
+});
 // Escape in the card closes it (after whatever the card's own editor uses Escape for: its find bar, suggestions)
 $('cardp').addEventListener('keydown',function(e){if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();$('cardpX').click()}});
 
@@ -4420,6 +4455,9 @@ document.addEventListener('keydown',function(e){
   var browserNav=!tauri&&!e.shiftKey&&(isMac?e.metaKey&&!e.altKey&&!e.ctrlKey&&(e.key==='['||e.key===']')
     :e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight'));
   if(document.querySelector('.modal:not([hidden])')||inTextBox(e.target)){if(browserNav)e.preventDefault();return}
+  // typing in the card beside the screenplay: Alt+↑/↓ move a line there (it's a note), and Back/Forward do nothing, so a
+  // stray key can't fold the screenplay or take it off the screen
+  if(e.target.closest&&e.target.closest('#cardp')){if(browserNav)e.preventDefault();return}
   var a=['navBack','navFwd','reloadDoc','showShelf'].concat(mdMode?[]:['foldAll','unfoldAll']).filter(function(id){return matches(e,id)})[0];
   if(!a){if(browserNav)e.preventDefault();return}
   e.preventDefault();e.stopPropagation();
@@ -4440,6 +4478,8 @@ document.addEventListener('keydown',function(e){
   else if(matches(e,'open')){e.preventDefault();openDoc()}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
   else if(matches(e,'help')){e.preventDefault();if($('helpd').hidden)openHelp();else $('helpd').hidden=true}
+  // the screenplay's own keys are the screenplay's: typing in the card beside it, Alt+↑/↓ move a line in the card instead
+  else if(e.target.closest&&e.target.closest('#cardp'))return;
   else if(!mdMode&&!mobile&&matches(e,'foldScene')){e.preventDefault();toggleScene(view)}
   else if(!mdMode&&!mobile&&matches(e,'foldAll')){e.preventDefault();collapseAll(view)}
   else if(!mdMode&&!mobile&&matches(e,'unfoldAll')){e.preventDefault();expandAll(view)}

@@ -9,6 +9,11 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- The card beside the screenplay: Alt+↑ / Alt+↓ typed in the card move a line in the card (it's a note) instead of collapsing or expanding the screenplay's scenes, and Alt+← / Alt+→ do nothing there instead of switching the screenplay away. Text size keys are the screenplay's too.
+- A card that changed on disk while open (a sync service, another device) asks once, however much is typed meanwhile, and the screenplay goes on saving while the question waits; Keep my version saves everything typed in the card.
+- Right-click (or long-press) in the card opens InText's menu: spelling suggestions, Ignore, Add to a dictionary, Undo, Redo, Cut, Copy, Paste.
+- The card panel moves back inside the window when the window gets smaller.
 
 ## [0.41.0] - 2026-12-20
 ### Changed (UI audit)

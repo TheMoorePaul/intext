@@ -9,11 +9,11 @@ package that ends up in the app into `public/third-party-licenses.txt`, which is
 
 | Component | Used for | License | Copyright |
 | --- | --- | --- | --- |
-| @codemirror/state, view, commands, search, autocomplete (and their small helpers style-mod, w3c-keyname, crelt, @marijn/find-cluster-break) | the editor | MIT | Marijn Haverbeke and others |
+| @codemirror/state, view, commands, language, search, autocomplete, and @lezer/common, @lezer/highlight (and their small helpers style-mod, w3c-keyname, crelt, @marijn/find-cluster-break) | the Writing Desk (the text editor) | MIT | Marijn Haverbeke and others |
 | fflate | Yeet Binders, importing zipped formats | MIT | Arjun Barrett |
 | nspell | spell checking | MIT | Titus Wormer |
 | dictionary-en | English word list for the spell checker | MIT (package) + SCOWL word-list terms (data) | package: Titus Wormer; word lists: Kevin Atkinson, Geoff Kuenning, Princeton University (WordNet), J Ross Beresford (UKACD) and others |
-| @tauri-apps/api, plugin-dialog, plugin-fs | talking to the desktop shell | MIT OR Apache-2.0 | Tauri Programme within The Commons Conservancy |
+| @tauri-apps/api, plugin-dialog, plugin-fs, plugin-process, plugin-updater, plugin-window-state | talking to the desktop and phone app around it | MIT OR Apache-2.0 | Tauri Programme within The Commons Conservancy |
 | @fontsource/courier-prime (Courier Prime font files) | the screenplay typeface | SIL Open Font License 1.1 | Copyright 2015 The Courier Prime Project Authors |
 
 Notes on the two that aren't plain MIT:
@@ -28,7 +28,7 @@ Notes on the two that aren't plain MIT:
 
 tauri, tauri-build, tauri-plugin-dialog, tauri-plugin-fs, tauri-plugin-persisted-scope, tauri-plugin-updater, tauri-plugin-process,
 tauri-plugin-window-state, serde, serde_json, trash (moving files to the Trash) and windows (the Windows Share panel) are all
-**MIT OR Apache-2.0**, as are nearly all of the crates they pull in. To produce a full list for a release build, run
+**MIT OR Apache-2.0**, as are nearly all of the crates they pull in; objc (the macOS Dock icon) is MIT. To produce a full list for a release build, run
 [cargo-about](https://github.com/EmbarkStudios/cargo-about) in `src-tauri` (`cargo install cargo-about`, then
 `cargo about generate about.hbs > ../public/rust-licenses.html`), and ship the result next to `third-party-licenses.txt`.
 
@@ -44,8 +44,16 @@ option to include font files they installed by hand (the dialog asks them to che
 
 ## Online services
 
-- **Open-Meteo geocoding** (https://open-meteo.com), used only when you choose Location → Manual: the city name you type is looked
-  up once to find its coordinates. Free, no account or key. Place data from GeoNames (https://www.geonames.org), CC BY 4.0.
+Each is reached only when you use the feature, and none needs an account or key. Nothing from them is bundled with the app.
+
+- **Open-Meteo geocoding** (https://open-meteo.com), used only when you choose Location › Manual: the city name you type is looked
+  up once to find its coordinates. Place data from GeoNames (https://www.geonames.org), CC BY 4.0.
+- **Openverse** (https://openverse.org), used only by Settings › Theme › Background › Find a CC0 Picture…: a search for CC0
+  pictures and the one you choose, both through api.openverse.org. The pictures are CC0 (marked so by the people who shared them).
+- **wooorm/dictionaries** (https://github.com/wooorm/dictionaries) through npm and jsDelivr, used only by Settings › Spelling ›
+  Global Dictionary: the dictionary you ask for is downloaded under its own license (shown beside it), never shipped with InText.
+- **Fontsource** and **Google Fonts**: see Fonts installed by users, above.
+- **GitHub**: updates, Report a problem, and the list of dictionary languages.
 
 ## Not covered by any license here
 

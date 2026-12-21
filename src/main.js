@@ -878,7 +878,7 @@ function fillTitlePanel(){
 function openTitlePanel(){
   closeMenu();fillTitlePanel();
   var r=$('ttlBox').getBoundingClientRect(),tp=$('tp');
-  // the panel opens centred under the title box (kept inside the window on narrow screens)
+  // the panel opens centered under the title box (kept inside the window on narrow screens)
   var pw=Math.min(340,innerWidth-20);
   tp.style.top=Math.round(r.bottom+6)+'px';tp.style.right='auto';tp.style.left=Math.max(10,Math.min(Math.round((r.left+r.right)/2-pw/2),innerWidth-pw-10))+'px';
   tp.hidden=false;$('ttlBox').setAttribute('aria-expanded','true');
@@ -3253,7 +3253,7 @@ $('fontd').addEventListener('click',function(e){if(e.target===this)this.hidden=t
 
 /* --- pictures --- */
 // A picture in a screenplay is one line, [[image: name.png]] (a Fountain note, so other apps ignore it). The file is in .binder/images
-// and its width (in inches, centred on the page) is in .binder/images.json, so the .fountain file itself stays plain text.
+// and its width (in inches, centered on the page) is in .binder/images.json, so the .fountain file itself stays plain text.
 var IMGW=[['Small',2],['Medium',3],['Large',4],['Full width',6]];     // 6 in is the full text width of the page
 function imgDir(){return bpath('images')}
 // File names come from the script text, which could come from anybody, so a picture name may never point outside the images folder.
@@ -3832,7 +3832,7 @@ if(locSetting().mode==='auto')fromSystem().then(function(p){var s=locSetting();i
 // With a mouse or trackpad, Focus mode keeps the line you are writing just below the middle of the window, like a typewriter:
 // the page moves, your eyes don't. (On touch screens the on-screen keyboard owns the bottom half, so it stays off there.)
 var caretMoved=false;                                        // has the caret been placed (or anything typed) since this file opened?
-var FOCUS_AT=.54;                                            // 54% down the writing area: "just below the centre"
+var FOCUS_AT=.54;                                            // 54% down the writing area: "just below the center"
 function typewriter(){return body.classList.contains('focus')&&window.matchMedia&&matchMedia('(pointer: fine)').matches}
 // "Reduce motion" in the system's accessibility settings: scroll in one step instead of gliding
 function calm(){return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}

@@ -380,7 +380,7 @@ button.ttl[aria-expanded="true"]{border-color:var(--line)}@media (hover:hover){b
 .kids[hidden]{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;margin-bottom:0;transition:grid-template-rows var(--t-slow) var(--ease),opacity var(--t) var(--ease),margin var(--t-slow) var(--ease),visibility 0s var(--t-slow)}
 .kids:not(.open){grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows var(--t-slow) var(--ease),opacity var(--t) var(--ease),visibility 0s var(--t-slow)}
 .fr .tg{display:inline-block}
-/* A folder's open/closed marker, drawn here (the span is empty): it stays put, centred on one spot. Closed: a short, thin line.
+/* A folder's open/closed marker, drawn here (the span is empty): it stays put, centered on one spot. Closed: a short, thin line.
    Open: a small round dot. Width, height and roundness ease between the two. Folders, card folders and Binders on the Shelf. */
 .fr.dir .tg,.bh .tg{position:relative;align-self:stretch;flex:none;width:16px}
 .fr.dir .tg::before,.bh .tg::before{content:'';position:absolute;left:50%;top:50%;width:10px;height:1.5px;border-radius:1px;
@@ -471,7 +471,7 @@ body.md-mode #draft,body.md-mode #stats{display:none}
 #list .hint .lh{flex-basis:100%}
 
 /* ---------- Header: drawer button and wordmark on the left, the title box in the middle, the menu on the right ---------- */
-/* The title box is centred on the window itself (not on the space between the groups, which differs with the macOS traffic
+/* The title box is centered on the window itself (not on the space between the groups, which differs with the macOS traffic
    lights and the window buttons). --clear is the room the wider of the two side groups needs, kept free on both sides so a long
    title is cut off with an ellipsis instead of running under them. */
 .bar{position:relative;--pl:10px;--pr:10px;--clear:128px;padding-left:var(--pl);padding-right:var(--pr)}
@@ -522,7 +522,7 @@ html.native #splash .sp-in{padding-top:56px}
 #ctx button .k{margin-left:auto;color:var(--mute);font:12px var(--mono)}
 
 /* Small screens: the wordmark is swapped for the icon's I/E (same shapes, same cut slash in the accent color), which leaves the
-   centred title box room for the title */
+   centered title box room for the title */
 .logo.mark{display:none;height:18px;width:18.4px;margin-left:6px}
 @media (max-width:600px){
   .side.l .logo:not(.mark){display:none}
@@ -1136,7 +1136,7 @@ button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}@
 #list .hint[data-bin] .bmo{order:-1;align-self:center;height:25px}
 /* Folders carry an icon like files do, so every name at the same depth starts at the same place */
 .fr .ficon.dir{color:var(--mute)}
-/* Find and replace: each option's box and its words on one centre line */
+/* Find and replace: each option's box and its words on one center line */
 #ed .cm-search label{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
 #ed .cm-search input[type=checkbox]{margin:0}
 /* Fonts panel: the source picker and the search field wrap on a narrow screen instead of running off it; messages in its lists

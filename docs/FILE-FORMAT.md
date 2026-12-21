@@ -95,11 +95,16 @@ A few things are settings of the app on one computer, not part of a Binder, so t
 - the Shelf (recent and found Binders), which screenplay was open last, which folders are open in the Binder tab, whether a
   Binder should offer to move older drafts (Binder settings);
 - merged character names (Characters tab), collapsed scenes, the PDF settings and where the last PDF went;
-- theme, accent colour, scene numbers on or off, the title page on or off, keyboard shortcuts;
+- theme, accent color, scene numbers on or off, the title page on or off, Show Force Flags, keyboard shortcuts, where the card
+  panel was left;
+- the background picture (Settings › Theme › Background), in the app's configuration folder: `backgrounds/background.jpg` (a
+  screen-sized JPEG copy) and `backgrounds/background.json`, where it came from (`{"source": "openverse", "id", "title",
+  "creator", "page", "openverse", "license": "cc0"}`, or `{"source": "own", "name"}`); whether it shows, and its blur, are
+  settings of their own;
 - Settings › Saving (how often backups are made, whether pictures are optimized as they're added), spelling on or off, the
   export defaults, and Settings › Updates (the update schedule, a skipped version, a version you went back to);
-- your Location setting (⋯ → Settings… → Theme), with the place it found, rounded to about 10 km;
-- spelling languages from Settings › Spelling › Global dictionary, in the app's configuration folder: `dictionaries/<code>.aff`
+- your Location setting (⋯ › Settings… › Theme), with the place it found, rounded to about 10 km;
+- spelling languages from Settings › Spelling › Global Dictionary, in the app's configuration folder: `dictionaries/<code>.aff`
   and `.dic` (Hunspell files, as downloaded) and `dictionaries/languages.json`, `[{"code", "name", "version", "license", "on"}]`;
 - the safety copy of unsaved changes (below).
 
@@ -111,7 +116,7 @@ Two things are added:
 
 - `.intext-trash/`: what InText removed, each item in a folder of its own with a small `.json` note of where it was and when.
   It sits at the top of the browser's storage, or at the top of a folder chosen on the computer (Chrome and Edge). It is
-  InText's own Trash, because a browser can't reach the system's; ⋯ → Restore from Trash… puts things back.
+  InText's own Trash, because a browser can't reach the system's; ⋯ › Restore from Trash… puts things back.
 - The browser's storage also holds `.config` (the central `.binder` for screenplays opened on their own) and `Documents/InText`
   (where new loose screenplays go), as the app does in its configuration folder and Documents.
 
@@ -127,7 +132,7 @@ InText saves about a second after you stop typing. Things that can still go wron
 | Someone else (or a sync service) changed the file while you had unsaved edits | InText asks: keep yours, use theirs, or keep both (yours is saved as a separate copy). | Choose. |
 | Someone else changed it while you had nothing unsaved | InText loads their version and says so. | Nothing; Backups has the earlier one. |
 | A sync service made a "conflicted copy" | It's marked **!** in the Binder tab, and InText mentions it when the Binder opens. | Open both, take what you need, remove the copy. |
-| You want an earlier version | | ⋯ → **Compare with a backup**, or **Backups** at the bottom of the Binder tab: pick a time, see what changed, **Restore** (the current text is backed up first; a screenplay's fonts, text sizes and pictures come back with it). Or open `.binder/backups` in your file manager. |
+| You want an earlier version | | ⋯ › **Compare with a backup…**, or **Backups** at the bottom of the Binder tab: pick a time, see what changed, **Restore** (the current text is backed up first; a screenplay's fonts, text sizes and pictures come back with it). Or open `.binder/backups` in your file manager. |
 | A file was removed | It went to the Trash / Recycle Bin. | Put it back from there. |
 
 ## Sizes InText won't open

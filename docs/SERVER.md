@@ -106,6 +106,7 @@ Your Binders are in the volume, so they stay as they are. Open browsers notice t
   so is the server's own key folder. Each request must carry a header only InText's own page sends, so a link or form on
   another site can't change your files.
 - **The page**: the same strict security headers as the static web app (`deploy/security-headers.conf`). It loads only its own
-  files, plus the font, place-name and version-list services that features ask on demand. It never runs in a frame.
+  files, plus the services features ask on demand (fonts, spelling languages, place names, CC0 background
+  pictures and the version list). It never runs in a frame.
 - **The container** runs as an unprivileged user and uses nothing beyond Node.js's own standard library. It makes no outgoing
   connections of its own. The services above are contacted by the browser, and only when a feature uses them.

@@ -12,7 +12,7 @@ apps from your browser. It's signed with InText's release key, so every later re
 **Updates:** Settings › Updates › **Update Schedule** decides when InText looks: **Scan for Updates** (the default) looks a few
 seconds after launch and once a day and asks; **Automatic Updates** downloads a new release by itself once you've been away for
 30 minutes (Android then asks you to install it: it never lets an app install itself); **Update Manually** never looks, and
-Check for updates… (in the same tab) is the only way. "Not now" skips that version until the next one. When there's an
+**Check for Updates…** (in the same tab) is the only way. "Not now" skips that version until the next one. When there's an
 update to get, it downloads like this: Android's own download manager puts it in Downloads, and its notification installs it
 over this copy when you tap it (the first time, Android asks to allow installing apps from Downloads or Files). Your Binders stay
 where they are. If the download can't start, InText says why and offers the link to copy, or the release page. (Before 0.39,
@@ -24,7 +24,7 @@ their GitHub releases, and InText's releases already work with it as they are:
    `obtainium://add/https://github.com/TheMoorePaul/intext` on the phone).
 2. Leave the source as GitHub. Each release has one APK (`InText_<version>_droid_aarch64.apk`), so no filter is needed; if
    you'd like one anyway, use `_droid_aarch64\.apk$` as the APK filter.
-3. Add it. If InText is already installed from a release, Obtainium recognises it (same app, same signing key) and takes over
+3. Add it. If InText is already installed from a release, Obtainium recognizes it (same app, same signing key) and takes over
    from there.
 4. In InText, Settings › Updates, set the **Update Schedule** to **Update Manually**, so you aren't asked twice.
 
@@ -37,7 +37,7 @@ the test build first. Your Binders are in shared storage and stay; reopen them f
 
 ## Test builds
 
-Each push to `main` that changes the app also builds a test APK (GitHub > Actions > Android > the latest run > Artifacts >
+Each push to `main` that changes the app also builds a test APK (GitHub › Actions › Android › the latest run › Artifacts ›
 **InText-android-debug**), signed with the test key (ANDROID_TEST_KEYSTORE). It can't install over a release, and a release
 can't install over it.
 
@@ -58,8 +58,8 @@ sync app (Syncthing, FolderSync, a cloud drive's app) can see them too. New scre
 Documents/InText. On the first launch Android shows the "All files access" switch for InText: turn it on. Without it, Android shows
 InText only the files InText made itself, so a folder another app keeps in sync (a vault, say) looks empty. If you skipped it,
 the folder browser shows a Turn On All Files Access button that opens the switch again, and a Binder that opens looking empty
-offers the same; come back to InText and the folder fills in.) Open Binder and Create Binder use InText's own folder browser: tap through
-the folders, Binders are marked, New folder makes one, and "Use this folder" (or "Open this Binder") picks it. Your existing
+offers the same; come back to InText and the folder fills in. Open Binder and Create Binder use InText's own folder browser: tap through
+the folders, Binders are marked, New folder makes one, and **Use this folder** (or **Open this Binder**) picks it. Your existing
 Binders found in shared storage show up On Your Shelf.
 
 ## What's different on a phone
@@ -68,18 +68,18 @@ Binders found in shared storage show up On Your Shelf.
 - Android's Back button (or gesture) is InText's Back: it closes what's open (a menu, a panel, the Infodrawer; in the folder
   browser it goes up a folder first), then goes back through the screenplays you've been on, then to the start page. From the
   start page, with nothing further back, it puts InText in the background (still open), as Home does.
-- No Forward or collapse-all keys (they need a keyboard's Alt key). Collapse all scenes and Expand all scenes are in
-  Settings › View.
+- No collapsing scenes (the arrows that do it only show under a mouse pointer, so Collapse All Scenes and Expand All Scenes
+  aren't in Settings › View there), and no Forward key.
 - Tap the InText logo in the header for the start page.
 - No window frame or full screen; the phone handles that.
 - Choosing a folder uses InText's own browser (above).
-- Removing a file moves it into the Binder's own `.binder/trash` folder. Phones have no system Trash, and InText never deletes
-  anything for good.
+- Removing a file moves it into the Binder's own `.binder/trash` folder. Phones have no system Trash; nothing is deleted for good unless
+  you choose **Empty Trash** (it asks first).
 
 ## Next
 
 1. Folders kept by other apps' providers (Google Drive, Dropbox) through Android's own picker, which also avoids All files access
    (the Play Store only allows that permission for some kinds of app).
 2. Email PDF through Android's Share sheet.
-3. Touch: long-press for the right-click menu, an Infodrawer sized for fingers, the keyboard and the toolbar.
+3. Touch: an Infodrawer sized for fingers, the keyboard and the toolbar. (Long-press already opens the right-click menu.)
 4. The Play Store.

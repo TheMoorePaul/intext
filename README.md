@@ -129,10 +129,10 @@ Where things live (each file starts with a comment saying what it's for, and why
 - `src-tauri/capabilities/`  the short list of what the window may do: the dialogs, and files only in the folders you choose (plus
   `Documents/InText` and the app's own configuration folder)
 - `src-tauri/icons/`  the app icon (drawn by `src/icon.js`: a clapperboard with teal stripes, and an ink I/E with a teal slash on the board). Regenerate with
-  `npx tauri icon <1024px png>` if you change it. While the app runs, the browser tab, window and Dock icons follow your accent colour,
+  `npx tauri icon <1024px png>` if you change it. While the app runs, the browser tab, window and Dock icons follow your accent color,
   which is a small thing that makes me unreasonably happy
-- `scripts/android-patch.mjs`  what the Android project needs on top of Tauri's own (storage access, system bars, links and
-  update downloads)
+- `scripts/android-patch.mjs`  what the Android project needs on top of Tauri's own (storage access, system bars, links,
+  update downloads and the Back button)
 
 The Android app uses the same wrapper (`npx tauri android init`, then `node scripts/android-patch.mjs`); building and signing it
 is in [ANDROID.md](ANDROID.md). iOS is on hold.
@@ -144,7 +144,8 @@ which is the entire point of Fountain. But I know a lot of you grew up on Final 
 am I to fight muscle memory at 11pm. So it's in there: **Tab / Shift+Tab** cycles a line between Scene Heading, Action, Character,
 Parenthetical and Dialogue, by giving it that element's force flag (`.` `!` `@` and parentheses; Dialogue has none) in place of
 the one it had. After Dialogue, Tab comes round to Scene Heading again (Shift+Tab goes the other way). A line that reads
-INT./EXT. on its own skips Dialogue, where it would look the same as a scene heading, and an empty line starts at Scene Heading.
+INT./EXT. on its own skips Dialogue, where it would look the same as a scene heading. An empty line starts at Scene Heading and
+steps over Action and Dialogue, which would leave nothing to see on an empty line.
 (A character flag shows as a character once there's dialogue under it, as Fountain has it.) Use it, ignore it, it won't
 judge you either way.
 
@@ -167,7 +168,7 @@ workspace. Nothing magic, nothing proprietary:
     My Binder/
       Pilot.fountain                screenplays are ordinary .fountain files, in whatever folder structure you like
       Old Drafts/Pilot v1.fountain  older drafts, if you let InText tidy them (below)
-      Notes/Ideas.md                notes: .md and .txt files, which open in a Markdown-only editor, kept in Notes
+      Notes/Ideas.md                notes: .md and .txt files, which open on the Writing Desk with Markdown styling, kept in Notes
       Characters/Maya.md            cards (Create Character Cards / Create Scene Cards)
       .binder/                      everything InText adds, kept off to the side, away from your screenplays and notes
         backups/                    timecoded copies while a file changes, every 30 minutes unless Settings › Saving says otherwise
@@ -190,7 +191,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
   you choose; your writing itself is always saved a second after you stop typing; and Optimize Pictures as They’re Added, on
   unless you turn it off), **Spelling** (checking on or off, and three
-  tabs: your dictionary, which counts in every Binder; this Binder's; and the Global dictionary, for other languages), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
+  tabs: **Your Dictionary**, which counts in every Binder; **This Binder’s Dictionary**; and the **Global Dictionary**, for other languages), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
   a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: the update schedule, Update Manually,
   Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
@@ -200,7 +201,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   In a screenplay, **Alt+↑** collapses every scene to its heading and **Alt+↓** expands them all again (in notes, which have no
   scenes, they still move a line up or down). In a text box (Find, the title page, a comment) the keys do what they normally do
   there. **Reload** (read the document you're on again from disk, and rescan the Binder's files; if nothing changed, nothing is
-  replaced, so undo and the cursor stay) and **On Your Shelf** (opens it in the Infodrawer) had Alt+↑ and Alt+↓ before 0.41; they
+  replaced, so undo and the cursor stay) and **On Your Shelf** (opens it in the Infodrawer) had Alt+↑ and Alt+↓ before 0.40.2; they
   have no keys now unless you give them some. Everything here can be changed in Settings › Shortcuts, which marks two actions
   given the same keys. (In notes, Tab and Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.)
 - The Binder tab in the Infodrawer is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
@@ -208,7 +209,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:
   what it's for (**Feature**, **Series**, **Short** or **Undefined**; Feature picked), shown as a label beside its name under
-  On Your Shelf (a Binder that was never labelled shows **Undefined**, tinted a quiet red as a nudge; right-click any Binder's
+  On Your Shelf (a Binder that was never labeled shows **Undefined**, tinted a quiet red as a nudge; right-click any Binder's
   label there to change it),
   and the backup schedule (by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
   Binder settings can choose them any time.
@@ -301,9 +302,9 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Watermark** (Export to PDF): your text (CONFIDENTIAL, a reader's name) repeated across every page at 50°, on top of the
   script, at 10-15% opacity: faint enough to read through, impossible to crop out. The preview shows it as it will print.
 - Your dictionary lives in the app's configuration folder (one per user) and counts in every Binder; each Binder's dictionary
-  lives in `.binder/dictionary.json`. Settings… → Spelling has each in a tab of its own (add or remove words there) and turns
+  lives in `.binder/dictionary.json`. Settings… › Spelling has each in a tab of its own (add or remove words there) and turns
   checking on or off.
-- **Other languages** (Settings › Spelling › **Global dictionary**): the list comes from
+- **Other languages** (Settings › Spelling › **Global Dictionary**): the list comes from
   [wooorm/dictionaries](https://github.com/wooorm/dictionaries), the open-source collection of Hunspell dictionaries InText's
   English comes from (about 90 languages and regional variants). Find one and press **Get**: its two files are downloaded from
   npm through jsDelivr and kept in the app's configuration folder (`dictionaries/`), on this device. A word is spelled right if
@@ -321,24 +322,25 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   (Italian, Portuguese, Catalan, Hungarian, Hebrew, Latin and others, 18 in all), have a stronger note and ask before
   downloading: they use a lot of memory and may never finish loading.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on every device.
-  Because in a screenplay you basically always want the blank line.
+  Because in a screenplay you basically always want the blank line. (Where the next element follows directly, after a character
+  cue or a parenthetical, Enter makes one; more under The Writing Desk and the Infodrawer, below.)
 - **Notes**: `.md`, `.markdown` and `.txt` files open on the Writing Desk in a mode that only styles standard Markdown (headings,
   emphasis, code, quotes, lists, links). The raw text is never changed. Like force flags in a screenplay, the Markdown symbols
   (`#`, `>`, `**`, `_`, `` ` ``, a link's brackets and address) are hidden except on the line you're editing, where they show in
-  grey; a list's `-` shows as a bullet. Notes have no title page, force flags or PDF; the first
-  drawer tab becomes an outline of your headings. "Make a screenplay copy" (the file's ⋯ menu in the Binder tab) turns a note into a screenplay, for when
+  gray; a list's `-` shows as a bullet. Notes have no title page, force flags or PDF; the Infodrawer's
+  first tab becomes an outline of your headings. "Make a screenplay copy" (the file's ⋯ menu in the Binder tab) turns a note into a screenplay, for when
   the 2am idea turns out to be good.
-- **Pictures**: right-click in a screenplay > Insert picture here. A picture is one line, `[[image: name.png]]`, which is just an
-  ordinary Fountain note, so other apps politely ignore it. It's shown centred. The file is copied to `.binder/images` and its width
+- **Pictures**: right-click in a screenplay › **Insert picture here…**. A picture is one line, `[[image: name.png]]`, which is just an
+  ordinary Fountain note, so other apps politely ignore it. It's shown centered. The file is copied to `.binder/images` and its width
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
   As it's added, a picture is optimized for print (Settings › Saving › Optimize Pictures as They’re Added, on unless you turn it
   off): brought down to 1800 px across (300 dots per inch at the widest a picture prints, Full width, 6 inches), photos saved as JPEG,
   drawings, screenshots and pictures with transparency kept as PNG, a phone photo turned the right way up and its camera tags
   (location included) left out. The original stays as it was, and if the result wouldn't be smaller, or it's an animated GIF,
   the picture is copied as it is. A 15 MB photo typically ends up around 200 KB.
-  PDFs embed pictures centred (JPEG data as is; other formats converted to JPEG, at most 1800 px across), and Yeet Binders
+  PDFs embed pictures centered (JPEG data as is; other formats converted to JPEG, at most 1800 px across), and Yeet Binders
   carry them along.
-- **Emphasis**: Fountain's `**bold**`, `*italic*`, `***bold italic***` and `_underline_` are styled in the editor (the markers hide
+- **Emphasis**: Fountain's `**bold**`, `*italic*`, `***bold italic***` and `_underline_` are styled on the Writing Desk (the markers hide
   except on the line you're editing) and printed in the PDF with Courier Prime Bold / Italic / Bold Italic and a drawn underline.
   `\*` prints a literal asterisk.
 - **Show Force Flags** (Settings › View): the force flags (`.` `!` `@` `>` `~` `^` and the rest) normally hide on every line but
@@ -348,12 +350,12 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   every PDF, so a script prints exactly as it looks and reads the same on any computer. Courier Prime has Courier's measurements,
   so pages break where they would in standard Courier.
 
-⋯ → Export… → Export to Final Draft (FDX) writes the screenplay as a `.fdx` file for Final Draft, Fade In, Highland, WriterDuet and
+⋯ › Export… › Export to Final Draft (FDX) writes the screenplay as a `.fdx` file for Final Draft, Fade In, Highland, WriterDuet and
 the other apps that read it: every screenplay element, scene numbers, dual dialogue, page breaks, bold / italic / underline and the
 title page. Sections, synopses, comments, boneyard text, pictures, custom fonts and text sizes stay behind, since Final Draft has
 nowhere to put them. On a phone or tablet the file is saved next to the screenplay (`Name.fdx`, or `Name 2.fdx` if that exists).
 
-⋯ → Export… → Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. The web app keeps Binders in the
+⋯ › Export… › Carbon Copy saves a one-off copy anywhere you like, named `Name date time`. The web app keeps Binders in the
 browser's own storage (or on an InText server); in a browser without that storage, there are no Binders: one screenplay lives
 in the browser and the start page is skipped.
 
@@ -377,7 +379,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 ## Start-up and Binder health
 
 - `src/boot.js` is the only script the page loads at first. It draws the start page and your Shelf right away, then loads the rest
-  of the app (`main.js`) in the background. If you click a splash button before that's done, it shows "Starting…" and runs the moment
+  of the app (`main.js`) in the background. If you click a start page button before that's done, it shows "Starting…" and runs the moment
   the app is ready. No staring at a spinner.
 - Every launch, InText also quietly looks through your home folder (and iCloud Drive on macOS) for Binders and adds them to "On Your
   Shelf". It skips hidden folders, system and app data (Library, AppData), media folders and build output, doesn't follow symbolic
@@ -400,7 +402,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
 
 ## Sharing with other InText people
 
-**Yeet Binder** (⋯ → Export… → Yeet Binder) is a single `.yeetbin` file, which is really just a zip. It carries one screenplay
+**Yeet Binder** (⋯ › Export… › Yeet Binder) is a single `.yeetbin` file, which is really just a zip. It carries one screenplay
 with everything InText adds to it (before 0.33 this was called an InText Pack, `.intextpack`; those still open):
 
     Sunset Nights.fountain   the screenplay exactly as it is on disk: any app (or anyone who unzips it) still gets a plain Fountain file
@@ -423,7 +425,7 @@ No accounts, no servers, no "collaboration seats":
   `Name (my version <date time>).fountain`). With nothing unsaved, it quietly reloads and lets you know.
 - That check runs when the window gets focus back, and every 15 seconds.
 - The Binder dictionary is merged on save, so two people adding words don't wipe each other out. Your own dictionary, recent
-  Binders, theme, accent colour and the rest of Settings are per user and live outside the Binder.
+  Binders, theme, accent color and the rest of Settings are per user and live outside the Binder.
 - Backups are timecoded files in `.binder/backups`, so two people's backups never overwrite each other.
 
 ## The Writing Desk and the Infodrawer
@@ -435,7 +437,7 @@ The Writing Desk is drawn as one printed page: 8.5 in wide, text starting 1.5 in
 like the PDF. What you see is what you'll hand to someone. It scales to fit the window, up to 150% of the 16px base. Below 754px wide
 (phones, small tablets) the margins go away and the text uses the full width.
 
-The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Settings… → Page → Title page
+The title page sits on its own page above the script, laid out the way it prints. Click it to edit it. Settings… › Page › **Title Page**
 hides it if you'd rather not scroll past it, and Focus mode hides it anyway.
 
 Enter leaves a blank line between elements (a scene heading included, as Fountain expects), except where the next element
@@ -447,12 +449,13 @@ Right-click a word, a selection or a line for **Change font…** and **Text size
 `.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.
 Both print in the PDF: custom fonts are embedded (fitted to the Courier layout, so the format's margins and indents hold), and
 text sizes print at their size. The first time you change a size, InText warns that the PDF's page count won't be standard; the
-Infodrawer's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
-a shortcut in Settings… → Shortcuts.
+Infodrawer's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger Text and Smaller Text can also be given
+a shortcut in Settings… › Shortcuts.
 
-Settings… → Page → Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
-appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Settings… → View also has
-Collapse all scenes and Expand all scenes, for seeing the shape of the whole screenplay at once. Collapsed scenes stay collapsed
+Settings… › Page › **Scene Numbers** puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
+appears beside it: click it to collapse the scene to its heading (click the ⋯ or the ▸ to open it again). Settings… › View also has
+**Collapse All Scenes** and **Expand All Scenes**, for seeing the shape of the whole screenplay at once (on computers; phones and
+tablets don't collapse scenes). Collapsed scenes stay collapsed
 the next time you open the screenplay (on that device).
 
 **Compare with a backup…** (in the menu, or a backup chosen from **Backups** at the bottom of the Binder tab) shows what changed between the screenplay or note and any of its backups: removed lines
@@ -476,13 +479,13 @@ cues, Roy becomes Drew in action); if the character has a Character Card, InText
 and its link in the card list). Names spelled two ways can be merged into one character, and the merged spellings work the
 same way. The "keep capitalization" checkbox is in the Find and replace panel for any other search too.
 
-The page has visible edges, and the space around it is a shade darker, so your eyes stay on the text. That space is where comments
+The page has visible edges, and the space around it is a shade darker (or your background picture), so your eyes stay on the text. That space is where comments
 go: Fountain notes (`[[like this]]`) in screenplays and HTML comments (`<!-- like this -->`) in notes show up as small cards
 beside the page, level with their line, with a thin line running to the spot in the text. The comments disappear from the page
 itself (a comment on a line of its own takes the line with it) and you edit them right in the cards (Enter or Escape when you're
-done; empty a card to delete its comment). Right-click > Add comment makes a new one. The file still holds them as ordinary
+done; empty a card to delete its comment). Right-click › **Add comment** makes a new one. The file still holds them as ordinary
 Fountain notes or HTML comments, so other apps see them as usual. Narrow windows and Focus mode have no room for cards, so there
-each comment is a small flag in the accent colour; click it to read or edit the comment.
+each comment is a small flag in the accent color; click it to read or edit the comment.
 
 ## Tests
 
@@ -502,7 +505,8 @@ keyboard alone (menus, dialogs, the Infodrawer).
     npm run build && npm run test:web        # node tests/webapp.mjs
 
 Runs the web app in the same Chrome, with the security headers a self-hosted copy sends: making a Binder in the browser's
-storage, writing, reopening after a reload, the Trash, and opening again with the server switched off.
+storage, writing, reopening after a reload, the Trash, opening again with the server switched off, and much of the rest:
+Settings, the card grid and the card panel, background pictures, Android's Back button (as the page sees it).
 
     npm run test:server                      # node tests/server.mjs
 
@@ -515,12 +519,12 @@ every push (the Tests workflow) and again before every release.
 Everything works from the keyboard: ⋯ and the right-click menu (the Menu key or Shift+F10 opens it at the caret) move with the arrow
 keys, dialogs keep the focus inside until they close and then hand it back, and every scene, character and file in the Infodrawer can
 be reached with Tab and opened with Enter (←/→ switch the Infodrawer's tabs). Screen readers get names for every button, real tabs and
-menus, and messages read out as they appear. The light theme's text colours meet WCAG AA contrast, and "Reduce motion" in your
+menus, and messages read out as they appear. The light theme's text colors meet WCAG AA contrast, and "Reduce motion" in your
 system settings turns off InText's animations.
 
 ## Background picture
 
-⋯ → Settings… → Theme → **Background** puts a picture behind the page, in place of the gray around it (the page itself stays
+⋯ › Settings… › Theme › **Background** puts a picture behind the page, in place of the gray around it (the page itself stays
 paper-colored, so the words always sit on the page). **Find a CC0 Picture…** searches [Openverse](https://openverse.org), an open
 search engine for openly licensed pictures, for wide pictures whose owners marked them CC0 (no rights reserved, so any use is
 fine, credit or not); **Upload a Picture…** uses one of your own (PNG, JPEG, GIF or WebP; your file isn't touched). Either way InText
@@ -533,13 +537,13 @@ on tablets.
 
 ## Location
 
-The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ → Settings… → Theme → Location offers three
-ways: **Time zone** (the default: a typical spot in your time zone, worked out on your computer, nothing asked or sent), **Automatic**
+The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ › Settings… › Theme › Location offers three
+ways: **Time Zone** (the default: a typical spot in your time zone, worked out on your computer, nothing asked or sent), **Automatic**
 (your system's location service, after asking your permission) and **Manual** (type your city, state or province, and country;
 InText looks it up once with the free Open-Meteo place search, sending only the city's name). Whatever you choose stays on your
 computer, rounded to about 10 km.
 
-The InText wordmark in the header takes you back to the start page, with your Shelf of Binders and screenplays.
+The InText logo in the header (the wordmark, or the I/E on a phone) takes you back to the start page, with your Shelf of Binders and screenplays.
 
 ## Report a problem
 
@@ -550,7 +554,7 @@ system, and the last few error messages (paths shortened so your user name isn't
 
 - On Windows and Linux the window has no system frame (`decorations: false`): the header is the title bar and InText draws the window
   buttons itself. macOS keeps its traffic lights over the header (`src-tauri/tauri.macos.conf.json`: `titleBarStyle: "Overlay"`).
-- Full screen: Settings… → View → Full screen, F11, or Ctrl+Cmd+F on macOS.
+- Full screen: Settings… › View › **Full Screen**, F11, or Ctrl+Cmd+F on macOS.
 - Focus mode is in the ⋯ menu (On or Off shows beside it), and can have a shortcut of its own in Settings › Shortcuts. It dims
   everything but the line you're writing. With a mouse or trackpad, it also keeps the line you're writing just below the middle of the window. It's the closest thing to
   a quiet room I could build.
@@ -565,6 +569,7 @@ Stuff that's been picked for a later round. Same rules as everything else: quiet
   having a life.
 - **iPhone and iPad:** InText on iOS and iPadOS, as Android has it, with the same Binders and files. On hold for now; the web
   app works there in the meantime.
+- **Pictures in notes:** pictures shown inside Markdown notes, kept and added the same way as in screenplays.
 - **F-Droid:** listing the Android app in the IzzyOnDroid repository, so F-Droid apps can install and update it (see ANDROID.md).
 
 ## How InText gets made, and what it's for
@@ -572,9 +577,9 @@ Stuff that's been picked for a later round. Same rules as everything else: quiet
 **The process.** InText is built in conversation. I'm a screenwriter. I decide what the software should do and how it should feel,
 and an AI (Claude) writes the code. We work in rounds. Each round starts with me asking for something. The code gets written with
 comments that explain *why* it does what it does, so a person can read it and change it. Then the simulation suite (`npm test`, which
-runs the real code against a real screenplay) checks the behaviour, and where it matters, pages and PDFs get rendered and actually
+runs the real code against a real screenplay) checks the behavior, and where it matters, pages and PDFs get rendered and actually
 looked at. Then I run it, I find the thing that's wrong, and that starts the next round. Every round is written down in `CHANGELOG.md`
-under a version number. Libraries are only used if they're open source and their licences allow use by AI (`THIRD_PARTY_NOTICES.md`).
+under a version number. Libraries are only used if they're open source and their licenses allow use by AI (`THIRD_PARTY_NOTICES.md`).
 
 Claude wrote this README too, working from my notes and from how the app actually behaves. I'll get around to rewriting it in my own
 words when I have the time and energy. For now, the screenplay gets that energy.
@@ -612,7 +617,7 @@ Every update is signed, and the app only installs files whose signature matches 
 2. Make the signing key pair. Keep the private key and its password somewhere safe and never commit them (`*.key` is in `.gitignore`):
    `npm run tauri signer generate -- -w ~/.tauri/intext.key`
 3. Point the updater at your repository and store the public key: `npm run updater:setup -- <owner>/<repo> ~/.tauri/intext.key.pub`
-4. On GitHub, Settings > Secrets and variables > Actions, add `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and
+4. On GitHub, Settings › Secrets and variables › Actions, add `TAURI_SIGNING_PRIVATE_KEY` (the private key file's contents) and
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 5. Commit `package-lock.json` (then you can turn on npm caching in the workflow).
 
@@ -631,29 +636,29 @@ Every update is signed, and the app only installs files whose signature matches 
 
 **In the app** (desktop; Android is in [ANDROID.md](ANDROID.md), and the web app updates itself): Settings › Updates › **Update Schedule**
 has three choices:
-- **Update Manually**: InText never looks by itself. Check for updates… (in the same tab) is the only way.
+- **Update Manually**: InText never looks by itself. **Check for Updates…** (in the same tab) is the only way.
 - **Scan for Updates** (the default): about 8 seconds after launch, and once a day, InText checks for the latest published
   release. If there's a newer version, it *asks*. "Install and restart" saves your work, downloads, verifies, installs and
   restarts. "Later" skips that version: you're asked again when the next one comes out (Settings › Updates can offer the
-  skipped one again; Check for updates… always lists it). Android's "Not now" works the same way.
+  skipped one again; Check for Updates… always lists it). Android's "Not now" works the same way.
 - **Automatic Updates**: it checks just as often, and once you've been away (no typing, clicking or scrolling) for 30 minutes
   it downloads the new version and installs it: your work is saved first, and InText reopens where you were and says it was
   updated. Choosing this is your permission to update without asking; choosing either of the others takes it back, and an update
   that was waiting is then not installed. (On Android, which never lets an app install itself, it downloads the new version
   after 30 idle minutes and Android asks you to install it.)
 
-If you go back to an earlier version with Check for updates…, InText stays on it: neither schedule updates it by itself until
+If you go back to an earlier version with Check for Updates…, InText stays on it: neither schedule updates it by itself until
 you choose a version again or press **Update It Again** in Settings › Updates. Every update is verified against InText's signing
 key before it's installed, whichever schedule you choose. An automatic update waits while any panel is open, and a computer
 waking from sleep counts as you coming back.
 
 Local `npm run tauri build` works fine without the private key: signed update bundles are only switched on in CI
-(`src-tauri/tauri.updater.conf.json`). Operating-system code signing (Apple notarisation, a Windows certificate) is separate and
+(`src-tauri/tauri.updater.conf.json`). Operating-system code signing (Apple notarization, a Windows certificate) is separate and
 optional. Without it, macOS and Windows show a scary warning on first install, but updates work either way.
 
 ## Versions
 
-InText uses semantic versioning. The current version lives in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`
+InText uses semantic versioning. The current version lives in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`,
 kept the same by `npm run release` (the updater compares the app's own version with the newest release). `CHANGELOG.md` lists
 every version so far.
 
@@ -690,11 +695,11 @@ money, the last column says where. If InText is useful to you, they deserve it m
 | What | Used for | Terms | Support it |
 | --- | --- | --- | --- |
 | [Openverse](https://openverse.org), by WordPress, and the people who share their pictures as CC0 | Settings › Theme › Background: Find a CC0 Picture… (searching, previews and the picture itself) | the API's terms of use; the pictures are CC0 | — |
-| [Open-Meteo](https://open-meteo.com) geocoding, by Patrick Zippenfenig | Location → Manual: finding the city you typed | free for non-commercial use | [GitHub Sponsors (open-meteo)](https://github.com/sponsors/open-meteo), or a paid API plan |
+| [Open-Meteo](https://open-meteo.com) geocoding, by Patrick Zippenfenig | Location › Manual: finding the city you typed | free for non-commercial use | [GitHub Sponsors (open-meteo)](https://github.com/sponsors/open-meteo), or a paid API plan |
 | [GeoNames](https://www.geonames.org), founded by Marc Wick (the place data behind Open-Meteo's search) | the same | CC BY 4.0 | [geonames.org/donations](https://www.geonames.org/donations.html) |
-| [Fontsource](https://fontsource.org) and the [jsDelivr](https://www.jsdelivr.com) CDN | Settings › Page › Fonts… : finding and installing open-licensed fonts | each font's own license | Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito); jsDelivr: [GitHub Sponsors](https://github.com/sponsors/jsdelivr) or [Open Collective](https://opencollective.com/jsdelivr) |
-| [Google Fonts](https://fonts.google.com) | Settings › Page › Fonts… : installing a Google font by name | each font's own license | no donation page |
-| [wooorm/dictionaries](https://github.com/wooorm/dictionaries), by Titus Wormer and the dictionaries' authors, through npm and jsDelivr | Settings › Spelling › Global dictionary: spelling in other languages | the collection: MIT; each dictionary its own (shown beside it) | [GitHub Sponsors (wooorm)](https://github.com/sponsors/wooorm) |
+| [Fontsource](https://fontsource.org) and the [jsDelivr](https://www.jsdelivr.com) CDN | Settings › Page › Fonts: finding and installing open-licensed fonts | each font's own license | Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito); jsDelivr: [GitHub Sponsors](https://github.com/sponsors/jsdelivr) or [Open Collective](https://opencollective.com/jsdelivr) |
+| [Google Fonts](https://fonts.google.com) | Settings › Page › Fonts: installing a Google font by name | each font's own license | no donation page |
+| [wooorm/dictionaries](https://github.com/wooorm/dictionaries), by Titus Wormer and the dictionaries' authors, through npm and jsDelivr | Settings › Spelling › Global Dictionary: spelling in other languages | the collection: MIT; each dictionary its own (shown beside it) | [GitHub Sponsors (wooorm)](https://github.com/sponsors/wooorm) |
 | GitHub (Releases, Issues, the API) | updates, Report a problem, the list of dictionary languages | GitHub's terms | — |
 
 **Building it** (not shipped in the app)

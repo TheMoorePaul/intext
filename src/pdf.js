@@ -160,7 +160,7 @@ export function layout(items,opts={}){
       continue;
     }
 
-    // A picture: centred on the page, as tall as its proportions make it (in whole lines, so the text grid below it stays aligned).
+    // A picture: centered on the page, as tall as its proportions make it (in whole lines, so the text grid below it stays aligned).
     // opts.images holds what main.js prepared: {name:{w,h (pixels),widthIn,...}}. No data means the file was missing: say so instead of dropping it silently.
     if(ty==='image'){
       const inf=(opts.images||{})[it.text];gap(1);
@@ -256,7 +256,7 @@ export function paginate(rows,opts={}){
   return p.length?p:[[]];
 }
 
-// Title page: title centred about a third of the way down (line 16 = 3.7 in from the top edge), then "Written by" and
+// Title page: title centered about a third of the way down (line 16 = 3.7 in from the top edge), then "Written by" and
 // the author; contact details bottom-left and the draft date bottom-right. It carries no page number.
 function titleOps(m){
   const ops=[],at=(ln,col,l)=>segsOf(l,col).forEach(g=>ops.push(op(g,X0+g.col*CW,ln))),mid=(ln,l)=>at(ln,(COLS-l.t.length)>>1,l);
@@ -290,7 +290,7 @@ export function renderPages(items,opts={}){
     if(p.length===1&&p[0].r.tpage){pageOps.push(titleOps(p[0].r.tpage));return}
     const i=n++,ops=[];
     p.forEach(({r,ln})=>{
-      if(r.img)ops.push({img:r.img,x:X0+(COLS*CW-r.img.w)/2,ln,w:r.img.w,h:r.img.h});         // centred between the margins
+      if(r.img)ops.push({img:r.img,x:X0+(COLS*CW-r.img.w)/2,ln,w:r.img.w,h:r.img.h});         // centered between the margins
       else r.segs.forEach(g=>ops.push(op(g,X0+g.col*CW,ln)));
     });
     // Script page 1 is unnumbered; later pages get "N." flush with the right margin (so the period ends at 7.5 in).

@@ -14,9 +14,9 @@ Binders are kept in their own browser, on their own device.
 
 - **Where Binders live:** in the browser's own storage for your site, on that device. They don't sync between devices or
   browsers. To move a screenplay to another device, use Yeet Binder (Export) or the other exports.
-- **Real folders:** in Chrome and Edge on a computer, a Binder can also be a real folder on that computer (Open Binder > Folder
+- **Real folders:** in Chrome and Edge on a computer, a Binder can also be a real folder on that computer (Open Binder › Folder
   on this computer…). The browser asks for permission again after it restarts.
-- **Deleting:** removed files go to InText's own Trash (⋯ > Restore from Trash…), because a browser can't reach the system
+- **Deleting:** removed files go to InText's own Trash (⋯ › Restore from Trash…), because a browser can't reach the system
   Trash. They're deleted for good only if someone presses Empty Trash (the red button at the bottom of the Binder tab),
   which says so and asks first.
 - **Safari (Mac, iPhone, iPad):** writers should **install it**: Share › Add to Home Screen, or File › Add to Dock. In a plain
@@ -74,8 +74,9 @@ Any static host can serve the files (GitHub Pages, Netlify, Cloudflare Pages, a 
    `assets/` have a fingerprint in their names and can be cached forever.
 2. **Send the security headers** from `deploy/security-headers.conf` if your host lets you. In short, the
    `Content-Security-Policy` lets the page load only its own files. The exceptions are a few services that features ask on
-   demand: Fontsource and Google Fonts (searching for and downloading fonts), Open-Meteo (place names for the Daylight theme's
-   location) and the GitHub API (the version list). The page can never be put in a frame. The automated tests run the web app
+   demand: Fontsource and Google Fonts (searching for and downloading fonts), jsDelivr and the GitHub API (spelling languages for
+   the Global Dictionary, and the version list), Open-Meteo (place names for the Daylight theme's location) and Openverse (CC0
+   background pictures). The page can never be put in a frame. The automated tests run the web app
    with exactly these headers.
 
 ## 3. Updating
@@ -86,5 +87,6 @@ new ones are fully in place (unzip to a new folder and switch to it), so nobody 
 ## Privacy
 
 Your server only sends the app's files. It never receives screenplays, notes, settings or anything typed. The features that
-contact other services are the same as in the installed app, and only when used: font search and download, looking up a place
-name for Daylight, the version list, and Report a problem (which opens a GitHub page).
+contact other services are the same as in the installed app, and only when used: font search and download, spelling languages,
+looking up a place name for Daylight, finding a background picture, the version list, and Report a problem (which opens a GitHub
+page).

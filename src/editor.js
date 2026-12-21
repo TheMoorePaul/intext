@@ -517,7 +517,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode=
     EditorView.contentAttributes.of({autocapitalize:'sentences',spellcheck:'false','aria-label':md?'Note':'Screenplay'}),
     // keep the caret 40px away from the edges so it never hides behind the header
     EditorView.scrollMargins.of(()=>({top:40,bottom:40})),
-    EditorView.updateListener.of(u=>{if(u.docChanged)onChange(u.state);if(onCaret&&(u.docChanged||u.selectionSet))onCaret(u.view)}),   // onCaret: Focus mode keeps the line centred
+    EditorView.updateListener.of(u=>{if(u.docChanged)onChange(u.state);if(onCaret&&(u.docChanged||u.selectionSet))onCaret(u.view)}),   // onCaret: Focus mode keeps the line centered
     EditorView.domEventHandlers({focus:onFocus,blur:onBlur})
   ]});
 }

@@ -1,7 +1,7 @@
 // Final Draft (.fdx) export: a screenplay's Fountain text written as Final Draft XML, so it opens in Final Draft and in the
 // other apps that read FDX (Fade In, Highland, WriterDuet, Arc Studio ...). The reverse of fdxToFountain in convert.js.
 //
-// What carries over: every screenplay element (scene headings with their scene numbers, action, centred text, characters,
+// What carries over: every screenplay element (scene headings with their scene numbers, action, centered text, characters,
 // parentheticals, dialogue, lyrics, transitions), dual dialogue, forced page breaks, bold / italic / underline, and the title
 // page. What doesn't, because Final Draft has nowhere to put it: sections (#), synopses (=), [[comments]], /* boneyard */ text,
 // pictures, and InText's custom fonts and text sizes (Final Draft uses its own Courier layout).
@@ -41,7 +41,7 @@ function para(type,text,attrs){
   return '    <Paragraph'+a+'>'+(r.length?r.map(x=>'<Text'+(x.style?' Style="'+x.style+'"':'')+'>'+esc(x.text)+'</Text>').join(''):'<Text></Text>')+'</Paragraph>';
 }
 
-// The title page, laid out as Final Draft does it: title, credit and author centred about a third of the way down, contact
+// The title page, laid out as Final Draft does it: title, credit and author centered about a third of the way down, contact
 // details and the like at the bottom left. Final Draft positions everything with empty paragraphs.
 // One title page's paragraphs (a mid-script title page's first paragraph starts a new page)
 function titleParas(meta){

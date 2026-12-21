@@ -67,7 +67,7 @@ function stepOf(text,type){
   if(/^\(.*\)$/.test(t))return 3;
   if(SCENE_RE.test(t))return 0;
   const i=ORDER.indexOf(type);
-  return i<0?1:i;                                    // transitions, centred text, sections... count as action
+  return i<0?1:i;                                    // transitions, centered text, sections... count as action
 }
 // Rewrite a line as another element by giving it that element's Force Flag. Dialogue has no flag: it is whatever follows a character.
 // A heading that already starts INT./EXT. needs no "." to be a scene heading, so none is added.

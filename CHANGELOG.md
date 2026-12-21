@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.42.1] - 2026-12-20
 ### Changed
 - On Your Shelf: the sideways scrollbar runs along the top of the shelf instead of under the covers, and its room is always kept, so the shelf no longer grows taller when enough covers arrive to scroll (on systems with scrollbars that take space: Windows, Linux). It's InText's own slim scrollbar, without the ◂ ▸ arrows.
 

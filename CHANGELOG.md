@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.41.1] - 2026-12-20
 ### Changed
 - Typing in a long screenplay is lighter, which shows most on phones (at a phone's speed, a 112-page script went from about 48–61 ms a key to 32–45 ms): the title-page check skips lines without a colon (same results), and the list of names that spelling never flags is gathered when typing pauses (0.4 s) instead of on every key, so a brand-new name in a line of action may be underlined for a moment.
 ### Fixed

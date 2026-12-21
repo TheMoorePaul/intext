@@ -809,7 +809,7 @@ $('tpF').addEventListener('input',function(e){
   if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
 });
 function stampDraft(){mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}   // today, written the way the file already writes dates
-// the corner box over the page, and the same line under the infobar stats (used instead on phones, where the box would cover the text)
+// the corner box over the page, and the same line under the Infodrawer stats (used instead on phones, where the box would cover the text)
 function showDraft(){$('draft').textContent=$('stDraft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
 // The same text used for PDFs, with the draft date brought up to today
 function pdfItems(){
@@ -1665,7 +1665,7 @@ async function renderBinderSettings(){
   if($('bsetd').hidden)return;
   var b=binder;
   $('bsFonts').innerHTML=fonts.length?fonts.map(function(f){return '<div class="fi"><span style="font-family:\''+esc(f.family)+'\'">'+esc(f.family)+'</span><button data-rmf="'+esc(f.family)+'">Remove</button></div>'}).join('')
-    :'<p class="hint">No fonts installed. The editor and PDFs use Courier Prime.</p>';
+    :'<p class="hint">No fonts installed. The Writing Desk and PDFs use Courier Prime.</p>';
   // pictures: every file in .binder/images, with how many screenplays use it (unsaved changes saved first, so it's current)
   await flush();
   var names=[];try{names=(await listDir(imgDir())).filter(function(e){return !e.dir&&e.name[0]!=='.'}).map(function(e){return e.name}).sort()}catch(e){}
@@ -2204,7 +2204,7 @@ function allBindersHtml(){
     return '<div class="bh'+(open?' open':'')+(b===binder&&!loose?' here':'')+'" data-bh="'+esc(b)+'" title="'+esc(b)+'"><span class="tg"></span><b>'+esc(baseName(b))+'</b>'+kd+(b===binder&&!loose?'<em>open</em>':'')+binderMo(b)+'</div>'+kids;
   }).join('')+add;
 }
-/* --- A Binder's own menu (⋯ beside its name in the infobar's Binder tab, or a right-click on the name) --- */
+/* --- A Binder's own menu (⋯ beside its name in the Infodrawer's Binder tab, or a right-click on the name) --- */
 // Create Character Cards and Create Scene Cards, in every version (Android too)
 function binderMo(b){return b?'<button class="mo bmo" data-bm="'+esc(b)+'" aria-label="Actions for the Binder '+esc(baseName(b))+'" title="Binder actions">⋯</button>':''}
 function binderMenu(b){
@@ -2837,7 +2837,7 @@ function dropFromDict(which,w){dictGone[which].add(w.toLowerCase());removeWord(w
 function applyFontTo(from,to,font){applyFont(view,from,to,font);queueSave()}   // queueSave: the font marks are saved with the script
 
 // Text size, as a multiple of the page's text size, so it scales with the page. It prints in the PDF too (lineSizes), which is
-// why the first change warns that the PDF's page count stops being standard (the infobar keeps counting standard pages).
+// why the first change warns that the PDF's page count stops being standard (the Infodrawer keeps counting standard pages).
 var SIZES=[[.75,'Smaller (75%)'],[.9,'Small (90%)'],[1,'Default size'],[1.25,'Large (125%)'],[1.5,'Larger (150%)'],[2,'Largest (200%)']];
 function sizeAt(pos){var m=getSizeMarks(view).find(function(x){return x.from<=pos&&x.to>pos});return m?m.size:1}
 // The PDF takes each line's text size from here: a size counts for a line when it covers at least half of the line's text.
@@ -2846,7 +2846,7 @@ function lineSizes(){return lineMarks(getSizeMarks(view),'size')}
 // Text sizes print in the PDF too, so the first time a size is changed the writer is told what that does to the page count.
 async function applySizeTo(from,to,size){
   if(size!==1&&store('fountain:sizewarned')!=='1'){
-    if(!await ask({title:'Text sizes change the PDF’s page count',message:'Text sizes print in the PDF as well, so the PDF won’t have standard pages and its page count won’t match a standard screenplay. The page count, scene lengths and running time in the infobar keep counting standard pages, and the infobar shows the PDF’s own page count next to them.',ok:'Change size'}))return;
+    if(!await ask({title:'Text sizes change the PDF’s page count',message:'Text sizes print in the PDF as well, so the PDF won’t have standard pages and its page count won’t match a standard screenplay. The page count, scene lengths and running time in the Infodrawer keep counting standard pages, and the Infodrawer shows the PDF’s own page count next to them.',ok:'Change size'}))return;
     store('fountain:sizewarned','1');
   }
   applySize(view,from,to,size===1?null:size);queueSave();
@@ -2970,7 +2970,7 @@ ed.addEventListener('contextmenu',function(e){
    which stays editable underneath. Where there's no card yet, Create and open makes it first, just as Create Scene Cards or
    Create Character Cards would (same file, same text, and its place in the card list). The panel is a second editor (a note,
    editor.js createEditor) on the card's file: it saves on its own, a moment after typing stops and whenever the screenplay
-   saves (flush), and asks before overwriting a card that changed outside InText. Open in Editor hands the card to the main
+   saves (flush), and asks before overwriting a card that changed outside InText. Open on Writing Desk hands the card to the main
    editor (with its board and questions); the panel closes then, so one file is never open twice. */
 var cardp=null;      // the open card: {b, rel, path, view, disk (its text on disk as last read or written), eol, dirty, t}
 // The card for the line at pos: a scene heading's Scene Card or a cue's Character Card, and whether it exists yet
@@ -3448,7 +3448,7 @@ $('cmpRestore').onclick=async function(){
    Desktop and web. Every screen you open goes into a history, like a browser's: a screenplay or note (in its Binder, or loose),
    a card grid (a list of cards is a file too), and the start page. Back and Forward walk it; opening something new after going
    back drops what was ahead, as a browser does. A file that's gone since is skipped. Reload saves what's typed, then reads the
-   document (and the Binder's tree) from disk again, for changes made outside InText. On Your Shelf opens the infobar there. */
+   document (and the Binder's tree) from disk again, for changes made outside InText. On Your Shelf opens the Infodrawer there. */
 var navHist=[],navAt=-1,navBusy=false;
 function navKey(h){return h.splash?'splash':h.path?'p:'+h.path:'b:'+h.b+'|'+h.rel}
 function navPush(h){
@@ -3478,7 +3478,7 @@ async function navGo(d){
 /* --- Android's Back button ---
    scripts/android-patch.mjs hands each press to window.intextBack and asks whether InText used it. One thing per press, the top
    one first: a menu, a question, a panel (the folder browser goes up a folder first, as Android's own file pickers do), the title
-   page, the name suggestions or the find bar, the infobar. Then the history, as Back (Alt+←) does: the screenplay, card grid or
+   page, the name suggestions or the find bar, the Infodrawer. Then the history, as Back (Alt+←) does: the screenplay, card grid or
    start page you were on before. Then the start page. Only on the start page with nothing behind it does Android get the press,
    and it moves InText to the background (still open, as Home would), never closes it. */
 function androidBack(){
@@ -4514,7 +4514,7 @@ if(!native)setTimeout(function(){titleChecks()},0);     // without files: the ti
 $('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);setFlagsShown(flagsShown);
 initUi();
 initDialogQueue();                                          // before initA11y: see dialogs.js
-initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the infobar
+initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the Infodrawer
 // The Draft date box sits to the left of the page's scrollbar, whatever its width (about 15px for classic scrollbars, 0 for overlay ones)
 function updateSbw(){var s=$('sc');root.style.setProperty('--sbw',(s.offsetWidth-s.clientWidth)+'px')}
 if(window.ResizeObserver){var ro=new ResizeObserver(updateSbw);ro.observe($('sc'));ro.observe(ed)}

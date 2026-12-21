@@ -61,7 +61,7 @@ async function click(sel,tries=12){
     const x=r.left+Math.min(r.width/2,40),y=r.top+r.height/2,at=document.elementFromPoint(x,y);
     return {x,y,hit:!!at&&(at===e||e.contains(at)||at.contains(e)),what:at?(at.id?'#'+at.id:at.tagName.toLowerCase()+(at.className&&typeof at.className==='string'?'.'+at.className.split(' ')[0]:'')):'nothing'}})()`);
   if(!b)throw new Error('nothing to click: '+sel);
-  // something passing over it (a shade fading out as the infobar closes): wait a moment and look again, then give up by name
+  // something passing over it (a shade fading out as the Infodrawer closes): wait a moment and look again, then give up by name
   if(!b.hit){if(tries>0){await sleep(100);return click(sel,tries-1)}throw new Error('can\'t click '+sel+': '+b.what+' is in the way')}
   for(const t of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type:t,x:b.x,y:b.y,button:'left',clickCount:1});
   await sleep(SETTLE);
@@ -71,7 +71,7 @@ async function click(sel,tries=12){
 // tests that check it themselves.
 // (each look is cut off after 2 seconds, so a promise that never settles, like serviceWorker.ready with no worker, can't hang the run)
 const seen=async(expr,ms=8000)=>{for(let i=0;i<ms/100;i++){if(await js(`Promise.race([(async()=>(${expr}))(),new Promise(r=>setTimeout(()=>r(false),2000))])`).catch(()=>false))return true;await sleep(100)}return false};
-// The infobar open on one of its tabs (f: Binder, c: Characters, s: Scenes), as a person would get there: ≡ only if it's
+// The Infodrawer open on one of its tabs (f: Binder, c: Characters, s: Scenes), as a person would get there: ≡ only if it's
 // closed (pressing it while open closes it), then the tab.
 const infobar=async t=>{if(!(await js(`document.body.classList.contains('open')`))){await click('#bScenes');await sleep(300)}await click(t==='f'?'#tabF':'.tabs [data-t="'+t+'"]');await sleep(400)};
 const until=async(expr,ms=8000)=>{if(!(await seen(expr,ms)))throw new Error('waited '+ms/1000+'s and this never came true: '+expr);return true};
@@ -153,7 +153,7 @@ try{
   await click('#bbRef');await sleep(800);
   ok(!seen0&&await js(`!!document.querySelector('#list .fr[data-rel="From outside"]')`),'Refresh rescans the Binder: a folder added outside InText appears in the tree');
   // Settings: one panel with Theme, Page, View, Shortcuts, Spelling, Export and Updates (Appearance and Keyboard shortcuts were two)
-  await js(`document.getElementById('sh').click()`);await sleep(400);          // (the infobar is open: close it, as a person would, before the menu)
+  await js(`document.getElementById('sh').click()`);await sleep(400);          // (the Infodrawer is open: close it, as a person would, before the menu)
   await click('#bMenu');await sleep(200);
   ok(await js(`!document.querySelector('#menu [data-m="keys"]')&&/^Settings/.test(document.querySelector('#menu [data-m="look"]').textContent)`),'⋯ has Settings… (Keyboard shortcuts is inside it now)');
   await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(400);
@@ -229,7 +229,7 @@ try{
   await js(`localStorage.removeItem('fountain:pdf')`);
   await infobar('f');
   // Motion: everything moves on the same three durations and easing; Reduce motion stops it all
-  ok(await js(`(()=>{const m=getComputedStyle(document.getElementById('menu')),d=getComputedStyle(document.querySelector('.dlg')),p=getComputedStyle(document.getElementById('panel'));return m.transitionDuration.startsWith('0.18s')&&d.transitionDuration==='0.18s'&&p.transitionDuration==='0.26s'&&m.transitionTimingFunction.startsWith('cubic-bezier(0.2, 0.7, 0.2, 1)')})()`),'menus and panels move on the shared timings (0.18 s, the infobar 0.26 s; one easing)');
+  ok(await js(`(()=>{const m=getComputedStyle(document.getElementById('menu')),d=getComputedStyle(document.querySelector('.dlg')),p=getComputedStyle(document.getElementById('panel'));return m.transitionDuration.startsWith('0.18s')&&d.transitionDuration==='0.18s'&&p.transitionDuration==='0.26s'&&m.transitionTimingFunction.startsWith('cubic-bezier(0.2, 0.7, 0.2, 1)')})()`),'menus and panels move on the shared timings (0.18 s, the Infodrawer 0.26 s; one easing)');
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await sleep(100);
   ok(await js(`getComputedStyle(document.getElementById('menu')).transitionDuration.split(', ').every(x=>x==='0s')&&getComputedStyle(document.getElementById('panel')).transitionDuration==='0s'`),'with Reduce motion, nothing slides or fades');
   await send('Emulation.setEmulatedMedia',{features:[]});await sleep(100);
@@ -294,7 +294,7 @@ try{
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='all').click()`);await sleep(300);
   ok(await js(`document.getElementById('bbar').hidden`),'(not under On Your Shelf)');
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='this').click()`);await sleep(300);
-  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle('Gone soon.md',{create:true})).createWritable();await w.write('bye');await w.close()})()`);await click('#bbRef');await sleep(800);   // (the infobar is open: Refresh shows the new file, as a person would do)
+  await js(`(async()=>{const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot');const w=await (await d.getFileHandle('Gone soon.md',{create:true})).createWritable();await w.write('bye');await w.close()})()`);await click('#bbRef');await sleep(800);   // (the Infodrawer is open: Refresh shows the new file, as a person would do)
   await click('#list .fr[data-rel="Gone soon.md"] .mo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Delete/.test(b.textContent)).click()`);await answer();await sleep(1200);
   await infobar('f');
@@ -307,7 +307,7 @@ try{
   await click('#askOk');await sleep(1500);
   ok(!(await stored()).some(p=>/^\.intext-trash\/[^/]+\/Gone soon\.md$/.test(p)),'yes deletes it from the Trash for good');
 
-  // Character Cards and Scene Cards, from the Binder's ⋯ in the infobar's Binder tab
+  // Character Cards and Scene Cards, from the Binder's ⋯ in the Infodrawer's Binder tab
   await js(`document.getElementById('sh').click()`);await sleep(300);
   await click('.cm-content');await js(`(()=>{const v=document.querySelector('.cm-content');v.focus()})()`);
   await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});
@@ -315,7 +315,7 @@ try{
   await infobar('f');
   const scriptRel=await js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);   // the screenplay just written in
   await click('#list .hint .bmo');await sleep(200);
-  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the infobar offers Create Character Cards… and Create Scene Cards…');
+  ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the Infodrawer offers Create Character Cards… and Create Scene Cards…');
   // The backup schedule, in Binder settings (the gear): by age or by number, kept in the Binder's .binder/binder.json
   await js(`document.body.click()`);await sleep(200);await click('#bbSet');await until(`!document.getElementById('bsetd').hidden`);await sleep(300);
   const bk0=await js(`document.getElementById('bsAge').checked&&document.getElementById('bsDays').value==='30'&&document.getElementById('bsKeep').value==='50'`);
@@ -344,7 +344,7 @@ try{
   await click('#cardGo');await sleep(2000);
   let st=await stored();
   ok(st.includes('Pilot/.binder/cards/Pilot-charcards.md')&&!st.some(p=>/^Pilot\/Characters\/.*charcards/.test(p)),'it also makes the list of cards, named after the Binder, in .binder/cards (out of the Binder tab): Pilot-charcards.md');
-  ok(await js(`!document.getElementById('board').hidden&&document.getElementById('sc').hidden&&!document.body.classList.contains('open')&&[...document.querySelectorAll('#boardGrid .fc h3 .nm')].some(h=>h.textContent==='Maya')`),'the list opens in the main window as a grid of cards, the infobar out of the way (Maya\'s is there)');
+  ok(await js(`!document.getElementById('board').hidden&&document.getElementById('sc').hidden&&!document.body.classList.contains('open')&&[...document.querySelectorAll('#boardGrid .fc h3 .nm')].some(h=>h.textContent==='Maya')`),'the list opens in the main window as a grid of cards, the Infodrawer out of the way (Maya\'s is there)');
   await click('#boardEdit');await sleep(400);
   ok(await js(`document.getElementById('board').hidden&&!document.getElementById('sc').hidden&&!document.getElementById('boardShow').hidden&&/cards/.test(document.querySelector('.cm-content').textContent)&&/•.Maya/.test(document.querySelector('.cm-content').textContent)`),'Edit list shows it as text, a line per card (the link\'s address hidden, as Markdown is)');
   await click('#boardShow');await sleep(500);
@@ -601,7 +601,7 @@ try{
     const m1=await js(`!document.getElementById('menu').hidden`);const r1=await back();await sleep(300);
     ok(m1&&r1===true&&await js(`document.getElementById('menu').hidden`),'Back closes the ⋯ menu');
     await infobar('f');const r2=await back();await sleep(400);
-    ok(r2===true&&!(await js(`document.body.classList.contains('open')`)),'then the infobar');
+    ok(r2===true&&!(await js(`document.body.classList.contains('open')`)),'then the Infodrawer');
     await click('#bMenu');await sleep(300);await click('#menu [data-m="help"]');await until(`!document.getElementById('helpd').hidden`);await sleep(300);
     const r3=await back();await sleep(600);ok(r3===true&&await js(`document.getElementById('helpd').hidden`),'then a panel (Help)');
     const r4=await back();await sleep(1800);

@@ -51,7 +51,7 @@ Store later, the same key works as the "upload key".
 
 ## What works so far
 
-The same app as on the desktop, in the phone's screen: the editor, the infobar, the title page, PDF export and backups.
+The same app as on the desktop, in the phone's screen: the Writing Desk, the Infodrawer, the title page, PDF export and backups.
 
 **Folders.** Binders live in the phone's shared storage (what file managers call "Internal storage"), so a file manager or a
 sync app (Syncthing, FolderSync, a cloud drive's app) can see them too. New screenplays without a Binder go in
@@ -65,7 +65,7 @@ Binders found in shared storage show up On Your Shelf.
 ## What's different on a phone
 
 - Updates come as a new APK, downloaded by InText (Settings › Updates), or through Obtainium (later, the Play Store).
-- Android's Back button (or gesture) is InText's Back: it closes what's open (a menu, a panel, the infobar; in the folder
+- Android's Back button (or gesture) is InText's Back: it closes what's open (a menu, a panel, the Infodrawer; in the folder
   browser it goes up a folder first), then goes back through the screenplays you've been on, then to the start page. From the
   start page, with nothing further back, it puts InText in the background (still open), as Home does.
 - No Forward or collapse-all keys (they need a keyboard's Alt key). Collapse all scenes and Expand all scenes are in
@@ -81,5 +81,5 @@ Binders found in shared storage show up On Your Shelf.
 1. Folders kept by other apps' providers (Google Drive, Dropbox) through Android's own picker, which also avoids All files access
    (the Play Store only allows that permission for some kinds of app).
 2. Email PDF through Android's Share sheet.
-3. Touch: long-press for the right-click menu, an infobar sized for fingers, the keyboard and the toolbar.
+3. Touch: long-press for the right-click menu, an Infodrawer sized for fingers, the keyboard and the toolbar.
 4. The Play Store.

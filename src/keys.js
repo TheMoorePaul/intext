@@ -30,13 +30,13 @@ export const ACTIONS=[
   {id:'para',label:'New Paragraph (With a Blank Line)',def:'Enter',where:'screenplays'},
   {id:'lineBreak',label:'Line Break',def:'Shift-Enter',where:'screenplays'},
   // Getting around, like a browser: back and forward through the screens you've had open, reload the one you're on, and the
-  // Shelf in the infobar. Desktop and web only (main.js navKeys). Reload and On Your Shelf had Alt+↑ and Alt+↓ until 0.41, which
+  // Shelf in the Infodrawer. Desktop and web only (main.js navKeys). Reload and On Your Shelf had Alt+↑ and Alt+↓ until 0.41, which
   // now fold and unfold the scenes; they have no keys of their own unless you give them some (Settings › Shortcuts).
   // On a Mac, Back and Forward are ⌘[ and ⌘] (as in Safari, Finder and Xcode): Option+←/→ moves the cursor a word at a time there.
   {id:'navBack',label:'Back (The Previous Screen)',def:'Alt-ArrowLeft',mac:'Mod-['},
   {id:'navFwd',label:'Forward (The Next Screen)',def:'Alt-ArrowRight',mac:'Mod-]'},
   {id:'reloadDoc',label:'Reload This Document and the Binder’s Files from Disk',def:''},
-  {id:'showShelf',label:'On Your Shelf (In the Infobar)',def:''},
+  {id:'showShelf',label:'On Your Shelf (In the Infodrawer)',def:''},
 ];
 
 const STORE='fountain:keys';

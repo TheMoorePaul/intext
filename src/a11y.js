@@ -4,7 +4,7 @@
 // a screen reader needs, in one place:
 //   - dialogs: focus moves into a dialog when it opens, Tab stays inside it, Escape closes it, and focus goes back to where it was;
 //   - menus (⋯ and the right-click menu): arrow keys, Home and End move through the items; Escape closes and returns focus;
-//   - the infobar: its tabs are real tabs, and every scene, character and file in its list can be reached with Tab and opened with
+//   - the Infodrawer: its tabs are real tabs, and every scene, character and file in its list can be reached with Tab and opened with
 //     Enter or Space (Shift+F10 or the Menu key opens a file's actions);
 //   - roles and states screen readers announce: which tab is selected, whether a menu or a folder is open.
 const $=id=>document.getElementById(id);
@@ -84,9 +84,9 @@ export function initA11y({editor}){
     }
   });
 
-  // ---- the infobar ----
+  // ---- the Infodrawer ----
   const tabs=document.querySelector('#panel .tabs'),list=$('list'),scenesBtn=$('bScenes');
-  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Infobar');
+  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Infodrawer');
   list.setAttribute('role','tabpanel');
   const syncTabs=()=>tabs.querySelectorAll('button').forEach(b=>{b.setAttribute('role','tab');b.setAttribute('aria-selected',String(b.classList.contains('on')));b.setAttribute('aria-controls','list')});
   syncTabs();new MutationObserver(syncTabs).observe(tabs,{attributes:true,subtree:true,attributeFilter:['class']});
@@ -124,7 +124,7 @@ export function initA11y({editor}){
       if(n){e.preventDefault();n.focus()}
     }
   });
-  // Opening the infobar from the keyboard puts focus on its selected tab; Escape closes it and returns to the ≡ button
+  // Opening the Infodrawer from the keyboard puts focus on its selected tab; Escape closes it and returns to the ≡ button
   scenesBtn.setAttribute('aria-controls','panel');
   new MutationObserver(()=>{
     const open=document.body.classList.contains('open');

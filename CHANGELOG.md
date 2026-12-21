@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Changed
+- New names: the page where you write is the **Writing Desk**, and the panel on the left (Scenes, Characters, Binder) is the **Infodrawer** (it was the infobar). The card panel's button is now Open on Writing Desk.
 
 ## [0.41.1] - 2026-12-20
 ### Changed

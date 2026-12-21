@@ -73,7 +73,7 @@
 <!-- Title page: opened from the title box in the header. Fields are built by main.js (fillTitlePanel); the Draft date is automatic. -->
 <!-- A Scene or Character Card beside the screenplay (right-click a scene heading or a character's cue). Not a modal: the
      screenplay stays editable while it's open. main.js openCardPanel. -->
-<div id="cardp" hidden role="dialog"><div id="cardpH" class="cardph"><b id="cardpT"></b><button id="cardpOpen" title="Open this card in the editor">Open in Editor</button><button id="cardpX" class="x" aria-label="Close the card" title="Close">×</button></div><div id="cardpEd"></div></div>
+<div id="cardp" hidden role="dialog"><div id="cardpH" class="cardph"><b id="cardpT"></b><button id="cardpOpen" title="Open this card on the Writing Desk">Open on Writing Desk</button><button id="cardpX" class="x" aria-label="Close the card" title="Close">×</button></div><div id="cardpEd"></div></div>
 <div id="tp" hidden role="dialog" aria-label="Title page"><div id="tpF"></div><p class="tph">Empty fields are left off the title page. The draft date is set each time the screenplay is saved.</p></div>
 <!-- Hidden on purpose: the menu's Open file button clicks it. No accept filter, so every file stays selectable on iOS. -->
 <input type="file" id="file" hidden aria-hidden="true" tabindex="-1">
@@ -304,6 +304,7 @@
       <p class="hl-app">Settings › Updates › <b>Update Schedule</b>: <b>Scan for Updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic Updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update Manually</b> never looks by itself. Every update is checked against InText’s signature first.</p>
     </section>
     <section id="ht-write" role="tabpanel" aria-labelledby="htb-write" hidden>
+      <p>The <b>Writing Desk</b> is the page in the middle, where you write. The <b>Infodrawer</b> slides out on the left (≡ at the top left) with your scenes, characters and Binder.</p>
       <p>InText writes <b>Fountain</b>: plain text that becomes a properly formatted screenplay. Type it the way it looks, and InText recognizes each element.</p>
       <dl class="hk">
         <dt><code>INT. DINER - NIGHT</code></dt><dd>A scene heading: starts with INT., EXT., INT./EXT. or EST.</dd>
@@ -324,10 +325,10 @@
       <p>If a screenplay opens with a title page InText can’t sort out, it shows it as it is and as it would be fixed, and asks. A ⚠ beside a line is a question: a <code>Title:</code> on its own in the script (is it the title page?), or notes above the title page (fold them away?). A title page further down the script shows as one small marker, and prints as a title page of its own.</p>
       <div class="lbl">Comments<span class="hl-files">, pictures and notes</span></div>
       <p>Right-click › <b>Add comment</b> puts a note to yourself beside the page. In the file it’s an ordinary Fountain note, <code>[[like this]]</code>, which other apps ignore.<span class="hl-files"> Right-click › <b>Insert picture here</b> adds an image to a screenplay, sized for print as it’s added (unless Settings › Saving says not to); right-click a picture to resize, replace or remove it.</span></p>
-      <p class="hl-files">Notes (<code>.md</code>, <code>.txt</code>) are for everything that isn’t script: research, outlines, character bios. <code># Heading</code> makes a heading, listed in the infobar, and <code>#tag</code> (no space) tags a note. Markdown’s symbols (<code>**</code>, <code>_</code>, <code>#</code>…) hide on lines you aren’t editing.</p>
+      <p class="hl-files">Notes (<code>.md</code>, <code>.txt</code>) are for everything that isn’t script: research, outlines, character bios. <code># Heading</code> makes a heading, listed in the Infodrawer, and <code>#tag</code> (no space) tags a note. Markdown’s symbols (<code>**</code>, <code>_</code>, <code>#</code>…) hide on lines you aren’t editing.</p>
     </section>
     <section id="ht-tools" role="tabpanel" aria-labelledby="htb-tools" hidden>
-      <div class="lbl">The infobar</div>
+      <div class="lbl">The Infodrawer</div>
       <p>Open it with ≡ at the top left.</p>
       <dl class="hk">
         <dt>Scenes</dt><dd>Every scene with its length and the running time. Click one to go there; drag one to move the whole scene.</dd>
@@ -340,7 +341,7 @@
       <p class="hl-files">Each time a Binder opens, InText checks how it’s put together and, if anything needs a look, lists it for you to fix or leave. If several screenplays sit at the top of a Binder, it offers to move the older ones into <b>Old Drafts</b> (never in a Series).</p>
       <div class="lbl hl-files">Character and Scene Cards</div>
       <p class="hl-files">The ⋯ beside a Binder’s name makes <b>Character Cards</b> or <b>Scene Cards</b>: a note for each character or scene of a screenplay, in the Binder’s Characters or Scenes folder, with a list that opens as a grid of cards. Character Cards ask four questions about the character; <b>More questions</b> on an open card adds nine more. In the Binder tab, click <b>Characters</b> or <b>Scenes</b> to open the grid, or the dot beside one (or double-click) to list the cards there.</p>
-      <p class="hl-files">To look at one card while you write, right-click (or long-press) a scene heading or a character’s name above their dialogue › <b>Open Scene Card</b> or <b>Open Character Card</b>. It opens in a small panel over the page that you can drag by its title and resize from its corner; the screenplay stays editable underneath, and the card saves as you type. <b>Create and open</b> makes the card first if there isn’t one yet, and <b>Open in Editor</b> gives the card the whole page.</p>
+      <p class="hl-files">To look at one card while you write, right-click (or long-press) a scene heading or a character’s name above their dialogue › <b>Open Scene Card</b> or <b>Open Character Card</b>. It opens in a small panel over the page that you can drag by its title and resize from its corner; the screenplay stays editable underneath, and the card saves as you type. <b>Create and open</b> makes the card first if there isn’t one yet, and <b>Open on Writing Desk</b> moves the card onto the Writing Desk.</p>
       <div class="lbl">Right-click</div>
       <p><span class="hl-touch">On a touch screen, press and hold. </span>In the text: spelling suggestions, Force element, comments<span class="hl-files">, Change font… and Text size for a word or a line, pictures</span>.</p>
       <div class="lbl hl-nav">Getting around</div>
@@ -362,7 +363,7 @@
   <div class="dbtns"><button id="helpX" class="pri">Done</button></div>
 </div></div>
 <!-- Create Character Cards / Create Scene Cards: a note for each character or scene of a screenplay, in the Binder's Characters
-     or Scenes folder (main.js openCards, cards.js). Chosen from a Binder's menu in the infobar's Binder tab. -->
+     or Scenes folder (main.js openCards, cards.js). Chosen from a Binder's menu in the Infodrawer's Binder tab. -->
 <div id="cardd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="cardH">
   <h2 id="cardH">Create Character Cards</h2>
   <div class="pbody">
@@ -431,7 +432,7 @@
 <!-- Fonts: install from free open sources or from a file; installed fonts are stored in the Binder's .binder folder -->
 <div id="fontd" class="modal" hidden><div class="dlg" role="dialog" aria-label="Fonts">
   <h2>Fonts</h2>
-  <p class="askm">Fonts are saved in this Binder’s .binder folder, never in the .fountain file. Apply one with Change font… in the editor’s right-click menu: it changes the highlighted text, or the whole line if nothing is highlighted. PDFs use the same fonts; everything else is in Courier Prime, the editor’s own font.</p>
+  <p class="askm">Fonts are saved in this Binder’s .binder folder, never in the .fountain file. Apply one with Change font… in the Writing Desk’s right-click menu: it changes the highlighted text, or the whole line if nothing is highlighted. PDFs use the same fonts; everything else is in Courier Prime, the editor’s own font.</p>
   <div class="frow"><select id="fsrc"><option value="fontsource">Fontsource (open-source fonts)</option><option value="google">Google Fonts (type the exact name)</option></select><input id="fq" class="ain" placeholder="Search or type a family name" aria-label="Search fonts, or type a family name" autocomplete="off"></div>
   <div id="fres" class="flist"></div>
   <h3 class="fh">Installed in this Binder</h3>

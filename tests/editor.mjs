@@ -72,7 +72,7 @@ async function click(sel,tries=12){
     const x=r.left+Math.min(r.width/2,40),y=r.top+r.height/2,at=document.elementFromPoint(x,y);
     return {x,y,hit:!!at&&(at===e||e.contains(at)||at.contains(e)),what:at?(at.id?'#'+at.id:at.tagName.toLowerCase()+(at.className&&typeof at.className==='string'?'.'+at.className.split(' ')[0]:'')):'nothing'}})()`);
   if(!b)throw new Error('nothing to click: '+sel);
-  // something passing over it (a shade fading out as the infobar closes): wait a moment and look again, then give up by name
+  // something passing over it (a shade fading out as the Infodrawer closes): wait a moment and look again, then give up by name
   if(!b.hit){if(tries>0){await sleep(100);return click(sel,tries-1)}throw new Error('can\'t click '+sel+': '+b.what+' is in the way')}
   for(const t of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type:t,x:b.x,y:b.y,button:'left',clickCount:1});
   await sleep(SETTLE);
@@ -186,11 +186,11 @@ try{
   ok(await js(`!document.getElementById('ctx').hidden&&document.activeElement.getAttribute('role')==='menuitem'`),'Shift+F10 opens the right-click menu at the caret, with focus on its first item');
   await key('Escape');await sleep(150);ok(await js(`document.getElementById('ctx').hidden&&document.activeElement.classList.contains('cm-content')`),'Escape closes it and returns to the text');
   await js(`document.getElementById('bScenes').focus()`);await key('Enter');await sleep(400);
-  ok(await js(`document.activeElement.getAttribute('role')==='tab'&&document.activeElement.getAttribute('aria-selected')==='true'`),'the infobar opens from the keyboard onto its selected tab');
+  ok(await js(`document.activeElement.getAttribute('role')==='tab'&&document.activeElement.getAttribute('aria-selected')==='true'`),'the Infodrawer opens from the keyboard onto its selected tab');
   const rows=await js(`document.querySelectorAll('#list [role=button][tabindex="0"]').length`);
-  ok(rows>0,'every scene in the infobar can be reached with Tab ('+rows+')');
-  await key('ArrowRight');await sleep(200);ok(await js(`document.activeElement.dataset.t==='c'&&document.activeElement.getAttribute('aria-selected')==='true'`),'Left and Right move between the infobar tabs');
-  await key('Escape');await sleep(200);ok(await js(`!document.body.classList.contains('open')`)&&await focused()==='bScenes','Escape closes the infobar and returns to its button');
+  ok(rows>0,'every scene in the Infodrawer can be reached with Tab ('+rows+')');
+  await key('ArrowRight');await sleep(200);ok(await js(`document.activeElement.dataset.t==='c'&&document.activeElement.getAttribute('aria-selected')==='true'`),'Left and Right move between the Infodrawer tabs');
+  await key('Escape');await sleep(200);ok(await js(`!document.body.classList.contains('open')`)&&await focused()==='bScenes','Escape closes the Infodrawer and returns to its button');
   ok(await js(`document.getElementById('toast').getAttribute('role')==='status'`),'messages are announced (the message area is a status region)');
 
   // -- Character roles: Lead by itself on whoever speaks most; Main, Supporting, Guest or Extra from the role chip

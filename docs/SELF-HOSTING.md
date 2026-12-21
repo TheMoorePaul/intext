@@ -3,7 +3,7 @@
 > Want Binders kept **on your server** instead, the same on every device you sign in from? That's the server version:
 > see [SERVER.md](SERVER.md). This page is the plain web app, where Binders stay in each writer's browser.
 
-InText also runs as a web app: the same editor, with Binders, the Shelf, backups, pictures, fonts and every export, in the
+InText also runs as a web app: the same Writing Desk, with Binders, the Shelf, backups, pictures, fonts and every export, in the
 browser. You can host it on your own server for yourself, a writers' room or a class. Writers then open it from your address and
 can install it like an app (dock, Start menu or home screen), and it keeps working with no connection.
 

@@ -111,7 +111,7 @@ The same web app also runs in a plain browser, without the native window:
 Where things live (each file starts with a comment saying what it's for, and why):
 
 - `src/boot.js`  the first script: draws the start page and your Shelf at once, then loads the rest
-- `src/main.js`  the app itself: Binders and files, autosave and backups, the infobar, menus, Settings and the other panels
+- `src/main.js`  the app itself: Binders and files, autosave and backups, the Infodrawer, menus, Settings and the other panels
 - `src/editor.js`  CodeMirror setup: per-line styling, hidden force flags and Markdown symbols, history; `src/parser.js` the
   Fountain line parser; `src/tools.js` force flags and Tab / Shift+Tab element cycling
 - `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old screenplays deserve to come with you
@@ -200,10 +200,10 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   In a screenplay, **Alt+↑** collapses every scene to its heading and **Alt+↓** expands them all again (in notes, which have no
   scenes, they still move a line up or down). In a text box (Find, the title page, a comment) the keys do what they normally do
   there. **Reload** (read the document you're on again from disk, and rescan the Binder's files; if nothing changed, nothing is
-  replaced, so undo and the cursor stay) and **On Your Shelf** (opens it in the infobar) had Alt+↑ and Alt+↓ before 0.41; they
+  replaced, so undo and the cursor stay) and **On Your Shelf** (opens it in the Infodrawer) had Alt+↑ and Alt+↓ before 0.41; they
   have no keys now unless you give them some. Everything here can be changed in Settings › Shortcuts, which marks two actions
   given the same keys. (In notes, Tab and Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.)
-- The Binder tab in the infobar is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
+- The Binder tab in the Infodrawer is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:
@@ -262,7 +262,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   **Open Character Card** shows that card in a small panel floating over the page (drag it by its title, resize it from its
   corner; on a phone it takes the bottom half of the screen). The screenplay stays editable underneath, and the card saves a
   moment after you stop typing. Where there's no card yet, **Create and open** makes it the way Create Character Cards or
-  Create Scene Cards would (and adds it to the card list). **Open in Editor** gives the card the whole page; Escape or × closes it.
+  Create Scene Cards would (and adds it to the card list). **Open on Writing Desk** moves the card onto the Writing Desk; Escape or × closes it.
 - **Character Cards and Scene Cards** (every version, the Android app too): ⋯ beside the Binder's name (or right-click it) › Create Character
   Cards… makes a note for each character of a screenplay in the Binder's `Characters` folder (`Maya.md`): the screenplay, the
   first scene and the scenes they're in (`1ˢ, 4, 7ˢ`: a scene whose action names them counts, and ˢ marks the ones where
@@ -295,7 +295,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   first line, `Tittle:` or `Email:`, "Written by" and a name typed under the title, blank lines in the middle, the script starting
   with no blank line after it), a panel shows it as it is and as it would be, and asks before fixing it. A `Title:` on its own in
   the script gets a ⚠ asking whether it's the title page; "No" and it stops asking. Notes above the title page get a ⚠ offering
-  to fold them away: they stay at the top of the file, folded to one line in the editor, and don't print. A whole title page
+  to fold them away: they stay at the top of the file, folded to one line on the Writing Desk, and don't print. A whole title page
   further down the script (a second episode, say) stays where it is, hidden behind a small marker; the PDF prints it as a
   title page of its own, and Final Draft export moves it to the title page.
 - **Watermark** (Export to PDF): your text (CONFIDENTIAL, a reader's name) repeated across every page at 50°, on top of the
@@ -322,7 +322,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   downloading: they use a lot of memory and may never finish loading.
 - **Enter** adds two line breaks (a blank line) and **Shift+Enter** adds one, in screenplays, on every device.
   Because in a screenplay you basically always want the blank line.
-- **Notes**: `.md`, `.markdown` and `.txt` files open in a version of the editor that only styles standard Markdown (headings,
+- **Notes**: `.md`, `.markdown` and `.txt` files open on the Writing Desk in a mode that only styles standard Markdown (headings,
   emphasis, code, quotes, lists, links). The raw text is never changed. Like force flags in a screenplay, the Markdown symbols
   (`#`, `>`, `**`, `_`, `` ` ``, a link's brackets and address) are hidden except on the line you're editing, where they show in
   grey; a list's `-` shows as a bullet. Notes have no title page, force flags or PDF; the first
@@ -344,7 +344,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **Show Force Flags** (Settings › View): the force flags (`.` `!` `@` `>` `~` `^` and the rest) normally hide on every line but
   the one you're editing; with this on they stay on every line, in gray. Emphasis marks (`*`, `_`) still hide. Off unless you
   turn it on, and kept on this device.
-- **The PDF is set in Courier Prime**, the same font as the editor. It's built into the app (in all four styles) and embedded in
+- **The PDF is set in Courier Prime**, the same font as the Writing Desk. It's built into the app (in all four styles) and embedded in
   every PDF, so a script prints exactly as it looks and reads the same on any computer. Courier Prime has Courier's measurements,
   so pages break where they would in standard Courier.
 
@@ -391,7 +391,7 @@ one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
   aren't looked into.
 - Every launch, the Shelf is also checked: a Binder whose `.binder` folder is gone, or a loose screenplay that no longer exists, is
   dropped from "On Your Shelf". Anything it can't check (say, access to that folder was revoked) is left alone.
-- The infobar's Binder tab has its own **On Your Shelf** view (every Binder, each opening in place), ending in **Create Binder…**,
+- The Infodrawer's Binder tab has its own **On Your Shelf** view (every Binder, each opening in place), ending in **Create Binder…**,
   the same as the start page's.
 - Every time a Binder opens, its `.binder` folder gets a checkup and any repairs it needs: unreadable JSON files are rebuilt
   (dictionary words are rescued from a broken file), a file sitting where a folder belongs (or the reverse) is fixed, invalid entries
@@ -426,9 +426,12 @@ No accounts, no servers, no "collaboration seats":
   Binders, theme, accent colour and the rest of Settings are per user and live outside the Binder.
 - Backups are timecoded files in `.binder/backups`, so two people's backups never overwrite each other.
 
-## Editor layout
+## The Writing Desk and the Infodrawer
 
-The editor is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left and ending 1.0 in from the right, exactly
+The **Writing Desk** is the page in the middle, where you write; the **Infodrawer** is the panel that slides out on the left
+(≡ at the top left) with the Scenes, Characters and Binder tabs.
+
+The Writing Desk is drawn as one printed page: 8.5 in wide, text starting 1.5 in from the left and ending 1.0 in from the right, exactly
 like the PDF. What you see is what you'll hand to someone. It scales to fit the window, up to 150% of the 16px base. Below 754px wide
 (phones, small tablets) the margins go away and the text uses the full width.
 
@@ -444,7 +447,7 @@ Right-click a word, a selection or a line for **Change font…** and **Text size
 `.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.
 Both print in the PDF: custom fonts are embedded (fitted to the Courier layout, so the format's margins and indents hold), and
 text sizes print at their size. The first time you change a size, InText warns that the PDF's page count won't be standard; the
-infobar's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
+Infodrawer's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger text and Smaller text can also be given
 a shortcut in Settings… → Shortcuts.
 
 Settings… → Page → Scene numbers puts each scene's number in the margins, as the PDF prints them. Point at a scene heading and a small ▾
@@ -494,7 +497,7 @@ browser and Tauri are stood in for.
 
 Opens the built app in a real Chrome and uses it the way you would, with real key presses: typing and Enter, dual dialogue and the
 arrow keys, Focus mode, Undo, find and replace, saving and reopening, PDF and Final Draft export, and getting around with the
-keyboard alone (menus, dialogs, the infobar).
+keyboard alone (menus, dialogs, the Infodrawer).
 
     npm run build && npm run test:web        # node tests/webapp.mjs
 
@@ -510,8 +513,8 @@ every push (the Tests workflow) and again before every release.
 ## Accessibility
 
 Everything works from the keyboard: ⋯ and the right-click menu (the Menu key or Shift+F10 opens it at the caret) move with the arrow
-keys, dialogs keep the focus inside until they close and then hand it back, and every scene, character and file in the infobar can
-be reached with Tab and opened with Enter (←/→ switch the infobar's tabs). Screen readers get names for every button, real tabs and
+keys, dialogs keep the focus inside until they close and then hand it back, and every scene, character and file in the Infodrawer can
+be reached with Tab and opened with Enter (←/→ switch the Infodrawer's tabs). Screen readers get names for every button, real tabs and
 menus, and messages read out as they appear. The light theme's text colours meet WCAG AA contrast, and "Reduce motion" in your
 system settings turns off InText's animations.
 
@@ -541,7 +544,7 @@ system, and the last few error messages (paths shortened so your user name isn't
 
 ## Planned
 
-Stuff that's been picked for a later round. Same rules as everything else: quiet, lives in the left infobar, no pop-ups.
+Stuff that's been picked for a later round. Same rules as everything else: quiet, lives in the left Infodrawer, no pop-ups.
 
 - **Character facts:** lines, words, share of the dialogue, first appearance, and the scenes two characters share. For when you
   suspect your lead has fewer lines than the funny neighbor. (They do.)
@@ -570,7 +573,7 @@ the tests and the changelog are there so that handing it over to people is easy 
 
 Its whole job is to get out of the way:
 
-- **The page comes first.** Nothing should compete with the words. New features live in menus, the infobar or the right-click menu,
+- **The page comes first.** Nothing should compete with the words. New features live in menus, the Infodrawer or the right-click menu,
   never in some toolbar that's always on screen, and Focus mode should always be able to strip everything else away.
 - **No interruptions.** No pop-ups, badges, streaks, nags or notifications while someone's writing. I get enough of that from my
   phone. Anything the app needs to say waits for a pause, or for you to ask (updates are offered, never forced).
@@ -659,9 +662,9 @@ money, the last column says where. If InText is useful to you, they deserve it m
 
 | What | Used for | License | Support it |
 | --- | --- | --- | --- |
-| [CodeMirror 6](https://codemirror.net) (state, view, commands, language, search, autocomplete) and [Lezer](https://lezer.codemirror.net), with Marijn Haverbeke's small helpers style-mod, w3c-keyname, crelt and find-cluster-break | the editor itself | MIT | [marijnhaverbeke.nl/fund](https://marijnhaverbeke.nl/fund) (GitHub Sponsors, Patreon, card or PayPal) |
-| [Tauri](https://tauri.app) 2, with its plugins (dialog, fs, persisted-scope, updater, process, window-state) and the [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) libraries under it | the desktop and phone app around the editor | MIT or Apache-2.0 | [Open Collective](https://opencollective.com/tauri) or [GitHub Sponsors](https://github.com/sponsors/tauri-apps) |
-| [Courier Prime](https://quoteunquoteapps.com/courierprime), designed by Alan Dague-Greene for John August and Quote-Unquote Apps, packaged by [Fontsource](https://fontsource.org) | the screenplay typeface, in the editor and embedded in every PDF | SIL Open Font License 1.1 | free, no donation page; Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito) |
+| [CodeMirror 6](https://codemirror.net) (state, view, commands, language, search, autocomplete) and [Lezer](https://lezer.codemirror.net), with Marijn Haverbeke's small helpers style-mod, w3c-keyname, crelt and find-cluster-break | the Writing Desk itself (the text editor) | MIT | [marijnhaverbeke.nl/fund](https://marijnhaverbeke.nl/fund) (GitHub Sponsors, Patreon, card or PayPal) |
+| [Tauri](https://tauri.app) 2, with its plugins (dialog, fs, persisted-scope, updater, process, window-state) and the [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) libraries under it | the desktop and phone app around the Writing Desk | MIT or Apache-2.0 | [Open Collective](https://opencollective.com/tauri) or [GitHub Sponsors](https://github.com/sponsors/tauri-apps) |
+| [Courier Prime](https://quoteunquoteapps.com/courierprime), designed by Alan Dague-Greene for John August and Quote-Unquote Apps, packaged by [Fontsource](https://fontsource.org) | the screenplay typeface, on the Writing Desk and embedded in every PDF | SIL Open Font License 1.1 | free, no donation page; Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito) |
 | [nspell](https://github.com/wooorm/nspell) and [dictionary-en](https://github.com/wooorm/dictionaries), by Titus Wormer | spell checking | MIT (the dictionary files themselves: MIT and BSD, from SCOWL) | [GitHub Sponsors (wooorm)](https://github.com/sponsors/wooorm) |
 | [SCOWL](http://wordlist.aspell.net) word lists, by Kevin Atkinson and contributors (the data inside dictionary-en) | the English word list | SCOWL terms (MIT-like, keep the notice) | no donation page found |
 | [fflate](https://github.com/101arrowz/fflate), by Arjun Barrett | Yeet Binders, zipped imports | MIT | no donation page found |

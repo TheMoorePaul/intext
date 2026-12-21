@@ -303,9 +303,9 @@ export function renderPages(items,opts={}){
 // Where an instruction lands on the page, in points from the top-left (for the HTML preview).
 export const PAGE={W,H};
 
-// Where every scene falls on the printed pages, and how long the script runs: for the infobar's scene lengths (in eighths of a
+// Where every scene falls on the printed pages, and how long the script runs: for the Infodrawer's scene lengths (in eighths of a
 // page, as shooting schedules count them) and running time (about a minute a page). Measured on the real pagination, with the
-// same options as the PDF, so what the infobar says is what prints.
+// same options as the PDF, so what the Infodrawer says is what prints.
 // Returns {scenes:[{i: item index of the heading, at: printed line where it starts, eighths}], lines: printed lines in total,
 // pages: total length in pages (fractional)}. Positions count every page as LINES lines.
 export function sceneLengths(items,opts={}){

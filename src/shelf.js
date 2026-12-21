@@ -17,8 +17,8 @@ export function setFound(list){
   try{localStorage.setItem(FOUND,JSON.stringify(sorted))}catch(e){}
 }
 
-// The Shelf as HTML: a row of covers standing side by side on a grey shelf, scrolled sideways when they don't all fit.
-// Binders look like binders (a coloured spine with rings), loose screenplays like a script with brass brads, notes like a page
+// The Shelf as HTML: a row of covers standing side by side on a gray shelf, scrolled sideways when they don't all fit.
+// Binders look like binders (a colored spine with rings), loose screenplays like a script with brass brads, notes like a page
 // with a folded corner. The full path is the tooltip. With more than five things on the Shelf they stand spine-out instead (the
 // name running up the spine, as on a real shelf), and a spine opens out into its cover when pointed at or tapped.
 export const SPINES_FROM=5;         // more than this many: spines

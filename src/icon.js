@@ -1,4 +1,4 @@
-// The app icon, drawn in code so it can follow the accent colour while InText runs: a clapperboard. The clapper stick runs
+// The app icon, drawn in code so it can follow the accent color while InText runs: a clapperboard. The clapper stick runs
 // across the top in ink with accent stripes, and the board below carries I/E (interior/exterior, as in INT./EXT.) with the
 // slash in the accent. The installed icons (src-tauri/icons, public/favicon.svg) are this same drawing in the default teal;
 // only the browser tab, the running window and the macOS Dock are re-tinted live.
@@ -31,7 +31,7 @@ export function iconSvg(accent=BRAND,dark=false){
 
 // ---- keeping any accent readable on the white tile ----
 // The same rule the stylesheet uses for the light theme: the accent's lightness (in OKLCH, where lightness matches what the eye
-// sees) is kept between 0.38 and 0.55, so a pale yellow becomes a readable gold and a near-black stays a colour. Hue and as much
+// sees) is kept between 0.38 and 0.55, so a pale yellow becomes a readable gold and a near-black stays a color. Hue and as much
 // chroma as fits are kept.
 const lin=c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4,gam=c=>c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055;
 function toOklch(hex){
@@ -50,7 +50,7 @@ function fromOklch(L,C,h){
 export function readableOnWhite(hex,onDark=false){
   if(!/^#[0-9a-f]{6}$/i.test(hex||''))return BRAND;
   const {L,C,h}=toOklch(hex),L2=onDark?Math.min(.86,Math.max(.62,L)):Math.min(.55,Math.max(.38,L));
-  // reduce chroma until the colour fits in sRGB (a binary search; 20 steps is far below what anyone can see)
+  // reduce chroma until the color fits in sRGB (a binary search; 20 steps is far below what anyone can see)
   let lo=0,hi=C,rgb=fromOklch(L2,C,h);
   const inGamut=c=>c.every(v=>v>=-1e-4&&v<=1+1e-4);
   if(!inGamut(rgb)){for(let i=0;i<20;i++){const mid=(lo+hi)/2;if(inGamut(fromOklch(L2,mid,h)))lo=mid;else hi=mid}rgb=fromOklch(L2,lo,h)}

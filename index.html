@@ -73,7 +73,7 @@
 <!-- Title page: opened from the title box in the header. Fields are built by main.js (fillTitlePanel); the Draft date is automatic. -->
 <!-- A Scene or Character Card beside the screenplay (right-click a scene heading or a character's cue). Not a modal: the
      screenplay stays editable while it's open. main.js openCardPanel. -->
-<div id="cardp" hidden role="dialog" aria-labelledby="cardpT"><div id="cardpH" class="cardph"><b id="cardpT"></b><button id="cardpOpen" title="Open this card in the editor">Open in Editor</button><button id="cardpX" class="x" aria-label="Close the card" title="Close">×</button></div><div id="cardpEd"></div></div>
+<div id="cardp" hidden role="dialog"><div id="cardpH" class="cardph"><b id="cardpT"></b><button id="cardpOpen" title="Open this card in the editor">Open in Editor</button><button id="cardpX" class="x" aria-label="Close the card" title="Close">×</button></div><div id="cardpEd"></div></div>
 <div id="tp" hidden role="dialog" aria-label="Title page"><div id="tpF"></div><p class="tph">Empty fields are left off the title page. The draft date is set each time the screenplay is saved.</p></div>
 <!-- Hidden on purpose: the menu's Open file button clicks it. No accept filter, so every file stays selectable on iOS. -->
 <input type="file" id="file" hidden aria-hidden="true" tabindex="-1">
@@ -187,15 +187,15 @@
       <div class="prow"><button id="locGo">Use This Location</button></div>
     </section>
     <section id="pt-page" role="tabpanel" aria-labelledby="ptb-page" hidden>
-      <button class="row" data-m="fonts"><span>Fonts…<small>Install and choose typefaces for this Binder.</small></span></button>
+      <button class="row" data-m="fonts"><span>Fonts<small>Install and choose typefaces for this Binder.</small></span><em class="act">Open…</em></button>
       <button class="row" data-m="tpage" role="switch"><span>Title Page<small>Show the title page above the script (it hides in Focus mode).</small></span><em id="tpgS">On</em></button>
       <button class="row" data-m="snums" role="switch"><span>Scene Numbers<small>Numbers beside each scene heading, as in a shooting script.</small></span><em id="snS">Off</em></button>
     </section>
     <section id="pt-view" role="tabpanel" aria-labelledby="ptb-view" hidden>
       <button class="row" data-m="flags" role="switch"><span>Show Force Flags<small>The marks that force an element (. ! @ > ~ ^ and the like) stay on every line in gray, not just the one you’re editing.</small></span><em id="flgS">Off</em></button>
       <button class="row" data-m="full" role="switch" id="mFull"><span>Full Screen<small>InText fills the screen.</small></span><em id="fullS">Off</em></button>
-      <button class="row" data-m="foldall"><span>Collapse All Scenes<small>Every scene folded to its heading. Click a heading’s arrow to open one.</small></span></button>
-      <button class="row" data-m="unfoldall"><span>Expand All Scenes<small>Open every collapsed scene again.</small></span></button>
+      <button class="row" data-m="foldall"><span>Collapse All Scenes<small>Every scene folded to its heading. Click a heading’s arrow to open one.</small></span><em class="act">Collapse</em></button>
+      <button class="row" data-m="unfoldall"><span>Expand All Scenes<small>Open every collapsed scene again.</small></span><em class="act">Expand</em></button>
     </section>
     <!-- Shortcuts: every shortcut, each one changeable (keys.js; main.js renderKeys) -->
     <section id="pt-keys" role="tabpanel" aria-labelledby="ptb-keys" hidden>
@@ -219,7 +219,7 @@
       <button class="row" data-m="spell" role="switch"><span>Check Spelling<small>Underlines words InText doesn’t know. Right-click one for suggestions, or to add it to a dictionary.</small></span><em id="spS">On</em></button>
       <!-- the dictionaries, one at a time: yours (every Binder), this Binder's, and other languages (main.js dictTab) -->
       <div class="kinds kinds3 dtabs" id="dictTabs" role="tablist" aria-label="Dictionaries">
-        <button data-dt="mine" role="tab" id="dtb-mine" aria-controls="dt-mine">Your Dictionary</button><button data-dt="binder" role="tab" id="dtb-binder" aria-controls="dt-binder">This Binder’s Dictionary</button><button data-dt="global" role="tab" id="dtb-global" aria-controls="dt-global">Global Dictionary</button>
+        <button data-dt="mine" role="tab" id="dtb-mine" aria-controls="dt-mine">Your<span class="dw"> Dictionary</span></button><button data-dt="binder" role="tab" id="dtb-binder" aria-controls="dt-binder">This Binder’s<span class="dw"> Dictionary</span></button><button data-dt="global" role="tab" id="dtb-global" aria-controls="dt-global">Global<span class="dw"> Dictionary</span></button>
       </div>
       <div id="dt-mine" role="tabpanel" aria-labelledby="dtb-mine">
         <p class="hint">Words that count in every Binder, on this device.</p>
@@ -340,7 +340,7 @@
       <p class="hl-files">Each time a Binder opens, InText checks how it’s put together and, if anything needs a look, lists it for you to fix or leave. If several screenplays sit at the top of a Binder, it offers to move the older ones into <b>Old Drafts</b> (never in a Series).</p>
       <div class="lbl hl-files">Character and Scene Cards</div>
       <p class="hl-files">The ⋯ beside a Binder’s name makes <b>Character Cards</b> or <b>Scene Cards</b>: a note for each character or scene of a screenplay, in the Binder’s Characters or Scenes folder, with a list that opens as a grid of cards. Character Cards ask four questions about the character; <b>More questions</b> on an open card adds nine more. In the Binder tab, click <b>Characters</b> or <b>Scenes</b> to open the grid, or the dot beside one (or double-click) to list the cards there.</p>
-      <p class="hl-files">To look at one card while you write, right-click (or long-press) a scene heading or a character’s name above their dialogue › <b>Open Scene Card</b> or <b>Open Character Card</b>. It opens in a small panel over the page that you can drag by its title and resize from its corner; the screenplay stays editable underneath, and the card saves as you type. <b>Create and Open</b> makes the card first if there isn’t one yet, and <b>Open in Editor</b> gives the card the whole page.</p>
+      <p class="hl-files">To look at one card while you write, right-click (or long-press) a scene heading or a character’s name above their dialogue › <b>Open Scene Card</b> or <b>Open Character Card</b>. It opens in a small panel over the page that you can drag by its title and resize from its corner; the screenplay stays editable underneath, and the card saves as you type. <b>Create and open</b> makes the card first if there isn’t one yet, and <b>Open in Editor</b> gives the card the whole page.</p>
       <div class="lbl">Right-click</div>
       <p><span class="hl-touch">On a touch screen, press and hold. </span>In the text: spelling suggestions, Force element, comments<span class="hl-files">, Change font… and Text size for a word or a line, pictures</span>.</p>
       <div class="lbl hl-nav">Getting around</div>

@@ -325,7 +325,7 @@ export function sceneLengths(items,opts={}){
 // 11 eighths -> "1 3/8", 8 -> "1", 3 -> "3/8"
 export function eighthsText(e){const p=Math.floor(e/8),r=e%8;return p&&r?p+' '+r+'/8':p?String(p):r+'/8'}
 
-// Width, height and colour components of a JPEG, read from its start-of-frame marker. Returns null when the bytes aren't a JPEG.
+// Width, height and color components of a JPEG, read from its start-of-frame marker. Returns null when the bytes aren't a JPEG.
 export function jpegInfo(b){
   if(!b||b.length<4||b[0]!==0xFF||b[1]!==0xD8)return null;
   let i=2;

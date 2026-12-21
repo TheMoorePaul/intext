@@ -9,7 +9,7 @@
 //    browser explains how to turn it on later, with a button that opens that system screen again (InTextStorage).
 // 3. InText's screen stays clear of the status bar, a camera notch or cut-out, the navigation buttons at the bottom and the
 //    on-screen keyboard: the activity pads its content by exactly the space they take, and paints those strips in the page's
-//    background colour (MainActivity.paintBars, told the colour by the page through InTextBars).
+//    background color (MainActivity.paintBars, told the color by the page through InTextBars).
 // 4. InTextLinks lets the page open a web page in the phone's browser, but only InText's own pages on GitHub (the guide, a
 //    problem report, a release page), and download a new version's APK with Android's download manager (only InText's own
 //    release files). Any other address is ignored.
@@ -114,7 +114,7 @@ class MainActivity : TauriActivity() {
     paintBars(if (night) "#101318" else "#f5f6f8", night)
   }
 
-  // Colours the strips behind the system bars and cut-outs, with dark icons on a light colour and light icons on a dark one
+  // Colors the strips behind the system bars and cut-outs, with dark icons on a light color and light icons on a dark one
   private fun paintBars(color: String, dark: Boolean) {
     val c = try { Color.parseColor(color) } catch (e: Exception) { return }
     window.decorView.setBackgroundColor(c)
@@ -123,8 +123,8 @@ class MainActivity : TauriActivity() {
     bars.isAppearanceLightNavigationBars = !dark
   }
 
-  // The page tells us its background colour whenever the theme or tint changes (main.js, paintSystemBars). The bridge can do
-  // nothing else: no files, no settings, just these two colours.
+  // The page tells us its background color whenever the theme or tint changes (main.js, paintSystemBars). The bridge can do
+  // nothing else: no files, no settings, just these two colors.
   inner class Bars {
     @JavascriptInterface
     fun set(color: String, dark: Boolean) { runOnUiThread { paintBars(color, dark) } }

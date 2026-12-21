@@ -295,6 +295,14 @@ $('lookd').addEventListener('click',function(e){
   closeLook();runAction(a);
 });
 // ← and → move between the tabs, as in any tab list
+// Tabs that run past the panel's edge (Settings and Help on a phone) fade out on the side that's cut off; the chosen tab
+// is scrolled into view
+function fadeTabs(el){var l=el.scrollLeft>2,r=el.scrollLeft+el.clientWidth<el.scrollWidth-2;el.classList.toggle('mL',l);el.classList.toggle('mR',r)}
+[].forEach.call(document.querySelectorAll('.ptabs'),function(el){
+  el.addEventListener('scroll',function(){fadeTabs(el)},{passive:true});
+  el.addEventListener('click',function(e){var b=e.target.closest('button');if(b)b.scrollIntoView({block:'nearest',inline:'nearest'});setTimeout(function(){fadeTabs(el)},350)});
+  new ResizeObserver(function(){fadeTabs(el)}).observe(el);
+});
 document.querySelector('#lookd .ptabs').addEventListener('keydown',function(e){
   var t=LOOK_TABS.filter(function(x){return !document.querySelector('#lookd [data-pt="'+x+'"]').hidden}),i=t.indexOf(e.target.dataset.pt),d={ArrowRight:1,ArrowLeft:-1}[e.key];
   if(i<0||!d)return;e.preventDefault();var n=t[(i+d+t.length)%t.length];showLookTab(n);document.querySelector('#lookd [data-pt="'+n+'"]').focus();
@@ -565,9 +573,9 @@ $('expd').addEventListener('click',function(e){
 $('expX').onclick=function(){$('expd').hidden=true};
 
 /* ---------- Subtle color theme: tints surfaces lightly and sets the accent ---------- */
-// The accent colour is just one CSS variable (--tint). The stylesheet derives backgrounds and a contrast-safe accent from it.
+// The accent color is just one CSS variable (--tint). The stylesheet derives backgrounds and a contrast-safe accent from it.
 var tint=store('fountain:tint')||'';
-// Toggle a class plus one variable; all the colour maths happens in CSS.
+// Toggle a class plus one variable; all the color maths happens in CSS.
 function applyTint(){
   updateIcon();
   root.classList.toggle('tinted',!!tint);
@@ -577,7 +585,7 @@ function applyTint(){
 }
 function setTint(c){tint=c;store('fountain:tint',c);$('hex').value=c;applyTint()}
 
-/* --- the app icon follows the accent colour and the theme while InText runs --- */
+/* --- the app icon follows the accent color and the theme while InText runs --- */
 // The browser tab, the running window (Windows, Linux) and the macOS Dock show the icon with the slash in the accent, made darker
 // or lighter where needed to stay readable. In the dark theme they show the dark version (ink board, white letters). The installed
 // icon (Finder, Start menu, shortcuts) is never changed: it stays the recognisable default, and macOS puts the Dock icon back by
@@ -605,8 +613,8 @@ function updateIcon(){
   },300);
 }
 // Android: the strips behind the status bar, around a camera notch and behind the navigation buttons take the page's background
-// colour, with dark or light system icons to match. InText's own screen sits between them (scripts/android-patch.mjs keeps it clear
-// of them); InTextBars is the small bridge MainActivity adds, and it can only set those colours.
+// color, with dark or light system icons to match. InText's own screen sits between them (scripts/android-patch.mjs keeps it clear
+// of them); InTextBars is the small bridge MainActivity adds, and it can only set those colors.
 function paintSystemBars(){
   if(!window.InTextBars)return;
   try{
@@ -739,7 +747,7 @@ function renderTitlePage(){
     +(mget('Credit')?'<div class="tp-gap2">'+tpLine(mget('Credit'))+'</div>':'')
     +(au?'<div class="tp-gap1">'+tpLine(au)+'</div>':'')
     +(mget('Source')?'<div class="tp-gap2">'+tpLine(mget('Source'))+'</div>':'')
-    +(!t&&!au?'<div class="tp-gap2 tp-ph">Click to add a title page</div>':'');
+    +(!t&&!au?'<div class="tp-gap2 tp-ph">'+(touchFirst()?'Tap':'Click')+' to add a title page</div>':'');
   var left=tpLine(mget('Contact'))+(mget('Copyright')?'<div class="tp-gap1">'+tpLine(mget('Copyright'))+'</div>':'');
   var right=tpLine(mget('Notes'))+(dd?'<div'+(mget('Notes')?' class="tp-gap1"':'')+'>'+esc(dd)+'</div>':'');
   el.innerHTML='<div class="tp-mid">'+mid+'</div><div class="tp-foot"><div class="tp-l">'+left+'</div><div class="tp-r">'+right+'</div></div>';
@@ -1345,6 +1353,8 @@ async function toScreenplay(rel){
 async function refreshScripts(){tree=await scanTree();renderDrawer()}
 // Opens a Binder: repairs its .binder folder if needed, then opens the screenplay used last (or the first one, or a new one)
 var quietOpen=false;                                         // set by Back and Forward (navShow)
+// A phone or tablet (a touch screen and no mouse): words that say Click elsewhere say Tap there
+function touchFirst(){try{return mobile||matchMedia('(hover:none) and (pointer:coarse)').matches}catch(e){return false}}
 // Android: does InText have All files access? (scripts/android-patch.mjs InTextStorage; true where there's no such question)
 function allFilesOk(){try{return !(typeof window!=='undefined'&&window.InTextStorage&&!window.InTextStorage.allFiles())}catch(e){return true}}
 var storageOkBefore=allFilesOk(),askedAllFiles=false;   // (asked about it once per session, when a Binder looks empty)
@@ -2918,7 +2928,7 @@ function editorMenu(pos,more,card){
     items.push({label:'Force element',sub:forceItems(line)});
   }
   // the card of the scene or character on this line, beside the screenplay (made first if there isn't one yet)
-  if(card)items.push({label:(card.have?'Open ':'Create and Open ')+card.kindLabel,run:function(){(card.have?openCardPanel(card.rel):createCard(card)).catch(failed)}});
+  if(card)items.push({label:(card.have?'Open ':'Create and open ')+card.kindLabel,run:function(){(card.have?openCardPanel(card.rel):createCard(card)).catch(failed)}});
   if(native&&binder&&!mdMode)items.push({label:'Insert picture here…',run:function(){insertImage(pos).catch(failed)}});
   items.push({sep:1},{label:'Undo',hint:keyText(getKey('undo')),run:function(){undo(view);view.focus()}},{label:'Redo',hint:keyText(getKey('redo')),run:function(){redo(view);view.focus()}});
   // Cut, Copy and Paste are on the phone's own text toolbar, which appears with a long press anyway
@@ -2949,7 +2959,7 @@ ed.addEventListener('contextmenu',function(e){
 /* --- A card beside the screenplay ---
    Right-click (or long-press) a scene heading or a character's cue: Open Scene Card / Open Character Card shows that card in a
    small panel floating over the page, so the writer can look something up or jot it down without leaving the screenplay,
-   which stays editable underneath. Where there's no card yet, Create and Open makes it first, just as Create Scene Cards or
+   which stays editable underneath. Where there's no card yet, Create and open makes it first, just as Create Scene Cards or
    Create Character Cards would (same file, same text, and its place in the card list). The panel is a second editor (a note,
    editor.js createEditor) on the card's file: it saves on its own, a moment after typing stops and whenever the screenplay
    saves (flush), and asks before overwriting a card that changed outside InText. Open in Editor hands the card to the main
@@ -2967,7 +2977,7 @@ async function cardAt(pos){
   if(!c)return null;
   return {kind:kind,kindLabel:kind==='scenes'?'Scene Card':'Character Card',rel:c.file,b:binder,title:title,its:its,have:await exists(absPath(c.file))};
 }
-// Create and Open: the card file as Create Cards would make it (never over one that's there by now), its place in the card list
+// Create and open: the card file as Create Cards would make it (never over one that's there by now), its place in the card list
 async function createCard(card){
   var b=card.b;if(b!==binder)return;
   var list=cardCandidates(card.kind,card.its,aliases,roles,card.title);
@@ -2988,7 +2998,9 @@ async function openCardPanel(rel){
   if(fileRel===rel){view.focus();return}                    // it's the file the editor is showing: nothing to float
   var path=absPath(rel),text=await readDoc(path);
   var c={b:binder,rel:rel,path:path,disk:text,eol:/\r\n/.test(text)?'\r\n':'\n',dirty:false,t:0};
-  $('cardpT').textContent=baseName(rel).replace(/\.md$/i,'');$('cardp').hidden=false;placeCardPanel();
+  // the title bar says what kind of card it is; the card's own first heading already says whose (or which scene)
+  var nm=baseName(rel).replace(/\.md$/i,''),kd=rel.indexOf(CARD_FOLDERS.characters+'/')===0?'Character Card':rel.indexOf(CARD_FOLDERS.scenes+'/')===0?'Scene Card':nm;
+  $('cardpT').textContent=kd;$('cardpT').title=nm;$('cardp').setAttribute('aria-label',kd+': '+nm);$('cardp').hidden=false;placeCardPanel();
   c.view=createEditor($('cardpEd'),{mode:'md',doc:text.replace(/\r\n?/g,'\n'),
     onChange:function(){c.dirty=true;clearTimeout(c.t);c.t=setTimeout(function(){flushCard().catch(failed)},800)},
     onRenamed:function(){},onFocus:function(){},onBlur:function(){flushCard().catch(failed)}});

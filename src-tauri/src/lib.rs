@@ -2,7 +2,7 @@
 // reading/writing, remembered folder access), and one small command of its own for the macOS Dock icon. Everything else lives in
 // the web code.
 
-// Show the accent-coloured app icon in the macOS Dock while InText runs. png: the icon as PNG bytes, drawn by the web code
+// Show the accent-colored app icon in the macOS Dock while InText runs. png: the icon as PNG bytes, drawn by the web code
 // (src/icon.js); empty bytes put the app's own icon back. macOS forgets this when the app quits, so the installed icon is never
 // changed. AppKit may only be touched from the main thread, hence run_on_main_thread.
 #[cfg(target_os = "macos")]

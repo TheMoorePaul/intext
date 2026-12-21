@@ -7,35 +7,36 @@ export const isMac=typeof navigator!=='undefined'&&/Mac|iPhone|iPad/.test(naviga
 
 // The defaults. `where` says when a shortcut applies, shown in the Keyboard shortcuts dialog.
 export const ACTIONS=[
-  {id:'save',label:'Save now',def:'Mod-s'},
+  // Labels are in Title Case: they're the rows of Settings › Shortcuts, and every row in Settings is.
+  {id:'save',label:'Save Now',def:'Mod-s'},
   {id:'open',label:'Open…',def:'Mod-o'},
   {id:'undo',label:'Undo',def:'Mod-z'},
   {id:'redo',label:'Redo',def:'Mod-Shift-z'},
-  {id:'find',label:'Find and replace',def:'Mod-f'},
-  {id:'findNext',label:'Find next',def:'Mod-g'},
-  {id:'findPrev',label:'Find previous',def:'Mod-Shift-g'},
-  {id:'fullscreen',label:'Full screen',def:isMac?'Ctrl-Mod-f':'F11'},
-  {id:'focus',label:'Focus mode',def:''},
+  {id:'find',label:'Find and Replace',def:'Mod-f'},
+  {id:'findNext',label:'Find Next',def:'Mod-g'},
+  {id:'findPrev',label:'Find Previous',def:'Mod-Shift-g'},
+  {id:'fullscreen',label:'Full Screen',def:isMac?'Ctrl-Mod-f':'F11'},
+  {id:'focus',label:'Focus Mode',def:''},
   {id:'help',label:'Help',def:'F1'},
-  {id:'foldScene',label:'Collapse or expand this scene',def:'',where:'screenplays'},
+  {id:'foldScene',label:'Collapse or Expand This Scene',def:'',where:'screenplays'},
   // Alt+↑ and Alt+↓: the whole screenplay folded to its scene headings, and opened again (in place of the editor's "move line
   // up/down"; in notes, which have no scenes, they still move a line)
-  {id:'foldAll',label:'Collapse all scenes',def:'Alt-ArrowUp',where:'screenplays'},
-  {id:'unfoldAll',label:'Expand all scenes',def:'Alt-ArrowDown',where:'screenplays'},
-  {id:'sizeUp',label:'Larger text',def:'',where:'screenplays'},
-  {id:'sizeDown',label:'Smaller text',def:'',where:'screenplays'},
-  {id:'nextEl',label:'Next element type',def:'Tab',where:'screenplays'},
-  {id:'prevEl',label:'Previous element type',def:'Shift-Tab',where:'screenplays'},
-  {id:'para',label:'New paragraph (with a blank line)',def:'Enter',where:'screenplays'},
-  {id:'lineBreak',label:'Line break',def:'Shift-Enter',where:'screenplays'},
+  {id:'foldAll',label:'Collapse All Scenes',def:'Alt-ArrowUp',where:'screenplays'},
+  {id:'unfoldAll',label:'Expand All Scenes',def:'Alt-ArrowDown',where:'screenplays'},
+  {id:'sizeUp',label:'Larger Text',def:'',where:'screenplays'},
+  {id:'sizeDown',label:'Smaller Text',def:'',where:'screenplays'},
+  {id:'nextEl',label:'Next Element Type',def:'Tab',where:'screenplays'},
+  {id:'prevEl',label:'Previous Element Type',def:'Shift-Tab',where:'screenplays'},
+  {id:'para',label:'New Paragraph (With a Blank Line)',def:'Enter',where:'screenplays'},
+  {id:'lineBreak',label:'Line Break',def:'Shift-Enter',where:'screenplays'},
   // Getting around, like a browser: back and forward through the screens you've had open, reload the one you're on, and the
   // Shelf in the infobar. Desktop and web only (main.js navKeys). Reload and On Your Shelf had Alt+↑ and Alt+↓ until 0.41, which
   // now fold and unfold the scenes; they have no keys of their own unless you give them some (Settings › Shortcuts).
   // On a Mac, Back and Forward are ⌘[ and ⌘] (as in Safari, Finder and Xcode): Option+←/→ moves the cursor a word at a time there.
-  {id:'navBack',label:'Back (the previous screen)',def:'Alt-ArrowLeft',mac:'Mod-['},
-  {id:'navFwd',label:'Forward (the next screen)',def:'Alt-ArrowRight',mac:'Mod-]'},
-  {id:'reloadDoc',label:'Reload this document and the Binder’s files from disk',def:''},
-  {id:'showShelf',label:'On Your Shelf (in the infobar)',def:''},
+  {id:'navBack',label:'Back (The Previous Screen)',def:'Alt-ArrowLeft',mac:'Mod-['},
+  {id:'navFwd',label:'Forward (The Next Screen)',def:'Alt-ArrowRight',mac:'Mod-]'},
+  {id:'reloadDoc',label:'Reload This Document and the Binder’s Files from Disk',def:''},
+  {id:'showShelf',label:'On Your Shelf (In the Infobar)',def:''},
 ];
 
 const STORE='fountain:keys';

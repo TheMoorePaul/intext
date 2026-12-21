@@ -1,4 +1,4 @@
-// Simulation of InText's non-visual behaviour against a real screenplay (tests/fixtures/SunsetNights.fountain).
+// Simulation of InText's non-visual behavior against a real screenplay (tests/fixtures/SunsetNights.fountain).
 //   node tests/simulate.mjs
 // It loads the real modules from src/, and evaluates the real "Binder, files and backups" section of src/main.js inside a sandbox
 // whose file system is a temporary folder, so renaming, moving, deleting, autosave, backups, conflicts and packs run the shipped code.
@@ -351,14 +351,14 @@ ok(fs.existsSync(path.join(root,'docs/FILE-FORMAT.md'))&&/"version": 1/.test(fs.
   fs.writeFileSync(path.join(nb,'A.fountain'),'INT. ROOM - DAY\n\nHello.\n');
   fs.writeFileSync(path.join(nb,'.binder/binder.json'),JSON.stringify({app:'InText',version:2,created:'2027-01-01'}));
   fs.writeFileSync(path.join(nb,'.binder/dictionary.json'),'{"future":"shape"}');               // valid for a newer InText, odd for this one
-  fs.writeFileSync(path.join(nb,'.binder/styles/A.fountain.json'),JSON.stringify({fonts:[],sizes:[],colours:[{from:0,to:3,c:'red'}]}));
+  fs.writeFileSync(path.join(nb,'.binder/styles/A.fountain.json'),JSON.stringify({fonts:[],sizes:[],colors:[{from:0,to:3,c:'red'}]}));
   answers.push(null);await call('openBinder('+JSON.stringify(nb)+')');await sleep(30);
   ok(asked.includes('This Binder is from a newer InText')&&C('binder')===tmp,'a Binder from a newer InText asks first; saying no leaves the open Binder as it was');
   answers.push(true);await call('openBinder('+JSON.stringify(nb)+')');await sleep(60);
   ok(C('binder')===nb&&fs.readFileSync(path.join(nb,'.binder/dictionary.json'),'utf8')==='{"future":"shape"}'&&!fs.existsSync(path.join(nb,'.binder/repaired')),'opening it anyway leaves its .binder alone (nothing "repaired")');
   await call("applyFont(view,0,3,'Special Elite')");await call('queueSave()');await call('flush()');
   const st=JSON.parse(fs.readFileSync(path.join(nb,'.binder/styles/A.fountain.json'),'utf8'));
-  ok(st.fonts.length===1&&Array.isArray(st.colours)&&st.colours[0].c==='red','saving styling keeps fields a newer InText wrote');
+  ok(st.fonts.length===1&&Array.isArray(st.colors)&&st.colors[0].c==='red','saving styling keeps fields a newer InText wrote');
   ok(JSON.parse(fs.readFileSync(path.join(nb,'.binder/binder.json'),'utf8')).version===2,'and the Binder keeps its newer format number');
   // the upgrade path: pretend this InText knows format 3, with a migration from 2 to 3
   await call("BINDER_FORMAT=3;MIGRATIONS[2]=async function(d){await writeJson(join(d,'upgraded.json'),{ok:true})}");

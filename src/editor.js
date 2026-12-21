@@ -208,9 +208,9 @@ export const getItems=s=>(s.field(model,false)||s.field(mdModel)).items;
 const hasModel=s=>!!s.field(model,false);
 
 // Force-flag markers (. @ ! > ~ ^) are real text. On lines you're not editing we hide them with a replace decoration; on the
-// line you are editing they are shown in grey so you can still see and delete them.
-const hide=Decoration.replace({}),grey=Decoration.mark({class:'fm'});
-// Settings › View › Show Force Flags: the markers show in grey on every line, not just the one being edited (emphasis * and _
+// line you are editing they are shown in gray so you can still see and delete them.
+const hide=Decoration.replace({}),gray=Decoration.mark({class:'fm'});
+// Settings › View › Show Force Flags: the markers show in gray on every line, not just the one being edited (emphasis * and _
 // still hide). setShowFlags redraws the page.
 let showFlags=false;
 export const flagsChanged=StateEffect.define();
@@ -234,13 +234,13 @@ const format=ViewPlugin.fromClass(class{
       const l=s.doc.line(i+1),act=i===cur;
       // scene headings carry their number, shown in the margins when Appearance > Scene numbers is on (CSS: .sn-on)
       all.push(Decoration.line({class:it.type+(it.dual?' dual':'')+(it.f?' f':'')+(act?' cur':''),attributes:it.type==='scene'?{'data-sn':sn[i]}:undefined}).range(l.from));
-      const [p,q]=marks(it,l.text),d=act?grey:hide;
+      const [p,q]=marks(it,l.text),d=act?gray:hide;
       const add=(a,b)=>{if(b<=a)return;all.push(d.range(a,b));if(!act)hid.push(hide.range(a,b))};
       // the force flags themselves: shown on every line when Show Force Flags is on
-      const flagAdd=showFlags?(a,b)=>{if(b>a)all.push(grey.range(a,b))}:add;
+      const flagAdd=showFlags?(a,b)=>{if(b>a)all.push(gray.range(a,b))}:add;
       flagAdd(l.from,l.from+p);flagAdd(l.to-q,l.to);
       // Bold / italic / underline, styled the way the PDF prints them. The * and _ markers behave like force flags: hidden on other
-      // lines, grey on the line being edited.
+      // lines, gray on the line being edited.
       if(EMPH.test(it.type)&&/[*_]/.test(l.text)){
         const e=scan(l.text),n=l.text.length-q;
         for(let k=p;k<n;){
@@ -279,7 +279,7 @@ const emCache=new Map();
 // One mark per combination of bold, italic and underline (st is a bit set), made once and reused: every line asks for them
 const emMark=st=>{if(!emCache.has(st))emCache.set(st,Decoration.mark({class:((st&1?' em-b':'')+(st&2?' em-i':'')+(st&4?' em-u':'')).trim()}));return emCache.get(st)};
 
-// Styling for Markdown mode: a class per line (md-h1, md-q ...) and a mark per inline piece (bold, italic, code, link, grey syntax).
+// Styling for Markdown mode: a class per line (md-h1, md-q ...) and a mark per inline piece (bold, italic, code, link, gray syntax).
 const mdMarks={t:Decoration.mark({class:'md-tag'}),m:Decoration.mark({class:'md-m'}),b:Decoration.mark({class:'md-b'}),i:Decoration.mark({class:'md-i'}),c:Decoration.mark({class:'md-c'}),a:Decoration.mark({class:'md-a'}),u:Decoration.mark({class:'md-u'}),lu:Decoration.mark({class:'md-u'})};
 // Ctrl/Cmd+click on a #tag finds it in the note (Find and replace, whole words); a plain click just places the caret, for editing
 const tagClick=EditorView.domEventHandlers({mousedown(e,v){
@@ -296,7 +296,7 @@ class BulletWidget extends WidgetType{
 const bullet=Decoration.replace({widget:new BulletWidget()});
 // Notes hide their Markdown the way screenplays hide force flags: on lines not being edited the # of a heading, the > of a
 // quote, the ** _ ` around styled text and a link's brackets and address are hidden (a list's - becomes a bullet), so the note
-// reads as it's meant to. The line with the caret shows them all, in grey, to edit. Numbered lists keep their numbers (they're
+// reads as it's meant to. The line with the caret shows them all, in gray, to edit. Numbered lists keep their numbers (they're
 // content), and code blocks and setext underlines (=== under a heading) stay as written.
 const mdFormat=ViewPlugin.fromClass(class{
   constructor(v){this.build(v)}
@@ -309,7 +309,7 @@ const mdFormat=ViewPlugin.fromClass(class{
       all.push(Decoration.line({class:'md-'+it.type+(it.lvl?' md-h'+it.lvl:'')}).range(l.from));
       if(it.type==='hmark'){if(l.to>l.from)all.push(mdMarks.m.range(l.from,l.to));return}
       if(it.type==='code'||it.type==='hr'||it.type==='blank')return;
-      // syntax: grey on the line being edited, hidden (and skipped by the caret) elsewhere
+      // syntax: gray on the line being edited, hidden (and skipped by the caret) elsewhere
       const syn=(a,b,d)=>{if(b<=a)return;if(act){all.push(mdMarks.m.range(a,b));return}all.push((d||hide).range(a,b));hid.push(hide.range(a,b))};
       // The leading # / > / list marker is syntax, then the rest of the line is styled inline
       let p=0;const pm=l.text.match(it.type==='h'?/^ {0,3}#{1,6}\s*/:it.type==='q'?/^\s*(>\s?)+/:it.type==='li'?/^(\s*)([-*+]|\d{1,9}[.)])\s+/:null);

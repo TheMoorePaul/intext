@@ -9,8 +9,17 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Changed (UI audit)
+- Phones and tablets: a tapped button, row or tab no longer keeps its hover highlight; hover looks are for a mouse or trackpad only.
+- The title page's empty-state hint says Tap on a touch screen, Click elsewhere.
+- Settings and Help: when the tabs run past the panel's edge (phones), the cut-off side fades, and the chosen tab scrolls into view. The Spelling tabs fit on one line on a phone.
+- Settings: Fonts, Collapse All Scenes and Expand All Scenes show what they do at the right (Open…, Collapse, Expand), as the On/Off rows show their state. Shortcuts are in Title Case like every other Settings row. Use This Location, Reset All Shortcuts, Check for Updates… and Add are the same small outlined button.
+- Text boxes look alike: the custom color, Add a word, Location and the title page fields are bordered boxes in the interface font (16px on touch screens, so iPhone Safari doesn't zoom).
+- Right-click menus: a submenu's › lines up at the right edge with the shortcuts; Create and open Character Card / Scene Card in sentence case like the rest of the menu.
+- The card panel's title bar says what kind of card it is (Character Card, Scene Card); the card's own heading says whose.
+- US spelling in code comments too (color, gray, behavior).
 ### Added
-- Open a scene's or a character's card beside the screenplay: right-click (or long-press) a scene heading or a character's cue › Open Scene Card / Open Character Card. The card opens in a small floating panel (drag it by its title, resize it from its corner; the bottom half of the screen on a phone) while the screenplay stays editable, and saves as you type. Where there's no card yet, Create and Open makes it, as Create Cards would, and adds it to the card list. Open in Editor gives it the whole page.
+- Open a scene's or a character's card beside the screenplay: right-click (or long-press) a scene heading or a character's cue › Open Scene Card / Open Character Card. The card opens in a small floating panel (drag it by its title, resize it from its corner; the bottom half of the screen on a phone) while the screenplay stays editable, and saves as you type. Where there's no card yet, Create and open makes it, as Create Cards would, and adds it to the card list. Open in Editor gives it the whole page.
 
 ## [0.40.8] - 2026-12-20
 ### Fixed

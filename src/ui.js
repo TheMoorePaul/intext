@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 
 export function hideCtx(){const m=$('ctx');m.hidden=true;m.innerHTML=''}
 
-// items: {label, run, style, disabled, hint} buttons (hint: grey text on the right), {sep:1} dividers, {header:'text'} captions,
+// items: {label, run, style, disabled, hint} buttons (hint: gray text on the right), {sep:1} dividers, {header:'text'} captions,
 // or {label, sub:[...]} which opens a nested list with a Back button (nested lists beat flyout menus on touch screens).
 export function showCtx(x,y,items,back){
   const m=$('ctx');m.innerHTML='';
@@ -12,7 +12,9 @@ export function showCtx(x,y,items,back){
     if(it.sep){m.appendChild(document.createElement('hr'));return}
     if(it.header){const d=document.createElement('div');d.className='ch';d.textContent=it.header;m.appendChild(d);return}
     const b=document.createElement('button');
-    b.textContent=it.label+(it.sub?'  ›':'');
+    b.textContent=it.label;
+    // a submenu's › sits at the right edge, lined up with the shortcuts (and still there on a phone, where shortcuts aren't)
+    if(it.sub){const a=document.createElement('span');a.className='sa';a.setAttribute('aria-hidden','true');a.textContent='›';b.appendChild(a)}
     if(it.hint){const k=document.createElement('span');k.className='k';k.textContent=it.hint;b.appendChild(k)}   // a shortcut or syntax hint, on the right
     if(it.style)b.setAttribute('style',it.style);
     b.disabled=!!it.disabled;

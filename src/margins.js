@@ -6,7 +6,7 @@
 // Placement: a comment whose spot is in the left half of the page goes to the left margin, otherwise to the right, so the line
 // to it stays short. The line runs just under the text, like an underline, ending in a dot at the comment's spot. Cards on one
 // side are stacked in text order and pushed down just enough not to overlap. If the window leaves too little room beside the
-// page (phones, narrow windows), or in Focus mode, there are no cards: each comment is a small flag in the accent colour
+// page (phones, narrow windows), or in Focus mode, there are no cards: each comment is a small flag in the accent color
 // instead, and clicking the flag opens the comment for reading and editing right there.
 import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {StateField,StateEffect} from '@codemirror/state';
@@ -27,7 +27,7 @@ class Spot extends WidgetType{
   ignoreEvent(){return false}
 }
 const spot=Decoration.replace({widget:new Spot()});
-// Without room for cards: a little flag in the accent colour. `at` (where the hidden stretch starts) finds its comment on click.
+// Without room for cards: a little flag in the accent color. `at` (where the hidden stretch starts) finds its comment on click.
 const FLAG='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1v12" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M2.8 1.5h7.4l-1.9 2.8 1.9 2.8H2.8z" fill="currentColor"/></svg>';
 class Flag extends WidgetType{
   constructor(at){super();this.at=at}

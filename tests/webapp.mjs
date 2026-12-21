@@ -434,20 +434,20 @@ try{
     const m1=await menuAt('MAYA');
     ok(m1.includes('Open Character Card'),'a character’s cue offers Open Character Card when there is one ('+m1.join('|')+')');
     await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Open Character Card').click()`);await until(`!document.getElementById('cardp').hidden`);await sleep(300);
-    ok(await js(`document.getElementById('cardpT').textContent==='Maya'&&/Maya/.test(document.querySelector('#cardpEd .cm-content').innerText)`),'it opens in a panel beside the screenplay, which stays as it was underneath');
+    ok(await js(`document.getElementById('cardpT').textContent==='Character Card'&&document.getElementById('cardpT').title==='Maya'&&/Maya/.test(document.querySelector('#cardpEd .cm-content').innerText)`),'it opens in a panel beside the screenplay, which stays as it was underneath');
     await js(`(()=>{const c=document.querySelector('#cardpEd .cm-content');c.focus()})()`);
     await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});
     await send('Input.insertText',{text:'\nAllergic to cats.'});await sleep(1500);
     ok(/Allergic to cats\./.test(await fileIn('Characters','Maya.md')),'what’s typed in the card is saved to its file, a moment after typing stops');
     const m2=await menuAt('WAITRESS');const had=!!(await fileIn('Characters','Waitress.md'));
-    ok(had?m2.includes('Open Character Card'):m2.includes('Create and Open Character Card'),'a character with no card yet: Create and Open Character Card ('+m2.join('|')+')');
+    ok(had?m2.includes('Open Character Card'):m2.includes('Create and open Character Card'),'a character with no card yet: Create and open Character Card ('+m2.join('|')+')');
     if(!had){
-      await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Create and Open Character Card').click()`);await sleep(1500);
+      await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Create and open Character Card').click()`);await sleep(1500);
       const w=await fileIn('Characters','Waitress.md'),list=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(async d=>{let t='';for await(const [n,h] of d.entries())if(/charcards/.test(n))t+=await (await h.getFile()).text();return t})`);
-      ok(w&&/#character/.test(w)&&/Waitress\.md/.test(list)&&await js(`document.getElementById('cardpT').textContent==='Waitress'`),'Create and Open makes the card as Create Character Cards would, adds it to the card list, and shows it (the panel switches to it)');
+      ok(w&&/#character/.test(w)&&/Waitress\.md/.test(list)&&await js(`document.getElementById('cardpT').title==='Waitress'`),'Create and Open makes the card as Create Character Cards would, adds it to the card list, and shows it (the panel switches to it)');
     }
     const m3=await menuAt('EXT. ROOF - DAWN');
-    ok(m3.some(x=>/^(Open|Create and Open) Scene Card$/.test(x)),'a scene heading offers its Scene Card ('+m3.join('|')+')');
+    ok(m3.some(x=>/^(Open|Create and open) Scene Card$/.test(x)),'a scene heading offers its Scene Card ('+m3.join('|')+')');
     await js(`document.body.click()`);await sleep(200);
     await js(`document.querySelector('#cardpEd .cm-content').focus()`);await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await sleep(400);
     ok(await js(`document.getElementById('cardp').hidden`),'Escape closes the card');
@@ -487,7 +487,7 @@ try{
   const openFile=async name=>{await load();await click('#spRecent .rc');await sleep(1500);await keepDrafts();await infobar('f');
     if(name.includes('/')){const d=name.split('/')[0];if(!(await js(`document.querySelector('#list .fr[data-rel="${d}"]').classList.contains('open')`))){await click('#list .fr[data-rel="'+d+'"]');await sleep(500)}}
     await click('#list .fr[data-rel="'+name+'"]');await sleep(1500)};
-  // Notes hide their Markdown like force flags: hidden on other lines, grey on the line being edited
+  // Notes hide their Markdown like force flags: hidden on other lines, gray on the line being edited
   await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Empty folder',{create:true}))`);await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('Empty folder 2',{create:true}))`);   // for the audit to find
   await put('Hide.md','# Heading\n\nSome **bold** and _italic_ and `code`, a [link](https://example.com).\n\n> A quote\n\n- one\n- two\n\n1. first\n\nhttps://bare.example.com\n');
   await openFile('Hide.md');
@@ -499,7 +499,7 @@ try{
   await js(`document.activeElement&&document.activeElement.blur()`);await sleep(400);
   {const t=await vis();ok(t.startsWith('Heading||Some bold and italic and code, a link.||A quote||• one|• two||1. first||https://bare.example.com'),'a note shows no Markdown symbols on lines not being edited (a list\'s - is a bullet; numbers and bare URLs stay): '+t.slice(0,140));}
   await js(`(()=>{const v=document.querySelector('.cm-content');v.focus();const l=document.querySelectorAll('#ed .cm-line')[2];const r=document.createRange();r.setStart(l.firstChild||l,0);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)})()`);await sleep(400);
-  {const t=await vis();ok(/Some \*\*bold\*\* and _italic_ and `code`, a \[link\]\(https:\/\/example\.com\)\./.test(t)&&/^Heading\|/.test(t)&&await js(`[...document.querySelectorAll('#ed .cm-line')[2].querySelectorAll('.md-m')].length>=8`),'the line being edited shows them, in grey; the others stay hidden');}
+  {const t=await vis();ok(/Some \*\*bold\*\* and _italic_ and `code`, a \[link\]\(https:\/\/example\.com\)\./.test(t)&&/^Heading\|/.test(t)&&await js(`[...document.querySelectorAll('#ed .cm-line')[2].querySelectorAll('.md-m')].length>=8`),'the line being edited shows them, in gray; the others stay hidden');}
 
   {const before=draftsAsked;await openFile('Hide.md');ok(draftsAsked===before,'and opening it again doesn\'t ask (same screenplays)');}
   // renames in the browser's storage: backups go along, a taken name is refused (nothing removed), capitals alone can change

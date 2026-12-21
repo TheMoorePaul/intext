@@ -34,7 +34,7 @@ export function mdBlocks(lines){
 }
 
 // Inline level: ranges of one line that are syntax or styled. Returns [{from,to,cls}] sorted, never overlapping.
-// cls: m = a marker character (grey), b = bold text, i = italic text, c = code, a = link text, u = link address / bare URL,
+// cls: m = a marker character (gray), b = bold text, i = italic text, c = code, a = link text, u = link address / bare URL,
 // t = a #tag.
 // Characters are claimed in order of precedence (code first, because nothing inside `code` is formatting), so nothing overlaps.
 // A #tag: a # straight before a word (no space, which is what makes "# Heading" a heading instead), at the start of a line or

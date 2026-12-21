@@ -1,7 +1,7 @@
 /* :root holds the whole look: --r is the single corner radius (change it to make the UI rounder or squarer); */
-/* the colours below are the light theme, with dark variants right after. --logo is the brand teal of the icon and the wordmark's */
+/* the colors below are the light theme, with dark variants right after. --logo is the brand teal of the icon and the wordmark's */
 /* slash; --accent is the same teal made darker (light theme) or lighter (dark theme) so text in it stays readable. */
-/* Light theme text colours meet WCAG AA (4.5:1) on both the page and the panels: --mute is 4.9:1, --accent 4.8:1 */
+/* Light theme text colors meet WCAG AA (4.5:1) on both the page and the panels: --mute is 4.9:1, --accent 4.8:1 */
 :root{--r:3px;
   /* Motion: three durations and one easing, used by every transition and animation in InText, so things move alike. Fast is
      for hover and small fades, the middle one for anything that appears (menus, panels, the toast), slow for what travels
@@ -36,18 +36,20 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 header{flex:none;border-bottom:1px solid var(--line);position:relative;z-index:6}
 .bar{height:52px;display:flex;align-items:center;gap:8px;padding:0 10px}
 .ib{width:40px;height:40px;border-radius:var(--r);display:grid;place-items:center;color:var(--mute)}
-.ib:hover,.ib:active{background:var(--line);color:var(--fg)}
+/* Hover looks are kept for a mouse or trackpad (@media (hover:hover)), all through this file: on a touch screen a tapped button
+   would keep its hover look until something else was tapped. */
+.ib:active{background:var(--line);color:var(--fg)}@media (hover:hover){.ib:hover{background:var(--line);color:var(--fg)}}
 .ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 .logo{display:block;flex:none;height:13px;width:54.3px;margin-left:6px;overflow:visible}
 /* the wordmark is a button (back to the start page): no button look, just the logo, slightly dimmed on hover */
 .home{flex:none;display:flex;align-items:center;padding:6px 2px;background:none;border:0;color:inherit;cursor:pointer;border-radius:var(--r)}
-.home:hover .logo{opacity:.75}
-.home:disabled{cursor:default}.home:disabled:hover .logo{opacity:1}
+@media (hover:hover){.home:hover .logo{opacity:.75}}
+.home:disabled{cursor:default}@media (hover:hover){.home:disabled:hover .logo{opacity:1}}
 .logo.big{height:46px;width:192.3px;margin:0}
 .logo .lt{fill:currentColor}
 .logo .sl{fill:var(--logo)}
-.tinted .logo .sl{fill:var(--accent)}                      /* a chosen accent colours the slash, like the icon */
-/* The slash is drawn twice: a background-coloured copy with a thick outline cuts a gap through the letters (as in the icon), then the coloured slash goes on top */
+.tinted .logo .sl{fill:var(--accent)}                      /* a chosen accent colors the slash, like the icon */
+/* The slash is drawn twice: a background-colored copy with a thick outline cuts a gap through the letters (as in the icon), then the colored slash goes on top */
 .logo .cut{fill:var(--bg);stroke:var(--bg);stroke-width:14;stroke-linejoin:miter}
 .ttl{flex:0 1 210px;min-width:0;line-height:1.2;text-align:right}
 .ttl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -67,7 +69,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
    Courier is 10 characters to the inch and each character is 0.6em wide, so 1 inch = 6em and the page is 9em + 36em (60 characters) + 6em = 51em.
    The font size is whatever makes that page fit the window, capped at 24px (150% of the 16px base) so text stops growing on wide screens.
    Below 754px wide (phones, small tablets) the margins are dropped and the text uses the full width, because a 51em page would shrink the text under 14px. */
-/* The page has visible edges: a sheet in the page colour with a hairline at each side, running the full height of the scroll area. */
+/* The page has visible edges: a sheet in the page color with a hairline at each side, running the full height of the scroll area. */
 #ed{box-sizing:border-box;width:51em;max-width:none;min-height:100%;margin:0 auto;padding:36px 6em 45vh 9em;
   background:var(--bg);box-shadow:-1px 0 0 var(--line),1px 0 0 var(--line);
   font:var(--pg)/1.5 var(--mono);outline:0;white-space:pre-wrap;overflow-wrap:break-word;caret-color:var(--accent);
@@ -89,7 +91,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* Expanded dual-dialogue lines get a bar in the gutter (outside the text box) so their indents still match normal dialogue. */
 .dual{position:relative}
 .dual::before{content:"";position:absolute;left:-12px;top:.15em;bottom:.15em;width:2px;background:var(--accent)}
-/* Force-flag markers on the line being edited are grey, so they read as syntax rather than text. */
+/* Force-flag markers on the line being edited are gray, so they read as syntax rather than text. */
 .fm{color:var(--mute)}
 /* Focus mode dims every line except the one with the caret (.cur is added by the editor). */
 .focus .cm-line{opacity:.3;transition:opacity var(--t-fast) var(--ease)}
@@ -106,7 +108,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 #panel h2{margin:0;padding:16px 18px 8px;font-size:15px}
 #list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 24px}
 #list .sb{display:flex;gap:10px;width:100%;text-align:left;padding:10px;border-radius:var(--r);font:14px/1.3 var(--mono)}
-#list .sb:hover,#list .sb:active{background:var(--line)}
+#list .sb:active{background:var(--line)}@media (hover:hover){#list .sb:hover{background:var(--line)}}
 #list .sb i{font-style:normal;color:var(--mute);min-width:2ch;text-align:right}
 .tabs{display:flex;gap:4px;margin:14px 14px 8px;background:var(--line);border-radius:var(--r);padding:2px}
 .tabs button{flex:1;padding:7px;border-radius:var(--r);font-size:13px;color:var(--mute)}
@@ -140,12 +142,12 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 #menu{position:fixed;right:10px;top:calc(56px + var(--sat));min-width:220px;max-height:calc(100% - 72px);overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:6px;box-shadow:0 8px 28px #0003;z-index:12}
 #menu button[hidden]{display:none}
 #menu button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:10px 12px;border-radius:var(--r)}
-#menu button:hover{background:var(--line)}
+@media (hover:hover){#menu button:hover{background:var(--line)}}
 #menu em{font-style:normal;color:var(--mute)}
 #cp{padding:6px 12px 10px}
 #cp .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 #cp .sw button{display:block;position:relative;width:100%;aspect-ratio:1;padding:0;border-radius:var(--r);border:2px solid var(--line);background:var(--c)}
-#cp .sw button:hover{background:var(--c)}
+@media (hover:hover){#cp .sw button:hover{background:var(--c)}}
 #cp .sw .no{--c:var(--paper)}
 #cp .sw .no::after{content:"";position:absolute;inset:0;border-radius:var(--r);background:linear-gradient(135deg,transparent 44%,var(--mute) 44% 56%,transparent 56%)}
 #cp .sw .on{outline:2px solid var(--fg);outline-offset:2px}
@@ -181,7 +183,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
   font:700 12px var(--mono);transform:rotate(-1.5deg);transition:transform var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
 .chips button:nth-child(3n+2){transform:rotate(1.2deg)}
 .chips button:nth-child(3n){transform:rotate(-.5deg)}
-.chips button:hover,.chips button:active{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}
+.chips button:active{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}@media (hover:hover){.chips button:hover{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}}
 .chips button::after{content:"";position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;
   background:linear-gradient(135deg,transparent calc(50% - .5px),var(--mute) calc(50% - .5px),var(--mute) calc(50% + .5px),transparent calc(50% + .5px))}
 
@@ -233,7 +235,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .bkl h4 small{color:var(--mute);font-weight:400;font-size:12px}
 .bkl h4 em{font-style:normal;font-size:11px;color:var(--accent)}
 .bkl .bkr{display:flex;width:100%;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px;text-align:left}
-.bkl .bkr:hover,.bkl .bkr:focus-visible{background:var(--line)}
+.bkl .bkr:focus-visible{background:var(--line)}@media (hover:hover){.bkl .bkr:hover{background:var(--line)}}
 .bkl .bkr small{color:var(--mute);font-size:12px}
 .bkl .bkmore{padding:6px 8px;font-size:12px;color:var(--accent)}
 /* The bottom of the Binder tab: Backups on the left, the Binder settings gear on the right, always in view under the tree */
@@ -242,7 +244,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 #bbar button{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r);font-size:12px;color:var(--fg)}
 #bbar #bbSet{padding:4px 6px;line-height:0}
 #bbar svg{width:16px;height:16px}
-#bbar button:hover{background:var(--line)}
+@media (hover:hover){#bbar button:hover{background:var(--line)}}
 /* Binder settings: the lists sit flush with the panel's own padding */
 #bsetd .flist{padding:4px 0;max-height:none}
 #bsetd .fh{margin:14px 0 4px}
@@ -253,7 +255,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .bsrow button[hidden]{display:none}
 /* Empty Trash: red, because it is the one button in InText that deletes for good (it always asks first) */
 #bbar #bbTrash{background:#c0392b;border-color:#c0392b;color:#fff}
-#bbar #bbTrash:hover{background:#a93226}
+@media (hover:hover){#bbar #bbTrash:hover{background:#a93226}}
 /* Preview pages are drawn at real PDF size (612x792 pt) and scaled with --s, so what you see is the layout the PDF gets */
 .prev{flex:1;min-height:180px;overflow-y:auto;background:var(--line);padding:12px 8px;--s:.5}
 .pgw{width:calc(612px*var(--s));height:calc(792px*var(--s));margin:0 auto 12px}
@@ -274,7 +276,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 /* Title and credit are edited right in the header; they look like plain text until hovered or focused */
 /* The title box in the header: a button showing the title and "credit author"; it opens the title page panel (#tp) */
 button.ttl{display:block;background:none;border:1px solid transparent;border-radius:var(--r);padding:3px 7px;color:var(--fg);font:inherit;cursor:pointer;text-align:right}
-button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
+button.ttl[aria-expanded="true"]{border-color:var(--line)}@media (hover:hover){button.ttl:hover{border-color:var(--line)}}
 .ttl b{font:600 14px/1.25 system-ui,sans-serif}
 .ttl b.ph{color:var(--mute)}
 .ttl span{display:block;font:12px/1.25 system-ui,sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -301,7 +303,7 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 /* Context menu */
 #ctx{position:fixed;z-index:60;min-width:200px;max-width:min(320px,92vw);max-height:70vh;overflow-y:auto;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 8px 28px #0004}
 #ctx button{width:100%;text-align:left;padding:7px 10px;border-radius:var(--r)}
-#ctx button:hover:not(:disabled){background:var(--line)}
+@media (hover:hover){#ctx button:hover:not(:disabled){background:var(--line)}}
 #ctx button:disabled{color:var(--mute);cursor:default}
 #ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 #ctx .ch{padding:5px 10px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
@@ -316,7 +318,7 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 .alist{padding:0 18px 8px;max-height:46vh;overflow-y:auto;display:grid;gap:4px}
 .alist[hidden]{display:none}
 .alist button{text-align:left;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r)}
-.alist button:hover{border-color:var(--mute)}
+@media (hover:hover){.alist button:hover{border-color:var(--mute)}}
 .pri.danger,.danger{background:#c0392b!important;color:#fff!important}
 .frow{display:flex;gap:8px;padding:0 18px;align-items:center}
 .frow select{padding:8px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:14px system-ui,sans-serif}
@@ -328,12 +330,12 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 
 /* Binder tab as a file tree: folders expand, every row has a ... menu, rows can be dragged onto folders */
 .fr{display:flex;align-items:center;gap:4px;padding:6px 4px;cursor:pointer;border-radius:var(--r);font:14px var(--mono)}
-.fr:hover{background:var(--line)}
+@media (hover:hover){.fr:hover{background:var(--line)}}
 .fr.cur{font-weight:700}
 .fr .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fr .tg{width:16px;color:var(--mute)}
 .fr .mo{padding:0 8px;color:var(--mute);opacity:.7}
-.fr .mo:hover{opacity:1}
+@media (hover:hover){.fr .mo:hover{opacity:1}}
 /* a sync service's conflict copy: a small ! after the name (the tooltip says what to do) */
 .fr .cfl{flex:none;margin-left:6px;padding:0 5px;border-radius:var(--r);background:var(--accent);color:var(--paper);font:700 11px/16px system-ui,sans-serif}
 #list .hint{display:flex;align-items:center;gap:6px;border-radius:var(--r)}
@@ -371,7 +373,7 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 .native #splash{display:flex;transition:opacity var(--t-slow) var(--ease),visibility 0s}
 .native #splash.closed{opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--t-slow) var(--ease),visibility 0s var(--t-slow)}
 
-/* Expanding sections (menu submenus, accent colour panel, folders in the file tree): the row height animates from 0fr to 1fr.
+/* Expanding sections (menu submenus, accent color panel, folders in the file tree): the row height animates from 0fr to 1fr.
    The inner element holds the content and clips it (overflow hidden, min-height 0), which is what makes a height animation possible without knowing the height. */
 .kids{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--t-slow) var(--ease),opacity var(--t) var(--ease),margin var(--t-slow) var(--ease)}
 .kids>.ki{overflow:hidden;min-height:0}
@@ -392,13 +394,13 @@ button.ttl:hover,button.ttl[aria-expanded="true"]{border-color:var(--line)}
 .themes button{border-radius:var(--r)}
 .themes button.on{border-color:var(--accent);color:var(--bg)}
 
-/* Theme choice as one connected control. The coloured highlight is a single element that slides to the chosen option:
+/* Theme choice as one connected control. The colored highlight is a single element that slides to the chosen option:
    the code sets --i (0 to 3) on #themes and the transform below moves it one button-width per step. */
 .themes{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:2px 12px 8px;padding:2px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
 .themes::before{content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/4);border-radius:calc(var(--r) - 1px);background:var(--accent);
   transform:translateX(calc(var(--i,0)*100%));transition:transform var(--t-slow) var(--ease)}
 .themes button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);transition:color var(--t) var(--ease)}
-.themes button:hover{background:none}
+@media (hover:hover){.themes button:hover{background:none}}
 .themes button.on{background:none;color:var(--bg)}
 
 /* The draft date box stays clear of the page's scrollbar. --sbw is the scrollbar's width, measured by the code (0 for overlay scrollbars). */
@@ -412,7 +414,7 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 .sp-actions{transition:opacity var(--t) var(--ease)}
 
 /* ---------- Markdown notes (.md / .txt) ---------- */
-/* The note editor is a plain reading column in the UI font: no page margins, no Courier. Syntax characters stay visible but grey. */
+/* The note editor is a plain reading column in the UI font: no page margins, no Courier. Syntax characters stay visible but gray. */
 /* Notes are on the same page as screenplays: the same width and the same left and right margins (1.5 in and 1 in of a 51-unit
    page, measured in --pg because a note's own text is a different size), so switching between the two doesn't shift anything */
 #ed.md{width:calc(var(--pg)*51);max-width:none;padding:36px calc(var(--pg)*6) 45vh calc(var(--pg)*9);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -424,7 +426,7 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 .md-q{border-left:3px solid var(--line);padding-left:12px;color:var(--mute)}
 /* a list's - * + marker, shown as a bullet on lines not being edited (editor.js mdFormat) */
 .md-bullet{color:var(--mute)}
-/* Card folders (Characters, Scenes) in the Binder tab: their own icon, in the accent colour, and no files under them */
+/* Card folders (Characters, Scenes) in the Binder tab: their own icon, in the accent color, and no files under them */
 #list .fr.cardf .ficon.cards{color:var(--accent)}
 #list .fr.cardf{cursor:pointer}
 /* its arrow is a button of its own (it unfolds the cards; the rest of the row opens the grid): a bigger target, same look */
@@ -434,7 +436,7 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 /* On Your Shelf's Create Binder: a quiet row under the Binders, styled like them */
 #list .newbinder{display:block;width:100%;margin:6px 0 2px;padding:7px 10px;border:1px dashed var(--line);border-radius:var(--r);background:none;
   color:var(--mute);font:600 12px system-ui,sans-serif;text-align:left;cursor:pointer}
-#list .newbinder:hover,#list .newbinder:focus-visible{color:var(--fg);border-color:var(--accent)}
+#list .newbinder:focus-visible{color:var(--fg);border-color:var(--accent)}@media (hover:hover){#list .newbinder:hover{color:var(--fg);border-color:var(--accent)}}
 .md-code{font-family:var(--mono);font-size:.92em;background:color-mix(in srgb,var(--fg) 5%,transparent)}
 .md-hr{color:var(--mute)}
 .md-m,.md-hmark{color:var(--mute)}
@@ -492,7 +494,7 @@ html.mac.native:not(.full) .bar{--clear:200px}
 ::-webkit-scrollbar{width:11px;height:11px}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--mute) 38%,transparent);border:3px solid transparent;background-clip:padding-box;border-radius:var(--r)}
-::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--mute) 65%,transparent)}
+@media (hover:hover){::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--mute) 65%,transparent)}}
 ::-webkit-scrollbar-thumb:active{background-color:var(--accent)}
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--mute) 45%,transparent) transparent}}
 
@@ -502,20 +504,20 @@ html.mac.native:not(.full) .bar{--clear:200px}
 html.frameless #winCtl{display:flex;position:fixed;top:0;right:0;z-index:70;height:52px;align-items:center;padding-right:6px;gap:2px}
 html.frameless.full #winCtl{display:none}
 #winCtl button{width:38px;height:32px;display:grid;place-items:center;border-radius:var(--r);color:var(--mute)}
-#winCtl button:hover{background:var(--line);color:var(--fg)}
-#winCtl button[data-w="close"]:hover{background:#d64545;color:#fff}
+@media (hover:hover){#winCtl button:hover{background:var(--line);color:var(--fg)}}
+@media (hover:hover){#winCtl button[data-w="close"]:hover{background:#d64545;color:#fff}}
 #winCtl svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.2}
 #winCtl .rs,html.maxed #winCtl .mx{display:none}
 html.maxed #winCtl .rs{display:inline}
 html.frameless:not(.full) .bar{--pr:128px}                           /* room for the three buttons */
 html.frameless:not(.full) #menu{right:132px}
-/* A hairline around the frameless window, in the theme's line colour, so it doesn't melt into what's behind it */
+/* A hairline around the frameless window, in the theme's line color, so it doesn't melt into what's behind it */
 html.frameless:not(.full):not(.maxed)::after{content:"";position:fixed;inset:0;border:1px solid var(--line);pointer-events:none;z-index:80}
 /* macOS: the system traffic lights float over the header's left end; keep that space free (not needed in full screen) */
 html.mac.native:not(.full) .bar{--pl:82px}
 /* The splash screen covers the header, so its own empty space moves the window too, and it clears the window buttons */
 html.native #splash .sp-in{padding-top:56px}
-/* Context menu hints (the force flag's character, a shortcut) sit on the right in grey */
+/* Context menu hints (the force flag's character, a shortcut) sit on the right in gray */
 #ctx button{display:flex;align-items:baseline;gap:16px}
 #ctx button .k{margin-left:auto;color:var(--mute);font:12px var(--mono)}
 
@@ -542,7 +544,7 @@ html.native #splash .sp-in{padding-top:56px}
 .tv button.on{background:var(--line);color:var(--fg)}
 /* One row per binder on the shelf; it opens like a folder */
 .bh{display:flex;align-items:center;gap:6px;padding:6px 4px;cursor:pointer;border-radius:var(--r);user-select:none}
-.bh:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}
+@media (hover:hover){.bh:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}}
 .bh b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bh em{margin-left:auto;font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 .bh .tg{transition:transform var(--t) var(--ease);color:var(--mute)}
@@ -551,14 +553,14 @@ html.native #splash .sp-in{padding-top:56px}
 .empty.sm{padding:4px 22px;font-size:12px}
 /* The splash shelf can now be long: it scrolls instead of pushing the buttons off screen */
 
-/* Drag and drop in the Binder tab: where a dragged script or folder would land is outlined in the accent colour */
+/* Drag and drop in the Binder tab: where a dragged script or folder would land is outlined in the accent color */
 #list .drop-on{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #list [draggable="true"]{-webkit-user-drag:element}
 
 /* Splash: an empty shelf says so, in a quiet dashed box where the binders will go */
 /* Splash: Check for Updates, under the shelf. Readable, but small and quiet: no border until hovered */
 .sp-upd{display:block;margin:10px auto 0;padding:4px 10px;font-size:12px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
-.sp-upd:hover{color:var(--fg);border-color:var(--line)}
+@media (hover:hover){.sp-upd:hover{color:var(--fg);border-color:var(--line)}}
 html:not(.native) .sp-upd{display:none}
 .sp-upd[hidden]{display:none}       /* the phone apps hide it (they're updated by installing the new version); display:block above would win */
 /* Messages and dialogs must show above the splash screen too (an update found from the splash asks there) */
@@ -593,7 +595,7 @@ html:not(.native) .sp-upd{display:none}
 /* The pacing strip: one thin bar per scene, bottom-aligned, height = scene length. Hover shows the scene and its length. */
 .pace{display:flex;align-items:flex-end;justify-content:center;gap:1px;height:44px;margin:2px 4px 10px;padding:0 2px;border-bottom:1px solid var(--line)}
 .pace button{flex:1 1 0;min-width:1px;max-width:14px;padding:0;border-radius:1px 1px 0 0;background:color-mix(in srgb,var(--mute) 45%,transparent)}
-.pace button:hover{background:var(--accent)}
+@media (hover:hover){.pace button:hover{background:var(--accent)}}
 /* Dragging a scene: the lifted row fades, and a line shows where it will land */
 #list .sb.lift{opacity:.4}
 #list .sb.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
@@ -606,7 +608,7 @@ html:not(.native) .sp-upd{display:none}
 #ed .cm-search{padding:6px 28px 6px 8px;line-height:2.1}
 #ed .cm-search input[type=text],#ed .cm-search .cm-textfield{font:13px system-ui,sans-serif;padding:4px 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--fg);margin:0 4px 0 0}
 #ed .cm-search .cm-button{font:13px system-ui,sans-serif;background:none;border:1px solid var(--line);border-radius:var(--r);padding:3px 8px;color:var(--fg);margin:0 4px 0 0}
-#ed .cm-search .cm-button:hover{border-color:var(--mute)}
+@media (hover:hover){#ed .cm-search .cm-button:hover{border-color:var(--mute)}}
 #ed .cm-search label{font-size:12px;color:var(--mute);margin-right:6px}
 #ed .cm-search button[name=close]{color:var(--mute);font-size:18px;top:4px;right:6px}
 #ed .cm-searchMatch{background:color-mix(in srgb,var(--accent) 18%,transparent);outline:none}
@@ -634,7 +636,7 @@ html:not(.native) .sp-upd{display:none}
 .mnote:focus{color:var(--fg);box-shadow:0 0 0 1px var(--accent)}
 /* where a hidden comment sits in the text: takes no room; the card's line ends on it */
 .cspot{display:inline-block;width:0}
-/* Without room for cards (narrow windows, Focus mode): a small flag in the accent colour marks each comment; click it to open */
+/* Without room for cards (narrow windows, Focus mode): a small flag in the accent color marks each comment; click it to open */
 .cflag{display:inline-block;width:.62em;height:.72em;margin:0 .12em;vertical-align:-.04em;color:var(--accent);cursor:pointer}
 .cflag svg{display:block;width:100%;height:100%}
 .mnote.pop{z-index:5;box-shadow:0 4px 14px #0002,0 0 0 1px var(--accent);color:var(--fg)}
@@ -650,7 +652,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .krow small{display:block;font-size:11px;color:var(--mute)}
 .kkey{min-width:110px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r);font:13px var(--mono);text-align:center;color:var(--fg)}
 .kkey em{font:12px system-ui,sans-serif;color:var(--mute);font-style:normal}
-.kkey:hover{border-color:var(--mute)}
+@media (hover:hover){.kkey:hover{border-color:var(--mute)}}
 .kkey.rec{border-color:var(--accent);color:var(--accent)}
 .kreset{width:24px;color:var(--mute)}
 .kreset[hidden]{visibility:hidden;display:inline-block}
@@ -662,7 +664,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 #tpage{box-sizing:border-box;height:calc(66em - 36px);display:flex;flex-direction:column;justify-content:space-between;
   padding:17em 0 1em;margin-bottom:2.5em;border-bottom:1px dashed var(--line);cursor:pointer;line-height:1.25}
 #tpage[hidden],.focus #tpage{display:none}
-#tpage:hover .tp-mid{color:var(--fg)}
+@media (hover:hover){#tpage:hover .tp-mid{color:var(--fg)}}
 .tp-mid{text-align:center}
 .tp-title{font-weight:400}
 .tp-gap1{margin-top:1.25em}
@@ -681,11 +683,11 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .fr.cur .ficon{color:var(--fg)}
 .fr.cur .ficon.script{color:var(--accent)}
 
-/* --- The Shelf (the splash screen, and the Move to Binder panel): covers standing side by side on a grey shelf, scrolling sideways --- */
+/* --- The Shelf (the splash screen, and the Move to Binder panel): covers standing side by side on a gray shelf, scrolling sideways --- */
 .shelf{--shelf:color-mix(in srgb,var(--bg) 90%,#000);background:var(--shelf);border-radius:var(--r);padding:14px 12px 0;
   overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scroll-padding:12px;overscroll-behavior-x:contain;
   box-shadow:inset 0 -6px 0 color-mix(in srgb,var(--shelf) 80%,#000);cursor:grab;scrollbar-width:thin}
-/* in the dark theme a darker shelf would vanish into the background, so it is a lighter grey there */
+/* in the dark theme a darker shelf would vanish into the background, so it is a lighter gray there */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .shelf{--shelf:color-mix(in srgb,var(--bg) 88%,#fff)}}
 :root[data-theme="dark"] .shelf{--shelf:color-mix(in srgb,var(--bg) 88%,#fff)}
 .shelf.dragging{cursor:grabbing;scroll-snap-type:none}
@@ -695,10 +697,10 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .shelf .rc{position:relative;flex:none;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;
   width:104px;height:134px;padding:12px 10px 9px 22px;text-align:left;background:var(--paper);border:1px solid var(--line);
   border-radius:2px 4px 4px 2px;box-shadow:0 1px 2px #0002;cursor:pointer;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
-.shelf .rc:hover,.shelf .rc:focus-visible{transform:translateY(-4px);box-shadow:0 6px 12px #0003}
+.shelf .rc:focus-visible{transform:translateY(-4px);box-shadow:0 6px 12px #0003}@media (hover:hover){.shelf .rc:hover{transform:translateY(-4px);box-shadow:0 6px 12px #0003}}
 .shelf .rc b{font-style:normal;color:var(--fg);font-size:13px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .shelf .rc em{font-style:normal;font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
-/* Binder: a coloured spine down the left with two rings */
+/* Binder: a colored spine down the left with two rings */
 .shelf .rc .spine{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:2px 0 0 2px}
 .shelf .rc.binder .spine{background:var(--accent);
   background-image:radial-gradient(circle at 50% 30%,var(--paper) 0 2px,transparent 2.5px),radial-gradient(circle at 50% 70%,var(--paper) 0 2px,transparent 2.5px)}
@@ -713,7 +715,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .shelf.empty{cursor:default;padding:0}
 .shelf .dusty{margin:0;padding:26px 12px 30px;text-align:center;font-size:13px;line-height:1.5;color:var(--mute)}
 /* More than five on the Shelf: spines. Narrow, the name running up the spine (bottom to top, as on most shelves), the type label
-   hidden. Binders get a spine in the accent colour. Pointing at a spine (or tapping it, on a touch screen) opens it out into its
+   hidden. Binders get a spine in the accent color. Pointing at a spine (or tapping it, on a touch screen) opens it out into its
    cover; the covers beside it move over to make room. */
 .shelf.spines .srow{gap:6px}
 .shelf.spines .rc{width:36px;padding:10px 0;align-items:center;justify-content:flex-start;
@@ -725,15 +727,17 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .shelf.spines .rc.binder b{color:var(--paper)}
 .shelf.spines .rc.note{background:var(--paper)}
 /* opened out: back to the full cover */
-.shelf.spines .rc:hover,.shelf.spines .rc.open,.shelf.spines .rc:focus-visible{width:104px;padding:12px 10px 9px 22px;align-items:stretch;justify-content:space-between}
-.shelf.spines .rc.script:hover,.shelf.spines .rc.script.open,.shelf.spines .rc.script:focus-visible{width:96px}
-.shelf.spines .rc.note:hover,.shelf.spines .rc.note.open,.shelf.spines .rc.note:focus-visible{width:92px;padding-left:12px;
-  background:linear-gradient(225deg,var(--shelf,var(--bg)) 0 10px,var(--line) 10px 11px,var(--paper) 11px)}
-.shelf.spines .rc.binder:hover,.shelf.spines .rc.binder.open,.shelf.spines .rc.binder:focus-visible{background:var(--paper);border-color:var(--line)}
-.shelf.spines .rc:is(:hover,.open,:focus-visible) b{writing-mode:horizontal-tb;transform:none;white-space:normal;font-size:13px;
-  display:-webkit-box;-webkit-line-clamp:4;color:var(--fg)}
-.shelf.spines .rc:is(:hover,.open,:focus-visible) em,.shelf.spines .rc:is(:hover,.open,:focus-visible) .spine{display:block}
-.shelf.spines .rc.note:is(:hover,.open,:focus-visible) .spine{display:none}
+.shelf.spines .rc.open,.shelf.spines .rc:focus-visible{width:104px;padding:12px 10px 9px 22px;align-items:stretch;justify-content:space-between}@media (hover:hover){.shelf.spines .rc:hover{width:104px;padding:12px 10px 9px 22px;align-items:stretch;justify-content:space-between}}
+.shelf.spines .rc.script.open,.shelf.spines .rc.script:focus-visible{width:96px}@media (hover:hover){.shelf.spines .rc.script:hover{width:96px}}
+.shelf.spines .rc.note.open,.shelf.spines .rc.note:focus-visible{width:92px;padding-left:12px;
+  background:linear-gradient(225deg,var(--shelf,var(--bg)) 0 10px,var(--line) 10px 11px,var(--paper) 11px)}@media (hover:hover){.shelf.spines .rc.note:hover{width:92px;padding-left:12px;
+  background:linear-gradient(225deg,var(--shelf,var(--bg)) 0 10px,var(--line) 10px 11px,var(--paper) 11px)}}
+.shelf.spines .rc.binder.open,.shelf.spines .rc.binder:focus-visible{background:var(--paper);border-color:var(--line)}@media (hover:hover){.shelf.spines .rc.binder:hover{background:var(--paper);border-color:var(--line)}}
+.shelf.spines .rc:is(.open,:focus-visible) b{writing-mode:horizontal-tb;transform:none;white-space:normal;font-size:13px;
+  display:-webkit-box;-webkit-line-clamp:4;color:var(--fg)}@media (hover:hover){.shelf.spines .rc:hover b{writing-mode:horizontal-tb;transform:none;white-space:normal;font-size:13px;
+  display:-webkit-box;-webkit-line-clamp:4;color:var(--fg)}}
+.shelf.spines .rc:is(.open,:focus-visible) em,.shelf.spines .rc:is(.open,:focus-visible) .spine{display:block}@media (hover:hover){.shelf.spines .rc:hover em,.shelf.spines .rc:hover .spine{display:block}}
+.shelf.spines .rc.note:is(.open,:focus-visible) .spine{display:none}@media (hover:hover){.shelf.spines .rc.note:hover .spine{display:none}}
 
 /* Outline tab (notes): headings sized by level, in the reading font rather than Courier */
 #list .sb.ol{font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:7px;padding-bottom:7px}
@@ -759,13 +763,13 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 
 /* --- Collapsing scenes (folding.js): a small ▾ / ▸ in the left margin of each heading, and ⋯ where a scene is folded --- */
 .sfold{position:absolute;left:-1.6em;width:1.2em;text-align:center;color:var(--mute);cursor:pointer;opacity:0;transition:opacity var(--t-fast) var(--ease);user-select:none}
-#ed .cm-line.scene:hover .sfold,.sfold.shut{opacity:1}
-.sfold:hover{color:var(--accent)}
+.sfold.shut{opacity:1}@media (hover:hover){#ed .cm-line.scene:hover .sfold{opacity:1}}
+@media (hover:hover){.sfold:hover{color:var(--accent)}}
 .sn-on .sfold{left:-4.4em}                                   /* clear of the scene number */
 .focus .sfold{display:none}
 .sfoldph{display:inline-block;margin-left:.6em;padding:0 .4em;border:1px solid var(--line);border-radius:var(--r);color:var(--mute);
   font-family:system-ui,sans-serif;font-size:.8em;line-height:1.3;cursor:pointer;vertical-align:.1em}
-.sfoldph:hover{border-color:var(--accent);color:var(--accent)}
+@media (hover:hover){.sfoldph:hover{border-color:var(--accent);color:var(--accent)}}
 
 /* --- Compare with a backup --- */
 .cmpbar{display:flex;align-items:center;gap:8px;padding:4px 18px 8px;font-size:13px}
@@ -822,7 +826,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .upd-now{padding:0 18px}
 .upd-list{display:grid;gap:2px;max-height:240px;overflow-y:auto;margin:2px 0 8px;border:1px solid var(--line);border-radius:var(--r);padding:4px}
 .upd-row{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:var(--r);cursor:pointer}
-.upd-row:hover{background:var(--line)}
+@media (hover:hover){.upd-row:hover{background:var(--line)}}
 .upd-row input{accent-color:var(--accent)}
 .upd-row span{flex:1;display:flex;align-items:baseline;gap:8px}
 .upd-row em{font-style:normal;font-size:11px;color:var(--accent);font-weight:700}
@@ -836,16 +840,16 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .ptabs{display:flex;gap:4px;padding:4px 18px 0;border-bottom:1px solid var(--line)}
 .ptabs button{padding:8px 12px;margin-bottom:-1px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);font-weight:600}
 .ptabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
-.ptabs button:hover{background:none;color:var(--fg)}
+@media (hover:hover){.ptabs button:hover{background:none;color:var(--fg)}}
 /* rows: a title, a line saying what it does, and the On/Off state on the right for switches */
 .panel .row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;margin:2px 0;text-align:left;border-radius:var(--r);background:none}
-.panel .row:hover{background:var(--line)}
+@media (hover:hover){.panel .row:hover{background:var(--line)}}
 .panel .row>span{flex:1;font-weight:600}
 .panel .row small{display:block;margin-top:2px;font-weight:400;font-size:12px;color:var(--mute);line-height:1.35}
 .panel .row em{flex:none;min-width:34px;padding:2px 8px;border-radius:var(--r);transition:background-color var(--t) var(--ease),color var(--t) var(--ease),border-color var(--t) var(--ease);font-style:normal;font-size:11px;font-weight:700;text-align:center;border:1px solid var(--line);color:var(--mute)}
 .panel .row[aria-checked="true"] em{background:var(--accent);border-color:var(--accent);color:var(--paper)}
 
-.tagb:hover{border-color:var(--accent)}
+@media (hover:hover){.tagb:hover{border-color:var(--accent)}}
 .tagb i{font-style:normal;font-size:11px;color:var(--mute)}
 
 /* --- Android folder browser --- */
@@ -926,7 +930,7 @@ body.md-mode #stDraft{display:none!important}
 #movShelf{margin:14px 0 8px}
 #movShelf h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
 /* the chosen cover: lifted, as when pointed at, with an accent outline so it reads as chosen once the pointer leaves */
-.shelf .rc.sel,.shelf .rc.sel:hover{transform:translateY(-4px);box-shadow:0 6px 12px #0003;outline:2px solid var(--accent);outline-offset:2px}
+.shelf .rc.sel{transform:translateY(-4px);box-shadow:0 6px 12px #0003;outline:2px solid var(--accent);outline-offset:2px}@media (hover:hover){.shelf .rc.sel:hover{transform:translateY(-4px);box-shadow:0 6px 12px #0003;outline:2px solid var(--accent);outline-offset:2px}}
 /* a little headroom inside the shelf, so the lifted cover and its outline aren't cut off at the top */
 #movShelf .shelf{padding-top:18px}
 /* A button that can't be used yet (Move before a Binder is chosen, Install on your own version) looks it */
@@ -942,7 +946,7 @@ body.md-mode #stDraft{display:none!important}
   #movd .dbtns #movGo{order:-1;flex:1 1 100%}
   #movd .dbtns :is(#movF,#movX){flex:1 1 auto}
 }
-/* no grey-blue flash over a cover when it's tapped: the cover lifting is the feedback */
+/* no gray-blue flash over a cover when it's tapped: the cover lifting is the feedback */
 .shelf .rc{-webkit-tap-highlight-color:transparent}
 /* Keep every panel clear of a camera cutout and the system bars (landscape phones have them on the sides) */
 .modal{padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
@@ -1005,14 +1009,14 @@ html.android .hl-nodroid{display:none}
 .lk[hidden]{display:none}
 .cardlist{flex:1;min-height:120px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r);padding:4px 0;margin:4px 0 8px}
 .cardlist label{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;font-size:14px}
-.cardlist label:hover{background:var(--line)}
+@media (hover:hover){.cardlist label:hover{background:var(--line)}}
 .cardlist input{accent-color:var(--accent);flex:none}
 .cardlist span{flex:1;min-width:0;display:flex;gap:10px;align-items:baseline;white-space:pre}
 .cardlist em{margin-left:auto;font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
 .cardlist label.have{cursor:default;color:var(--mute)}
 /* a Binder's ⋯ in the infobar's Binder tab */
 .bh .bmo,#list .hint .bmo{margin-left:auto;padding:0 6px;color:var(--mute);opacity:.7;flex:none}
-.bh .bmo:hover,#list .hint .bmo:hover{opacity:1}
+@media (hover:hover){.bh .bmo:hover,#list .hint .bmo:hover{opacity:1}}
 .bh em+.bmo{margin-left:4px}
 
 /* ---- Character roles (Characters tab) ---- */
@@ -1020,7 +1024,7 @@ html.android .hl-nodroid{display:none}
   padding:1px 6px;border-radius:var(--r);background:var(--accent);color:var(--paper)}
 .chh .role{flex:none;font-size:11px;font-weight:600;padding:1px 7px;border-radius:var(--r);border:1px solid var(--line);color:var(--fg);background:var(--paper)}
 .chh .role.none{color:var(--mute);border-style:dashed;opacity:0;transition:opacity var(--t-fast) var(--ease)}
-.ch:hover .role.none,.chh .role.none:focus-visible,.mobile .chh .role.none{opacity:1}
+.chh .role.none:focus-visible,.mobile .chh .role.none{opacity:1}@media (hover:hover){.ch:hover .role.none{opacity:1}}
 .chh .role.r-main{border-color:var(--accent);color:var(--accent)}
 .chh .role.r-supporting{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
 .chh .role.r-extra{color:var(--mute)}
@@ -1046,11 +1050,11 @@ html.android .hl-nodroid{display:none}
 .fc .qa .a{overflow-wrap:anywhere}
 .fc .qa .na{color:var(--mute);font-style:italic;opacity:.7}
 .bgrid{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
-/* one card: a 5x3 index card, with the ruled line under the title in the accent colour */
+/* one card: a 5x3 index card, with the ruled line under the title in the accent color */
 .fc{display:flex;flex-direction:column;gap:8px;min-height:160px;padding:14px 16px 16px;text-align:left;background:var(--paper);color:var(--fg);
   border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px #0001;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 button.fc{cursor:pointer}
-button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}
+button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}@media (hover:hover){button.fc:hover{transform:translateY(-2px);box-shadow:0 6px 14px #0002}}
 .fc h3{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0;padding-bottom:7px;border-bottom:2px solid var(--accent);
   font:700 14px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.02em}
 .fc h3 .nm{margin-right:auto}
@@ -1096,7 +1100,7 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 .alist h3:first-child{margin-top:2px}
 .alist .afix,.alist .anote{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:var(--r);font-size:13px;line-height:1.45}
 .alist .afix{cursor:pointer}
-.alist .afix:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+@media (hover:hover){.alist .afix:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}}
 .alist .afix input{margin-top:3px;flex:none;accent-color:var(--accent)}
 /* findings with nothing to fix automatically: an "i" where the checkbox would be */
 .alist .anote>span:first-child{flex:none;width:15px;height:15px;margin-top:2px;border:1px solid var(--line);border-radius:50%;
@@ -1114,11 +1118,11 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 /* a title page further down the script: hidden behind one quiet marker (its lines show while the caret is in them) */
 #ed .tp-mark{margin:1.2em 0;padding:.5em .8em;border:1px dashed var(--line);border-radius:var(--r);color:var(--mute);font:600 12px system-ui,sans-serif;
   text-align:center;cursor:pointer;letter-spacing:.02em}
-#ed .tp-mark:hover{color:var(--fg);border-color:var(--accent)}
+@media (hover:hover){#ed .tp-mark:hover{color:var(--fg);border-color:var(--accent)}}
 #ed .cm-line.tp{color:var(--mute)}
 /* text above the title page, folded */
 #ed .pre-fold{margin:0 0 1em;padding:.35em .6em;border-left:2px solid var(--line);color:var(--mute);font:12px system-ui,sans-serif;cursor:pointer}
-#ed .pre-fold:hover{color:var(--fg);border-left-color:var(--accent)}
+@media (hover:hover){#ed .pre-fold:hover{color:var(--fg);border-left-color:var(--accent)}}
 /* a ⚠ flag at the end of a line InText has a question about */
 #ed .tflag{margin-left:.6em;padding:0 .35em;border:1px solid color-mix(in srgb,#c2410c 50%,var(--line));border-radius:var(--r);background:color-mix(in srgb,#c2410c 10%,var(--paper));
   color:#c2410c;font:12px system-ui,sans-serif;line-height:1.4;cursor:pointer;vertical-align:middle}
@@ -1147,6 +1151,11 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 .dlg .row:focus-visible,.ptabs button:focus-visible,.bkl .bkr:focus-visible{outline-offset:-2px}
 /* Tabs stay on one line each; on a phone they tighten up (and scroll sideways if they ever don't fit) */
 .ptabs{overflow-x:auto;scrollbar-width:none}
+/* When the tabs run past the panel's edge (phones), the cut-off side fades out, so it's plain there's more to scroll to
+   (main.js fadeTabs sets .mL / .mR) */
+.ptabs.mR{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+.ptabs.mL{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
+.ptabs.mL.mR{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
 .ptabs button{white-space:nowrap;flex:none}
 @media (max-width:520px){.ptabs{padding:4px 10px 0;gap:0}.ptabs button{padding:8px 9px}}
 /* Compare with a backup on a phone: Restore on its own row, ‹ All backups and Done below, none of them broken over two lines */
@@ -1173,8 +1182,8 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
   border-radius:calc(var(--r) - 1px);background:var(--accent);opacity:var(--seg-on,0);
   transform:translate(calc(var(--x,0)*100%),calc(var(--y,0)*100%));transition:transform var(--t-slow) var(--ease),opacity var(--t) var(--ease)}
 .kinds button{position:relative;z-index:1;display:block;padding:6px 0;text-align:center;font-size:12px;background:none;border:0;border-radius:calc(var(--r) - 1px);color:var(--fg);transition:color var(--t) var(--ease),background-color var(--t-fast) var(--ease)}
-.kinds button:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}
-.kinds button.on,.kinds button.on:hover{background:none;color:var(--bg)}
+@media (hover:hover){.kinds button:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}}
+.kinds button.on{background:none;color:var(--bg)}@media (hover:hover){.kinds button.on:hover{background:none;color:var(--bg)}}
 .kinds button:focus-visible{outline-offset:-2px}
 #bkd .bkl2{margin:6px 18px 4px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 /* the label beside a Binder's name under On Your Shelf */
@@ -1193,10 +1202,10 @@ button.fc:hover,button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 
 #lookd .klist{max-height:none;margin:4px 0}
 /* a button that reads as a link (Settings › Updates: "Ask about it again") */
 .linkb{padding:0;border:0;background:none;color:var(--accent);font:inherit;text-decoration:underline}
-.linkb:hover{background:none}
+@media (hover:hover){.linkb:hover{background:none}}
 
-/* --- Motion (Dec 2026 audit): every control changes colour the same way, and things that appear fade in ---
-   Buttons, rows and tabs take a fast, gentle colour change on hover and when chosen (anything with a transition of its own
+/* --- Motion (Dec 2026 audit): every control changes color the same way, and things that appear fade in ---
+   Buttons, rows and tabs take a fast, gentle color change on hover and when chosen (anything with a transition of its own
    keeps it: it's more specific). A panel's tab, a card grid opening and the Shortcuts/Spelling lists fade in rather than
    appearing at once. All of it uses the tokens at the top, and none of it runs with "Reduce motion" on. */
 button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease),opacity var(--t-fast) var(--ease)}
@@ -1247,7 +1256,7 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
   touch-action:none;user-select:none;-webkit-user-select:none;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #cardp .cardph b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 #cardp .cardph button{cursor:pointer;flex:none;font:12px system-ui,sans-serif;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--fg)}
-#cardp .cardph button:hover{border-color:var(--mute)}
+@media (hover:hover){#cardp .cardph button:hover{border-color:var(--mute)}}
 #cardp .cardph .x{border:0;font-size:18px;line-height:1;padding:2px 8px;color:var(--mute)}
 #cardpEd{flex:1;min-height:0;position:relative}
 #cardpEd .cm-editor{height:100%;background:none}
@@ -1264,3 +1273,23 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 /* a card's headings, scaled to the small panel (the full-size ones are for a note on the page) */
 #cardpEd .md-h1{font-size:1.3em}#cardpEd .md-h2{font-size:1.15em}#cardpEd .md-h3{font-size:1.05em}#cardpEd .md-h4,#cardpEd .md-h5,#cardpEd .md-h6{font-size:1em}
 #cardpEd .md-h{padding-top:.35em}
+/* Phones: the three dictionary tabs don't fit on one line, so each puts “Dictionary” on a second line, all three alike */
+@media (max-width:520px){#lookd .dtabs .dw{display:block}}
+/* A row that does something once (Fonts, Collapse All Scenes, Expand All Scenes) shows what it does at the right, where an
+   On/Off row shows its state: same place and size, but in the text color, so it reads as a button and not a setting that's off */
+.panel .row em.act{color:var(--fg);font-weight:600}
+@media (hover:hover){.panel .row:hover em.act{border-color:var(--mute)}}
+/* --- One look for text boxes (UI audit, Dec 2026): the custom color, Add a word, Location and the title page fields are all a
+   bordered box in the interface font at 14px, the accent at the edge when typing in one. On a touch screen they're 16px:
+   iPhone Safari zooms the page into any smaller text box, and stays zoomed. */
+#hex,.ain,.locf .ain{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:7px 10px}
+#tp input,#tp textarea{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:6px 8px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r)}
+#tp input:focus,#tp textarea:focus{border-color:var(--accent)}
+.ain:focus{border-color:var(--accent);outline:0}
+#hex:focus{border-color:var(--accent);outline:0}
+@media (pointer:coarse){#hex,.ain,.locf .ain,#tp input,#tp textarea{font-size:16px}}
+/* One look for the everyday buttons in Settings: Use This Location, Reset All Shortcuts, Check for Updates… and Add
+   are all the same small outlined button; Done is the one colored button */
+.panel .prow button,#lookd .dadd button{padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--fg);font-size:12px;font-weight:600}
+@media (hover:hover){.panel .prow button:hover,#lookd .dadd button:hover{border-color:var(--mute)}}
+#ctx button .sa{margin-left:auto;color:var(--mute)}

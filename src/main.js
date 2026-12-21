@@ -1355,6 +1355,8 @@ async function refreshScripts(){tree=await scanTree();renderDrawer()}
 var quietOpen=false;                                         // set by Back and Forward (navShow)
 // A phone or tablet (a touch screen and no mouse): words that say Click elsewhere say Tap there
 function touchFirst(){try{return mobile||matchMedia('(hover:none) and (pointer:coarse)').matches}catch(e){return false}}
+// Words in the page that a touch screen says differently (data-touch: Right-click → Long-press), swapped once at startup
+setTimeout(function(){if(touchFirst())[].forEach.call(document.querySelectorAll('[data-touch]'),function(e){e.textContent=e.dataset.touch})},0);
 // Android: does InText have All files access? (scripts/android-patch.mjs InTextStorage; true where there's no such question)
 function allFilesOk(){try{return !(typeof window!=='undefined'&&window.InTextStorage&&!window.InTextStorage.allFiles())}catch(e){return true}}
 var storageOkBefore=allFilesOk(),askedAllFiles=false;   // (asked about it once per session, when a Binder looks empty)

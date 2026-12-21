@@ -9,9 +9,11 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.41.0] - 2026-12-20
 ### Changed (UI audit)
 - Phones and tablets: a tapped button, row or tab no longer keeps its hover highlight; hover looks are for a mouse or trackpad only.
-- The title page's empty-state hint says Tap on a touch screen, Click elsewhere.
+- On a touch screen, the title page's empty-state hint says Tap (not Click), and Settings › Spelling says Long-press (not Right-click).
 - Settings and Help: when the tabs run past the panel's edge (phones), the cut-off side fades, and the chosen tab scrolls into view. The Spelling tabs fit on one line on a phone.
 - Settings: Fonts, Collapse All Scenes and Expand All Scenes show what they do at the right (Open…, Collapse, Expand), as the On/Off rows show their state. Shortcuts are in Title Case like every other Settings row. Use This Location, Reset All Shortcuts, Check for Updates… and Add are the same small outlined button.
 - Text boxes look alike: the custom color, Add a word, Location and the title page fields are bordered boxes in the interface font (16px on touch screens, so iPhone Safari doesn't zoom).

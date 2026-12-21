@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.42.0] - 2026-12-20
 ### Added
 - Settings › Theme › Background: a picture behind the page in place of the gray around it. Find a CC0 Picture… searches Openverse for wide pictures marked CC0 (no account; previews and the picture both through api.openverse.org); Upload a Picture… uses your own. Kept on this device as a screen-sized JPEG (backgrounds/ in the configuration folder), with where it came from shown under the preview. Blur from Off to 40 px; Use Gray goes back.
 ### Changed

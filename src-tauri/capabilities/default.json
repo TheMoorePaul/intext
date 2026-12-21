@@ -43,6 +43,12 @@
           "path": "$APPCONFIG/dictionaries/**"
         },
         {
+          "path": "$APPCONFIG/backgrounds"
+        },
+        {
+          "path": "$APPCONFIG/backgrounds/**"
+        },
+        {
           "path": "$APPCONFIG/.binder"
         },
         {

@@ -97,6 +97,17 @@ export async function toJpeg(bytes,name,q=0.92){
   return new Uint8Array(await b.arrayBuffer());
 }
 
+// A JPEG for the background behind the page (Settings › Theme › Background): no wider than maxW (a screen, not a printer),
+// a little more compressed than a picture for print, since it sits behind the page and may be blurred
+export async function backdropJpeg(bytes,name,maxW=2560){
+  const img=await decode(bytes,mimeOf(name),maxW),[w,h]=fitSize(...sizeOf(img),maxW),c=document.createElement('canvas');c.width=w;c.height=h;
+  if(!w||!h)throw new Error('That picture couldn’t be read.');
+  const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);if(img.close)img.close();
+  const b=await toBlob(c,'image/jpeg',0.82);if(!b)throw new Error('Could not convert '+name);
+  return new Uint8Array(await b.arrayBuffer());
+}
+
 // Looks at a small copy: does it have transparent pixels, and how many colors (to tell a photo from a drawing)?
 function inspect(img){
   const s=document.createElement('canvas'),w=Math.min(160,img.width),h=Math.max(1,Math.round(img.height*w/img.width));

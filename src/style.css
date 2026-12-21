@@ -1293,3 +1293,35 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 .panel .prow button,#lookd .dadd button{padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--fg);font-size:12px;font-weight:600}
 @media (hover:hover){.panel .prow button:hover,#lookd .dadd button:hover{border-color:var(--mute)}}
 #ctx button .sa{margin-left:auto;color:var(--mute)}
+
+/* ---------- Background picture (Settings › Theme › Background; main.js) ---------- */
+/* Behind the page, in place of main's gray: covers the whole area, centered. Blur is a filter on the picture itself (main.js
+   applyBgBlur), scaled up a touch as it blurs so its soft edge stays outside the window. The page (#ed) keeps its own
+   background, so the words always sit on paper. */
+#bgpic{position:absolute;inset:0;background:center/cover no-repeat;pointer-events:none;transition:filter var(--t) var(--ease),transform var(--t) var(--ease)}
+:root:not(.bgpic) #bgpic{display:none}
+.bgrow{display:flex;gap:12px;align-items:center;margin:2px 0 6px}
+.bgthumb{flex:none;width:96px;height:60px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--bg) 90%,#000) center/cover no-repeat}
+.bgbtns{display:flex;flex-wrap:wrap;gap:6px}
+.bgbtns button{padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--fg);font-size:12px;font-weight:600}
+.bgbtns button:disabled{opacity:.45;cursor:default}
+@media (hover:hover){.bgbtns button:hover:not(:disabled){border-color:var(--mute)}}
+.bgblur{display:flex;align-items:center;gap:12px;margin:4px 0 8px;font-size:13px}
+.bgblur label{flex:none;font-weight:600}
+.bgblur input{flex:1;accent-color:var(--accent)}
+.bgblur em{flex:none;min-width:40px;text-align:right;font-style:normal;font-size:12px;color:var(--mute)}
+#bgCredit{overflow-wrap:anywhere}
+/* Find a CC0 Picture: a grid of wide previews; the chosen one outlined in the accent */
+.bgideas{display:flex;flex-wrap:wrap;gap:6px;padding:2px 18px 8px}
+.bgideas button{padding:3px 10px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--mute);font-size:12px}
+@media (hover:hover){.bgideas button:hover{color:var(--fg);border-color:var(--mute)}}
+.bggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:4px 18px;max-height:46vh;overflow-y:auto}
+.bggrid:empty{display:none}
+.bgt{padding:0;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);aspect-ratio:16/10;overflow:hidden;cursor:pointer}
+.bgt img{display:block;width:100%;height:100%;object-fit:cover}
+.bgt.on{outline:2px solid var(--accent);outline-offset:1px}
+@media (hover:hover){.bgt:hover{border-color:var(--mute)}}
+@media (max-width:520px){.bggrid{grid-template-columns:1fr 1fr;padding:4px 12px}.bgrow{flex-direction:column;align-items:flex-start}}
+.bgblur[hidden],#bgCredit[hidden]{display:none}
+/* (the picture is scaled up a little as it blurs: kept inside the area behind the page, off the header) */
+:root.bgpic main{overflow:hidden}

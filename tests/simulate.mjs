@@ -833,6 +833,11 @@ section('Android');
    const missing=[...used].filter(n=>!scope.includes('$APPCONFIG/'+n)||(!/\.json$/.test(n)&&!scope.includes('$APPCONFIG/'+n+'/**')));
    const lib=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
    ok(used.has('dictionaries')&&!missing.length&&/app_config_dir\(\)\.ok\(\)\.map\(\|d\| d\.join\("dictionaries"\)\)/.test(lib),'everything kept in the configuration folder ('+[...used].join(', ')+') is inside the app’s file access, and a removed spelling language can go to the Trash'+(missing.length?' (missing: '+missing.join(', ')+')':''));}
+  // Settings › Theme › Background talks to Openverse: the installed app's and a self-hosted copy's security policies let it
+  // (searches, previews and the picture all from api.openverse.org)
+  {const conf=fs.readFileSync(path.join(root,'src-tauri/tauri.conf.json'),'utf8'),hdr=[fs.readFileSync(path.join(root,'deploy/Caddyfile'),'utf8'),fs.readFileSync(path.join(root,'deploy/security-headers.conf'),'utf8')];
+   ok(/"connect-src":\s*"[^"]*https:\/\/api\.openverse\.org/.test(conf)&&/"img-src":\s*"[^"]*https:\/\/api\.openverse\.org/.test(conf)&&hdr.every(h=>/img-src[^;]*https:\/\/api\.openverse\.org/.test(h)&&/connect-src[^;]*https:\/\/api\.openverse\.org/.test(h)),
+     'the app and a self-hosted copy may reach Openverse for background pictures');}
   const mobcap=JSON.parse(fs.readFileSync(path.join(root,'src-tauri/capabilities/mobile.json'),'utf8')),patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8');
   ok(mobcap.platforms.includes('android')&&JSON.stringify(mobcap).includes('/storage/emulated/0/**')&&/MANAGE_EXTERNAL_STORAGE/.test(patch)&&/askedStorage/.test(patch),'Android: Binders can live in shared storage; All files access is asked for once, on the first launch');
   ok(/onBackPressedDispatcher\.addCallback/.test(patch)&&/evaluateJavascript\("\(function\(\)\{try\{return !!\(window\.intextBack&&window\.intextBack\(\)\)/.test(patch)&&/moveTaskToBack\(true\)/.test(patch)&&!/\bfinish\(\)/.test(patch)&&/page = webView/.test(patch),'Android: Back steps back inside InText (window.intextBack), and when there\'s nothing left to go back to InText moves to the background instead of closing');

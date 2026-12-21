@@ -35,7 +35,8 @@
 <!-- Window buttons for the frameless desktop window (Windows and Linux). Fixed to the top right, so they also work over the start page. -->
 <div id="winCtl" aria-label="Window"><button data-w="min" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button><button data-w="max" aria-label="Maximize"><svg viewBox="0 0 12 12"><rect class="mx" x="2" y="2" width="8" height="8"/><path class="rs" d="M4 2h6v6M2 4h6v6H2z"/></svg></button><button data-w="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></div>
 
-<main><div id="sc"><div id="ed"></div></div>
+<main>
+  <div id="bgpic" aria-hidden="true"></div>   <!-- the background picture, if one is chosen (Settings › Theme › Background) --><div id="sc"><div id="ed"></div></div>
 <!-- A list of cards (a note with the #cards tag, made by Create Character Cards / Create Scene Cards) shown as a grid (main.js) -->
 <section id="board" hidden aria-labelledby="boardH"><div class="bbar"><h2 id="boardH"></h2><span id="boardN"></span><button id="boardEdit">Edit list</button></div><div id="boardGrid" class="bgrid"></div></section>
 <button id="boardShow" hidden>Show as cards</button>
@@ -171,6 +172,12 @@
           <button style="--c:#5b6577" data-c="#5b6577" aria-label="Slate"></button>
         </div>
         <input id="hex" type="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Custom hex, e.g. #c2410c" aria-label="Custom hex color"></div></div>
+      <!-- A picture behind the page in place of the gray (main.js, Background); kept on this device -->
+      <div class="lbl" id="bgL">Background <em id="bgS">Gray</em></div>
+      <p class="hint">A picture behind the page, in place of the gray around it. It stays on this device.</p>
+      <div class="bgrow"><div id="bgThumb" class="bgthumb" aria-hidden="true"></div><div class="bgbtns"><button id="bgFind">Find a CC0 Picture…</button><button id="bgPick">Upload a Picture…</button><button id="bgOff">Use Gray</button></div></div>
+      <p id="bgCredit" class="hint" hidden></p>
+      <div id="bgBlurRow" class="bgblur" hidden><label for="bgBlur">Blur</label><input type="range" id="bgBlur" min="0" max="40" step="1" value="0"><em id="bgBlurV">Off</em></div>
       <div class="lbl" id="locL">Location <em id="locS">Time zone</em></div>
       <p class="hint">For the Daylight theme, which turns dark at sunset and light at sunrise. It stays on this computer.</p>
       <!-- (a row of choices, like every other choice in Settings; what the chosen one does is said under it: main.js LOC_TEXT) -->
@@ -299,7 +306,7 @@
       <p class="hl-nofiles">In this browser InText keeps one screenplay, saved as you type. <kbd data-k="save"></kbd> downloads a copy.</p>
       <p class="hl-files"><span class="hl-desk">Deleting asks first and moves things to your system’s Trash or Recycle Bin.</span><span class="hl-droid">Deleting asks first and moves things to a <code>trash</code> folder inside the Binder’s <code>.binder</code> folder, where a file manager can get them back.</span><span class="hl-web hl-srv">Deleting asks first and moves things to InText’s own Trash: ⋯ › Restore from Trash… puts them back.</span> InText never deletes anything for good unless you press Empty Trash (the red button at the bottom of the Binder tab), which asks first.</p>
       <div class="lbl">Settings</div>
-      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b>, <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (Show Force Flags, full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b> (your dictionary, this Binder’s, and other languages in the Global dictionary), <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
+      <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b> (the theme, an accent color, and a picture behind the page in place of the gray, from your own files or Openverse’s CC0 pictures, blurred as much as you like), <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (Show Force Flags, full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b> (your dictionary, this Binder’s, and other languages in the Global dictionary), <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder settings, the gear at the bottom of the Binder tab.</p>
       <div class="lbl hl-app">Updates</div>
       <p class="hl-app">Settings › Updates › <b>Update Schedule</b>: <b>Scan for Updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic Updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update Manually</b> never looks by itself. Every update is checked against InText’s signature first.</p>
     </section>
@@ -438,6 +445,16 @@
   <h3 class="fh">Installed in this Binder</h3>
   <div id="finst" class="flist"></div>
   <div class="dbtns"><button id="ffile">Install from file…</button><button id="fclose" class="pri">Done</button></div>
+</div></div>
+<!-- Find a CC0 Picture: Openverse's CC0 pictures, for the background behind the page (main.js, Background) -->
+<div id="bgd" class="modal" hidden><div class="dlg" role="dialog" aria-labelledby="bgdH">
+  <h2 id="bgdH">Find a CC0 Picture</h2>
+  <p class="askm">Pictures from <b>Openverse</b> that the people who shared them marked CC0: free to use for anything, with no credit needed.</p>
+  <div class="frow"><input id="bgQ" class="ain" type="search" placeholder="Search, e.g. forest, rain, city at night" autocomplete="off" aria-label="Search for a picture"><button id="bgQGo">Search</button></div>
+  <div id="bgIdeas" class="bgideas"><button>Forest</button><button>Ocean</button><button>Mountains</button><button>Rain</button><button>City at night</button><button>Desert</button><button>Clouds</button><button>Library</button></div>
+  <div id="bgGrid" class="bggrid" role="list"></div>
+  <p id="bgMsg" class="askm" role="status"></p>
+  <div class="dbtns"><button id="bgMore" hidden>More Pictures</button><span class="grow"></span><button id="bgX" class="pri">Done</button></div>
 </div></div>
 <!-- Splash: shown at every launch of the native app until a binder folder is chosen -->
 <div id="splash" data-tauri-drag-region>

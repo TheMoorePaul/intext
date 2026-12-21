@@ -185,7 +185,7 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
-- **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, location for Daylight), **Page**
+- **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, background picture, location for Daylight), **Page**
   (fonts, title page, scene numbers), **View** (Show Force Flags, full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
   you choose; your writing itself is always saved a second after you stop typing; and Optimize Pictures as They’re Added, on
@@ -518,6 +518,19 @@ be reached with Tab and opened with Enter (←/→ switch the Infodrawer's tabs)
 menus, and messages read out as they appear. The light theme's text colours meet WCAG AA contrast, and "Reduce motion" in your
 system settings turns off InText's animations.
 
+## Background picture
+
+⋯ → Settings… → Theme → **Background** puts a picture behind the page, in place of the gray around it (the page itself stays
+paper-colored, so the words always sit on the page). **Find a CC0 Picture…** searches [Openverse](https://openverse.org), an open
+search engine for openly licensed pictures, for wide pictures whose owners marked them CC0 (no rights reserved, so any use is
+fine, credit or not); **Upload a Picture…** uses one of your own (PNG, JPEG, GIF or WebP; your file isn't touched). Either way InText
+keeps a screen-sized JPEG copy on this device, in the app's configuration folder (`backgrounds/`), and Settings shows where it came
+from under the preview. A new picture replaces that copy; **Use Gray** goes back to the gray. **Blur** (Off to 40 px) softens the
+picture, so a busy photo can sit quietly behind the words. Openverse is asked without an account (the same way openverse.org asks),
+only for CC0 pictures, and the previews and the picture both come through Openverse's own image service, so `api.openverse.org`
+is the only address InText talks to for it. On a phone the page fills the screen, so a background shows mostly in landscape and
+on tablets.
+
 ## Location
 
 The Daylight theme turns dark at sunset and light at sunrise, so it needs to know roughly where you are. ⋯ → Settings… → Theme → Location offers three
@@ -676,6 +689,7 @@ money, the last column says where. If InText is useful to you, they deserve it m
 
 | What | Used for | Terms | Support it |
 | --- | --- | --- | --- |
+| [Openverse](https://openverse.org), by WordPress, and the people who share their pictures as CC0 | Settings › Theme › Background: Find a CC0 Picture… (searching, previews and the picture itself) | the API's terms of use; the pictures are CC0 | — |
 | [Open-Meteo](https://open-meteo.com) geocoding, by Patrick Zippenfenig | Location → Manual: finding the city you typed | free for non-commercial use | [GitHub Sponsors (open-meteo)](https://github.com/sponsors/open-meteo), or a paid API plan |
 | [GeoNames](https://www.geonames.org), founded by Marc Wick (the place data behind Open-Meteo's search) | the same | CC BY 4.0 | [geonames.org/donations](https://www.geonames.org/donations.html) |
 | [Fontsource](https://fontsource.org) and the [jsDelivr](https://www.jsdelivr.com) CDN | Settings › Page › Fonts… : finding and installing open-licensed fonts | each font's own license | Fontsource: [GitHub Sponsors (Ayuhito)](https://github.com/sponsors/ayuhito); jsDelivr: [GitHub Sponsors](https://github.com/sponsors/jsdelivr) or [Open Collective](https://opencollective.com/jsdelivr) |

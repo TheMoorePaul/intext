@@ -24,7 +24,7 @@ import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFrom
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord,addLanguage,dropLanguage,languageState,onSpellChange,suggestMore} from './spell.js';
-import {optimizeImage,pictureSize,toJpeg,mimeOf} from './imgopt.js';
+import {optimizeImage,pictureSize,toJpeg,mimeOf,backdropJpeg} from './imgopt.js';
 import {MAX_TEXT,MAX_PICTURE,MAX_FONT,MAX_IMPORT,TREE_FILES,TREE_DIRS,tooBig} from './limits.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
 // Fonts ship with the app (not loaded from Google), so the native app looks right offline too
@@ -309,7 +309,7 @@ document.querySelector('#lookd .ptabs').addEventListener('keydown',function(e){
 });
 $('lookX').onclick=closeLook;
 // Escape closes Settings (while a shortcut is being recorded, Escape only cancels that: see the Shortcuts tab)
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&&!$('lookd').hidden&&$('ask').hidden){closeLook();view.focus()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!recording&&!$('lookd').hidden&&$('ask').hidden&&$('bgd').hidden){closeLook();view.focus()}});   // (Escape in Find a CC0 Picture closes only that)
 
 /* --- Settings › Saving: how often a backup copy is kept ---
    The writing itself is saved about a second after typing stops (flush); this is the timed, timecoded copy in .binder/backups
@@ -632,6 +632,96 @@ $('hex').addEventListener('input',function(){
   if(/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)){tint='#'+(v.length===3?v.replace(/./g,'$&$&'):v).toLowerCase();store('fountain:tint',tint);applyTint()}
 });
 
+
+/* --- Settings › Theme › Background: a picture behind the page ---
+   In place of the gray around the page (main's backdrop), a picture: one from Openverse marked CC0, or one of the writer's own.
+   Kept on this device in the configuration folder (backgrounds/background.jpg, with background.json saying where it came from),
+   as a JPEG sized for screens (2560 px across at most), whatever the original was; an uploaded file is never touched. A new
+   picture replaces that copy; Use Gray just stops showing it. Blur (0 to 40 px) softens it, so a busy photo sits quietly behind
+   the words.
+   Openverse (openverse.org, run by WordPress) is an open search engine for openly licensed pictures. InText asks it only for
+   CC0 ones (license=cc0: no rights reserved, so any use is fine) that are wide (aspect_ratio=wide) and large, and fetches both
+   the small previews and the picture itself through Openverse's own image service (…/thumb/, and ?full_size=true for the
+   picture), so api.openverse.org is the only address involved. No account or key: anonymous requests, the way openverse.org
+   itself makes them, limited per person (a writer's handful of searches is far below it). The CC0 mark is the sharer's own;
+   background.json keeps the picture's title, creator and page, shown under the preview in Settings. */
+var BG_API='https://api.openverse.org/v1/images/',BG_MAX=2560,bgUrl=null,bgInfo=null,bgq={q:'',page:0,pages:0};
+async function bgDir(){return join(await appConfigPath(),'backgrounds')}
+function bgBlur(){var n=Math.round(+store('fountain:bgblur'));return n>=0&&n<=40?n:0}
+async function loadBackground(){
+  try{
+    var d=await bgDir(),f=join(d,'background.jpg');
+    if(store('fountain:bg')!=='on'||!(await exists(f))){showBackground(null);return}
+    bgInfo=await readJson(join(d,'background.json'),{});
+    showBackground(new Blob([await readBytes(f)],{type:'image/jpeg'}));
+  }catch(e){showBackground(null)}
+}
+function showBackground(blob){
+  if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null}
+  if(blob)bgUrl=URL.createObjectURL(blob);
+  $('bgpic').style.backgroundImage=bgUrl?'url("'+bgUrl+'")':'';root.classList.toggle('bgpic',!!bgUrl);
+  applyBgBlur();renderBgUi();
+}
+// (scaled up a little as it blurs, so the blur's soft edge stays outside the window)
+function applyBgBlur(){var b=bgBlur(),p=$('bgpic');p.style.filter=b?'blur('+b+'px)':'';p.style.transform=b?'scale('+(1+b/200).toFixed(3)+')':''}
+function renderBgUi(){
+  var on=!!bgUrl,b=bgBlur();
+  $('bgS').textContent=on?'Picture':'Gray';$('bgThumb').style.backgroundImage=on?'url("'+bgUrl+'")':'';
+  $('bgOff').disabled=!on;$('bgBlurRow').hidden=!on;$('bgBlur').value=b;$('bgBlurV').textContent=b?b+' px':'Off';
+  var c=!on?'':bgInfo&&bgInfo.source==='openverse'?'“'+(bgInfo.title||'Untitled')+'”'+(bgInfo.creator?' by '+bgInfo.creator:'')+', CC0, from Openverse':'Your own picture'+(bgInfo&&bgInfo.name?' ('+bgInfo.name+')':'');
+  $('bgCredit').textContent=c;$('bgCredit').hidden=!c;
+}
+async function setBackground(bytes,name,info){
+  var jpg=await backdropJpeg(bytes,name,BG_MAX),d=await bgDir();
+  await ensureDir(d);await writeBytes(join(d,'background.jpg'),jpg);await writeJson(join(d,'background.json'),info);
+  store('fountain:bg','on');bgInfo=info;showBackground(new Blob([jpg],{type:'image/jpeg'}));
+}
+$('bgPick').onclick=function(){(async function(){
+  var r=await pickFile(null,{max:MAX_PICTURE,what:'picture'});if(!r)return;
+  if(!/\.(png|jpe?g|gif|webp)$/i.test(r.file.name))throw new Error('Pictures can be PNG, JPEG, GIF or WebP files.');
+  await setBackground(new Uint8Array(await r.file.arrayBuffer()),r.file.name,{source:'own',name:r.file.name});
+})().catch(failed)};
+$('bgOff').onclick=function(){store('fountain:bg','off');showBackground(null)};
+$('bgBlur').addEventListener('input',function(){store('fountain:bgblur',String(Math.round(+this.value)));applyBgBlur();$('bgBlurV').textContent=bgBlur()?bgBlur()+' px':'Off'});
+// Find a CC0 Picture
+$('bgFind').onclick=function(){$('bgd').hidden=false;setTimeout(function(){$('bgQ').focus()},50)};
+$('bgX').onclick=function(){$('bgd').hidden=true;$('bgFind').focus()};
+$('bgQGo').onclick=function(){var q=$('bgQ').value.trim();if(q)bgSearch(q,1).catch(failed)};
+$('bgQ').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('bgQGo').click()}});
+[].forEach.call($('bgIdeas').querySelectorAll('button'),function(b){b.onclick=function(){$('bgQ').value=b.textContent;bgSearch(b.textContent,1).catch(failed)}});
+$('bgMore').onclick=function(){if(bgq.q)bgSearch(bgq.q,bgq.page+1).catch(failed)};
+function bgSay(t){$('bgMsg').textContent=t||''}
+async function bgSearch(q,page){
+  if(page===1)$('bgGrid').textContent='';
+  $('bgMore').hidden=true;bgSay('Looking for pictures of “'+q+'”…');
+  var u=BG_API+'?'+new URLSearchParams({q:q,license:'cc0',aspect_ratio:'wide',size:'large',page_size:'20',page:String(page)}).toString(),r;
+  try{r=await fetch(u,{headers:{Accept:'application/json'}})}catch(e){bgSay('Openverse couldn’t be reached. Are you online?');return}
+  if(r.status===429){bgSay('Openverse asks for a short break between searches. Try again in a few minutes.');return}
+  if(!r.ok){bgSay(page>1?'That’s as far as Openverse goes for this search.':'Openverse didn’t answer (error '+r.status+'). Try again in a moment.');return}
+  var j=await r.json(),list=(j.results||[]).filter(function(x){return x&&x.license==='cc0'&&x.id});
+  bgq={q:q,page:page,pages:j.page_count||0};
+  list.forEach(function(x){
+    var b=document.createElement('button');b.className='bgt';b.setAttribute('role','listitem');
+    var nm=(x.title||'Untitled')+(x.creator?' by '+x.creator:'');b.title=nm;b.setAttribute('aria-label',nm);
+    var im=document.createElement('img');im.alt='';im.loading='lazy';im.decoding='async';im.src=BG_API+encodeURIComponent(x.id)+'/thumb/';
+    im.onerror=function(){b.remove()};                         // (a picture Openverse can't show any more: left out)
+    b.appendChild(im);b.onclick=function(){useOpenverse(x,b).catch(failed)};$('bgGrid').appendChild(b);
+  });
+  bgSay(!$('bgGrid').children.length?'No CC0 pictures of “'+q+'”. Try other words.':'');
+  $('bgMore').hidden=!(list.length&&page<Math.min(bgq.pages,5));   // (Openverse goes a few pages deep for anonymous searches)
+}
+async function useOpenverse(x,tile){
+  [].forEach.call($('bgGrid').children,function(t){t.classList.toggle('on',t===tile)});
+  bgSay('Downloading “'+(x.title||'Untitled')+'”…');
+  var r;try{r=await fetch(BG_API+encodeURIComponent(x.id)+'/thumb/?full_size=true&compressed=false')}catch(e){r=null}
+  if(!r||!r.ok){bgSay('That picture couldn’t be downloaded. Try another.');return}
+  var bytes=new Uint8Array(await r.arrayBuffer());
+  if(bytes.length>MAX_PICTURE){bgSay('That picture is too large. Try another.');return}
+  await setBackground(bytes,'openverse.'+((r.headers.get('content-type')||'').indexOf('png')>-1?'png':'jpg'),
+    {source:'openverse',id:x.id,title:x.title||'',creator:x.creator||'',page:x.foreign_landing_url||'',openverse:'https://openverse.org/image/'+x.id,license:'cc0'});
+  bgSay('Now behind the page. Pick another, or Done.');
+}
+loadBackground();
 
 /* Keep the layout above the on-screen keyboard */
 var vv=window.visualViewport;

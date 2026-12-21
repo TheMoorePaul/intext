@@ -45,8 +45,24 @@ let seq=0;const pending=new Map(),problems=[];
 ws.onmessage=e=>{
   const m=JSON.parse(e.data);
   if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.j(new Error(m.error.message)):p.r(m.result)}
+  else if(m.method==='Fetch.requestPaused')fakeNet(m.params).catch(()=>{});
   else if(m.method==='Runtime.exceptionThrown')problems.push('exception: '+(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text));
 };
+// Openverse (Settings › Theme › Background) can't be reached from here: the browser's requests to it are answered by the test,
+// with a search result and the fixture picture, and every request is remembered so the test can see what InText asked for.
+const openverseAsked=[];
+const PIC=fs.readFileSync(new URL('./fixtures/pixel.jpg',import.meta.url)).toString('base64');
+async function fakeNet(p){
+  const u=p.request.url;openverseAsked.push(u);
+  if(/\/v1\/images\/\?/.test(u)){
+    const results=[{id:'aaaa-1',title:'Misty forest',creator:'Jo Example',license:'cc0',foreign_landing_url:'https://example.org/1'},
+      {id:'bbbb-2',title:'Pine road',creator:'Sam Example',license:'cc0',foreign_landing_url:'https://example.org/2'},
+      {id:'cccc-3',title:'Not CC0',creator:'X',license:'by',foreign_landing_url:'https://example.org/3'}];
+    return send('Fetch.fulfillRequest',{requestId:p.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'}],
+      body:Buffer.from(JSON.stringify({result_count:3,page_count:1,page:1,results})).toString('base64')});
+  }
+  return send('Fetch.fulfillRequest',{requestId:p.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'image/jpeg'},{name:'Access-Control-Allow-Origin',value:'*'}],body:PIC});
+}
 const send=(method,params={})=>new Promise((r,j)=>{const id=++seq;pending.set(id,{r,j});ws.send(JSON.stringify({id,method,params}))});
 const js=async expr=>{const r=await send('Runtime.evaluate',{expression:expr,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
 const SETTLE=120;
@@ -210,6 +226,29 @@ try{
   await js(`document.querySelector('#lookd [data-pt=\"export\"]').click()`);await sleep(200);
   await click('#pt-export label:has(#xNums)');await sleep(200);
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'Export: a default is kept as soon as it changes');
+  // Theme › Background: a CC0 picture from Openverse behind the page, blurred; Use Gray goes back
+  {
+    await send('Fetch.enable',{patterns:[{urlPattern:'https://api.openverse.org/*'}]});
+    await js(`document.querySelector('#lookd [data-pt="theme"]').click()`);await sleep(200);
+    ok(await js(`document.getElementById('bgS').textContent==='Gray'&&document.getElementById('bgBlurRow').hidden&&document.getElementById('bgOff').disabled`),'Theme › Background starts as Gray (no blur slider yet)');
+    await click('#bgFind');await until(`!document.getElementById('bgd').hidden`);
+    await click('#bgIdeas button');await sleep(1200);
+    const ask1=openverseAsked.find(u=>/\/v1\/images\/\?/.test(u))||'';
+    ok(/[?&]q=Forest/.test(ask1)&&/license=cc0/.test(ask1)&&/aspect_ratio=wide/.test(ask1)&&await js(`document.querySelectorAll('#bgGrid .bgt').length===2`),
+      'Find a CC0 Picture asks Openverse for wide CC0 pictures only, and shows only the CC0 ones it gets back ('+ask1.replace(/^.*\?/,'')+')');
+    await click('#bgGrid .bgt');await sleep(2000);
+    const kept=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('backgrounds')).then(async d=>[(await (await d.getFileHandle('background.jpg')).getFile()).size,JSON.parse(await (await (await d.getFileHandle('background.json')).getFile()).text()).source]).catch(e=>String(e))`);
+    ok(await js(`document.documentElement.classList.contains('bgpic')&&document.getElementById('bgpic').style.backgroundImage.indexOf('blob:')>-1`)&&Array.isArray(kept)&&kept[0]>100&&kept[1]==='openverse'&&openverseAsked.some(u=>/\/thumb\/\?full_size=true/.test(u)),
+      'choosing one puts it behind the page, kept on this device (.config/backgrounds), fetched full size through Openverse '+JSON.stringify(kept));
+    await click('#bgX');await sleep(400);
+    ok(await js(`document.getElementById('bgd').hidden&&!document.getElementById('lookd').hidden&&document.getElementById('bgS').textContent==='Picture'&&/“Misty forest” by Jo Example, CC0, from Openverse/.test(document.getElementById('bgCredit').textContent)`),
+      'Settings says where it came from (title, who shared it, CC0, Openverse)');
+    await js(`(()=>{const r=document.getElementById('bgBlur');r.value=12;r.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(200);
+    ok(await js(`document.getElementById('bgpic').style.filter==='blur(12px)'&&localStorage.getItem('fountain:bgblur')==='12'&&document.getElementById('bgBlurV').textContent==='12 px'`),'Blur softens it, and is remembered');
+    await click('#bgOff');await sleep(300);
+    ok(await js(`!document.documentElement.classList.contains('bgpic')&&document.getElementById('bgS').textContent==='Gray'&&localStorage.getItem('fountain:bg')==='off'`),'Use Gray goes back to the gray');
+    await send('Fetch.disable');
+  }
   await js(`document.querySelector('#lookd [data-pt=\"updates\"]').click()`);await sleep(200);
   ok(await js(`!document.getElementById('updWeb').hidden&&document.getElementById('updApp').hidden`),'Updates in the web app says it updates itself');
   // (the installed app's schedule, here in the page all the same: three choices, Scan for updates picked)

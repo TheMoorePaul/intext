@@ -147,8 +147,36 @@ try{
   await click('#spRecent .rc');await sleep(1500);
   // Removing goes to InText's Trash, after asking; Restore from Trash puts it back
   await infobar('f');
-  await click('#list button.mi[data-act="newscript"]');await sleep(1500);
-  ok((await files()).length===2,'+ Screenplay adds a second screenplay');
+  // + Screenplay asks for the title page first: Cancel makes nothing; the file is named from Title and Subtitle, cleaned
+  await click('#list button.mi[data-act="newscript"]');await until(`!document.getElementById('nsd').hidden`);await sleep(200);
+  ok(await js(`document.getElementById('nsOk').disabled&&document.activeElement===document.getElementById('nsTitle')&&document.getElementById('nsCredit').value==='Written by'`),
+    '+ Screenplay asks for its title page first (Title required, Credit starts as Written by)');
+  await click('#nsX');await sleep(400);
+  ok((await files()).length===1&&await js(`document.getElementById('nsd').hidden`),'Cancel makes nothing');
+  await click('#list button.mi[data-act="newscript"]');await until(`!document.getElementById('nsd').hidden`);await sleep(200);
+  await send('Input.insertText',{text:'Night/Shift: Pilot?'});
+  await js(`document.getElementById('nsSubtitle').focus()`);await send('Input.insertText',{text:'Part *One*'});await sleep(200);
+  const nsName=await js(`document.getElementById('nsName').textContent`);
+  await click('#nsOk');await sleep(1500);
+  const made=(await files()).find(f=>/NightShift/.test(f))||'';
+  const madeText=made?await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle(${JSON.stringify(made.replace(/^Pilot\//,''))})).then(f=>f.getFile()).then(f=>f.text()).catch(e=>String(e))`):'';
+  ok(nsName==='NightShift Pilot - Part One.fountain'&&/NightShift Pilot - Part One\.fountain$/.test(made)&&/^Title: Night\/Shift: Pilot\?\nSubtitle: Part \*One\*\nCredit: Written by\n/.test(madeText),
+    'the file is named “Title - Subtitle” with the characters a file name can’t have taken out (only there: the title page keeps them) '+JSON.stringify([nsName,made,madeText.slice(0,60)]));
+  // (renamed Untitled 2, which the steps below expect; renaming it yourself also stops InText renaming it from the title)
+  await click('#list .fr[data-rel="NightShift Pilot - Part One.fountain"] .mo');await sleep(200);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Rename/.test(b.textContent)).click()`);await until(`!document.getElementById('ask').hidden`);
+  await js(`document.getElementById('askI').value='Untitled 2'`);await click('#askOk');await sleep(1200);
+  ok((await files()).length===2&&(await files()).includes('Untitled 2.fountain'),'+ Screenplay adds a second screenplay');
+  // + Note asks for a name (cleaned the same way), and goes into Notes
+  {
+    await infobar('f');await click('#list button.mi[data-act="newnote"]');await until(`!document.getElementById('ask').hidden`);
+    const t=await js(`document.getElementById('askT').textContent`);
+    await js(`document.getElementById('askI').value='Ideas: Act 2?'`);await click('#askOk');await sleep(1500);
+    const st=await stored();
+    ok(t==='New note'&&st.includes('Pilot/Notes/Ideas Act 2.md')&&await js(`document.getElementById('ttl')?true:true`),'+ Note asks for a name, cleaned for a file name (Notes/Ideas Act 2.md) '+JSON.stringify(st.filter(x=>/Notes\//.test(x))));
+    // back to the screenplay the steps below work on
+    await infobar('f');await click('#list .fr[data-rel="Untitled 2.fountain"]');await sleep(1200);await infobar('f');
+  }
   await click('#list .fr[data-rel="Untitled.fountain"] .mo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Delete/.test(b.textContent)).click()`);
   await until(`!document.getElementById('ask').hidden`);

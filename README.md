@@ -205,6 +205,11 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   have no keys now unless you give them some. Everything here can be changed in Settings › Shortcuts, which marks two actions
   given the same keys. (In notes, Tab and Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.)
 - The Binder tab in the Infodrawer is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
+- **A new screenplay starts with its title page.** New screenplay (the ⋯ menu, + Screenplay, the start page) asks for the title
+  page first: Title (required), Subtitle, Credit, Author, Source, Contact, Copyright, Notes. Credit, Author and Contact start as they
+  were for your last new screenplay on this device. The file is named "Title - Subtitle.fountain", shown as you type, with the
+  characters a file name can't have (`< > : " / \ | ? *`) taken out of the name only; the title page keeps them. Change the title
+  or subtitle later and the file follows, until you rename it yourself. **+ Note** asks for the note's name.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:
@@ -366,7 +371,8 @@ loose screenplays (with brass brads) and loose notes. Scroll or swipe it sideway
 Once there are more than five, they stand spine-out, like a real shelf; point at a spine (or tap it) to see its cover. Besides Open Binder / Create
 Binder, it offers:
 
-- **New Screenplay**: an empty screenplay in `Documents/InText`, outside any Binder (it names itself from the title once you write one)
+- **New Screenplay**: a screenplay in `Documents/InText`, outside any Binder. It asks for the title page first, and names the file
+  from the title and subtitle (see below)
 - **Open Screenplay**: any file, opened right where it is. Fountain, `.md` and `.txt` open as they are; other formats get converted
   into a new `.fountain` in `Documents/InText`. If the file lives inside a Binder that's on your Shelf, it opens in that Binder instead.
 

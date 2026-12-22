@@ -1555,6 +1555,28 @@ section('Android: a folder another app keeps in sync, without All files access')
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
 }
 
+section('New screenplay and new note: named from the title page, or as asked');
+{
+  // the file name: "Title - Subtitle", emphasis off, only the characters no system accepts taken out (the title page keeps them)
+  const fn=(t,sub)=>call('fileNameFrom('+JSON.stringify(t)+','+JSON.stringify(sub)+')');
+  ok(await fn('Night/Shift: Pilot?','Part *One*')==='NightShift Pilot - Part One'&&await fn('  The End. ','')==='The End'&&await fn('CON','')==='CON_'&&await fn('???','')==='Untitled'&&await fn('A\nlong title','')==='A long title'&&(await fn('x'.repeat(300),'')).length===120,
+    'a screenplay\'s file name comes from its Title and Subtitle, cleaned only where a file name needs it');
+  await call("newScriptIn('',{Title:'Act 1: Pilot',Subtitle:'Episode *One*',Credit:'Written by',Author:'Paul Moore'})");await sleep(40);
+  const rel=C('fileRel');
+  ok(rel==='Act 1 Pilot - Episode One.fountain'&&/^Title: Act 1: Pilot\nSubtitle: Episode \*One\*\nCredit: Written by\nAuthor: Paul Moore\n/.test(fs.readFileSync(path.join(tmp,rel),'utf8'))&&C('autoNamed')===true,
+    'New Screenplay with a title page: the file named from it, the title page written at the top '+JSON.stringify([rel]));
+  await call("newScriptIn('',{Title:'Act 1: Pilot',Subtitle:'Episode One'})");await sleep(40);
+  ok(C('fileRel')==='Act 1 Pilot - Episode One 2.fountain','a second with the same title never overwrites the first (… 2)');
+  // renamed from the title later, by the same rule: the subtitle stays in the name
+  await call("mset('Subtitle','Episode Two');maybeRename()");await sleep(80);
+  ok(C('fileRel')==='Act 1 Pilot - Episode Two.fountain','changing the subtitle of a screenplay InText named renames it the same way (Title - Subtitle)');
+  await call("newNoteIn('','Ideas: Act 2?')");await sleep(40);
+  ok(C('fileRel')==='Notes/Ideas Act 2.md'&&C('mdMode')===true,'New note with a name: Notes/Ideas Act 2.md');
+  await call("newNoteIn('','todo.txt')");await sleep(40);
+  ok(C('fileRel')==='Notes/todo.txt','a name typed with .txt keeps it');
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
+}
+
 section('Memory: files and folders too big to open');
 {
   const lb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-big-'));

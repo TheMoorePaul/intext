@@ -225,7 +225,7 @@ $('menu').addEventListener('click',function(e){
   if(a==='export'){closeMenu();$('expd').hidden=false;return}
   if(a==='tobinder'){closeMenu();if(fileRel)moveToBinderAsk(fileRel).catch(failed);return}
   if(a==='new'){
-    if(native){closeMenu();(loose?newLooseScreenplay():newScriptIn(fileRel?dirOf(fileRel):'')).catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
+    if(native){closeMenu();(loose?newLooseAsk():newScriptAsk(fileRel?dirOf(fileRel):'')).catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
     else if(!confirmNew){confirmNew=true;b.textContent='Tap again to clear everything'}   // a browser has no binder: clearing is destructive
     else{view.dispatch({changes:{from:0,to:view.state.doc.length,insert:''}});aliases={};saveAl();closeMenu();view.focus()}
     return;
@@ -778,6 +778,17 @@ function failed(e){toast((e&&e.message)||String(e),6000)}
 // Local date and time safe for file names (no colons, which Windows forbids): 2026-12-07 14-30-05
 function stamp(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'-'+p(d.getMinutes())+'-'+p(d.getSeconds())}
 function cleanName(s){return s.replace(/[<>:"\/\\|?*\x00-\x1f]+/g,'').trim()}   // characters no OS accepts in a file name
+// A screenplay's file name from its title page: "Title - Subtitle" (as the header shows it), each as one line of plain text
+// (emphasis markers off). Only the name is cleaned, never the title page itself: the characters no system accepts in a name
+// (< > : " / \ | ? * and control characters) are taken out, spaces closed up, and a name may not end in a dot or a space or be
+// one of Windows' device names (CON, NUL, COM1 ...), which get an underscore. Kept to 120 characters, well inside every
+// system's limit. Nothing usable left: "Untitled".
+function fileNameFrom(title,subtitle){
+  var n=[oneLine(title),oneLine(subtitle)].filter(Boolean).join(' - ');
+  n=cleanName(n).replace(/\s+/g,' ').slice(0,120).replace(/[. ]+$/,'').trim();
+  if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(n))n+='_';
+  return n||'Untitled';
+}
 
 /* --- title page (kept outside the editor) --- */
 // Keys are matched ignoring case, so a file that says "title:" or "Draft Date:" is edited in place instead of duplicated.
@@ -1087,7 +1098,7 @@ async function checkExternal(){
 async function maybeRename(){
   if(!native||!autoNamed||!filePath||mdMode||!mget('Title'))return;
   await flush();
-  var want=cleanName(oneLine(mget('Title')));
+  var want=fileNameFrom(mget('Title'),mget('Subtitle'));     // (the same name New Screenplay gives it)
   if(!want||want===scriptBase())return;
   var nrel=(dirOf(fileRel)?dirOf(fileRel)+'/':'')+want+'.fountain';
   if(!caseOnly(fileRel,nrel)&&await exists(absPath(nrel)))return;
@@ -1413,25 +1424,61 @@ async function openScript(rel){
   setScript(rel,await readDoc(absPath(rel)),false);
   store(LAST+binder,rel);renderDrawer();
 }
-// A new, empty screenplay in a folder of the Binder, named Untitled (Untitled 2... if that's taken), opened at once
-async function newScriptIn(dir){
+// A new screenplay in a folder of the Binder, opened at once. tp: its title page (New Screenplay, askTitlePage), which names the
+// file "Title - Subtitle" (… 2 if that's taken). Without one (a Binder that opens with nothing in it, or loses its last
+// screenplay) it starts empty as Untitled, and is renamed from its title once one is written (maybeRename).
+async function newScriptIn(dir,tp){
   await flush();
-  var rel=await uniqueRel(dir,'Untitled');
-  await writeText(absPath(rel),'');
+  var text=tp?joinMeta(tp,''):'',rel=await uniqueRel(dir,tp?fileNameFrom(tp.Title,tp.Subtitle):'Untitled');
+  await writeText(absPath(rel),text);
   if(dir)expanded[dir]=true;
-  tree=await scanTree();setScript(rel,'',true);store(LAST+binder,rel);renderDrawer();
-  view.focus();
+  tree=await scanTree();setScript(rel,text,true);store(LAST+binder,rel);renderDrawer();
+  view.dispatch({selection:{anchor:view.state.doc.length}});view.focus();
 }
-// A new empty Markdown note, named Untitled note, Untitled note 2 ...
+// New screenplay, as the writer asks for it (the menu, right-click › New screenplay here): the title page first
+async function newScriptAsk(dir){var tp=await askTitlePage();if(tp)await newScriptIn(dir,tp)}
+// New Screenplay's panel: the title page's fields, Title first and required, the rest optional; Credit, Author and Contact start
+// as they were for the last new screenplay on this device (a writer is usually the same person each time). The file name it
+// will get is shown as it's typed. Answers {Title, Subtitle, Credit, Author, …} (empty fields left out) or null.
+var NS_KEEP='fountain:newtitlepage';
+function askTitlePage(){
+  return new Promise(function(resolve){
+    var kept={};try{kept=JSON.parse(store(NS_KEEP)||'{}')||{}}catch(e){}
+    var start={Credit:kept.Credit!=null?kept.Credit:'Written by',Author:kept.Author||'',Contact:kept.Contact||''};
+    $('nsF').innerHTML=TPF.map(function(f){
+      var id='ns'+f[0],v=esc(start[f[0]]||''),ph=esc(f[0]==='Title'?'Required':f[2]);
+      return '<label class="nsrow" for="'+id+'"><span>'+f[0]+'</span>'+(f[1]?'<textarea id="'+id+'" data-k="'+f[0]+'" rows="2" placeholder="'+ph+'">'+v+'</textarea>':'<input id="'+id+'" data-k="'+f[0]+'" placeholder="'+ph+'" value="'+v+'" autocomplete="off">')+'</label>';
+    }).join('');
+    var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});return m};
+    var sync=function(){var m=get();$('nsOk').disabled=!m.Title;$('nsName').textContent=m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'(give it a title)'};
+    var done=function(v){$('nsd').hidden=true;$('nsF').oninput=null;document.removeEventListener('keydown',key,true);resolve(v)};
+    var key=function(e){if($('nsd').hidden)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('nsOk').disabled){e.preventDefault();$('nsOk').click()}};
+    $('nsF').oninput=sync;sync();
+    $('nsOk').onclick=function(){var m=get();if(!m.Title)return;
+      store(NS_KEEP,JSON.stringify({Credit:m.Credit||'',Author:m.Author||'',Contact:m.Contact||''}));done(m)};
+    $('nsX').onclick=function(){done(null)};
+    document.addEventListener('keydown',key,true);
+    $('nsd').hidden=false;setTimeout(function(){$('nsTitle').focus()},50);
+  });
+}
+// A new empty Markdown note, named as asked (New note asks first: newNoteAsk), or Untitled note, Untitled note 2 ...
 // A note made at the top of the Binder goes into its Notes folder, where opening the Binder would move it anyway (sortNotes)
-async function newNoteIn(dir){
+async function newNoteIn(dir,name){
   await flush();
   if(!dir&&!loose){dir=NOTES_DIR;await ensureDir(absPath(dir))}
-  var rel=await uniqueRel(dir,'Untitled note','.md');
+  // a name typed with .txt (or .md) keeps it; otherwise it's a Markdown note
+  var ext=/\.txt$/i.test(name||'')?'.txt':'.md',base=name?fileNameFrom(String(name).replace(/\.(md|markdown|txt)$/i,''),'').replace(/^Untitled$/,'Untitled note'):'Untitled note';
+  var rel=await uniqueRel(dir,base,ext);
   await writeText(absPath(rel),'');
   if(dir)expanded[dir]=true;
   tree=await scanTree();setScript(rel,'',false);store(LAST+binder,rel);renderDrawer();
   view.focus();
+}
+// New note, as the writer asks for it: its name first (cleaned the way a screenplay's is; one that's taken gets a number)
+async function newNoteAsk(dir){
+  var name=await ask({title:'New note',message:'What should it be called?',input:true,value:'',ok:'Create'});
+  if(name===null)return;
+  await newNoteIn(dir,name.trim()||null);
 }
 // "Make a screenplay copy": the note's text as a new .fountain script beside it. The note is left alone.
 async function toScreenplay(rel){
@@ -1496,7 +1543,7 @@ async function openBinder(path){
 $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){if(p)openBinder(p)}).catch(failed)};
 // Pick a cover to open it (shelf.js handles scrolling, dragging and spines on a touch screen)
 wireShelf($('spRecent'),function(p){(SCRIPTX.test(p)?openPath(p):openBinder(p)).catch(failed)});
-$('spNewS').onclick=function(){newLooseScreenplay().catch(failed)};
+$('spNewS').onclick=function(){newLooseAsk().catch(failed)};
 $('spUpd').onclick=function(){checkForUpdate(true)};
 $('spOpenS').onclick=function(){openScreenplayDialog().catch(failed)};
 
@@ -2054,14 +2101,16 @@ async function openPath(path,auto){
     $('splash').classList.add('closed');warmSpell();
   }catch(e){toast('Could not open that '+(isNoteName(path)?'note':'screenplay')+': '+((e&&e.message)||e),6000)}
 }
-// "New Screenplay": an empty script in Documents/InText, named from its title once one is written.
-async function newLooseScreenplay(){
+// "New Screenplay" (the start page, or the menu with a loose screenplay open): a script in Documents/InText. tp: its title page
+// (askTitlePage), which names it "Title - Subtitle"; without one it's Untitled, named from its title once one is written.
+async function newLooseScreenplay(tp){
   await flush();
-  var dir=await looseHome(),rel=await uniqueIn(dir,'Untitled','.fountain');
-  await writeText(join(dir,rel),'');
+  var dir=await looseHome(),rel=await uniqueIn(dir,tp?fileNameFrom(tp.Title,tp.Subtitle):'Untitled','.fountain');
+  await writeText(join(dir,rel),tp?joinMeta(tp,''):'');
   await openPath(join(dir,rel),true);
-  view.focus();
+  view.dispatch({selection:{anchor:view.state.doc.length}});view.focus();
 }
+async function newLooseAsk(){var tp=await askTitlePage();if(tp)await newLooseScreenplay(tp)}
 // "Open Screenplay": any file. Fountain, Markdown and text open as they are; other formats (Final Draft, Fade In ...) are converted
 // into a new .fountain file in Documents/InText, so the original is never touched.
 async function openScreenplayDialog(){
@@ -2539,8 +2588,8 @@ function treeClick(e){
 // What the ⋯ menu and right-click on a file or folder in the Binder tab do
 async function fileAction(act,rel,isDir){
   if(act==='open'){body.classList.remove('open');return openScript(rel)}
-  if(act==='newscript')return newScriptIn(rel);
-  if(act==='newnote')return newNoteIn(rel);
+  if(act==='newscript')return newScriptAsk(rel);
+  if(act==='newnote')return newNoteAsk(rel);
   if(act==='toscreenplay')return toScreenplay(rel);
   if(act==='tobinder')return moveToBinderAsk(rel);
   if(act==='newfolder')return newFolder(rel);

@@ -9,6 +9,9 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Changed
+- New screenplay (the ⋯ menu, + Screenplay, right-click › New screenplay here, the start page's New Screenplay) asks for the title page first: Title (required), Subtitle, Credit, Author, Source, Contact, Copyright, Notes, with Credit, Author and Contact as they were last time on this device. The file is named "Title - Subtitle.fountain", shown as you type, with the characters a file name can't have taken out of the name only (the title page keeps them; Windows device names like CON get an underscore). Cancel makes nothing. Renaming from the title later follows the same rule, so the subtitle stays in the name.
+- New note (+ Note, right-click › New note here) asks for the note's name first (a name ending in .txt keeps it).
 
 ## [0.42.1] - 2026-12-20
 ### Changed

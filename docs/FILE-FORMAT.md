@@ -34,8 +34,12 @@ listed here first.
 - InText-only things are written as standard Fountain, so other apps simply show them as notes:
   - pictures: `[[image: name]]`, where `name` is a file in `.binder/images`;
   - comments: `[[like this]]`, shown in the margin.
-- A new screenplay InText made itself is renamed after its title while you write it ("Untitled" → "Night Shift"), but never over an
-  existing file, and never a file you named yourself.
+- A new screenplay is named from its title page: **New Screenplay** asks for the title page first and names the file
+  "Title - Subtitle.fountain" ("Night/Shift: Pilot?" and "Part One" → `NightShift Pilot - Part One.fountain`: the characters no
+  system accepts in a file name, `< > : " / \ | ? *`, are taken out of the name only; the title page keeps them). If the title or
+  subtitle changes later, the file is renamed the same way, but never over an existing file, and never a file you named yourself.
+  (A screenplay InText makes on its own, in a Binder that opens with nothing in it, starts as "Untitled" and is named the same way
+  once it has a title.) **New note** asks for a name, cleaned the same way.
 
 ## Notes (`.md`, `.markdown`, `.txt`)
 

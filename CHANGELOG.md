@@ -9,6 +9,10 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- New Screenplay has a shortcut: ⌘N on a Mac, Ctrl+N elsewhere, in the desktop and Android apps. The web app has none by default (browsers keep Ctrl+N for a new window); Settings › Shortcuts lists it everywhere, so one can be set there.
+- A blank screenplay (a title page at most) offers INT., EXT. and PRE-LAP on the line the caret is on. ↑ ↓ choose, Space (or Tab) takes one, a click or a tap does too; Escape or typing anything else puts it away, and Escape keeps it away until the text changes. INT. and EXT. start a scene heading; PRE-LAP starts a character cue "(PRE-LAP)" with the caret where the name goes, and Enter there finishes the cue instead of splitting the line.
+- Give me a dumb idea, beside New Screenplay's Title and in the title page panel of a screenplay with no title yet: two words picked at random from the spelling dictionaries there are (English, the Global Dictionary languages downloaded, your own word lists), each from a dictionary picked at random, as the title. It fills a blank title and can be asked again while the title is still its idea; a title you typed is left alone. Only real words (letters only, 3 to 14 of them, no abbreviations); English slurs and strong profanity are never picked (kept as hashes, so the words aren't in the code). The other languages' dictionaries have no such list.
 ### Changed
 - New screenplay (the ⋯ menu, + Screenplay, right-click › New screenplay here, the start page's New Screenplay) asks for the title page first: Title (required), Subtitle, Credit, Author, Source, Contact, Copyright, Notes, with Credit, Author and Contact as they were last time on this device. The file is named "Title - Subtitle.fountain", shown as you type, with the characters a file name can't have taken out of the name only (the title page keeps them; Windows device names like CON get an underscore). Cancel makes nothing. Renaming from the title later follows the same rule, so the subtitle stays in the name.
 - New note (+ Note, right-click › New note here) asks for the note's name first (a name ending in .txt keeps it), showing under the box where it goes and the name it gets once the characters a file name can't have are taken out.
@@ -16,8 +20,9 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - The screenplays InText starts on its own (the first in an empty Binder, a new one when the last is moved to the Trash) offer New Screenplay's title page panel too, after a new Binder's Set Up. Cancel keeps them Untitled; the title page fills in and the file is named from it only if the screenplay is still empty.
 - Panel titles are Title Case, like the buttons that open them: Set Up, Binder Settings, A Look Over This Binder, This Title Page Needs a Hand, Compare With a Backup, Choose a Folder, New Note, New Folder, Name This Font. Questions and messages stay sentences.
 - Settings › Theme › Background: Use Gray is now No Picture, and with no picture the row says None (the backdrop is near-black in Dark, and in Daylight after sunset).
-### Added
-- Give me a dumb idea, beside New Screenplay's Title and in the title page panel of a screenplay with no title yet: two words picked at random from the spelling dictionaries there are (English, the Global Dictionary languages downloaded, your own word lists), each from a dictionary picked at random, as the title. It fills a blank title and can be asked again while the title is still its idea; a title you typed is left alone. Only real words (letters only, 3 to 14 of them, no abbreviations); English slurs and strong profanity are never picked (kept as hashes, so the words aren't in the code). The other languages' dictionaries have no such list.
+### Fixed
+- Name and location suggestions didn't show in a short screenplay: the list was hidden whenever its line was within 40 px of the top or bottom of the text, which in a few lines of script is every line. It also follows the page now as it scrolls.
+- A new screenplay scrolls to the caret, under its title page, instead of opening at the top with the caret out of sight.
 
 ## [0.42.1] - 2026-12-20
 ### Changed

@@ -723,7 +723,15 @@ try{
   await click('#fbNew');await answer('Second');await sleep(400);
   await click('#fbUse');await sleep(2000);
   await until(`!document.getElementById('bkd').hidden`);await click('#bkX');await sleep(400);   // a new Binder's setup comes first: Later
-  await until(`!document.getElementById('nsd').hidden`);await click('#nsX');await sleep(400);   // then its first screenplay's title page: Cancel
+  // then its first screenplay's title page: filled in, it goes on that Untitled screenplay, which is named from it
+  await until(`!document.getElementById('nsd').hidden`);await sleep(200);
+  await js(`(()=>{const i=document.getElementById('nsTitle');i.value='Second Start';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+  await click('#nsOk');await sleep(2500);
+  {
+    const st=await stored(),f=st.find(x=>/^Second\/[^/]+\.fountain$/.test(x))||'';
+    const tx=f?await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Second')).then(d=>d.getFileHandle(${JSON.stringify(f.replace(/^Second\//,''))})).then(f=>f.getFile()).then(f=>f.text())`):'';
+    ok(f==='Second/Second Start.fountain'&&/^Title: Second Start\n/.test(tx)&&await js(`document.getElementById('tTitle').textContent==='Second Start'`),'a new Binder\'s first screenplay takes the title page it was given, and its name '+JSON.stringify([f,tx.slice(0,40)]));
+  }
   await infobar('f');await click('#list [data-tv="all"]');await sleep(600);
   ok((await stored()).includes('Second/.binder/')&&await js(`!!document.querySelector('#list [data-bh="/web/Second"].here')&&!!document.querySelector('#list [data-bh="/web/Pilot"]')`),'a new folder made there becomes a Binder, opened, and on the Shelf beside the others');
 

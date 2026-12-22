@@ -1,12 +1,12 @@
 import {EditorState,RangeSetBuilder,StateField,StateEffect,Prec,Compartment} from '@codemirror/state';
-import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder} from '@codemirror/view';
+import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder,tooltips,repositionTooltips} from '@codemirror/view';
 import {history,undo,redo,defaultKeymap,indentWithTab} from '@codemirror/commands';
 // CodeMirror's own keys, less ⌘[ / ⌘] (Ctrl+[ / Ctrl+] elsewhere): indent and outdent. On a Mac those are InText's Back and
 // Forward (keys.js), which would take them first anyway; in notes, Tab and Shift+Tab indent and outdent instead (indentWithTab).
 const editorDefaults=defaultKeymap.filter(k=>k.key!=='Mod-['&&k.key!=='Mod-]');
 import {search,searchKeymap,openSearchPanel,closeSearchPanel,searchPanelOpen,findNext,findPrevious} from '@codemirror/search';
 import {getKey} from './keys.js';
-import {autocompletion,completionKeymap,acceptCompletion,completionStatus,closeCompletion} from '@codemirror/autocomplete';
+import {autocompletion,completionKeymap,acceptCompletion,completionStatus,closeCompletion,startCompletion,selectedCompletion} from '@codemirror/autocomplete';
 import {parse,marks,enterBreaksFor} from './parser.js';
 import {cycleElement} from './tools.js';
 import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
@@ -437,7 +437,41 @@ export const getCollapsed=v=>v.md?[]:collapsedScenes(v.state,getItems),setCollap
 // until two letters are typed, shows at most eight suggestions, and Tab accepts one (Escape, or simply typing on,
 // dismisses it). Enter never does: it always starts a new line, so a new character whose name begins like an old one
 // (DEV when there's a DEVON) stays as typed, and Enter takes the same number of presses whether or not the list is showing. Suggestions come only from this script.
+// ---------- How to start a blank screenplay ----------
+// A screenplay with nothing in it yet (a title page at most) offers its usual first lines on the empty line the caret is on:
+// INT. and EXT. start a scene heading; PRE-LAP starts a character cue with that extension, a voice heard before the first
+// picture, the caret where the name goes. They're in the same list as the names below: ↑ ↓ to choose, Space (or Tab) to take
+// one, a click or a tap works too, and Escape or typing anything else puts it away. Escape keeps it away until the text changes.
+const STARTS=[
+  {label:'INT.',detail:'Inside',apply:'INT. ',start:true},
+  {label:'EXT.',detail:'Outside',apply:'EXT. ',start:true},
+  {label:'PRE-LAP',detail:'A voice before the first picture',start:true,
+   apply:(v,c,from,to)=>v.dispatch({changes:{from,to,insert:' (PRE-LAP)'},selection:{anchor:from},userEvent:'input.complete'})},
+];
+// Nothing but the title page and blank lines, and the caret on an empty line
+function blankStart(state){
+  if(!state.field(model,false))return false;                                   // a screenplay, not a note
+  const sel=state.selection.main;if(!sel.empty||state.doc.lineAt(sel.head).length)return false;
+  return getItems(state).every(it=>it.type==='meta'||it.type==='blank');
+}
+// Opens the list by itself (nothing has been typed to ask for it): when a blank screenplay has the caret on an empty line
+const startOffer=ViewPlugin.fromClass(class{
+  constructor(v){this.away=false;this.t=0;this.check(v)}
+  update(u){
+    if(u.docChanged)this.away=false;                         // (Escape put it away: until the text changes, below)
+    if(u.docChanged||u.selectionSet||u.focusChanged)this.check(u.view);
+  }
+  check(v){
+    clearTimeout(this.t);
+    // (after this update is over: a view can't be changed while it's being updated)
+    this.t=setTimeout(()=>{if(!this.away&&v.hasFocus&&!completionStatus(v.state)&&blankStart(v.state))startCompletion(v)},0);
+  }
+  destroy(){clearTimeout(this.t)}
+});
+const isStartList=state=>{const c=selectedCompletion(state);return !!(c&&c.start)};
+
 function fountainCompletions(ctx){
+  if(blankStart(ctx.state))return {from:ctx.pos,options:STARTS,filter:false};
   const line=ctx.state.doc.lineAt(ctx.pos),before=line.text.slice(0,ctx.pos-line.from);
   if(line.to!==ctx.pos&&line.text.slice(ctx.pos-line.from).trim())return null;      // only at the end of what's typed
   const prevBlank=line.number===1||!ctx.state.doc.line(line.number-1).text.trim();
@@ -448,7 +482,21 @@ function fountainCompletions(ctx){
 const completion=[
   autocompletion({override:[fountainCompletions],icons:false,maxRenderedOptions:8,closeOnBlur:true,defaultKeymap:false}),   // (its own keys include Enter; ours below leave it out)
   // Tab accepts a suggestion when one is showing; otherwise Tab keeps cycling the line's element
-  Prec.highest(keymap.of([{key:'Tab',run:v=>completionStatus(v.state)==='active'&&acceptCompletion(v)},...completionKeymap.filter(b=>b.key!=='Enter')]))
+  // The page scrolls in #sc, around the editor, not in the editor itself. CodeMirror places a tooltip (this list) when the editor
+  // or the window scrolls or resizes, so on its own the list stayed where it was first put, or hidden, as the page moved under
+  // it: it's placed again on any scroll. In the page's body, so nothing around the editor can clip it.
+  tooltips({parent:document.body}),
+  ViewPlugin.fromClass(class{
+    constructor(v){this.f=()=>repositionTooltips(v);document.addEventListener('scroll',this.f,true)}
+    destroy(){document.removeEventListener('scroll',this.f,true)}
+  }),
+  // Space takes one of a blank screenplay's first lines (STARTS); in the names list it's just a space
+  Prec.highest(keymap.of([{key:'Tab',run:v=>completionStatus(v.state)==='active'&&acceptCompletion(v)},
+    {key:'Space',run:v=>completionStatus(v.state)==='active'&&isStartList(v.state)&&acceptCompletion(v)},
+    // Escape puts the first-lines list away for good (until the text changes); the list's own Escape then closes it
+    {key:'Escape',run:v=>{const p=v.plugin(startOffer);if(p&&isStartList(v.state))p.away=true;return false}},
+    ...completionKeymap.filter(b=>b.key!=='Enter')])),
+  startOffer
 ];
 
 // Enter writes TWO line breaks (a blank line, which is what separates screenplay elements) and Shift+Enter writes one.
@@ -465,6 +513,13 @@ export function enterBreaks(state){
 // The new-paragraph and line-break keys (Enter and Shift+Enter unless changed): n new lines at the caret, recorded as
 // typing (one Undo step, like any keystroke)
 const newlines=n=>v=>{v.dispatch(v.state.replaceSelection('\n'.repeat(n)),{scrollIntoView:true,userEvent:'input'});return true};
+// Enter with the caret between a cue's name and its extension ("VOICE| (PRE-LAP)", as the blank screenplay's PRE-LAP leaves it)
+// finishes the cue instead of splitting it: the caret goes past the extension first
+function pastExtension(v){
+  const r=v.state.selection.main;if(!r.empty)return;
+  const L=v.state.doc.lineAt(r.head),before=L.text.slice(0,r.head-L.from),after=L.text.slice(r.head-L.from);
+  if(/^\s*\([^()]*\)\s*$/.test(after)&&/\p{Lu}/u.test(before)&&before===before.toUpperCase())v.dispatch({selection:{anchor:L.to}});
+}
 
 // The writer's shortcuts (keys.js, changed in Menu > Keyboard shortcuts…). In a compartment so a change applies at once.
 // Undo/redo replace CodeMirror's history keys (which also put Redo on Ctrl+Y), and find/next/previous replace those in its search
@@ -474,7 +529,7 @@ const cycle=dir=>v=>{cycleElement(v,getItems(v.state),dir);return true};
 function writerKeys(md){
   const bind=(id,run,extra)=>getKey(id)?[Object.assign({key:getKey(id),run,preventDefault:true},extra)]:[];
   const inPanel={scope:'editor search-panel'};
-  const fountain=md?[]:[...bind('para',v=>newlines(enterBreaks(v.state))(v)),...bind('lineBreak',newlines(1)),
+  const fountain=md?[]:[...bind('para',v=>{pastExtension(v);return newlines(enterBreaks(v.state))(v)}),...bind('lineBreak',newlines(1)),
     ...bind('nextEl',cycle(1)),...bind('prevEl',cycle(-1)),{key:'ArrowDown',run:intoWidget(1)},{key:'ArrowUp',run:intoWidget(-1)}];
   const rest=searchKeymap.filter(b=>b.run!==openSearchPanel&&b.run!==findNext);
   return keymap.of([...fountain,...bind('undo',undo),...bind('redo',redo),...bind('find',openSearchPanel,inPanel),
@@ -515,8 +570,10 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode=
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.
     EditorView.contentAttributes.of({autocapitalize:'sentences',spellcheck:'false','aria-label':md?'Note':'Screenplay'}),
-    // keep the caret 40px away from the edges so it never hides behind the header
-    EditorView.scrollMargins.of(()=>({top:40,bottom:40})),
+    // keep the caret 40px away from the edges so it never hides behind the header. Not while a list of suggestions shows:
+    // CodeMirror hides a list whose line is inside these margins of the editor, and the editor doesn't scroll itself (#sc
+    // around it does), so in a short screenplay every line is within 40px of an edge and the list never showed.
+    EditorView.scrollMargins.of(v=>completionStatus(v.state)?null:{top:40,bottom:40}),
     EditorView.updateListener.of(u=>{if(u.docChanged)onChange(u.state);if(onCaret&&(u.docChanged||u.selectionSet))onCaret(u.view)}),   // onCaret: Focus mode keeps the line centered
     EditorView.domEventHandlers({focus:onFocus,blur:onBlur})
   ]});

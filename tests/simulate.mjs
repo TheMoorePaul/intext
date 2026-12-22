@@ -852,7 +852,7 @@ section('Android');
     ok(/@media \(orientation:landscape\)\{\s*\.mobile #sc\{padding:0/.test(css)&&/max-width:753px\)\{[^}]*\}\s*\/\*[^*]*\*\/\s*#sc\{padding:0/.test(css.replace(/\/\*[^]*?\*\//g,m=>m.includes('No page edges')?'/* x */':m)),'Phones, and tablets held sideways: no page margins or edges');
     ok(/#draft\{display:none!important\}/.test(css)&&/id="stDraft"/.test(fs.readFileSync(path.join(root,'index.html'),'utf8'))&&/max-height:220px\)\{\s*\.mobile header\{display:none\}/.test(css)&&/\.cflag::after\{content:"";position:absolute;inset:-14px/.test(css)&&/\.sn-on #ed \.cm-line\.scene\[data-sn\]::before\{position:static/.test(css),'Phones: the draft date moves to the Infodrawer, scene numbers sit in front of the heading, the header gives way to the keyboard sideways, comment flags are easy to tap');
     ok(/if\(!mobile\)items\.push\(\{label:'Collapse or expand scene'/.test(mjs)&&/\.mobile \.sfold\{display:none\}/.test(css)&&/if\(mobile\)return;\s+\/\/ no collapsing/.test(mjs)&&/\['foldall','unfoldall','full'\].forEach[^\n]*#lookd/.test(mjs)&&/if\(mobile\)return items;/.test(mjs),'Phones and tablets: no collapsing scenes, and no Cut/Copy/Paste duplicating Android\'s text toolbar');
-    ok(!/fine\(\)\?newlines/.test(edj)&&/bind\('para',v=>newlines\(enterBreaks/.test(edj),'Enter follows the screenplay rules on touch screens too');
+    ok(!/fine\(\)\?newlines/.test(edj)&&/bind\('para',v=>\{pastExtension\(v\);return newlines\(enterBreaks/.test(edj),'Enter follows the screenplay rules on touch screens too');
   }
   ok(/if\(isAndroid\(\)&&folderBrowser\)return folderBrowser\(\)/.test(nat)&&/setFolderBrowser\(browseFolder\)/.test(mjs)&&/ANDROID_STORAGE\+'\/Documents'/.test(nat),'on Android, choosing a folder uses InText\'s own folder browser, starting in the shared Documents folder');
   const wf=fs.readFileSync(path.join(root,'.github/workflows/android.yml'),'utf8');
@@ -1488,6 +1488,14 @@ section('Features that used to get in each other\'s way');
   // shortcuts: two actions on the same keys are found (an old custom shortcut against the new Alt defaults)
   const k=await import(pathToFileURL(path.join(root,'src/keys.js')).href);
   ok(k.clashes().length===0,'the defaults never clash');
+  // New Screenplay: ⌘N / Ctrl+N in the apps (Tauri); a browser keeps Ctrl+N for a new window, so the web app has no key for it
+  {
+    const ks=fs.readFileSync(path.join(root,'src/keys.js'),'utf8');
+    ok(k.ACTIONS.some(a=>a.id==='newScript'&&a.label==='New Screenplay')&&k.getKey('newScript')===''&&/id:'newScript',label:'New Screenplay',def:inApp\?'Mod-n':''/.test(ks)&&/__TAURI_INTERNALS__/.test(ks),
+      'New Screenplay has a shortcut row: ⌘N / Ctrl+N in the apps, none by default in a browser');
+    const ok2=/matches\(e,'newScript'\)\)\{e\.preventDefault\(\);if\(native&&!document\.querySelector\('\.modal:not\(\[hidden\]\)'\)\)newScreenplayHere\(\)/.test(fs.readFileSync(path.join(root,'src/main.js'),'utf8'));
+    ok(ok2,'the shortcut opens New Screenplay where you are, never over another panel');
+  }
   // the Old Drafts offer and quiet Back/Forward: in the source, Back into another Binder skips its open-time checks
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(quietOpen\)return;/.test(mjs)&&/quietOpen=true;try\{await openBinder/.test(mjs),'Back or Forward into another Binder doesn\'t run its setup, thinning and audit again');

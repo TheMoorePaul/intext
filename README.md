@@ -458,6 +458,14 @@ follows directly: after a character cue and a parenthetical, Enter makes a singl
 line in two or is pressed on an empty line. Shift+Enter is always a single line break. Enter always starts a new line, even
 while name suggestions are showing; Tab accepts a suggestion.
 
+A blank screenplay (a title page at most) offers its usual first lines on the line the caret is on: **INT.** and **EXT.**
+start a scene heading, and **PRE-LAP** starts a character cue with that extension (a voice heard before the first picture),
+the caret where the name goes; Enter after the name finishes the cue rather than splitting it. ↑ and ↓ choose, Space or Tab
+takes one, or click or tap it. Escape, or typing anything else, puts the list away; Escape keeps it away until the text changes.
+
+**New Screenplay** is ⌘N on a Mac and Ctrl+N on Windows, Linux and a keyboard plugged into Android, in the apps. The web app has
+no key for it by default, since browsers keep that one for a new window; Settings › Shortcuts can give it one.
+
 Right-click a word, a selection or a line for **Change font…** and **Text size** (75% to 200%). Both are saved in the Binder's
 `.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.
 Both print in the PDF: custom fonts are embedded (fitted to the Courier layout, so the format's margins and indents hold), and

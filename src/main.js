@@ -226,7 +226,7 @@ $('menu').addEventListener('click',function(e){
   if(a==='export'){closeMenu();$('expd').hidden=false;return}
   if(a==='tobinder'){closeMenu();if(fileRel)moveToBinderAsk(fileRel).catch(failed);return}
   if(a==='new'){
-    if(native){closeMenu();(loose?newLooseAsk():newScriptAsk(fileRel?dirOf(fileRel):'')).catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
+    if(native){closeMenu();newScreenplayHere().catch(failed)}                     // the old script is already autosaved, so no confirmation is needed
     else if(!confirmNew){confirmNew=true;b.textContent='Tap again to clear everything'}   // a browser has no binder: clearing is destructive
     else{view.dispatch({changes:{from:0,to:view.state.doc.length,insert:''}});aliases={};saveAl();closeMenu();view.focus()}
     return;
@@ -1442,7 +1442,7 @@ async function newScriptIn(dir,tp){
   await writeText(absPath(rel),text);
   if(dir)expanded[dir]=true;
   tree=await scanTree();setScript(rel,text,true);store(LAST+binder,rel);renderDrawer();
-  view.dispatch({selection:{anchor:view.state.doc.length}});view.focus();
+  view.dispatch({selection:{anchor:view.state.doc.length},scrollIntoView:true});view.focus();
 }
 // New screenplay, as the writer asks for it (the menu, right-click › New screenplay here): the title page first
 async function newScriptAsk(dir){var tp=await askTitlePage(whereIn(dir));if(tp)await newScriptIn(dir,tp)}
@@ -1455,9 +1455,10 @@ function whereIn(dir){return [baseName(binder)].concat(dir?dir.split('/'):[]).jo
 // The panel waits its turn behind any other (dialogs.js), so a new Binder's Set Up comes first.
 function offerTitlePage(rel){
   askTitlePage(whereIn(dirOf(rel))).then(function(tp){
-    if(!tp||fileRel!==rel||view.state.doc.length)return;
-    var t=joinMeta(tp,'');view.dispatch({changes:{from:0,insert:t},selection:{anchor:t.length}});view.focus();
-    return maybeRename();
+    if(!tp||fileRel!==rel||view.state.doc.length||mget('Title'))return;
+    // (the title page isn't in the editor's text: it's kept beside it, as the header's title page panel keeps it)
+    Object.keys(tp).forEach(function(k){mset(k,tp[k])});setMetaInputs();queueSave();view.focus();
+    return flush().then(maybeRename);
   }).catch(failed);
 }
 // New Screenplay's panel: the title page's fields, laid out like the title page panel in the header (#tp), Title first and
@@ -2177,7 +2178,13 @@ async function newLooseScreenplay(tp){
   var dir=await looseHome(),rel=await uniqueIn(dir,tp?fileNameFrom(tp.Title,tp.Subtitle):'Untitled','.fountain');
   await writeText(join(dir,rel),tp?joinMeta(tp,''):'');
   await openPath(join(dir,rel),true);
-  view.dispatch({selection:{anchor:view.state.doc.length}});view.focus();
+  view.dispatch({selection:{anchor:view.state.doc.length},scrollIntoView:true});view.focus();
+}
+// New Screenplay where the writer is (the menu, ⌘N / Ctrl+N): beside the open screenplay in its Binder; a loose one, or the
+// start page with no Binder open, makes a loose one in Documents/InText
+function newScreenplayHere(){
+  var onStart=!$('splash').classList.contains('closed');
+  return loose||onStart||!binder?newLooseAsk():newScriptAsk(fileRel?dirOf(fileRel):'');
 }
 async function newLooseAsk(){var tp=await askTitlePage(await looseWhere());if(tp)await newLooseScreenplay(tp)}
 // Where loose screenplays go, as the panels say it: "Documents › InText"
@@ -4686,6 +4693,8 @@ document.addEventListener('keydown',function(e){
   // Autosave makes a Save command unnecessary, so Save just writes right now (native) or downloads a copy (browser)
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
+  // not over another panel: its own question comes first (and New Screenplay's panel is already open, or waiting)
+  else if(matches(e,'newScript')){e.preventDefault();if(native&&!document.querySelector('.modal:not([hidden])'))newScreenplayHere().catch(failed)}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
   else if(matches(e,'help')){e.preventDefault();if($('helpd').hidden)openHelp();else $('helpd').hidden=true}
   // the screenplay's own keys are the screenplay's: typing in the card beside it, Alt+↑/↓ move a line in the card instead

@@ -4,12 +4,17 @@
 // Changes are kept in this device's local storage; a key set to '' means "no shortcut".
 
 export const isMac=typeof navigator!=='undefined'&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent||'');
+// The desktop and phone apps (Tauri), not a browser tab: a browser keeps some keys for itself (Ctrl/⌘+N opens a new window
+// before the page ever sees it), so those defaults are only given in the apps
+const inApp=typeof window!=='undefined'&&'__TAURI_INTERNALS__' in window;
 
 // The defaults. `where` says when a shortcut applies, shown in the Keyboard shortcuts dialog.
 export const ACTIONS=[
   // Labels are in Title Case: they're the rows of Settings › Shortcuts, and every row in Settings is.
   {id:'save',label:'Save Now',def:'Mod-s'},
   {id:'open',label:'Open…',def:'Mod-o'},
+  // New Screenplay: ⌘N / Ctrl+N in the apps; no key by default in the web app (see inApp), where one can still be set
+  {id:'newScript',label:'New Screenplay',def:inApp?'Mod-n':''},
   {id:'undo',label:'Undo',def:'Mod-z'},
   {id:'redo',label:'Redo',def:'Mod-Shift-z'},
   {id:'find',label:'Find and Replace',def:'Mod-f'},

@@ -101,6 +101,25 @@ try{
   await load();
   ok(await js(`!!document.querySelector('.cm-content')`)&&!problems.length,'InText starts with no errors'+(problems.length?' ('+problems.join('; ')+')':''));
 
+  // -- a blank screenplay offers its usual first lines: INT., EXT., PRE-LAP; ↑ ↓ and Space take one, so does a click
+  {
+    const space=async()=>{for(const t of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',Object.assign({type:t,key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32},t==='keyDown'?{text:' ',unmodifiedText:' '}:{}));await sleep(60)};
+    const opts=()=>js(`[...document.querySelectorAll('.cm-tooltip-autocomplete li')].map(l=>l.firstChild.textContent+(l.getAttribute('aria-selected')==='true'?'*':''))`);
+    await click('.cm-content');await key('a',['Control']);await key('Backspace');await sleep(150);
+    const o=await opts(),shown=await js(`(()=>{const t=document.querySelector('.cm-tooltip-autocomplete');return !!t&&t.getBoundingClientRect().top>0})()`);
+    ok(JSON.stringify(o)==='["INT.*","EXT.","PRE-LAP"]'&&shown,'a blank screenplay shows INT., EXT. and PRE-LAP on screen, INT. picked '+JSON.stringify(o));
+    await key('ArrowDown');await space();await type('PARKING LOT - NIGHT');
+    ok(/^EXT\. PARKING LOT - NIGHT$/.test(await caretLine())&&!(await opts()).length,'↓ then Space starts an EXT. scene heading');
+    await key('a',['Control']);await key('Backspace');await sleep(150);
+    ok((await opts()).length===3,'blank again: offered again');
+    await key('Escape');await sleep(100);await click('.cm-content');await sleep(150);
+    ok(!(await opts()).length,'Escape puts it away (a click on the line doesn\'t bring it back)');
+    await type('x');await key('Backspace');await sleep(150);
+    await click('.cm-tooltip-autocomplete li:nth-child(3)');await type('NARRATOR');await key('Enter');await type('Long ago.');
+    ok(/^NARRATOR \(PRE-LAP\)\nLong ago\.$/.test(body(await saved()||'')||'')||/Long ago\./.test(await caretLine()),'once the text changes it\'s back; clicking PRE-LAP starts a cue with the caret before the extension, and Enter finishes the cue');
+    ok(/NARRATOR \(PRE-LAP\)/.test(await js(`[...document.querySelectorAll('.cm-line')].map(l=>l.textContent).join('|')`)),'(the cue reads NARRATOR (PRE-LAP))');
+  }
+
   // -- typing and Enter
   await click('.cm-content');await key('a',['Control']);await key('Backspace');
   await type('INT. DINER - NIGHT');await key('Enter');

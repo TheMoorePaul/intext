@@ -1577,6 +1577,16 @@ section('New screenplay and new note: named from the title page, or as asked');
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
 }
 
+section('Give me a dumb idea: two random dictionary words as a title');
+{
+  const D=await import(pathToFileURL(path.join(root,'src/dumbidea.js')).href);
+  const lines=D.dicLines('9\nkitchen/S\nNASA\nit\'s\nab\nx2y\nsupercalifragilistic\ncafé/M\n'+['f','u','c','k'].join('')+'/S\ntoaster');
+  const seen=new Set();for(let i=0;i<400;i++){const w=D.pickWord(lines);if(w)seen.add(w)}
+  ok([...seen].sort().join(',')==='café,kitchen,toaster','only real words are picked: letters only (accents too), 3 to 14 of them, no abbreviations, nothing on the blocked list');
+  ok(D.blocked('Shit')&&!D.blocked('kitchen')&&D.asTitle(['éclair','toaster'])==='Éclair Toaster','slurs and strong profanity are kept out (by hash); the two words are title-cased');
+  ok(!/\b(fuck|shit|cunt)\b/i.test(fs.readFileSync(path.join(root,'src/dumbidea.js'),'utf8')),'the blocked words themselves aren\'t written in the code');
+}
+
 section('Memory: files and folders too big to open');
 {
   const lb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-big-'));

@@ -1350,3 +1350,10 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 .nsname b{color:var(--fg)}
 @media (pointer:coarse){.nsrow input,.nsrow textarea{font-size:16px}}
 @media (max-width:520px){.nsrow{grid-template-columns:1fr;gap:2px}.nsrow span{padding-top:0}}
+/* the Title box with "Give me a dumb idea" beside it (under it on a phone) */
+.nstitle{display:flex;gap:6px;align-items:stretch;min-width:0}
+.nstitle input{flex:1;min-width:0}
+.nstitle button{flex:none;padding:0 10px;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--fg);font-size:12px;font-weight:600;white-space:nowrap}
+.nstitle button:disabled{opacity:.45;cursor:default}
+@media (hover:hover){.nstitle button:hover:not(:disabled){border-color:var(--mute)}}
+@media (max-width:520px){.nstitle{flex-wrap:wrap}.nstitle button{padding:6px 10px}}

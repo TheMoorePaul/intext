@@ -210,6 +210,9 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   were for your last new screenplay on this device. The file is named "Title - Subtitle.fountain", shown as you type, with the
   characters a file name can't have (`< > : " / \ | ? *`) taken out of the name only; the title page keeps them. Change the title
   or subtitle later and the file follows, until you rename it yourself. **+ Note** asks for the note's name.
+  Stuck for a title? **Give me a dumb idea**, beside the Title box, puts two words picked at random from your spelling
+  dictionaries there (English, any Global Dictionary languages you've added, and your own word lists), and can be asked again
+  until you type a title of your own. English slurs and strong profanity are never picked; the other languages have no such list.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
 - **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:

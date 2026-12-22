@@ -154,6 +154,18 @@ try{
   await click('#nsX');await sleep(400);
   ok((await files()).length===1&&await js(`document.getElementById('nsd').hidden`),'Cancel makes nothing');
   await click('#list button.mi[data-act="newscript"]');await until(`!document.getElementById('nsd').hidden`);await sleep(200);
+  // Give me a dumb idea: two dictionary words as the title, asked again while it's still its idea; never over the writer's own
+  {
+    await click('#nsDumb');await sleep(1500);
+    const t1=await js(`document.getElementById('nsTitle').value`);
+    const two=/^\p{Lu}\p{L}+ \p{Lu}\p{L}+$/u.test(t1)&&t1.split(' ')[0].toLowerCase()!==t1.split(' ')[1].toLowerCase();
+    await click('#nsDumb');await sleep(1200);
+    const t2=await js(`document.getElementById('nsTitle').value`),again=/^\p{Lu}\p{L}+ \p{Lu}\p{L}+$/u.test(t2);
+    await js(`(()=>{const i=document.getElementById('nsTitle');i.value='Mine';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(100);
+    const off=await js(`document.getElementById('nsDumb').disabled`);
+    ok(two&&again&&off&&await js(`!document.getElementById('nsOk').disabled`),'Give me a dumb idea fills a blank title with two dictionary words, can be asked again, and leaves a title of your own alone '+JSON.stringify([t1,t2]));
+    await js(`(()=>{const i=document.getElementById('nsTitle');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()})()`);await sleep(100);
+  }
   await send('Input.insertText',{text:'Night/Shift: Pilot?'});
   await js(`document.getElementById('nsSubtitle').focus()`);await send('Input.insertText',{text:'Part *One*'});await sleep(200);
   const nsName=await js(`document.getElementById('nsName').textContent`);

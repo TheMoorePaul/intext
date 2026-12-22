@@ -3,6 +3,7 @@
 //   central - words for every Binder, stored in the app's configuration folder
 // Names from the script itself (character cues and scene headings) are never flagged either.
 
+import {dicLines,pickWord} from './dumbidea.js';
 let engine=null,loading=null;
 // More languages (Settings › Spelling › Global dictionary), each in a worker of its own (spellworker.js), so a big dictionary
 // loads beside the page instead of freezing it, and turning a language off gives its memory back (the worker is ended).
@@ -37,6 +38,7 @@ export function addLanguage(code,aff,dic){
         redraw();return;
       }
       if(m.s){const f=replies.get(m.id);if(f){replies.delete(m.id);f(m.s)}}
+      if('w' in m){const f=replies.get(m.id);if(f){replies.delete(m.id);f(m.w)}}
     };
     l.w.onerror=e=>{if(l.state==='loading'){l.state='failed';l.why=(e&&e.message)||'it couldn’t start';redraw();rej(new Error(l.why))}};
     l.w.postMessage({load:true,aff,dic});
@@ -79,6 +81,26 @@ let known=new Set(),cache=new Map();
 // dictionary-en lists no files in its package "exports", so `import '...?raw'` is refused by Vite. Instead the two files are referenced
 // with new URL(..., import.meta.url): Vite serves them as they are in development and copies them next to the app in a build,
 // and they are fetched as plain text. (The path must stay a literal string for Vite to see it.)
+// "Give me a dumb idea" (main.js, New Screenplay): n words picked at random, each from a dictionary picked at random among those
+// there are: English, each Global Dictionary language that's ready (asked of its worker, which holds its words), and the
+// writer's own lists (Your Dictionary, This Binder's Dictionary). A dictionary that has nothing usable is passed over for
+// another. dumbidea.js says what counts as a word.
+let enDic='',enLines=null;
+export async function randomWords(n=2){
+  try{await ensureEngine()}catch(e){}                       // (English, if it can be loaded; the others don't need it)
+  const own=[...dict.central,...dict.binder];
+  const sources=[];
+  if(enDic)sources.push(()=>pickWord(enLines||(enLines=dicLines(enDic))));
+  for(const l of readyLangs())sources.push(()=>new Promise(res=>{const id=++reqId;replies.set(id,res);l.w.postMessage({random:id});
+    setTimeout(()=>{if(replies.delete(id))res(null)},1500)}));
+  if(own.length)sources.push(()=>pickWord(own));
+  const out=[];
+  for(let k=0;out.length<n&&k<n*6&&sources.length;k++){
+    const w=await sources[Math.floor(Math.random()*sources.length)]();
+    if(w&&!out.some(x=>x.toLowerCase()===w.toLowerCase()))out.push(w);
+  }
+  return out;
+}
 export function ensureEngine(){
   if(engine)return Promise.resolve(engine);
   const text=r=>{if(!r.ok)throw new Error('Could not load the spelling dictionary ('+r.status+')');return r.text()};
@@ -88,7 +110,7 @@ export function ensureEngine(){
       fetch(new URL('../node_modules/dictionary-en/index.aff',import.meta.url)).then(text),
       fetch(new URL('../node_modules/dictionary-en/index.dic',import.meta.url)).then(text),
     ]).then(([n,aff,dic])=>{
-      engine=n.default(aff,dic);
+      engine=n.default(aff,dic);enDic=dic;
       cache.clear();
       return engine;
     }).catch(e=>{loading=null;throw e});                          // a failed load can be retried instead of failing forever

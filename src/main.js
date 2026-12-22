@@ -23,7 +23,8 @@ import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestio
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
-import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord,addLanguage,dropLanguage,languageState,onSpellChange,suggestMore} from './spell.js';
+import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord,addLanguage,dropLanguage,languageState,onSpellChange,suggestMore,randomWords} from './spell.js';
+import {asTitle} from './dumbidea.js';
 import {optimizeImage,pictureSize,toJpeg,mimeOf,backdropJpeg} from './imgopt.js';
 import {MAX_TEXT,MAX_PICTURE,MAX_FONT,MAX_IMPORT,TREE_FILES,TREE_DIRS,tooBig} from './limits.js';
 import {fonts,fontBytes,loadFonts,installBytes,removeFont,searchFontsource,installFontsource,installGoogle,pdfFont} from './fonts.js';
@@ -1447,10 +1448,25 @@ function askTitlePage(){
     var start={Credit:kept.Credit!=null?kept.Credit:'Written by',Author:kept.Author||'',Contact:kept.Contact||''};
     $('nsF').innerHTML=TPF.map(function(f){
       var id='ns'+f[0],v=esc(start[f[0]]||''),ph=esc(f[0]==='Title'?'Required':f[2]);
-      return '<label class="nsrow" for="'+id+'"><span>'+f[0]+'</span>'+(f[1]?'<textarea id="'+id+'" data-k="'+f[0]+'" rows="2" placeholder="'+ph+'">'+v+'</textarea>':'<input id="'+id+'" data-k="'+f[0]+'" placeholder="'+ph+'" value="'+v+'" autocomplete="off">')+'</label>';
+      var box=f[1]?'<textarea id="'+id+'" data-k="'+f[0]+'" rows="2" placeholder="'+ph+'">'+v+'</textarea>':'<input id="'+id+'" data-k="'+f[0]+'" placeholder="'+ph+'" value="'+v+'" autocomplete="off">';
+      if(f[0]==='Title')box='<span class="nstitle">'+box+'<button type="button" id="nsDumb" title="Two words at random from your spelling dictionaries">Give me a dumb idea</button></span>';
+      return '<label class="nsrow" for="'+id+'"><span>'+f[0]+'</span>'+box+'</label>';
     }).join('');
+    // "Give me a dumb idea": two words at random from the spelling dictionaries (spell.js randomWords, dumbidea.js) as the
+    // title. It fills a blank title, and while the title is still its last idea it can be asked again; a title of the
+    // writer's own is never replaced.
+    var idea='';
+    var dumbOk=function(){var t=$('nsTitle').value.trim();return !t||t===idea};
+    $('nsDumb').onclick=function(e){
+      e.preventDefault();if(!dumbOk())return;
+      var b=$('nsDumb');b.disabled=true;
+      randomWords(2).then(function(w){
+        if(w.length<2){toast('No dictionary words to pick from yet. Try again in a moment.',4000);return}
+        idea=asTitle(w);$('nsTitle').value=idea;sync();
+      }).catch(failed).then(function(){b.disabled=!dumbOk();$('nsTitle').focus()});
+    };
     var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});return m};
-    var sync=function(){var m=get();$('nsOk').disabled=!m.Title;$('nsName').textContent=m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'(give it a title)'};
+    var sync=function(){var m=get();$('nsOk').disabled=!m.Title;$('nsDumb').disabled=!dumbOk();$('nsName').textContent=m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'(give it a title)'};
     var done=function(v){$('nsd').hidden=true;$('nsF').oninput=null;document.removeEventListener('keydown',key,true);resolve(v)};
     var key=function(e){if($('nsd').hidden)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('nsOk').disabled){e.preventDefault();$('nsOk').click()}};
     $('nsF').oninput=sync;sync();

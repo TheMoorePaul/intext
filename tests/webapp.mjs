@@ -120,7 +120,7 @@ try{
   ok(await js(`document.getElementById('fbPath').textContent==='In this browser/Pilot'&&!document.getElementById('fbUse').disabled`),'New folder makes one and goes into it');
   await click('#fbUse');await until(`document.getElementById('splash').classList.contains('closed')`);await sleep(1500);
   // a new Binder opens its setup, with the usual choices picked; "Use these settings" chooses them
-  ok(await js(`!document.getElementById('bkd').hidden&&document.getElementById('bkH').textContent==='Set up Pilot'&&document.getElementById('bkAge').checked&&document.getElementById('bkGo').textContent==='Use these settings'`),'creating a Binder opens its setup, with the usual backup schedule picked');
+  ok(await js(`!document.getElementById('bkd').hidden&&document.getElementById('bkH').textContent==='Set Up Pilot'&&document.getElementById('bkAge').checked&&document.getElementById('bkGo').textContent==='Use these settings'`),'creating a Binder opens its setup, with the usual backup schedule picked');
   ok(await js(`document.querySelector('#bkKinds [data-kind="feature"]').classList.contains('on')&&document.querySelectorAll('#bkKinds .on').length===1`),'it asks what the Binder is for, with Feature picked');
   await click('#bkKinds [data-kind="series"]');
   ok(await js(`(()=>{const k=document.getElementById('bkKinds'),cs=getComputedStyle(k,'::before');return k.style.getPropertyValue('--x')==='1'&&cs.transitionDuration.startsWith('0.26s')&&cs.opacity==='1'})()`),'the chosen kind\'s highlight slides over to it, as on the theme picker');
@@ -129,6 +129,23 @@ try{
   ok(await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();const j=JSON.parse(await f.text());return j.backups&&j.backups.mode==='age'&&j.backups.days===30})()`),'"Use these settings" keeps the choice in .binder/binder.json');
   let s=await stored();
   ok(s.includes('Pilot/')&&s.includes('Pilot/.binder/')&&s.includes('Pilot/Untitled.fountain'),'Use this folder makes it a Binder, with its .binder folder and a first screenplay');
+  // that first screenplay is started as Untitled, and New Screenplay's panel then offers its title page (after Set Up);
+  // Cancel keeps it Untitled, and the title page panel in the header then has Give me a dumb idea
+  ok(await seen(`!document.getElementById('nsd').hidden`)&&await js(`document.getElementById('nsName').textContent==='Saved in Pilot once it has a name'&&!!document.querySelector('#nsF label>span:first-child')`),
+    'a new Binder\'s first screenplay offers its title page once Set Up is answered');
+  await click('#nsX');await sleep(400);
+  ok((await stored()).includes('Pilot/Untitled.fountain')&&await js(`document.getElementById('nsd').hidden`),'Cancel keeps it Untitled');
+  await click('#ttlBox');await sleep(300);
+  {
+    const has=await js(`!!document.getElementById('tpDumb')&&!document.getElementById('tpDumb').disabled`);
+    await click('#tpDumb');await sleep(1500);
+    const t=await js(`document.querySelector('#tpF [data-k="Title"]').value`),hd=await js(`document.getElementById('tTitle')?document.getElementById('tTitle').textContent:''`);
+    const off=await js(`document.getElementById('tpDumb').disabled===false`);
+    ok(has&&/^\p{Lu}\p{L}+ \p{Lu}\p{L}+$/u.test(t)&&off,'the title page panel of an Untitled screenplay has Give me a dumb idea, and its idea goes in as the title '+JSON.stringify([t,hd]));
+    // put it back the way it was, so the steps below find Untitled.fountain as they expect
+    await js(`(()=>{const i=document.querySelector('#tpF [data-k="Title"]');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(300);
+    await js(`document.getElementById('ttlBox').click()`);await sleep(300);
+  }
 
   // Writing is saved to the browser's storage and is there after a reload
   await click('.cm-content');await js(`document.querySelector('.cm-content').focus()`);
@@ -172,7 +189,7 @@ try{
   await click('#nsOk');await sleep(1500);
   const made=(await files()).find(f=>/NightShift/.test(f))||'';
   const madeText=made?await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle(${JSON.stringify(made.replace(/^Pilot\//,''))})).then(f=>f.getFile()).then(f=>f.text()).catch(e=>String(e))`):'';
-  ok(nsName==='NightShift Pilot - Part One.fountain'&&/NightShift Pilot - Part One\.fountain$/.test(made)&&/^Title: Night\/Shift: Pilot\?\nSubtitle: Part \*One\*\nCredit: Written by\n/.test(madeText),
+  ok(nsName==='Saved in Pilot as NightShift Pilot - Part One.fountain'&&/NightShift Pilot - Part One\.fountain$/.test(made)&&/^Title: Night\/Shift: Pilot\?\nSubtitle: Part \*One\*\nCredit: Written by\n/.test(madeText),
     'the file is named “Title - Subtitle” with the characters a file name can’t have taken out (only there: the title page keeps them) '+JSON.stringify([nsName,made,madeText.slice(0,60)]));
   // (renamed Untitled 2, which the steps below expect; renaming it yourself also stops InText renaming it from the title)
   await click('#list .fr[data-rel="NightShift Pilot - Part One.fountain"] .mo');await sleep(200);
@@ -183,9 +200,13 @@ try{
   {
     await infobar('f');await click('#list button.mi[data-act="newnote"]');await until(`!document.getElementById('ask').hidden`);
     const t=await js(`document.getElementById('askT').textContent`);
-    await js(`document.getElementById('askI').value='Ideas: Act 2?'`);await click('#askOk');await sleep(1500);
+    const h0=await js(`document.getElementById('askH').textContent`);
+    await js(`(()=>{const i=document.getElementById('askI');i.value='Ideas: Act 2?';i.dispatchEvent(new Event('input'))})()`);
+    const h1=await js(`document.getElementById('askH').textContent`);
+    ok(h0==='Saved in Pilot › Notes once it has a name'&&h1==='Saved in Pilot › Notes as Ideas Act 2.md','under the box: where it goes, and the cleaned name as it\'s typed '+JSON.stringify([h0,h1]));
+    await click('#askOk');await sleep(1500);
     const st=await stored();
-    ok(t==='New note'&&st.includes('Pilot/Notes/Ideas Act 2.md')&&await js(`document.getElementById('ttl')?true:true`),'+ Note asks for a name, cleaned for a file name (Notes/Ideas Act 2.md) '+JSON.stringify(st.filter(x=>/Notes\//.test(x))));
+    ok(t==='New Note'&&st.includes('Pilot/Notes/Ideas Act 2.md')&&await js(`document.getElementById('ttl')?true:true`),'+ Note asks for a name, cleaned for a file name (Notes/Ideas Act 2.md) '+JSON.stringify(st.filter(x=>/Notes\//.test(x))));
     // back to the screenplay the steps below work on
     await infobar('f');await click('#list .fr[data-rel="Untitled 2.fountain"]');await sleep(1200);await infobar('f');
   }
@@ -200,7 +221,7 @@ try{
   ok(await js(`/Untitled\\.fountain — from Pilot/.test(document.getElementById('askL').innerText)`),'Restore from Trash lists it, with where it came from');
   await click('#askL button');await sleep(300);if(await js(`!document.getElementById('ask').hidden`))await click('#askOk');await sleep(1500);
   ok((await stored()).includes('Pilot/Untitled.fountain'),'and puts it back where it was');
-  // The bottom of the Binder tab: Backups (left) and the Binder settings gear (right); emptying the Trash from there
+  // The bottom of the Binder tab: Backups (left) and the Binder Settings gear (right); emptying the Trash from there
   await infobar('f');
   const bar=await js(`(()=>{const b=document.getElementById('bbar'),l=document.getElementById('list').getBoundingClientRect(),r=b.getBoundingClientRect(),k=document.getElementById('bbBk').getBoundingClientRect(),g=document.getElementById('bbSet').getBoundingClientRect();return {shown:!b.hidden&&r.height>0,below:r.top>=l.bottom-1,left:k.left<r.left+r.width/3,right:g.right>r.right-r.width/3}})()`);
   ok(await js(`(()=>{const k=document.getElementById('bbBk').getBoundingClientRect(),f=document.getElementById('bbRef').getBoundingClientRect(),t=document.getElementById('bbTrash').getBoundingClientRect();return f.left>k.right&&f.right<t.left})()`),'Refresh sits between Backups and Empty Trash');
@@ -266,11 +287,11 @@ try{
   await js(`document.querySelector('#lookd [data-pt=\"export\"]').click()`);await sleep(200);
   await click('#pt-export label:has(#xNums)');await sleep(200);
   ok(await js(`JSON.parse(localStorage.getItem('fountain:pdf')).sceneNums===true`),'Export: a default is kept as soon as it changes');
-  // Theme › Background: a CC0 picture from Openverse behind the page, blurred; Use Gray goes back
+  // Theme › Background: a CC0 picture from Openverse behind the page, blurred; No Picture goes back
   {
     await send('Fetch.enable',{patterns:[{urlPattern:'https://api.openverse.org/*'}]});
     await js(`document.querySelector('#lookd [data-pt="theme"]').click()`);await sleep(200);
-    ok(await js(`document.getElementById('bgS').textContent==='Gray'&&document.getElementById('bgBlurRow').hidden&&document.getElementById('bgOff').disabled`),'Theme › Background starts as Gray (no blur slider yet)');
+    ok(await js(`document.getElementById('bgS').textContent==='None'&&document.getElementById('bgBlurRow').hidden&&document.getElementById('bgOff').disabled`),'Theme › Background starts as Gray (no blur slider yet)');
     await click('#bgFind');await until(`!document.getElementById('bgd').hidden`);
     await click('#bgIdeas button');await sleep(1200);
     const ask1=openverseAsked.find(u=>/\/v1\/images\/\?/.test(u))||'';
@@ -286,7 +307,7 @@ try{
     await js(`(()=>{const r=document.getElementById('bgBlur');r.value=12;r.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(200);
     ok(await js(`document.getElementById('bgpic').style.filter==='blur(12px)'&&localStorage.getItem('fountain:bgblur')==='12'&&document.getElementById('bgBlurV').textContent==='12 px'`),'Blur softens it, and is remembered');
     await click('#bgOff');await sleep(300);
-    ok(await js(`!document.documentElement.classList.contains('bgpic')&&document.getElementById('bgS').textContent==='Gray'&&localStorage.getItem('fountain:bg')==='off'`),'Use Gray goes back to the gray');
+    ok(await js(`!document.documentElement.classList.contains('bgpic')&&document.getElementById('bgS').textContent==='None'&&localStorage.getItem('fountain:bg')==='off'`),'No Picture goes back to the plain backdrop');
     await send('Fetch.disable');
   }
   await js(`document.querySelector('#lookd [data-pt=\"updates\"]').click()`);await sleep(200);
@@ -378,7 +399,7 @@ try{
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Delete/.test(b.textContent)).click()`);await answer();await sleep(1200);
   await infobar('f');
   await click('#bbSet');await until(`!document.getElementById('bsetd').hidden&&/in the InText Trash/.test(document.getElementById('bsTrash').textContent)`);
-  ok(await js(`/^1 item removed from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)&&!document.getElementById('bsRestore').hidden`),'Binder settings shows what of this Binder is in the Trash, with Restore…');
+  ok(await js(`/^1 item removed from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)&&!document.getElementById('bsRestore').hidden`),'Binder Settings shows what of this Binder is in the Trash, with Restore…');
   await click('#bsetX');await sleep(200);
   ok(await js(`getComputedStyle(document.getElementById('bbTrash')).backgroundColor==='rgb(192, 57, 43)'`),'Empty Trash is the red button in the middle of the bottom bar');
   await click('#bbTrash');await until(`!document.getElementById('ask').hidden`);
@@ -395,14 +416,14 @@ try{
   const scriptRel=await js(`(document.querySelector('#list .fr.cur')||{dataset:{}}).dataset.rel`);   // the screenplay just written in
   await click('#list .hint .bmo');await sleep(200);
   ok(await js(`[...document.querySelectorAll('#ctx button')].map(b=>b.textContent).join('|')==='Create Character Cards…|Create Scene Cards…'`),'a Binder\'s ⋯ in the Infodrawer offers Create Character Cards… and Create Scene Cards…');
-  // The backup schedule, in Binder settings (the gear): by age or by number, kept in the Binder's .binder/binder.json
+  // The backup schedule, in Binder Settings (the gear): by age or by number, kept in the Binder's .binder/binder.json
   await js(`document.body.click()`);await sleep(200);await click('#bbSet');await until(`!document.getElementById('bsetd').hidden`);await sleep(300);
   const bk0=await js(`document.getElementById('bsAge').checked&&document.getElementById('bsDays').value==='30'&&document.getElementById('bsKeep').value==='50'`);
   await js(`(()=>{const k=document.getElementById('bsKeep');k.value='25';k.dispatchEvent(new Event('input'))})()`);
   const bk1=await js(`document.getElementById('bsCount').checked`);
   await js(`document.getElementById('bsRuleGo').click()`);await sleep(800);
   const bj=await js(`(async()=>{const f=await (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getFileHandle('binder.json')).getFile();return JSON.parse(await f.text())})()`);
-  ok(bk0&&bk1&&bj.backups&&bj.backups.mode==='count'&&bj.backups.keep===25&&bj.app==='InText','Binder settings has the backup schedule; typing a number picks its option, and Save schedule keeps it in .binder/binder.json');
+  ok(bk0&&bk1&&bj.backups&&bj.backups.mode==='count'&&bj.backups.keep===25&&bj.app==='InText','Binder Settings has the backup schedule; typing a number picks its option, and Save schedule keeps it in .binder/binder.json');
   await click('#bsetX');await sleep(200);
   // Backups: the list of backups; one opens in Compare, and ‹ All backups goes back
   await js(`(async()=>{const d=await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder')).getDirectoryHandle('backups',{create:true});const w=await (await d.getFileHandle(${JSON.stringify(scriptRel.replace(/\.fountain$/,'')+' 2026-11-01 10-00-00.fountain')},{create:true})).createWritable();await w.write('INT. OLD - DAY\\n');await w.close()})()`);
@@ -410,7 +431,7 @@ try{
   const nbk=await js(`document.querySelectorAll('#bklList .bkr').length`);
   ok(nbk>=1&&await js(`/Backups of Pilot/.test(document.getElementById('bklH').textContent)`),'Backups lists the Binder\'s backups ('+nbk+')');
   await js(`document.querySelector('#bklList .bkr[data-rel="${scriptRel}"]').click()`);await until(`!document.getElementById('cmpd').hidden`);
-  ok(await js(`document.getElementById('bkld').hidden&&!document.getElementById('cmpAll').hidden&&!!document.getElementById('cmpRestore')`),'choosing one opens it in Compare with a backup, with Restore and ‹ All backups');
+  ok(await js(`document.getElementById('bkld').hidden&&!document.getElementById('cmpAll').hidden&&!!document.getElementById('cmpRestore')`),'choosing one opens it in Compare With a Backup, with Restore and ‹ All backups');
   await click('#cmpAll');await until(`!document.getElementById('bkld').hidden`);
   ok(await js(`document.getElementById('cmpd').hidden`),'‹ All backups goes back to the list');
   await click('#bklX');await sleep(200);
@@ -702,6 +723,7 @@ try{
   await click('#fbNew');await answer('Second');await sleep(400);
   await click('#fbUse');await sleep(2000);
   await until(`!document.getElementById('bkd').hidden`);await click('#bkX');await sleep(400);   // a new Binder's setup comes first: Later
+  await until(`!document.getElementById('nsd').hidden`);await click('#nsX');await sleep(400);   // then its first screenplay's title page: Cancel
   await infobar('f');await click('#list [data-tv="all"]');await sleep(600);
   ok((await stored()).includes('Second/.binder/')&&await js(`!!document.querySelector('#list [data-bh="/web/Second"].here')&&!!document.querySelector('#list [data-bh="/web/Pilot"]')`),'a new folder made there becomes a Binder, opened, and on the Shelf beside the others');
 

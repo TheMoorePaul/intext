@@ -57,11 +57,14 @@ export function ask(o){
   asking=turn.catch(()=>{});
   return turn;
 }
-function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false}){
+// hint(value, el): for a typed answer, fills a line under the box as it's typed (New Note shows the file name it'll get there)
+function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false,hint=null}){
   return new Promise(resolve=>{
     const d=$('ask'),inp=$('askI'),list=$('askL'),okb=$('askOk');
     $('askT').textContent=title;$('askM').textContent=message;$('askM').hidden=!message;
     inp.hidden=!input;inp.value=value;
+    const h=$('askH');h.hidden=!(input&&hint);h.textContent='';
+    inp.oninput=input&&hint?()=>hint(inp.value,h):null;if(inp.oninput)inp.oninput();
     list.innerHTML='';list.hidden=!choices;
     okb.textContent=ok;okb.classList.toggle('danger',danger);okb.hidden=!!choices;     // with choices, tapping one IS the answer
     const done=v=>{d.hidden=true;document.removeEventListener('keydown',key);resolve(v)};

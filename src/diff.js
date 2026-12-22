@@ -1,4 +1,4 @@
-// Comparing two versions of a screenplay or note (Compare with a backup). Pure functions, so the tests can check them.
+// Comparing two versions of a screenplay or note (Compare With a Backup). Pure functions, so the tests can check them.
 //
 // diffLines: which lines were kept, removed or added, by Myers' algorithm (the one most diff tools use), in its linear-space form.
 // Lines that are the same at the start and the end are set aside first, so the usual case, a few edits in a long screenplay,

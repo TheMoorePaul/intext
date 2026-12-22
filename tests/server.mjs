@@ -106,7 +106,7 @@ try{
   const back=await (await fetch(B+'/api/trash/restore?id='+list[0].id,{method:'POST',headers:C})).json();
   ok(back.to==='/srv/Pilot/Scene 1 (restored).fountain'&&fs.readFileSync(path.join(data,'Pilot/Scene 1.fountain'),'utf8')==='a new one\n','restoring puts it back, beside anything new that took its name');
   ok((await (await fetch(B+'/api/trash',{headers:C})).json()).length===0,'and it leaves the Trash list');
-  // emptying (Binder settings): an item gone for good, and nothing outside the Trash can be named
+  // emptying (Binder Settings): an item gone for good, and nothing outside the Trash can be named
   fs.writeFileSync(path.join(data,'Pilot/Doomed.md'),'x\n');
   await fetch(B+'/api/fs/trash?p='+encodeURIComponent('Pilot/Doomed.md'),{method:'POST',headers:C});
   const dl=await (await fetch(B+'/api/trash',{headers:C})).json(),did=dl[0].id;

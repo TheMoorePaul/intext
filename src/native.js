@@ -187,7 +187,7 @@ export async function removePath(path){
   const {invoke}=await import('@tauri-apps/api/core');
   await invoke('move_to_trash',{path});
 }
-// A Binder's Trash, for Binder settings: what InText has removed from inside that Binder. {supported, count, items?}: on a Mac the
+// A Binder's Trash, for Binder Settings: what InText has removed from inside that Binder. {supported, count, items?}: on a Mac the
 // Finder's Trash can't be read item by item (supported false); in the browser or on a server it's InText's own Trash (items
 // listed, so they can be restored too). emptyBinderTrash deletes them for good: the one permanent deletion in InText, and only
 // after the writer confirms it (main.js emptyTrash). See lib.rs binder_trash / empty_binder_trash.

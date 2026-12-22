@@ -117,7 +117,7 @@ Where things live (each file starts with a comment saying what it's for, and why
 - `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old screenplays deserve to come with you
 - `src/pdf.js`, `src/pdffont.js`  screenplay PDF export, no library, just math and stubbornness (and embedded fonts); `src/fdx.js` Final Draft export
 - `src/audit.js`  the structure audit's rules, and backup thinning; `src/cards.js` Character and Scene Cards; `src/titlepage.js` title pages
-- `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling (other languages each in a `src/spellworker.js` worker); `src/fonts.js` custom fonts; `src/imgopt.js` the picture optimizer; `src/diff.js` Compare with a backup
+- `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling (other languages each in a `src/spellworker.js` worker); `src/fonts.js` custom fonts; `src/imgopt.js` the picture optimizer; `src/diff.js` Compare With a Backup
 - `src/pack.js`  Yeet Binders; `src/limits.js` the safety limits (files and folders too big to open)
 - `src/native.js`  files on disk in the installed app (`src/webfs.js` in the browser's storage, `src/serverfs.js` on an InText server)
 - `src/style.css`  all the styles, with the corner radius and the motion timings at the top
@@ -193,7 +193,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   unless you turn it off), **Spelling** (checking on or off, and three
   tabs: **Your Dictionary**, which counts in every Binder; **This Binder’s Dictionary**; and the **Global Dictionary**, for other languages), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
   a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: the update schedule, Update Manually,
-  Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…). Settings that belong to one Binder are in Binder settings (below). Help (⋯ ›
+  Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…). Settings that belong to one Binder are in Binder Settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
   the start page), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word).
@@ -207,23 +207,27 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - The Binder tab in the Infodrawer is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
 - **A new screenplay starts with its title page.** New screenplay (the ⋯ menu, + Screenplay, the start page) asks for the title
   page first: Title (required), Subtitle, Credit, Author, Source, Contact, Copyright, Notes. Credit, Author and Contact start as they
-  were for your last new screenplay on this device. The file is named "Title - Subtitle.fountain", shown as you type, with the
+  were for your last new screenplay on this device, and Copyright fills itself in from Author ("© 2026 Paul Moore") until you
+  type one of your own. Under the fields: where the file goes and its name. The file is named "Title - Subtitle.fountain", with the
   characters a file name can't have (`< > : " / \ | ? *`) taken out of the name only; the title page keeps them. Change the title
-  or subtitle later and the file follows, until you rename it yourself. **+ Note** asks for the note's name.
-  Stuck for a title? **Give me a dumb idea**, beside the Title box, puts two words picked at random from your spelling
+  or subtitle later and the file follows, until you rename it yourself. The screenplays InText starts on its own (the first one
+  in an empty Binder, a new one when the last is moved to the Trash) start as Untitled and then offer the same panel; Cancel
+  keeps them Untitled. **+ Note** asks for the note's name, showing where it goes and the cleaned name as you type.
+  Stuck for a title? **Give me a dumb idea**, beside the Title box (here, and in the title page panel of a screenplay with no
+  title yet), puts two words picked at random from your spelling
   dictionaries there (English, any Global Dictionary languages you've added, and your own word lists), and can be asked again
   until you type a title of your own. English slurs and strong profanity are never picked; the other languages have no such list.
   A rename or move never replaces another file, and a file's backups and styling go with it.
   A folder's marker sits beside it: a small round dot while it's open, a short line while it's closed.
-- **Setting up a new Binder.** When InText creates a Binder it opens **Set up <name>** with the usual choices already picked:
+- **Setting up a new Binder.** When InText creates a Binder it opens **Set Up <name>** with the usual choices already picked:
   what it's for (**Feature**, **Series**, **Short** or **Undefined**; Feature picked), shown as a label beside its name under
   On Your Shelf (a Binder that was never labeled shows **Undefined**, tinted a quiet red as a nudge; right-click any Binder's
   label there to change it),
   and the backup schedule (by age, 30 days). **Use these settings** chooses them; **Later** leaves them unchosen, and
-  Binder settings can choose them any time.
+  Binder Settings can choose them any time.
 - **The bottom of the Binder tab** (This Binder), four buttons, evenly spaced, from left to right:
   - **Backups**: every backup of the Binder's screenplays and notes, one group per file (the open one first), newest
-    first; a file's ten newest show, and **Show all** lists the rest. Choosing one opens that file in **Compare with a backup**
+    first; a file's ten newest show, and **Show all** lists the rest. Choosing one opens that file in **Compare With a Backup**
     on that backup: what changed since, and **Restore this backup…**, which keeps what's there now as a backup first.
     **‹ All backups** goes back to the list.
   - **Refresh**: reads the Binder's folder again and updates the tree, for files added, moved or removed outside InText (in
@@ -231,7 +235,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   - **Empty Trash** (red): the one thing in InText that deletes for good. It removes only what InText trashed from
     inside this Binder, and always asks first, saying how many items and that it can't be undone. (A Mac's Trash can't be
     emptied item by item by an app, so on a Mac it tells you to empty it from the Finder.)
-  - The **gear**, **Binder settings**:
+  - The **gear**, **Binder Settings**:
     - **What it's for:** Feature, Series, Short or Undefined.
     - **Offer to move older drafts**: the Old Drafts offer (below), on unless you chose "Keep them here".
     - **Backup schedule.** **By age** keeps every backup from the last day, one a day for the last 30 days (or as many as you
@@ -251,7 +255,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   (`Research/ideas.md` becomes `Notes/Research/ideas.md`, so your grouping stays). Cards stay in Characters and Scenes, and a
   folder holding a code project (a `.git` folder) is left alone. Nothing is overwritten (a clash gets " 2"). If several screenplays sit at the top of the Binder, InText offers, once as it
   opens, to keep the most recently changed one there and move the rest into **Old Drafts**: "Not now" asks next time, "Keep
-  them here" stops asking for that Binder (Binder settings › "Offer to move older drafts" turns it back on). It's never
+  them here" stops asking for that Binder (Binder Settings › "Offer to move older drafts" turns it back on). It's never
   offered in a Series Binder, where episodes sit side by side, and a new Untitled screenplay doesn't count as a newer draft.
 - **Structure audit.** Every time a Binder opens, InText also looks over how it's put together and, if it finds anything,
   lists it in a panel, by group, fixing only what you leave ticked:
@@ -259,7 +263,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   - **Leftovers:** backups and remembered folds of files no longer in the Binder, pictures listed but missing, pictures no
     screenplay uses, and, while no backup schedule has been chosen, backups to thin out (30 or more to spare by the usual
     schedule). They go to the Trash together, as one folder ("Older backups …"), so they come back in one step. Once you choose
-    a schedule in **Binder settings** (the gear at the bottom of the Binder tab), InText thins on it by itself and the audit
+    a schedule in **Binder Settings** (the gear at the bottom of the Binder tab), InText thins on it by itself and the audit
     stops asking.
   - **Folders and names:** notes outside the Notes folder, empty folders, names Windows can't hold (`:` `?` `*` and so on), a sync service's conflict copy.
   - **In the screenplays:** `[[image: …]]` for a picture that isn't there, a title page further down that needs the title
@@ -533,12 +537,12 @@ system settings turns off InText's animations.
 
 ## Background picture
 
-⋯ › Settings… › Theme › **Background** puts a picture behind the page, in place of the gray around it (the page itself stays
+⋯ › Settings… › Theme › **Background** puts a picture behind the page, in place of the plain backdrop around it (the page itself stays
 paper-colored, so the words always sit on the page). **Find a CC0 Picture…** searches [Openverse](https://openverse.org), an open
 search engine for openly licensed pictures, for wide pictures whose owners marked them CC0 (no rights reserved, so any use is
 fine, credit or not); **Upload a Picture…** uses one of your own (PNG, JPEG, GIF or WebP; your file isn't touched). Either way InText
 keeps a screen-sized JPEG copy on this device, in the app's configuration folder (`backgrounds/`), and Settings shows where it came
-from under the preview. A new picture replaces that copy; **Use Gray** goes back to the gray. **Blur** (Off to 40 px) softens the
+from under the preview. A new picture replaces that copy; **No Picture** goes back to the plain backdrop. **Blur** (Off to 40 px) softens the
 picture, so a busy photo can sit quietly behind the words. Openverse is asked without an account (the same way openverse.org asks),
 only for CC0 pictures, and the previews and the picture both come through Openverse's own image service, so `api.openverse.org`
 is the only address InText talks to for it. On a phone the page fills the screen, so a background shows mostly in landscape and
@@ -724,7 +728,7 @@ money, the last column says where. If InText is useful to you, they deserve it m
 
 - [Fountain](https://fountain.io), the plain-text screenplay format, created by John August and Stu Maschwitz.
 - Sunrise and sunset (the Daylight theme) use the NOAA solar-position approximation.
-- Compare with a backup uses Eugene Myers's diff algorithm (1986), in its linear-space form, written for InText.
+- Compare With a Backup uses Eugene Myers's diff algorithm (1986), in its linear-space form, written for InText.
 - Backups name their copies of pictures and fonts with the FNV-1a checksum (Glenn Fowler, Landon Curt Noll and Kiem-Phong Vo),
   which is in the public domain. The picture optimizer is InText's own, on top of the web engine's built-in image decoding and
   encoding.

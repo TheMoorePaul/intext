@@ -240,7 +240,7 @@ docText+='\nMASON\nOne more line, added in the editor.\n';await call('sync();que
 let onDisk=readB('SunsetNights.fountain');
 {
   await call('openCompare()');
-  ok(!el('cmpd').hidden&&/One more line, added in the editor\./.test(el('cmpOut').innerHTML)&&/class="cmpl add"/.test(el('cmpOut').innerHTML)&&/\+\d+ lines/.test(el('cmpStat').textContent),'Compare with a backup shows the line added since the backup ('+el('cmpStat').textContent+')');
+  ok(!el('cmpd').hidden&&/One more line, added in the editor\./.test(el('cmpOut').innerHTML)&&/class="cmpl add"/.test(el('cmpOut').innerHTML)&&/\+\d+ lines/.test(el('cmpStat').textContent),'Compare With a Backup shows the line added since the backup ('+el('cmpStat').textContent+')');
   ok(/cmpskip/.test(el('cmpOut').innerHTML),'and folds the long unchanged stretches away');
   await call('closeCompare()');
 }
@@ -333,7 +333,7 @@ const before=toasts.length;await call('checkExternal()');ok(toasts.length===befo
   docText+='\nNOT WANTED.\n';await call('sync();queueSave();journal();clearTimeout(saveT);dirty=false');
   answers.push('keep');await call("setScript('Archive/SunsetNights.fountain',"+JSON.stringify(fs.readFileSync(sp,'utf8'))+",false)");await sleep(40);
   ok(!docText.includes('NOT WANTED.')&&ls('.binder/backups').some(f=>f.startsWith('Archive - SunsetNights ')&&fs.readFileSync(path.join(tmp,'.binder/backups',f),'utf8').includes('NOT WANTED.'))&&!C('store')(jk),'"Keep the file as it is" leaves the file alone and keeps the unsaved text in Backups');
-  ok(await call("listBackups()").then(l=>l.some(b=>fs.readFileSync(path.join(tmp,'.binder/backups',b.name),'utf8').includes('NOT WANTED.'))),'named like any backup, so Compare with a backup lists it');
+  ok(await call("listBackups()").then(l=>l.some(b=>fs.readFileSync(path.join(tmp,'.binder/backups',b.name),'utf8').includes('NOT WANTED.'))),'named like any backup, so Compare With a Backup lists it');
   ok(C('backupTime')('Archive - SunsetNights unsaved 2026-12-01 10-00-00.fountain','Archive - SunsetNights','.fountain')!==null,'(and kept text an older InText named "… unsaved …" is still listed)');
 }
 // -- sync conflict copies
@@ -1246,7 +1246,7 @@ section('Opening a Binder: notes into Notes, older drafts offered into Old Draft
   ok(ex('Characters/Maya.md')&&!ex('Characters/stray.md')&&ex('Notes/Characters/stray.md')&&ex('Research/Pilot draft.fountain'),'cards stay in their card folder (a note there that isn\'t a card moves); screenplays don\'t move');
   ok(asked.includes('Move older drafts?')&&ex('Pilot v2.fountain')&&ex('Old Drafts/Pilot v1.fountain')&&ex('Old Drafts/Pilot v3.fountain')&&!ex('Pilot v1.fountain'),'several screenplays at the top: InText offers to keep the most recently changed (Pilot v2) and move the rest into Old Drafts');
   ok(ex('Tools/app/README.md')&&ex('Tools/app/docs/notes.txt'),'and the code project is left as it was');
-  // "Keep them here" stops asking, for good (Binder settings can offer it again)
+  // "Keep them here" stops asking, for good (Binder Settings can offer it again)
   W('Pilot v4.fountain','INT. A - DAY');asked.length=0;answers.push('keep');
   await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(asked.includes('Move older drafts?')&&ex('Pilot v4.fountain')&&ex('Pilot v2.fountain'),'"Keep them here" leaves them');
@@ -1255,9 +1255,9 @@ section('Opening a Binder: notes into Notes, older drafts offered into Old Draft
   W('Pilot v5.fountain','INT. A - DAY');asked.length=0;
   await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
   ok(!asked.includes('Move older drafts?'),'not even when another screenplay arrives at the top (it used to ask again)');
-  // Binder settings can offer it again
+  // Binder Settings can offer it again
   await call('openBinderSettings()');await sleep(100);
-  ok(C('$')('bsDrafts').checked===false,'Binder settings shows it switched off');
+  ok(C('$')('bsDrafts').checked===false,'Binder Settings shows it switched off');
   C('$')('bsDrafts').checked=true;C('$')('bsDrafts').fire('change');await call("$('bsetX').onclick()");
   asked.length=0;answers.push('later');
   await call('openBinder('+JSON.stringify(tb)+')');await closeA();await sleep(120);
@@ -1391,11 +1391,11 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
   const t1=trashed.slice(before);
   ok(t1.length===1&&/Older backups \d{4}-/.test(t1[0])&&fs.readdirSync(path.join(trashDir,before+1+' '+path.basename(t1[0]))).length===want.length&&fs.readdirSync(path.join(tb,'.binder/backups')).filter(n=>bn.includes(n)).length===bn.length-want.length,'fixed: the extras went to the Trash together, as one folder ("Older backups …")');
   ok(!fs.readdirSync(path.join(tb,'.binder')).some(n=>/^Older backups/.test(n)),'and nothing is left behind in .binder');
-  // the backup schedule, in Binder settings: saved in .binder/binder.json, and thinned on at once
+  // the backup schedule, in Binder Settings: saved in .binder/binder.json, and thinned on at once
   await call("$('bkd').hidden=true");
   bn.slice(0,60).forEach(n=>W('.binder/backups/'+n,'x'));
   await call('openBinderSettings()');await sleep(100);
-  ok(!C('$')('bsetd').hidden&&C('$')('bsAge').checked&&String(C('$')('bsDays').value)==='30'&&String(C('$')('bsKeep').value)==='50'&&/No schedule chosen yet/.test(C('$')('bsRuleNote').textContent),'Binder settings has the backup schedule (by age, 30 days, by default; not chosen yet)');
+  ok(!C('$')('bsetd').hidden&&C('$')('bsAge').checked&&String(C('$')('bsDays').value)==='30'&&String(C('$')('bsKeep').value)==='50'&&/No schedule chosen yet/.test(C('$')('bsRuleNote').textContent),'Binder Settings has the backup schedule (by age, 30 days, by default; not chosen yet)');
   await call("$('bsCount').checked=true;$('bsAge').checked=false;$('bsKeep').value='20';$('bsRuleGo').onclick()");await sleep(250);
   ok(/on their own as the Binder opens/.test(C('$')('bsRuleNote').textContent),'once saved, it says backups beyond it go to the Trash on their own');
   await call("$('bsetX').onclick()");
@@ -1672,12 +1672,12 @@ section('Backups keep a screenplay\'s fonts, text sizes and pictures');
   await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);await call("$('auditd').hidden||closeAudit()");
 }
 
-section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictures, Trash)');
+section('The bottom of the Binder tab: Backups and Binder Settings (fonts, pictures, Trash)');
 {
   // a new Binder: its setup, with the defaults picked
   const nb2=fs.mkdtempSync(path.join(os.tmpdir(),'intext-newb-'));fs.writeFileSync(path.join(nb2,'Pilot.fountain'),'INT. A - DAY');
   await call('openBinder('+JSON.stringify(nb2)+')');await sleep(200);
-  ok(!C('$')('bkd').hidden&&C('$')('bkH').textContent==='Set up '+path.basename(nb2)&&C('$')('bkAge').checked&&String(C('$')('bkDays').value)==='30'&&C('$')('bkGo').textContent==='Use these settings'&&C('$')('bkX').textContent==='Later','creating a Binder opens its setup, with the usual choice picked (by age, 30 days)');
+  ok(!C('$')('bkd').hidden&&C('$')('bkH').textContent==='Set Up '+path.basename(nb2)&&C('$')('bkAge').checked&&String(C('$')('bkDays').value)==='30'&&C('$')('bkGo').textContent==='Use these settings'&&C('$')('bkX').textContent==='Later','creating a Binder opens its setup, with the usual choice picked (by age, 30 days)');
   await call("$('bkX').onclick()");
   ok(!JSON.parse(fs.readFileSync(path.join(nb2,'.binder/binder.json'),'utf8')).backups,'"Later" chooses nothing (the audit will ask before thinning)');
   await call('openBinder('+JSON.stringify(nb2)+')');await sleep(200);
@@ -1693,7 +1693,7 @@ section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictu
   const had=await call("flatRels(tree).includes('Added outside.fountain')");
   await call("$('bbRef').onclick()");await sleep(150);
   ok(!had&&await call("flatRels(tree).includes('Added outside.fountain')")&&toasts.some(t=>t==='Refreshed '+path.basename(sb)+'.'),'Refresh rescans the Binder: a file added outside InText appears in the tree');
-  // Backups: the Binder's backups by file, newest first; one opens in Compare with a backup
+  // Backups: the Binder's backups by file, newest first; one opens in Compare With a Backup
   const stampN=(d)=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'-'+p(d.getMinutes())+'-'+p(d.getSeconds())};
   for(let i=1;i<=12;i++)W('.binder/backups/Second '+stampN(new Date(2026,10,i,10))+'.fountain','INT. B - DAY\n\nVersion '+i+'.\n');
   W('.binder/backups/Gone '+stampN(new Date(2026,10,1,10))+'.fountain','x');
@@ -1705,7 +1705,7 @@ section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictu
   ok((C('$')('bklList').innerHTML.match(/class="bkr" data-rel="Second\.fountain"/g)||[]).length===12,'Show all lists the rest');
   const newest='Second '+stampN(new Date(2026,10,12,10))+'.fountain';
   C('$')('bklList').fire('click',{target:{closest:sel=>sel==='.bkr'?{dataset:{rel:'Second.fountain',name:'Second '+stampN(new Date(2026,10,5,10))+'.fountain'}}:null}});await sleep(300);
-  ok(C('fileRel')==='Second.fountain'&&C('$')('bkld').hidden&&!C('$')('cmpd').hidden&&C('cmpList')[+C('$')('cmpSel').value].name==='Second '+stampN(new Date(2026,10,5,10))+'.fountain'&&C('$')('cmpAll').hidden===false,'choosing one opens its file and Compare with a backup on that backup, with ‹ All backups');
+  ok(C('fileRel')==='Second.fountain'&&C('$')('bkld').hidden&&!C('$')('cmpd').hidden&&C('cmpList')[+C('$')('cmpSel').value].name==='Second '+stampN(new Date(2026,10,5,10))+'.fountain'&&C('$')('cmpAll').hidden===false,'choosing one opens its file and Compare With a Backup on that backup, with ‹ All backups');
   await call("$('cmpAll').onclick()");await sleep(150);
   ok(C('$')('cmpd').hidden&&!C('$')('bkld').hidden,'‹ All backups goes back to the list');
   await call("closeBackupList()");void newest;
@@ -1713,7 +1713,7 @@ section('The bottom of the Binder tab: Backups and Binder settings (fonts, pictu
   C('fonts').push({family:'Special Elite',file:'Special-Elite.woff2',source:{type:'google'}});
   await call("$('bbSet').onclick()");await sleep(150);
   const fl=C('$')('bsFonts').innerHTML,il=C('$')('bsImgs').innerHTML;
-  ok(!C('$')('bsetd').hidden&&C('$')('bsWhere').textContent===sb&&/Special Elite/.test(fl)&&/data-rmf="Special Elite"/.test(fl),'the gear opens Binder settings: the fonts installed in the Binder, each with Remove');
+  ok(!C('$')('bsetd').hidden&&C('$')('bsWhere').textContent===sb&&/Special Elite/.test(fl)&&/data-rmf="Special Elite"/.test(fl),'the gear opens Binder Settings: the fonts installed in the Binder, each with Remove');
   ok(/map\.png<small>in 2 screenplays<\/small>/.test(il)&&/spare\.png<small>not used<\/small>/.test(il),'its pictures, with how many screenplays use each');
   ok(/Nothing from this Binder is in the Trash\./.test(C('$')('bsTrash').textContent),'and what of it is in the Trash (nothing yet)');
   // removing a picture: asked first, the file to the Trash, images.json without it

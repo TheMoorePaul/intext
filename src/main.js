@@ -150,7 +150,7 @@ function renderDrawer(){
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){b.classList.toggle('on',b.dataset.t===tab)});
   $('mbar').hidden=!(tab==='c'&&merging);
   $('stats').hidden=tab!=='s'||mdMode;$('stTime').textContent=fmtTime(Date.now()-t0);
-  $('bbar').hidden=!(tab==='f'&&treeView==='this'&&binder&&!loose);    // Backups and Binder settings: the open Binder's
+  $('bbar').hidden=!(tab==='f'&&treeView==='this'&&binder&&!loose);    // Backups and Binder Settings: the open Binder's
   $('mtxt').textContent=sel.length>1?'Keep '+sel[0]+', merge '+(sel.length-1)+' more':'Pick two or more';
   $('mgo').disabled=sel.length<2;
 }
@@ -264,7 +264,7 @@ function runAction(a){
 /* ---------- The Settings and Export panels ---------- */
 // Settings: Theme, Page, View, Shortcuts, Spelling, Export and Updates, as tabs of one panel (it was Appearance, with Keyboard
 // shortcuts a panel of its own). Its switches and choices take effect at once and the panel stays open, so you see the result;
-// Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder settings, the gear at the
+// Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder Settings, the gear at the
 // bottom of the Binder tab. Export: choosing one closes the panel and starts it.
 var LOOK_STAYS={tpage:1,snums:1,full:1,spell:1,flags:1};
 var LOOK_TABS=['theme','page','view','keys','saving','spell','export','updates'];
@@ -635,10 +635,10 @@ $('hex').addEventListener('input',function(){
 
 
 /* --- Settings › Theme › Background: a picture behind the page ---
-   In place of the gray around the page (main's backdrop), a picture: one from Openverse marked CC0, or one of the writer's own.
+   In place of the plain backdrop around the page (main's, in whatever color the theme gives it), a picture: one from Openverse marked CC0, or one of the writer's own.
    Kept on this device in the configuration folder (backgrounds/background.jpg, with background.json saying where it came from),
    as a JPEG sized for screens (2560 px across at most), whatever the original was; an uploaded file is never touched. A new
-   picture replaces that copy; Use Gray just stops showing it. Blur (0 to 40 px) softens it, so a busy photo sits quietly behind
+   picture replaces that copy; No Picture just stops showing it. Blur (0 to 40 px) softens it, so a busy photo sits quietly behind
    the words.
    Openverse (openverse.org, run by WordPress) is an open search engine for openly licensed pictures. InText asks it only for
    CC0 ones (license=cc0: no rights reserved, so any use is fine) that are wide (aspect_ratio=wide) and large, and fetches both
@@ -667,7 +667,7 @@ function showBackground(blob){
 function applyBgBlur(){var b=bgBlur(),p=$('bgpic');p.style.filter=b?'blur('+b+'px)':'';p.style.transform=b?'scale('+(1+b/200).toFixed(3)+')':''}
 function renderBgUi(){
   var on=!!bgUrl,b=bgBlur();
-  $('bgS').textContent=on?'Picture':'Gray';$('bgThumb').style.backgroundImage=on?'url("'+bgUrl+'")':'';
+  $('bgS').textContent=on?'Picture':'None';$('bgThumb').style.backgroundImage=on?'url("'+bgUrl+'")':'';
   $('bgOff').disabled=!on;$('bgBlurRow').hidden=!on;$('bgBlur').value=b;$('bgBlurV').textContent=b?b+' px':'Off';
   var c=!on?'':bgInfo&&bgInfo.source==='openverse'?'“'+(bgInfo.title||'Untitled')+'”'+(bgInfo.creator?' by '+bgInfo.creator:'')+', CC0, from Openverse':'Your own picture'+(bgInfo&&bgInfo.name?' ('+bgInfo.name+')':'');
   $('bgCredit').textContent=c;$('bgCredit').hidden=!c;
@@ -883,9 +883,16 @@ function fillTitlePanel(){
   $('tpF').innerHTML=TPF.concat(extra).map(function(f){
     var k=f[0],v=mget(tpKey(k)),p=v.indexOf('\n')>-1?{text:v,wrap:''}:plain(v);wraps[k]=p.wrap;
     var a=' data-k="'+esc(k)+'" placeholder="'+esc(f[2])+'" autocomplete="off"';
-    return '<label><span>'+esc(k)+'</span>'+(f[1]?'<textarea rows="'+Math.max(1,p.text.split('\n').length)+'"'+a+'>'+esc(p.text)+'</textarea>':'<input'+a+' value="'+esc(p.text)+'">')+'</label>';
+    var box=f[1]?'<textarea rows="'+Math.max(1,p.text.split('\n').length)+'"'+a+'>'+esc(p.text)+'</textarea>':'<input'+a+' value="'+esc(p.text)+'">';
+    // a screenplay with no title yet (an Untitled one InText started) gets Give me a dumb idea, as New Screenplay has it
+    if(k==='Title'&&!p.text.trim())box='<span class="nstitle">'+box+'<button type="button" id="tpDumb" title="Two words at random from your spelling dictionaries">Give me a dumb idea</button></span>';
+    return '<label><span>'+esc(k)+'</span>'+box+'</label>';
   }).join('');
+  var b=$('tpDumb'),t=$('tpF').querySelector('[data-k="Title"]');
+  // its idea goes in as if typed, so the title page, the header and the file name follow it as they do typing
+  tpDumb=b&&t?dumbIdea(t,b,function(){t.dispatchEvent(new Event('input',{bubbles:true}))}):null;
 }
+var tpDumb=null;                                              // the title page panel's Give me a dumb idea, while it has one
 // Opens the title page panel under the title box in the header
 function openTitlePanel(){
   closeMenu();fillTitlePanel();
@@ -903,6 +910,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('tp').hi
 $('tpF').addEventListener('input',function(e){
   var f=e.target,k=f.dataset.k;if(!k)return;
   if(f.tagName==='TEXTAREA'){f.style.height='auto';f.style.height=f.scrollHeight+'px'}      // grow with the text
+  if(k==='Title'&&tpDumb)tpDumb.sync();
   var w=wraps[k]||'',v=f.value;
   mset(tpKey(k),v&&w?w+v+w.split('').reverse().join(''):v);       // a remembered wrapper goes back around the text; "_**" closes as "**_"
   // Fountain's convention: an author comes with a credit line, "Written by" unless the writer chose another
@@ -1031,10 +1039,10 @@ async function checkUnsaved(p,disk){
     queueSave();toast('Restored your unsaved changes',3000);
   }else if(c==='keep'){
     var dir=bpath('backups');await ensureDir(dir);
-    // named like any backup (backupName), so Compare with a backup lists it and the structure audit knows whose it is. It used
+    // named like any backup (backupName), so Compare With a Backup lists it and the structure audit knows whose it is. It used
     // to say "unsaved" in its name, which neither of them understood (both still read those older names: diff.js, audit.js).
     await writeText(join(dir,backupName(fileRel)),j.t);
-    clearJournal(p);toast('Kept the unsaved text in Backups (Compare with a backup can show it)',4000);
+    clearJournal(p);toast('Kept the unsaved text in Backups (Compare With a Backup can show it)',4000);
   }
 }
 // Saves now (autosave calls this a second after typing stops; switching files, closing and exporting call it first so nothing
@@ -1437,62 +1445,106 @@ async function newScriptIn(dir,tp){
   view.dispatch({selection:{anchor:view.state.doc.length}});view.focus();
 }
 // New screenplay, as the writer asks for it (the menu, right-click › New screenplay here): the title page first
-async function newScriptAsk(dir){var tp=await askTitlePage();if(tp)await newScriptIn(dir,tp)}
-// New Screenplay's panel: the title page's fields, Title first and required, the rest optional; Credit, Author and Contact start
-// as they were for the last new screenplay on this device (a writer is usually the same person each time). The file name it
-// will get is shown as it's typed. Answers {Title, Subtitle, Credit, Author, …} (empty fields left out) or null.
+async function newScriptAsk(dir){var tp=await askTitlePage(whereIn(dir));if(tp)await newScriptIn(dir,tp)}
+// Where a new file in this Binder will go, as the panels that ask for its name say it: "Night Shift › Drafts"
+function whereIn(dir){return [baseName(binder)].concat(dir?dir.split('/'):[]).join(' › ')}
+// The screenplays InText makes on its own (an empty Binder opened, the last screenplay moved to the Trash) start as Untitled at
+// once, so there's always something open, and New Screenplay's panel then offers the title page the same as when one is asked
+// for. Its answer goes on the page only if that screenplay is still the open one and still empty (the writer may have started
+// typing, or moved on); the file then takes its name from the title (maybeRename). Cancel keeps it Untitled.
+// The panel waits its turn behind any other (dialogs.js), so a new Binder's Set Up comes first.
+function offerTitlePage(rel){
+  askTitlePage(whereIn(dirOf(rel))).then(function(tp){
+    if(!tp||fileRel!==rel||view.state.doc.length)return;
+    var t=joinMeta(tp,'');view.dispatch({changes:{from:0,insert:t},selection:{anchor:t.length}});view.focus();
+    return maybeRename();
+  }).catch(failed);
+}
+// New Screenplay's panel: the title page's fields, laid out like the title page panel in the header (#tp), Title first and
+// required, the rest optional; Credit, Author and Contact start as they were for the last new screenplay on this device (a
+// writer is usually the same person each time). Where the file goes and the name it will get are shown as it's typed.
+// where: that folder, as whereIn says it. Answers {Title, Subtitle, Credit, Author, …} (empty fields left out) or null.
 var NS_KEEP='fountain:newtitlepage';
-function askTitlePage(){
+function askTitlePage(where){
   return new Promise(function(resolve){
     var kept={};try{kept=JSON.parse(store(NS_KEEP)||'{}')||{}}catch(e){}
     var start={Credit:kept.Credit!=null?kept.Credit:'Written by',Author:kept.Author||'',Contact:kept.Contact||''};
+    // Copyright follows Author ("© 2026 Paul Moore") until the writer types a copyright of their own: it's the one field
+    // that's otherwise typed the same way every time
+    var cpFor=function(a){return a.trim()?'© '+new Date().getFullYear()+' '+oneLine(a):''},cpAuto=cpFor(start.Author);
+    start.Copyright=cpAuto;
     $('nsF').innerHTML=TPF.map(function(f){
       var id='ns'+f[0],v=esc(start[f[0]]||''),ph=esc(f[0]==='Title'?'Required':f[2]);
-      var box=f[1]?'<textarea id="'+id+'" data-k="'+f[0]+'" rows="2" placeholder="'+ph+'">'+v+'</textarea>':'<input id="'+id+'" data-k="'+f[0]+'" placeholder="'+ph+'" value="'+v+'" autocomplete="off">';
+      // one-line boxes that grow with the text, as in the title page panel
+      var box=f[1]?'<textarea id="'+id+'" data-k="'+f[0]+'" rows="1" placeholder="'+ph+'">'+v+'</textarea>':'<input id="'+id+'" data-k="'+f[0]+'" placeholder="'+ph+'" value="'+v+'" autocomplete="off">';
       if(f[0]==='Title')box='<span class="nstitle">'+box+'<button type="button" id="nsDumb" title="Two words at random from your spelling dictionaries">Give me a dumb idea</button></span>';
-      return '<label class="nsrow" for="'+id+'"><span>'+f[0]+'</span>'+box+'</label>';
+      return '<label for="'+id+'"><span>'+f[0]+'</span>'+box+'</label>';
     }).join('');
-    // "Give me a dumb idea": two words at random from the spelling dictionaries (spell.js randomWords, dumbidea.js) as the
-    // title. It fills a blank title, and while the title is still its last idea it can be asked again; a title of the
-    // writer's own is never replaced.
-    var idea='';
-    var dumbOk=function(){var t=$('nsTitle').value.trim();return !t||t===idea};
-    $('nsDumb').onclick=function(e){
-      e.preventDefault();if(!dumbOk())return;
-      var b=$('nsDumb');b.disabled=true;
-      randomWords(2).then(function(w){
-        if(w.length<2){toast('No dictionary words to pick from yet. Try again in a moment.',4000);return}
-        idea=asTitle(w);$('nsTitle').value=idea;sync();
-      }).catch(failed).then(function(){b.disabled=!dumbOk();$('nsTitle').focus()});
-    };
+    var title=$('nsTitle');
     var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});return m};
-    var sync=function(){var m=get();$('nsOk').disabled=!m.Title;$('nsDumb').disabled=!dumbOk();$('nsName').textContent=m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'(give it a title)'};
+    var sync=function(){var m=get();$('nsOk').disabled=!m.Title;
+      savedAs($('nsName'),where,m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'')};
+    var dumb=dumbIdea(title,$('nsDumb'),sync);
     var done=function(v){$('nsd').hidden=true;$('nsF').oninput=null;document.removeEventListener('keydown',key,true);resolve(v)};
     var key=function(e){if($('nsd').hidden)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('nsOk').disabled){e.preventDefault();$('nsOk').click()}};
-    $('nsF').oninput=sync;sync();
+    $('nsF').oninput=function(e){
+      var f=e.target;
+      if(f.tagName==='TEXTAREA'){f.style.height='auto';f.style.height=f.scrollHeight+'px'}
+      if(f.dataset.k==='Author'){var c=$('nsCopyright');if(c.value===cpAuto){cpAuto=cpFor(f.value);c.value=cpAuto}}
+      sync();dumb.sync();
+    };
+    sync();dumb.sync();
     $('nsOk').onclick=function(){var m=get();if(!m.Title)return;
       store(NS_KEEP,JSON.stringify({Credit:m.Credit||'',Author:m.Author||'',Contact:m.Contact||''}));done(m)};
     $('nsX').onclick=function(){done(null)};
     document.addEventListener('keydown',key,true);
-    $('nsd').hidden=false;setTimeout(function(){$('nsTitle').focus()},50);
+    $('nsd').hidden=false;setTimeout(function(){title.focus()},50);
   });
+}
+// "Saved in Night Shift as Pilot.fountain" under a box that names a new file (New Screenplay, New note); before there's a name,
+// "Saved in Night Shift once it has a name". InText cleans names quietly otherwise (fileNameFrom), so this shows what it'll be.
+function savedAs(el,where,name){
+  el.innerHTML='Saved in <b>'+esc(where)+'</b>'+(name?' as <b>'+esc(name)+'</b>':' once it has a name');
+}
+// "Give me a dumb idea": two words at random from the spelling dictionaries (spell.js randomWords, dumbidea.js) as the title.
+// It fills a blank title, and while the title is still its last idea it can be asked again; a title of the writer's own is
+// never replaced. Used by New Screenplay and by the title page panel in the header (#tp, for an Untitled screenplay).
+// box: the Title box; btn: the button; after(): called once the box has its idea. Answers {sync}: call it as the box changes.
+function dumbIdea(box,btn,after){
+  var idea='',ok=function(){var t=box.value.trim();return !t||t===idea};
+  btn.onclick=function(e){
+    e.preventDefault();if(!ok())return;
+    btn.disabled=true;
+    randomWords(2).then(function(w){
+      if(w.length<2){toast('No dictionary words to pick from yet. Try again in a moment.',4000);return}
+      idea=asTitle(w);box.value=idea;after();
+    }).catch(failed).then(function(){btn.disabled=!ok();box.focus()});
+  };
+  return {sync:function(){btn.disabled=!ok()}};
 }
 // A new empty Markdown note, named as asked (New note asks first: newNoteAsk), or Untitled note, Untitled note 2 ...
 // A note made at the top of the Binder goes into its Notes folder, where opening the Binder would move it anyway (sortNotes)
+function noteDir(dir){return !dir&&!loose?NOTES_DIR:dir}
+// The file name a typed name becomes: one typed with .txt keeps it, otherwise it's a Markdown note; cleaned as a screenplay's is
+function noteFile(name){
+  var ext=/\.txt$/i.test(name||'')?'.txt':'.md';
+  return {base:name?fileNameFrom(String(name).replace(/\.(md|markdown|txt)$/i,''),'').replace(/^Untitled$/,'Untitled note'):'Untitled note',ext:ext};
+}
 async function newNoteIn(dir,name){
   await flush();
-  if(!dir&&!loose){dir=NOTES_DIR;await ensureDir(absPath(dir))}
-  // a name typed with .txt (or .md) keeps it; otherwise it's a Markdown note
-  var ext=/\.txt$/i.test(name||'')?'.txt':'.md',base=name?fileNameFrom(String(name).replace(/\.(md|markdown|txt)$/i,''),'').replace(/^Untitled$/,'Untitled note'):'Untitled note';
-  var rel=await uniqueRel(dir,base,ext);
+  dir=noteDir(dir);if(dir===NOTES_DIR&&!loose)await ensureDir(absPath(dir));
+  var n=noteFile(name),rel=await uniqueRel(dir,n.base,n.ext);
   await writeText(absPath(rel),'');
   if(dir)expanded[dir]=true;
   tree=await scanTree();setScript(rel,'',false);store(LAST+binder,rel);renderDrawer();
   view.focus();
 }
-// New note, as the writer asks for it: its name first (cleaned the way a screenplay's is; one that's taken gets a number)
+// New note, as the writer asks for it: its name first (cleaned the way a screenplay's is, shown under the box as it's typed;
+// one that's taken gets a number)
 async function newNoteAsk(dir){
-  var name=await ask({title:'New note',message:'What should it be called?',input:true,value:'',ok:'Create'});
+  var where=loose?await looseWhere():whereIn(noteDir(dir));
+  var name=await ask({title:'New Note',message:'What should it be called?',input:true,value:'',ok:'Create',
+    hint:function(v,el){var t=v.trim(),n=noteFile(t);savedAs(el,where,t?n.base+n.ext:'')}});
   if(name===null)return;
   await newNoteIn(dir,name.trim()||null);
 }
@@ -1540,7 +1592,7 @@ async function openBinder(path){
     // the one used last, or the first; one too big to open (limits.js) is passed over, with a word about it
     var tries=(last&&all.indexOf(last)>-1?[last]:[]).concat(all.filter(function(x){return x!==last}).slice(0,20)),opened=false;
     for(var tr of tries){try{await openScript(tr);opened=true;break}catch(e){if(!e.tooBig)throw e;toast(e.message,8000)}}
-    if(!opened)await newScriptIn('');
+    var offer=false;if(!opened){await newScriptIn('');offer=true}  // (its title page is offered below, once the Binder is open)
     $('splash').classList.add('closed');
     warmSpell();
     if(fixed.length)toast('Repaired this Binder’s .binder folder: '+fixed.join('; ')+'. Damaged files were kept in .binder/repaired.',8000);
@@ -1552,6 +1604,7 @@ async function openBinder(path){
     // again (Old Drafts' "Not now", the audit) for a step back through the history is in the way.
     if(quietOpen)return;
     (isNew?openSetup(path):autoThin(path)).catch(function(e){console.warn('backups',e)})
+      .then(function(){if(offer&&fileRel)offerTitlePage(fileRel)})
       .then(function(){return runAudit()}).catch(function(e){console.warn('audit',e)}).then(function(){return offerOldDrafts()}).catch(failed);
     // sync conflict copies are listed by the structure audit (runAudit), and marked ! in the Binder tab
   }catch(e){toast('Could not open that Binder: '+((e&&e.message)||e),6000)}
@@ -1639,7 +1692,7 @@ async function sortNotes(moves){
 // Several screenplays at the top of the Binder: offer to move all but the newest into Old Drafts. "Not now" asks next time;
 // "Keep them here" stops asking until the screenplays at the top change. Nothing happens if their times can't be told.
 // Not in a Series Binder (its episodes sit at the top on purpose). An Untitled screenplay, not yet named, doesn't count: it's
-// someone starting something, not the newest draft of what's there. "Keep them here" means for good (Binder settings can offer
+// someone starting something, not the newest draft of what's there. "Keep them here" means for good (Binder Settings can offer
 // it again); before, it lasted only until the screenplays at the top changed.
 async function offerOldDrafts(){
   if(loose||!binder)return;
@@ -1699,19 +1752,19 @@ async function autoThin(b){
   return thin.length;
 }
 function ruleText(r){return r.mode==='count'?'InText keeps each file’s newest '+r.keep+' backups.':'InText keeps every backup from the last day, one a day for the last '+r.days+' days and one a week before that.'}
-// Set up <name>: a Binder that was just created. It asks the decisions a Binder needs, with the defaults already picked: today
+// Set Up <name>: a Binder that was just created. It asks the decisions a Binder needs, with the defaults already picked: today
 // that's the backup schedule (fonts, pictures and the rest need no decision until they're used). "Use these settings" saves
-// them; "Later" leaves the schedule unchosen (the structure audit asks before thinning; Binder settings can choose it any time).
+// them; "Later" leaves the schedule unchosen (the structure audit asks before thinning; Binder Settings can choose it any time).
 var bkBinder=null;
 async function openSetup(b){
   var r=await backupRuleOf(b);bkBinder=b;
-  $('bkH').textContent='Set up '+baseName(b);$('bkX').textContent='Later';$('bkGo').textContent='Use these settings';
-  $('bkInfo').textContent='A new Binder needs two decisions: what it’s for, and how its backups are thinned out. The usual choices are picked; change them if you like. (Binder settings, the gear at the bottom of the Binder tab, changes them later.)';
+  $('bkH').textContent='Set Up '+baseName(b);$('bkX').textContent='Later';$('bkGo').textContent='Use these settings';
+  $('bkInfo').textContent='A new Binder needs two decisions: what it’s for, and how its backups are thinned out. The usual choices are picked; change them if you like. (Binder Settings, the gear at the bottom of the Binder tab, changes them later.)';
   $('bkAge').checked=r.mode==='age';$('bkCount').checked=r.mode==='count';$('bkDays').value=r.days;$('bkKeep').value=r.keep;
   var k0=await kindOf(b);showKinds('bkKinds',k0==='undefined'?'feature':k0);   // most projects are features: picked unless it says otherwise
   $('bkd').hidden=false;
 }
-// Saving a schedule (the setup, or Binder settings): kept in .binder/binder.json, and, since choosing it is the go-ahead, the
+// Saving a schedule (the setup, or Binder Settings): kept in .binder/binder.json, and, since choosing it is the go-ahead, the
 // spare backups are thinned on it straight away
 async function saveBackupRule(b,r){
   await saveBinderInfo(b,{backups:r});
@@ -1724,7 +1777,7 @@ async function saveBinderInfo(b,more){
   await writeJson(p,Object.assign({},info&&typeof info==='object'?info:{},more));
 }
 /* --- What a Binder is for: a Feature, a Series or a Short ---
-   Asked when a Binder is created (Feature picked), changeable in Binder settings, kept in binder.json as "kind". For now it's a
+   Asked when a Binder is created (Feature picked), changeable in Binder Settings, kept in binder.json as "kind". For now it's a
    label beside the Binder's name under On Your Shelf; later it can shape what InText offers for each kind of project. */
 // 'undefined' is a choice too ("not saying yet"), and what a Binder without a kind is shown as
 var KINDS={feature:'Feature',series:'Series',short:'Short',undefined:'Undefined'},binderKinds={};   // binder path -> kind
@@ -1752,7 +1805,7 @@ $('bsKinds').addEventListener('click',function(e){
   saveBinderInfo(b,{kind:k}).then(function(){renderDrawer()}).catch(failed);
 });
 // Right-click a Binder's label under On Your Shelf: choose what it's for, for any Binder on the Shelf (open or not). The same
-// choice as Binder settings › What it's for, kept in that Binder's binder.json.
+// choice as Binder Settings › What it's for, kept in that Binder's binder.json.
 function kindMenu(b){
   var cur=binderKinds[b]||'undefined';
   return [{header:'What '+baseName(b)+' is for'}].concat(Object.keys(KINDS).map(function(k){
@@ -1763,11 +1816,11 @@ async function setKind(b,k){
   if(!Object.prototype.hasOwnProperty.call(KINDS,k))return;
   binderKinds[b]=k;
   await saveBinderInfo(b,{kind:k});
-  if(b===binder&&!loose&&!$('bsetd').hidden)showKinds('bsKinds',k);     // Binder settings open on it: follow
+  if(b===binder&&!loose&&!$('bsetd').hidden)showKinds('bsKinds',k);     // Binder Settings open on it: follow
   renderDrawer();
 }
-/* --- The bottom of the Binder tab, and Binder settings ---
-   Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder settings, for the Binder that's
+/* --- The bottom of the Binder tab, and Binder Settings ---
+   Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder Settings, for the Binder that's
    open: the fonts installed in it (remove, or install more in the Fonts panel), its pictures (with what uses each; remove), and
    what of it is in the Trash (Restore… where InText keeps its own). Removing a font or a picture moves its file to the Trash
    like everything else. Empty Trash, red, between the two, is the one thing in InText that deletes for good, so it says exactly
@@ -2126,7 +2179,9 @@ async function newLooseScreenplay(tp){
   await openPath(join(dir,rel),true);
   view.dispatch({selection:{anchor:view.state.doc.length}});view.focus();
 }
-async function newLooseAsk(){var tp=await askTitlePage();if(tp)await newLooseScreenplay(tp)}
+async function newLooseAsk(){var tp=await askTitlePage(await looseWhere());if(tp)await newLooseScreenplay(tp)}
+// Where loose screenplays go, as the panels say it: "Documents › InText"
+async function looseWhere(){return (await looseHome()).split(/[\\/]/).filter(Boolean).slice(-2).join(' › ')}
 // "Open Screenplay": any file. Fountain, Markdown and text open as they are; other formats (Final Draft, Fade In ...) are converted
 // into a new .fountain file in Documents/InText, so the original is never touched.
 async function openScreenplayDialog(){
@@ -2616,7 +2671,7 @@ async function fileAction(act,rel,isDir){
 }
 // A new folder in the Binder (never over an existing one)
 async function newFolder(dir){
-  var name=cleanName(await ask({title:'New folder',input:true,value:'New folder',ok:'Create'})||'');if(!name)return;
+  var name=cleanName(await ask({title:'New Folder',input:true,value:'New folder',ok:'Create'})||'');if(!name)return;
   var rel=dir?dir+'/'+name:name;
   if(await exists(absPath(rel)))throw new Error('“'+name+'” already exists here');
   await ensureDir(absPath(rel));
@@ -2657,7 +2712,7 @@ async function moveStyle(from,to){
   await renameFile(from,to);
 }
 // Backups are named after the file's path ("Act 1 - Draft 2026-12-14 20-05-00.fountain"), so a rename or a move takes them along:
-// without that, Compare with a backup lost the history, and the structure audit then offered the old ones to the Trash as backups
+// without that, Compare With a Backup lost the history, and the structure audit then offered the old ones to the Trash as backups
 // of a file that's gone. That happened on its own, too (the rename from the title, Old Drafts). pairs: [[old rel, new rel], ...].
 // A backup whose new name is taken stays where it is; nothing is ever replaced.
 async function moveBackups(dir,pairs){
@@ -2706,7 +2761,7 @@ async function deleteItem(rel,isDir){
   // styling of scripts that are gone aside in .binder/repaired, so nothing piles up.)
   tree=await scanTree();
   if(wasOpen&&loose){showSplash();return}                       // nothing left to show: back to the Shelf
-  if(wasOpen){var all=flatRels(tree);if(all.length)await openScript(all[0]);else await newScriptIn('')}
+  if(wasOpen){var all=flatRels(tree);if(all.length)await openScript(all[0]);else{await newScriptIn('');offerTitlePage(fileRel)}}
   else renderDrawer();
 }
 $('list').addEventListener('contextmenu',function(e){
@@ -3307,13 +3362,13 @@ $('ffile').onclick=async function(){
     var FONT_EXT=['ttf','otf','woff','woff2'];
     var r=await pickFile([{name:'Fonts (TTF, OTF, WOFF, WOFF2)',extensions:FONT_EXT.concat(FONT_EXT.map(function(x){return x.toUpperCase()}))}],{max:MAX_FONT,what:'font'});if(!r)return;
     var base=r.file.name.replace(/\.[^.]+$/,''),ext=(r.file.name.match(/\.([^.]+)$/)||[])[1]||'ttf';
-    var fam=cleanName(await ask({title:'Name this font',message:'This is the name shown in the font list.',input:true,value:base,ok:'Install'})||'');
+    var fam=cleanName(await ask({title:'Name This Font',message:'This is the name shown in the font list.',input:true,value:base,ok:'Install'})||'');
     if(!fam)return;
     await installBytes(fontDir(),fam,new Uint8Array(await r.file.arrayBuffer()),ext.toLowerCase());
     toast('Installed '+fam);renderFontList();
   }catch(e){failed(e)}
 };
-$('fclose').onclick=function(){$('fontd').hidden=true;renderBinderSettings().catch(function(){})};   // Binder settings' list follows
+$('fclose').onclick=function(){$('fontd').hidden=true;renderBinderSettings().catch(function(){})};   // Binder Settings' list follows
 $('fontd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
 
 /* --- pictures --- */
@@ -3482,7 +3537,7 @@ function restoreFolds(){
   if(Array.isArray(l)&&l.length)setTimeout(function(){setCollapsed(view,l)},0);   // after the new text is in the editor
 }
 
-/* --- Compare with a backup --- */
+/* --- Compare With a Backup --- */
 // The open screenplay or note against one of its backups (the timecoded copies in .binder/backups): removed lines in red, added
 // lines in green, with the words that changed inside a line marked, and long unchanged stretches folded away. "Restore this backup"
 // puts the backup's text back, after first saving a backup of what's there now, so nothing can be lost by restoring.
@@ -3499,7 +3554,7 @@ function whenText(d){
   var hm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   return same?'Today, '+hm:y?'Yesterday, '+hm:d.toLocaleDateString([], {month:'short',day:'numeric',year:d.getFullYear()===now.getFullYear()?undefined:'numeric'})+', '+hm;
 }
-// ⋯ › Compare with a backup: saves first, so the comparison is with what's on screen. pick: a backup to start on (its file name;
+// ⋯ › Compare With a Backup: saves first, so the comparison is with what's on screen. pick: a backup to start on (its file name;
 // from the Backups list, which also shows "‹ All backups" to go back to it)
 async function openCompare(pick){
   if(!native||!binder||!filePath){toast('Backups are kept for screenplays and notes saved on this computer.',4000);return}
@@ -3512,7 +3567,7 @@ async function openCompare(pick){
 }
 /* --- Backups (the bottom left of the Binder tab) ---
    Every backup of the Binder's screenplays and notes, one group per file (the open one first, then by name), newest first.
-   A file's ten newest show; "Show all" lists the rest. Choosing one opens that file (if it isn't open) and Compare with a backup
+   A file's ten newest show; "Show all" lists the rest. Choosing one opens that file (if it isn't open) and Compare With a Backup
    on that backup: what changed since, and Restore this backup…, which keeps what's there now as a backup first. */
 var bklOpen={};                                             // files whose whole list is showing
 async function openBackupList(){
@@ -3595,7 +3650,7 @@ $('cmpRestore').onclick=async function(){
     if(side&&typeof side==='object'){back=await restoreSide(bpath('backups'),side);setFontMarks(view,side.fonts||[]);setSizeMarks(view,side.sizes||[])}
     else{setFontMarks(view,keepF);setSizeMarks(view,keepS)}
     queueSave();closeCompare();
-    toast('Restored the backup from '+whenText(b.time)+(side?', with its fonts, text sizes and pictures':'')+(back.length?' ('+back.join(', ')+' put back in the Binder)':'')+'. Undo, or Compare with a backup, brings the newer text back.',6000);
+    toast('Restored the backup from '+whenText(b.time)+(side?', with its fonts, text sizes and pictures':'')+(back.length?' ('+back.join(', ')+' put back in the Binder)':'')+'. Undo, or Compare With a Backup, brings the newer text back.',6000);
   }catch(err){failed(err)}
 };
 
@@ -3967,7 +4022,7 @@ $('fbList').addEventListener('click',function(e){var b=e.target.closest('.fbrow'
 $('fbUp').onclick=function(){if(!fbState)return;fbState.path=fbState.path.replace(/\/[^\/]+$/,'')||fbRoot;if(fbState.path.length<fbRoot.length)fbState.path=fbRoot;fbShow().catch(failed)};
 $('fbNew').onclick=async function(){
   if(!fbState)return;
-  var n=await ask({title:'New folder',message:'In '+fbShown(fbState.path),input:true,ok:'Create'});
+  var n=await ask({title:'New Folder',message:'In '+fbShown(fbState.path),input:true,ok:'Create'});
   n=cleanName(n||'');if(!n)return;
   try{await ensureDir(join(fbState.path,n));fbState.path=join(fbState.path,n);await fbShow()}catch(err){failed(err)}
 };
@@ -4204,7 +4259,7 @@ async function autoInstall(){
   var up=autoPending;
   if(!up||updBusy||idleFor()<IDLE_UPD)return;
   if(updMode()!=='auto'){autoPending=null;return}            // permission taken back since it was downloaded
-  // a question or any panel open (Binder settings with changes not saved yet, Compare, a title page being fixed…): wait until
+  // a question or any panel open (Binder Settings with changes not saved yet, Compare, a title page being fixed…): wait until
   // it's closed, so nothing in it is lost to the restart
   if(document.querySelector('.modal:not([hidden])'))return;
   updBusy=true;

@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.43.0] - 2026-12-22
 ### Added
 - New Screenplay has a shortcut: ⌘N on a Mac, Ctrl+N elsewhere, in the desktop and Android apps. The web app has none by default (browsers keep Ctrl+N for a new window); Settings › Shortcuts lists it everywhere, so one can be set there.
 - A blank screenplay (a title page at most) offers INT., EXT. and PRE-LAP on the line the caret is on. ↑ ↓ choose, Space (or Tab) takes one, a click or a tap does too; Escape or typing anything else puts it away, and Escape keeps it away until the text changes. INT. and EXT. start a scene heading; PRE-LAP starts a character cue "(PRE-LAP)" with the caret where the name goes, and Enter there finishes the cue instead of splitting the line.

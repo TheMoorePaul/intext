@@ -459,8 +459,8 @@ line in two or is pressed on an empty line. Shift+Enter is always a single line 
 while name suggestions are showing; Tab accepts a suggestion.
 
 A blank screenplay (a title page at most) offers its usual first lines on the line the caret is on: **INT.** and **EXT.**
-start a scene heading, and **PRE-LAP** starts a character cue with that extension (a voice heard before the first picture),
-the caret where the name goes; Enter after the name finishes the cue rather than splitting it. ↑ and ↓ choose, Space or Tab
+start a scene heading, and **OVER BLACK** writes `OVER BLACK` and a blank line, with the caret on the line after for what's
+heard before the first picture (the blank line keeps that from reading as dialogue; no colon, which at the top of a script would make it a title page field). ↑ and ↓ choose, Space or Tab
 takes one, or click or tap it. Escape, or typing anything else, puts the list away; Escape keeps it away until the text changes.
 
 **New Screenplay** is ⌘N on a Mac and Ctrl+N on Windows, Linux and a keyboard plugged into Android, in the apps. The web app has

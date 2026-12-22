@@ -439,14 +439,15 @@ export const getCollapsed=v=>v.md?[]:collapsedScenes(v.state,getItems),setCollap
 // (DEV when there's a DEVON) stays as typed, and Enter takes the same number of presses whether or not the list is showing. Suggestions come only from this script.
 // ---------- How to start a blank screenplay ----------
 // A screenplay with nothing in it yet (a title page at most) offers its usual first lines on the empty line the caret is on:
-// INT. and EXT. start a scene heading; PRE-LAP starts a character cue with that extension, a voice heard before the first
-// picture, the caret where the name goes. They're in the same list as the names below: ↑ ↓ to choose, Space (or Tab) to take
+// INT. and EXT. start a scene heading; OVER BLACK opens on a black screen (sound or a voice before the first picture), then
+// a blank line and the caret on the line after, where what's heard is described. The blank line matters: in Fountain a line
+// in capitals with text right under it is a character cue, so with no blank line the next line would be dialogue. And no
+// colon: "OVER BLACK:" at the top of a script reads as a title page field (Key: value), and would move into the title page. They're in the same list as the names below: ↑ ↓ to choose, Space (or Tab) to take
 // one, a click or a tap works too, and Escape or typing anything else puts it away. Escape keeps it away until the text changes.
 const STARTS=[
   {label:'INT.',detail:'Inside',apply:'INT. ',start:true},
   {label:'EXT.',detail:'Outside',apply:'EXT. ',start:true},
-  {label:'PRE-LAP',detail:'A voice before the first picture',start:true,
-   apply:(v,c,from,to)=>v.dispatch({changes:{from,to,insert:' (PRE-LAP)'},selection:{anchor:from},userEvent:'input.complete'})},
+  {label:'OVER BLACK',detail:'Sound before the first picture',apply:'OVER BLACK\n\n',start:true},
 ];
 // Nothing but the title page and blank lines, and the caret on an empty line
 function blankStart(state){
@@ -513,7 +514,7 @@ export function enterBreaks(state){
 // The new-paragraph and line-break keys (Enter and Shift+Enter unless changed): n new lines at the caret, recorded as
 // typing (one Undo step, like any keystroke)
 const newlines=n=>v=>{v.dispatch(v.state.replaceSelection('\n'.repeat(n)),{scrollIntoView:true,userEvent:'input'});return true};
-// Enter with the caret between a cue's name and its extension ("VOICE| (PRE-LAP)", as the blank screenplay's PRE-LAP leaves it)
+// Enter with the caret between a cue's name and its extension ("MAYA| (V.O.)", after going back to fix the name)
 // finishes the cue instead of splitting it: the caret goes past the extension first
 function pastExtension(v){
   const r=v.state.selection.main;if(!r.empty)return;

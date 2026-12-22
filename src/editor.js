@@ -13,11 +13,11 @@ import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
 import {mdBlocks,mdInline,mdSkip} from './markdown.js';
 import {scan,rich} from './emphasis.js';
 import {scriptWords,suggest} from './complete.js';
-import {marginNotes} from './margins.js';
+import {marginNotes,getSigner,addComment as addCommentAt} from './margins.js';
 import {findExtras,findText} from './findcase.js';
 import {sceneFolding,toggleScene as toggleSceneIn,collapseAll,expandAll,collapsedScenes,collapseScenes} from './folding.js';
 export {findCharacter} from './findcase.js';
-export {addComment} from './margins.js';
+export {addComment,setSigner} from './margins.js';
 
 // Which CSS class each speech element gets inside a dual-dialogue column. The names differ from the page classes on purpose so the
 // normal indents (.char, .dia ...) don't apply inside the grid.
@@ -437,6 +437,21 @@ export const getCollapsed=v=>v.md?[]:collapsedScenes(v.state,getItems),setCollap
 // until two letters are typed, shows at most eight suggestions, and Tab accepts one (Escape, or simply typing on,
 // dismisses it). Enter never does: it always starts a new line, so a new character whose name begins like an old one
 // (DEV when there's a DEVON) stays as typed, and Enter takes the same number of presses whether or not the list is showing. Suggestions come only from this script.
+// ---------- Signed notes, typed ----------
+// Typing [[ in a screenplay starts a comment as Add Comment does: "[[PM: Comment]]", signed with the profile's initials
+// (Settings › Profile), its card (or flag) open with "Comment" selected to type over. (A comment can't be typed into in place:
+// once its ]] is there it's hidden in the page and shown in the margin.) Not when ]] already follows on the line (the writer
+// is fixing a note by hand), and not with no initials, when [[ is just typed. A picture line typed by hand, "image: …" in the
+// card, loses the signature (margins.js write).
+const signTyped=EditorView.inputHandler.of((v,from,to,text)=>{
+  const ini=getSigner();if(!ini||from!==to||text!=='[')return false;
+  const st=v.state,line=st.doc.lineAt(from),before=st.sliceDoc(line.from,from);
+  if(!before.endsWith('[')||before.endsWith('[[')||/^[^\[]*\]\]/.test(st.sliceDoc(from,line.to)))return false;
+  v.dispatch({changes:{from:from-1,to:from},userEvent:'input.type'});   // (the first [: the comment brings its own)
+  addCommentAt(v,from-1,false);
+  return true;
+});
+
 // ---------- How to start a blank screenplay ----------
 // A screenplay with nothing in it yet (a title page at most) offers its usual first lines on the empty line the caret is on:
 // INT. and EXT. start a scene heading; OVER BLACK opens on a black screen (sound or a voice before the first picture), then
@@ -563,6 +578,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode=
     md?mdModel:model,history(),
     search({top:true}),findExtras(onRenamed),                // keep capitalization, finding a character (findcase.js)
     ...(md?[]:completion),
+    ...(md?[]:[signTyped]),
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),

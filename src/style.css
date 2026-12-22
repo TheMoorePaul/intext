@@ -559,6 +559,18 @@ html.native #splash .sp-in{padding-top:56px}
 
 /* Splash: an empty shelf says so, in a quiet dashed box where the binders will go */
 /* Splash: Check for Updates, under the shelf. Readable, but small and quiet: no border until hovered */
+/* Writing as … (profiles): quiet, like the update link, but always there, since it says whose settings these are */
+.sp-prof{display:block;margin:12px auto 0;padding:4px 10px;font-size:13px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
+.sp-prof b{color:var(--fg);font-weight:600}
+@media (hover:hover){.sp-prof:hover{border-color:var(--line);color:var(--fg)}}
+/* Settings › Profile: name and initials side by side, the initials box narrow; the list of profiles like the shortcuts list */
+.proff{grid-template-columns:1fr 90px}
+.proflist{max-height:none;margin:4px 18px 8px}
+.proflist .krow>span b{font-weight:600}
+.proflist .krow button{padding:4px 10px;border-radius:var(--r);background:var(--line);font-size:13px}
+.proflist .krow em{font-style:normal;font-size:12px;color:var(--mute)}
+.profbtns{gap:8px;padding-left:18px}
+@media (max-width:520px){.proflist .krow{flex-wrap:wrap}.proflist .krow>span{flex-basis:100%}}
 .sp-upd{display:block;margin:10px auto 0;padding:4px 10px;font-size:12px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
 @media (hover:hover){.sp-upd:hover{color:var(--fg);border-color:var(--line)}}
 html:not(.native) .sp-upd{display:none}

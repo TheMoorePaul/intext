@@ -832,7 +832,7 @@ section('Android');
    const scope=def.permissions.find(p=>p&&p.identifier==='fs:scope').allow.map(a=>a.path);
    const missing=[...used].filter(n=>!scope.includes('$APPCONFIG/'+n)||(!/\.json$/.test(n)&&!scope.includes('$APPCONFIG/'+n+'/**')));
    const lib=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-   ok(used.has('dictionaries')&&!missing.length&&/app_config_dir\(\)\.ok\(\)\.map\(\|d\| d\.join\("dictionaries"\)\)/.test(lib),'everything kept in the configuration folder ('+[...used].join(', ')+') is inside the app’s file access, and a removed spelling language can go to the Trash'+(missing.length?' (missing: '+missing.join(', ')+')':''));}
+   ok(used.has('dictionaries')&&!missing.length&&/app_config_dir\(\)\.ok\(\)\.map\(\|d\| d\.join\("dictionaries"\)\)/.test(lib)&&/app_config_dir\(\)\.ok\(\)\.map\(\|d\| d\.join\("profiles"\)\)/.test(lib),'everything kept in the configuration folder ('+[...used].join(', ')+') is inside the app’s file access, and a removed spelling language can go to the Trash'+(missing.length?' (missing: '+missing.join(', ')+')':''));}
   // Settings › Theme › Background talks to Openverse: the installed app's and a self-hosted copy's security policies let it
   // (searches, previews and the picture all from api.openverse.org)
   {const conf=fs.readFileSync(path.join(root,'src-tauri/tauri.conf.json'),'utf8'),hdr=[fs.readFileSync(path.join(root,'deploy/Caddyfile'),'utf8'),fs.readFileSync(path.join(root,'deploy/security-headers.conf'),'utf8')];
@@ -1067,6 +1067,30 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   const cl=fs.readFileSync(path.join(root,'src-tauri/Cargo.lock'),'utf8');
   ok(/- run: npm ci\n/.test(y)&&!/npm ci \|\| npm install/.test(y)&&/cargo fetch --locked/.test(y),'builds install exactly the locked library versions ('+wf+')');
   ok(lock.version===pkg.version&&cl.includes('name = "intext"\nversion = "'+pkg.version+'"')&&Object.keys(pkg.dependencies||{}).every(d=>lock.packages['node_modules/'+d]),'the lock files match package.json and the app version');
+}
+// --- Profiles: the profile file and signed notes (profile.js) ---
+console.log('\nProfiles');
+{
+  const P=await import(pathToFileURL(path.join(root,'src/profile.js')).href);
+  ok(P.initialsOf('Paul Moore')==='PM'&&P.initialsOf('Cher')==='C'&&P.initialsOf('mary-kate  olsen')==='MO'&&P.initialsOf('  ')==='','initials from a name: first and last words');
+  ok(P.cleanInitials('P]M: x')==='PMx'&&P.cleanInitials('J.-R.')==='J.-R.'&&P.cleanInitials('ABCDEFGH')==='ABCDEF','initials can never break a note: no brackets, colons or spaces, six at most');
+  const bg={info:{source:'own',name:'sky.png'},jpeg:'AAEC'};
+  const f=P.makeProfileFile({profile:{id:'abcd2345ef',name:'  Paul   Moore ',initials:'PM'},settings:{'fountain:theme':'dark','fountain:keys':'{}','fountain:recent':'[x]','fountain:updmode':'auto'},dictionary:['Elsinore',3],background:bg},new Date('2026-12-22T10:00:00Z'));
+  const r=P.readProfileFile(f);
+  ok(r.profile.id==='abcd2345ef'&&r.profile.name==='Paul Moore'&&r.profile.initials==='PM'&&r.settings['fountain:theme']==='dark'&&r.settings['fountain:keys']==='{}','a profile file reads back as written: name, initials, settings');
+  ok(!('fountain:recent' in r.settings)&&!('fountain:updmode' in r.settings)&&JSON.stringify(r.dictionary)==='["Elsinore"]'&&r.background.jpeg==='AAEC'&&r.background.info.name==='sky.png','only profile settings go in (not recent files or updates); dictionary words and the background picture do');
+  const evil=JSON.stringify({format:'intext-profile',version:1,profile:{id:'../../x',name:'X'},settings:{'fountain:theme':'light','fountain:resume':'{"b":"/etc"}'},background:{jpeg:'<script>'}});
+  const e=P.readProfileFile(evil);
+  ok(e.profile.id!=='../../x'&&/^[a-z0-9]{10}$/.test(e.profile.id)&&!('fountain:resume' in e.settings)&&e.background===null&&e.profile.initials==='X','an imported file can\'t name a path, set anything outside a profile\'s settings, or smuggle in a picture that isn\'t one');
+  let m1='',m2='',m3='';try{P.readProfileFile('not json')}catch(x){m1=x.message}try{P.readProfileFile('{"format":"other"}')}catch(x){m2=x.message}try{P.readProfileFile(JSON.stringify({format:'intext-profile',version:9,profile:{}}))}catch(x){m3=x.message}
+  ok(/isn’t an InText profile/.test(m1)&&/isn’t an InText profile/.test(m2)&&/newer InText/.test(m3),'a file that isn\'t a profile, or is from a newer InText, says so');
+  ok(P.PROFILE_KEYS.includes('fountain:newtitlepage')&&P.PROFILE_KEYS.includes('fountain:keys')&&!P.PROFILE_KEYS.some(k=>/recent|resume|upd|location|cardpanel|last:/.test(k)),'the title page details and shortcuts travel with a profile; recent files, updates, location and panel positions stay on the device');
+  ok(P.sigText('PM')==='PM: '&&P.sigText('')===''&&P.sigLength('PM: Comment')===4&&P.sigLength('Comment')===0&&P.sigLength('J.-R.: x')===7,'signatures: "PM: " before the note, and how long one is');
+  // where they're used
+  const main=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),mg=fs.readFileSync(path.join(root,'src/margins.js'),'utf8'),edr=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
+  ok(/'\[\['\+sig\+word\+'\]\]'/.test(mg)&&/'<!-- '\+sig\+word\+' -->'/.test(mg),'Add Comment signs comments in screenplays and notes');
+  ok(/const signTyped=EditorView\.inputHandler/.test(edr)&&/\.\.\.\(md\?\[\]:\[signTyped\]\)/.test(edr),'typing [[ signs a note in screenplays only (notes use <!-- -->)');
+  ok(/if\(!it\|\|id===p\.active\)return;\s*var ok=await ask\(\{title:'Delete Profile'[^}]*danger:true\}\);\s*if\(!ok\)return;\s*var f=await profPath\(id\);if\(await exists\(f\)\)await removePath\(f\)/.test(main),'deleting a profile: never the one in use, always asked first, and its file goes to the Trash (removePath)');
 }
 // --- Location: looking up a place typed by hand ---
 console.log('\nLocation');

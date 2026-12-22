@@ -112,6 +112,24 @@ A few things are settings of the app on one computer, not part of a Binder, so t
   and `.dic` (Hunspell files, as downloaded) and `dictionaries/languages.json`, `[{"code", "name", "version", "license", "on"}]`;
 - the safety copy of unsaved changes (below).
 
+The theme, background, switches, shortcuts, export options, your own dictionary words and the New Screenplay title page details
+above belong to the active **profile** (Settings › Profile). Each profile is also kept as one file in the configuration folder,
+`profiles/<id>.intextprofile`, written when InText switches away from it; Export saves the same file anywhere, and Import reads
+one. It's JSON:
+
+```
+{"format": "intext-profile", "version": 1, "exported": "2026-12-22T10:00:00.000Z",
+ "profile": {"id": "k3m9x2p7qa", "name": "Paul Moore", "initials": "PM"},
+ "settings": {"fountain:theme": "dark", "fountain:keys": "{…}", …},
+ "dictionary": ["Elsinore", …],
+ "background": {"info": {"source": "own", "name": "sky.png"}, "jpeg": "<base64>"} or null}
+```
+
+`settings` holds only the profile's own keys (src/profile.js `PROFILE_KEYS`); anything else in a file is ignored on import, as
+is an id that isn't plain letters and digits. The list of profiles (ids, names, initials) and which one is active is kept in
+the app's settings, not in the files. A signed comment is an ordinary Fountain note, `[[PM: like this]]` (or
+`<!-- PM: like this -->` in a note), so other apps just see a note.
+
 ## In the web app
 
 The web app (docs/SELF-HOSTING.md) uses the same files in the same layout: a Binder in the browser's storage holds the same

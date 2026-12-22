@@ -10,6 +10,19 @@
 // instead, and clicking the flag opens the comment for reading and editing right there.
 import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {StateField,StateEffect} from '@codemirror/state';
+import {sigText,sigLength} from './profile.js';
+
+// The initials that sign a new comment ("[[PM: …]]"), from the active profile (main.js, Settings › Profile); none, unsigned
+let signer='';
+export function setSigner(ini){signer=ini||''}
+export const getSigner=()=>signer;
+// Selects a card's text after its signature (if it has one), so typing replaces the placeholder and keeps "PM: "
+function selectAfterSig(el){
+  const r=document.createRange();r.selectNodeContents(el);
+  const t=el.firstChild,n=sigLength(el.textContent);
+  if(n&&t&&t.nodeType===3&&t.length>=n)r.setStart(t,n);
+  const s=getSelection();s.removeAllRanges();s.addRange(r);
+}
 import {findComments,stack,commentEdit,hideRange,OPEN} from './comments.js';
 import {foldedRanges} from '@codemirror/language';
 
@@ -109,7 +122,7 @@ export function marginNotes(md){
       p.dataset.k=k;p.textContent=this.list[k].text;p.style.width=w+'px';p.hidden=false;
       p.style.left=Math.max(8,Math.min(fr.left-hr.left+this.host.scrollLeft-12,this.host.scrollLeft+this.host.clientWidth-w-8))+'px';
       p.style.top=(fr.bottom-hr.top+this.host.scrollTop+6)+'px';
-      p.focus();const r=document.createRange();r.selectNodeContents(p);if(!selectAll)r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
+      p.focus();if(selectAll){selectAfterSig(p);return}const r=document.createRange();r.selectNodeContents(p);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
     }
     get list(){return this.view.state.field(field).list}
     // tells the stylesheet there are comments, so the page makes room for their cards
@@ -122,8 +135,12 @@ export function marginNotes(md){
     }
     write(c,final){
       const n=this.note(c);if(!n)return;
-      const t=c.innerText.replace(/\n+$/,'');
-      if(!t.trim()){
+      let t=c.innerText.replace(/\n+$/,'');
+      const sl=sigLength(t);
+      // a signed note turned into a picture line by hand ("PM: image: …") is a picture, which isn't signed
+      if(!md&&sl&&/^image\s*:/i.test(t.slice(sl)))t=t.slice(sl);
+      // (a card left with just its signature, "PM: ", is as empty as one with nothing)
+      if(!t.slice(sigLength(t)).trim()){
         // an emptied card removes its comment, but only once you leave it (so clearing it to retype doesn't make it vanish)
         if(final)this.view.dispatch({changes:{from:n.from,to:n.to},userEvent:'delete'});
         return;
@@ -205,7 +222,7 @@ export function marginNotes(md){
       if(this.pending!=null){
         const i=m.notes.findIndex(n=>n.from===this.pending);this.pending=null;
         const c=this.cards[i];
-        if(c){c.focus();const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+        if(c){c.focus();selectAfterSig(c)}
       }
     }
     destroy(){window.removeEventListener('resize',this.onResize);this.view.dom.removeEventListener('mousedown',this.onFlag);this.pop.remove();if(this.ro)this.ro.disconnect();this.mo.disconnect();this.host.classList.remove('has-notes');this.layer.remove()}
@@ -214,10 +231,11 @@ export function marginNotes(md){
 }
 
 // "Add comment": a comment at pos, its card focused when cards are showing, otherwise its placeholder text selected in place.
+// Signed with the profile's initials when it has some: [[PM: Comment]], <!-- PM: Comment -->, "Comment" selected.
 export function addComment(view,pos,md){
-  const word='Comment',open=OPEN(md),text=md?'<!-- '+word+' -->':'[['+word+']]';
+  const word='Comment',sig=sigText(signer),open=OPEN(md),text=md?'<!-- '+sig+word+' -->':'[['+sig+word+']]';
   const line=view.state.doc.lineAt(pos),before=pos>line.from&&!/\s$/.test(view.state.sliceDoc(pos-1,pos))?' ':'';
-  const at=pos+before.length,inner=at+open.length+(md?1:0);
+  const at=pos+before.length,inner=at+open.length+(md?1:0)+sig.length;
   view.dispatch({changes:{from:pos,insert:before+text},selection:{anchor:inner,head:inner+word.length},effects:focusComment.of(at),scrollIntoView:true,userEvent:'input'});
   view.focus();
 }

@@ -6,7 +6,7 @@ import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
 import {pageCount,parse} from './parser.js';
 import {flag} from './tools.js';
-import {closeOverlays,setShowFlags,createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
+import {setSigner,closeOverlays,setShowFlags,createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
 import {mdTags} from './markdown.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,defKey,clashes,isMac,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
@@ -16,6 +16,7 @@ import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSy
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {esc} from './html.js';
+import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
@@ -267,9 +268,9 @@ function runAction(a){
 // Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder Settings, the gear at the
 // bottom of the Binder tab. Export: choosing one closes the panel and starts it.
 var LOOK_STAYS={tpage:1,snums:1,full:1,spell:1,flags:1};
-var LOOK_TABS=['theme','page','view','keys','saving','spell','export','updates'];
+var LOOK_TABS=['theme','page','view','keys','saving','spell','export','profile','updates'];
 function openLook(tab){
-  recording=null;renderKeys();fillSaving();fillSpelling();fillExportDefaults();fillUpdates();
+  recording=null;renderKeys();fillSaving();fillSpelling();fillExportDefaults();fillUpdates();renderProfiles();
   showLookTab(tab||'theme');fillLocation();syncSwitches();$('lookd').hidden=false;
 }
 function closeLook(){recording=null;$('lookd').hidden=true}
@@ -723,6 +724,151 @@ async function useOpenverse(x,tile){
   bgSay('Now behind the page. Pick another, or Done.');
 }
 loadBackground();
+
+/* --- Profiles (profile.js; Settings › Profile, and "Writing as …" on the start page) ---
+   Who is writing on this device, with their settings. The active profile's settings are the ones in use (localStorage and the
+   configuration folder's files, as always), so switching writes the current ones into the profile's file,
+   profiles/<id>.intextprofile, puts the other profile's in their place and reloads, which is the one way to be sure every
+   part of InText picks them up. Whatever was open opens again (as after an update). Export saves that same file wherever the
+   writer chooses; Import adds one (or replaces the profile with its id, if asked). Deleting a profile moves its file to the
+   Trash, from where it can be imported again. The profile list (names and initials) is kept in fountain:profiles. */
+var PROFS='fountain:profiles';
+function profs(){var p=null;try{p=JSON.parse(store(PROFS)||'null')}catch(e){}return p&&Array.isArray(p.list)&&p.list.length?p:null}
+function saveProfs(p){store(PROFS,JSON.stringify(p))}
+function activeProf(){var p=profs();return p&&(p.list.find(function(x){return x.id===p.active})||p.list[0])}
+// The first time: one profile, named from the Author New Screenplay last used (or "Me"), holding the settings already in use
+function ensureProfiles(){
+  if(profs())return;
+  var kept={};try{kept=JSON.parse(store('fountain:newtitlepage')||'{}')||{}}catch(e){}
+  var name=cleanProfName(kept.Author)||'Me',id=newId();
+  saveProfs({active:id,list:[{id:id,name:name,initials:initialsOf(name==='Me'?'':name)}]});
+}
+ensureProfiles();
+function applySigner(){var a=activeProf();setSigner(a?a.initials:'')}
+applySigner();
+async function profDir(){return join(await appConfigPath(),'profiles')}
+async function profPath(id){return join(await profDir(),id+'.'+PROF_EXT)}
+function b64(bytes){var s='';for(var i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s)}
+function unb64(t){var s=atob(t),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b}
+// The profile file for the active profile, from the settings in use now
+async function snapshotProf(){
+  var a=activeProf(),settings={};
+  PROFILE_KEYS.forEach(function(k){var v=store(k);if(typeof v==='string')settings[k]=v});
+  var bg=null;
+  try{var d=await bgDir(),f=join(d,'background.jpg');if(store('fountain:bg')==='on'&&await exists(f))bg={info:await readJson(join(d,'background.json'),{}),jpeg:b64(await readBytes(f))}}catch(e){}
+  return makeProfileFile({profile:a,settings:settings,dictionary:getDict('central'),background:bg});
+}
+// Puts a profile's settings in place of the ones in use (then the caller reloads)
+async function applyProf(r){
+  PROFILE_KEYS.forEach(function(k){try{if(k in r.settings)localStorage.setItem(k,r.settings[k]);else localStorage.removeItem(k)}catch(e){}});
+  setDict('central',r.dictionary);await saveDict('central');
+  var d=await bgDir();
+  if(r.background){await ensureDir(d);await writeBytes(join(d,'background.jpg'),unb64(r.background.jpeg));await writeJson(join(d,'background.json'),r.background.info||{})}
+  else store('fountain:bg','off');                                   // (the picture file stays: the next one replaces it)
+}
+// Back where the writer was once InText reloads, saying whose settings these are now
+function reloadAs(name){
+  store('fountain:resume',JSON.stringify({b:loose?null:binder||null,p:loose?filePath:null,v:'',prof:name}));
+  location.reload();
+}
+async function switchProf(id){
+  var p=profs(),a=activeProf();if(!p||!a||id===a.id)return;
+  var to=p.list.find(function(x){return x.id===id});if(!to)return;
+  var r=readProfileFile(await readText(await profPath(id)));                  // read first: if it can't be, nothing has changed
+  await flush();
+  await ensureDir(await profDir());await writeText(await profPath(a.id),await snapshotProf());
+  r.profile.name=to.name;r.profile.initials=to.initials;                    // (the list is newer than the file for these)
+  await applyProf(r);
+  p.active=id;saveProfs(p);reloadAs(to.name);
+}
+// New Profile…: a name; it starts with the settings in use now (most writers want the same look under a pen name) and no title
+// page details, and InText switches to it
+async function newProf(){
+  var name=await ask({title:'New Profile',message:'Who’s writing? A name, or a pen name.',input:true,value:'',ok:'Create'});
+  name=cleanProfName(name);if(!name)return;
+  var p=profs(),a=activeProf(),id=newId();
+  await flush();await ensureDir(await profDir());await writeText(await profPath(a.id),await snapshotProf());
+  p.list.push({id:id,name:name,initials:initialsOf(name)});p.active=id;saveProfs(p);
+  store('fountain:newtitlepage','');                                        // its own Author, Credit and Contact, from its first New Screenplay
+  reloadAs(name);
+}
+async function exportProf(id){
+  var a=activeProf(),txt;
+  if(id===a.id)txt=await snapshotProf();
+  else{var r=readProfileFile(await readText(await profPath(id))),it=profs().list.find(function(x){return x.id===id});
+    r.profile.name=it.name;r.profile.initials=it.initials;txt=makeProfileFile(r)}
+  var name=fileNameFrom(JSON.parse(txt).profile.name,'')+'.'+PROF_EXT;
+  if(!tauri){save(name,txt,'application/json');return}
+  var path=await saveAs({name:name,label:'InText profile',ext:PROF_EXT},txt);
+  if(path)toast('Exported to '+baseName(path));
+}
+async function importProf(){
+  var f=await pickFile(null,{max:40*1024*1024,what:'profile'});if(!f)return;
+  var r=readProfileFile(await f.file.text()),p=profs(),a=activeProf(),same=p.list.find(function(x){return x.id===r.profile.id});
+  if(same){
+    var c=await ask({title:'Import Profile',message:'“'+same.name+'” is already here'+(same.id===a.id?', and it’s the one in use':'')+'. Replace it with the imported one, or keep both?',choices:[{label:'Keep Both',value:'both'},{label:'Replace',value:'replace',danger:true}]});
+    if(!c)return;
+    if(c==='both'){r.profile.id=newId();r.profile.name+=' (imported)';same=null}
+  }
+  await ensureDir(await profDir());
+  if(same&&same.id===a.id){                                               // replacing the profile in use: its settings, now
+    same.name=r.profile.name;same.initials=r.profile.initials;saveProfs(p);await applyProf(r);reloadAs(same.name);return;
+  }
+  await writeText(await profPath(r.profile.id),makeProfileFile(r));
+  if(same){same.name=r.profile.name;same.initials=r.profile.initials}else p.list.push({id:r.profile.id,name:r.profile.name,initials:r.profile.initials});
+  saveProfs(p);renderProfiles();
+  var go=await ask({title:'Import Profile',message:'“'+r.profile.name+'” is ready. Switch to it now?',choices:[{label:'Not Now',value:''},{label:'Switch',value:'go'}]});
+  if(go)await switchProf(r.profile.id);
+}
+// Delete…: only a profile not in use (switch first), after asking; its file goes to the Trash, where it can be imported from again
+async function deleteProf(id){
+  var p=profs(),it=p.list.find(function(x){return x.id===id});if(!it||id===p.active)return;
+  var ok=await ask({title:'Delete Profile',message:'Delete “'+it.name+'”? Its file goes to the '+trashName+', from where Import Profile can bring it back.',ok:'Move to '+trashName,danger:true});
+  if(!ok)return;
+  var f=await profPath(id);if(await exists(f))await removePath(f);
+  p.list=p.list.filter(function(x){return x.id!==id});saveProfs(p);renderProfiles();
+}
+// Settings › Profile
+function renderProfiles(){
+  var p=profs(),a=activeProf();if(!p||!a)return;
+  if(document.activeElement!==$('profName'))$('profName').value=a.name;
+  if(document.activeElement!==$('profIni'))$('profIni').value=a.initials;
+  $('profSig').textContent='[['+sigText(a.initials)+'like this]]';
+  var k=keyText(getKey('addComment'));$('profKey').hidden=!k;$('profKey').querySelector('kbd').textContent=k;   // (as set now in Shortcuts)
+  $('profList').innerHTML=p.list.map(function(x){
+    var on=x.id===a.id;
+    return '<div class="krow" data-id="'+esc(x.id)+'"><span><b>'+esc(x.name)+'</b>'+(x.initials?' <em>'+esc(x.initials)+'</em>':'')+(on?' <em>· in use</em>':'')+'</span>'+
+      (on?'':'<button data-pa="switch">Switch</button>')+'<button data-pa="export">Export…</button>'+(on?'':'<button data-pa="delete">Delete…</button>')+'</div>';
+  }).join('');
+  $('spProfN').textContent=a.name;
+}
+$('profList').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-pa]');if(!b)return;var id=b.closest('[data-id]').dataset.id;
+  ({switch:switchProf,export:exportProf,delete:deleteProf})[b.dataset.pa](id).catch(failed);
+});
+$('profNew').onclick=function(){newProf().catch(failed)};
+$('profImport').onclick=function(){importProf().catch(failed)};
+// The name and initials save as they're typed; initials follow the name until the writer types their own
+$('profName').addEventListener('input',function(){
+  var p=profs(),a=p.list.find(function(x){return x.id===p.active});if(!a)return;
+  var follow=!a.initials||a.initials===initialsOf(a.name);
+  a.name=cleanProfName(this.value)||a.name;if(follow)a.initials=initialsOf(a.name);
+  saveProfs(p);applySigner();renderProfiles();
+});
+$('profIni').addEventListener('input',function(){
+  var p=profs(),a=p.list.find(function(x){return x.id===p.active});if(!a)return;
+  var v=cleanInitials(this.value);if(v!==this.value)this.value=v;
+  a.initials=v;saveProfs(p);applySigner();renderProfiles();
+});
+// Writing as …: the profiles to switch between, and Profiles… for the rest
+$('spProf').onclick=function(e){
+  var p=profs(),a=activeProf(),r=this.getBoundingClientRect();
+  var items=[{header:'Writing as'}].concat(p.list.map(function(x){
+    return {label:(x.id===a.id?'✓ ':'')+x.name,run:function(){if(x.id!==a.id)switchProf(x.id).catch(failed)}};
+  }),[{sep:1},{label:'Profiles…',run:function(){openLook('profile')}}]);
+  showCtx(r.left,r.bottom+4,items);e.stopPropagation();
+};
+renderProfiles();
 
 /* Keep the layout above the on-screen keyboard */
 var vv=window.visualViewport;
@@ -4694,6 +4840,8 @@ document.addEventListener('keydown',function(e){
   if(matches(e,'save')){e.preventDefault();(native?flush().then(function(){toast('Saved')}):carbonCopy()).catch(failed)}
   else if(matches(e,'open')){e.preventDefault();openDoc()}
   // not over another panel: its own question comes first (and New Screenplay's panel is already open, or waiting)
+  // Add Comment at the caret, in the open screenplay or note (signed with the profile's initials), not over a panel
+  else if(matches(e,'addComment')){if(view&&$('splash').classList.contains('closed')&&!document.querySelector('.modal:not([hidden])')&&!e.target.closest('#cardp')){e.preventDefault();addComment(view,view.state.selection.main.head,mdMode)}}
   else if(matches(e,'newScript')){e.preventDefault();if(native&&!document.querySelector('.modal:not([hidden])'))newScreenplayHere().catch(failed)}
   else if(matches(e,'focus')){e.preventDefault();toggleFocus()}
   else if(matches(e,'help')){e.preventDefault();if($('helpd').hidden)openHelp();else $('helpd').hidden=true}
@@ -4759,7 +4907,8 @@ if(native){
   if(resume){
     store('fountain:resume','');
     (resume.b?openBinder(resume.b):resume.p?openPath(resume.p):Promise.resolve()).then(function(){
-      if(resume.v===__APP_VERSION__)toast('Now on InText '+__APP_VERSION__+(resume.auto?' (updated automatically while you were away; Settings › Updates changes that)':''),resume.auto?8000:3000);
+      if(resume.prof)toast('Writing as '+resume.prof,3000);
+      else if(resume.v===__APP_VERSION__)toast('Now on InText '+__APP_VERSION__+(resume.auto?' (updated automatically while you were away; Settings › Updates changes that)':''),resume.auto?8000:3000);
     }).catch(function(){});
   }
   // and once a day (a day after the last look, even across restarts), with an automatic update installed once the writer's

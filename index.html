@@ -147,12 +147,12 @@
   </div>
   <div class="dbtns"><span class="grow"></span><button id="bklX" class="pri">Done</button></div>
 </div></div>
-<!-- Settings: Theme, Page, View, Shortcuts, Spelling, Export and Updates. The switches show their state (On / Off) and take
+<!-- Settings: Theme, Page, View, Shortcuts, Saving, Spelling, Export, Profile and Updates. The switches show their state (On / Off) and take
      effect straight away. Settings for one Binder are in Binder Settings (the gear at the bottom of the Binder tab). -->
 <div id="lookd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="lookH">
   <h2 id="lookH">Settings</h2>
   <div class="ptabs" role="tablist" aria-label="Settings">
-    <button role="tab" data-pt="theme" class="on" aria-selected="true" aria-controls="pt-theme" id="ptb-theme">Theme</button><button role="tab" data-pt="page" aria-selected="false" aria-controls="pt-page" id="ptb-page">Page</button><button role="tab" data-pt="view" aria-selected="false" aria-controls="pt-view" id="ptb-view">View</button><button role="tab" data-pt="keys" aria-selected="false" aria-controls="pt-keys" id="ptb-keys">Shortcuts</button><button role="tab" data-pt="saving" aria-selected="false" aria-controls="pt-saving" id="ptb-saving">Saving</button><button role="tab" data-pt="spell" aria-selected="false" aria-controls="pt-spell" id="ptb-spell">Spelling</button><button role="tab" data-pt="export" aria-selected="false" aria-controls="pt-export" id="ptb-export">Export</button><button role="tab" data-pt="updates" aria-selected="false" aria-controls="pt-updates" id="ptb-updates">Updates</button>
+    <button role="tab" data-pt="theme" class="on" aria-selected="true" aria-controls="pt-theme" id="ptb-theme">Theme</button><button role="tab" data-pt="page" aria-selected="false" aria-controls="pt-page" id="ptb-page">Page</button><button role="tab" data-pt="view" aria-selected="false" aria-controls="pt-view" id="ptb-view">View</button><button role="tab" data-pt="keys" aria-selected="false" aria-controls="pt-keys" id="ptb-keys">Shortcuts</button><button role="tab" data-pt="saving" aria-selected="false" aria-controls="pt-saving" id="ptb-saving">Saving</button><button role="tab" data-pt="spell" aria-selected="false" aria-controls="pt-spell" id="ptb-spell">Spelling</button><button role="tab" data-pt="export" aria-selected="false" aria-controls="pt-export" id="ptb-export">Export</button><button role="tab" data-pt="profile" aria-selected="false" aria-controls="pt-profile" id="ptb-profile">Profile</button><button role="tab" data-pt="updates" aria-selected="false" aria-controls="pt-updates" id="ptb-updates">Updates</button>
   </div>
   <div class="pbody">
     <section id="pt-theme" role="tabpanel" aria-labelledby="ptb-theme">
@@ -172,9 +172,9 @@
           <button style="--c:#5b6577" data-c="#5b6577" aria-label="Slate"></button>
         </div>
         <input id="hex" type="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Custom hex, e.g. #c2410c" aria-label="Custom hex color"></div></div>
-      <!-- A picture behind the page in place of the plain backdrop (main.js, Background); kept on this device -->
+      <!-- A picture behind the page in place of the plain backdrop (main.js, Background); kept on this device, and in the profile file -->
       <div class="lbl" id="bgL">Background <em id="bgS">None</em></div>
-      <p class="hint">A picture behind the page, in place of the plain backdrop around it. It stays on this device.</p>
+      <p class="hint">A picture behind the page, in place of the plain backdrop around it. It belongs to your profile (Settings › Profile).</p>
       <div class="bgrow"><div id="bgThumb" class="bgthumb" aria-hidden="true"></div><div class="bgbtns"><button id="bgFind">Find a CC0 Picture…</button><button id="bgPick">Upload a Picture…</button><button id="bgOff">No Picture</button></div></div>
       <p id="bgCredit" class="hint" hidden></p>
       <div id="bgBlurRow" class="bgblur" hidden><label for="bgBlur">Blur</label><input type="range" id="bgBlur" min="0" max="40" step="1" value="0"><em id="bgBlurV">Off</em></div>
@@ -266,6 +266,20 @@
       </div>
     </section>
     <!-- Updates: the installed app looks for new versions by itself unless told not to; Check now opens the version list -->
+    <!-- Profiles (main.js, profile.js): who is writing, and the settings that go with them. Several per device; each moves to
+         another device as one .intextprofile file. -->
+    <section id="pt-profile" role="tabpanel" aria-labelledby="ptb-profile" hidden>
+      <div class="lbl">Writing As</div>
+      <div class="locf proff">
+        <label><span>Name</span><input id="profName" class="ain" autocomplete="name" maxlength="60"></label>
+        <label><span>Initials</span><input id="profIni" class="ain" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6"></label>
+      </div>
+      <p class="hint">Your initials sign the comments you add, <code id="profSig">[[PM: like this]]</code>, so co-writers in a shared Binder can see whose note is whose. Right-click › Add comment<span id="profKey">, <kbd data-k="addComment"></kbd>,</span> or type <code>[[</code>.</p>
+      <div class="lbl">Profiles</div>
+      <p class="hint">Each profile has its own look, page and view settings, shortcuts, export options, dictionary words, background picture and title page details. Export one to use it on another device; Import adds it there.</p>
+      <div id="profList" class="klist proflist"></div>
+      <div class="prow profbtns"><button id="profNew">New Profile…</button><button id="profImport">Import Profile…</button></div>
+    </section>
     <section id="pt-updates" role="tabpanel" aria-labelledby="ptb-updates" hidden>
       <p id="updVer" class="hint"></p>
       <div id="updApp">
@@ -331,7 +345,7 @@
       <p>Click the title in the header, or the title page above the script, to fill in the title, credit, author and contact details. Empty fields are left off; the draft date updates itself. Keys can be in any capitals (<code>TITLE:</code> is <code>Title:</code>).</p>
       <p>If a screenplay opens with a title page InText can’t sort out, it shows it as it is and as it would be fixed, and asks. A ⚠ beside a line is a question: a <code>Title:</code> on its own in the script (is it the title page?), or notes above the title page (fold them away?). A title page further down the script shows as one small marker, and prints as a title page of its own.</p>
       <div class="lbl">Comments<span class="hl-files">, pictures and notes</span></div>
-      <p>Right-click › <b>Add comment</b> puts a note to yourself beside the page. In the file it’s an ordinary Fountain note, <code>[[like this]]</code>, which other apps ignore.<span class="hl-files"> Right-click › <b>Insert picture here…</b> adds an image to a screenplay, sized for print as it’s added (unless Settings › Saving says not to); right-click a picture to resize, replace or remove it.</span></p>
+      <p>Right-click › <b>Add comment</b> (or <kbd data-k="addComment"></kbd>, or type <code>[[</code>) puts a note to yourself beside the page, signed with your initials from Settings › Profile. In the file it’s an ordinary Fountain note, <code>[[like this]]</code>, which other apps ignore.<span class="hl-files"> Right-click › <b>Insert picture here…</b> adds an image to a screenplay, sized for print as it’s added (unless Settings › Saving says not to); right-click a picture to resize, replace or remove it.</span></p>
       <p class="hl-files">Notes (<code>.md</code>, <code>.txt</code>) are for everything that isn’t script: research, outlines, character bios. <code># Heading</code> makes a heading, listed in the Infodrawer, and <code>#tag</code> (no space) tags a note. Markdown’s symbols (<code>**</code>, <code>_</code>, <code>#</code>…) hide on lines you aren’t editing.</p>
     </section>
     <section id="ht-tools" role="tabpanel" aria-labelledby="htb-tools" hidden>
@@ -473,6 +487,8 @@
     <div class="sp-actions"><button id="spOpen" class="pri">Open Binder</button><button id="spNew">Create Binder</button></div>
     <!-- A single screenplay, outside any binder. Its InText files go in the central .binder in the app's configuration folder. -->
     <div class="sp-actions sp-loose"><button id="spNewS">New Screenplay</button><button id="spOpenS">Open Screenplay</button></div>
+    <!-- Who's writing (main.js profiles): a click lists the profiles to switch between, and Profiles… in Settings -->
+    <button id="spProf" class="sp-prof" aria-haspopup="menu">Writing as <b id="spProfN"></b> ▾</button>
     <p class="sp-load">Starting…</p>
     <div id="spRecent"></div>
     <!-- Small on purpose: useful now and then, never the point of the start page -->

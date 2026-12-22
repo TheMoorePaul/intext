@@ -260,10 +260,12 @@ fn ours(app: &tauri::AppHandle, path: &str) -> Option<std::path::PathBuf> {
     let p = std::fs::canonicalize(path).ok()?;
     let under = |root: Option<std::path::PathBuf>| root.and_then(|r| std::fs::canonicalize(r).ok()).map_or(false, |r| p.starts_with(&r) && p != r);
     let paths = app.path();
-    // (and the spelling languages from Settings › Spelling › Global dictionary, in the configuration folder's dictionaries/)
+    // (and the spelling languages from Settings › Spelling › Global dictionary, in the configuration folder's dictionaries/,
+    // and the profiles from Settings › Profile, in its profiles/)
     let in_app_folders = under(paths.document_dir().ok().map(|d| d.join("InText")))
         || under(paths.app_config_dir().ok().map(|d| d.join(".binder")))
-        || under(paths.app_config_dir().ok().map(|d| d.join("dictionaries")));
+        || under(paths.app_config_dir().ok().map(|d| d.join("dictionaries")))
+        || under(paths.app_config_dir().ok().map(|d| d.join("profiles")));
     // Android: loose screenplays live in the shared Documents/InText folder (see ANDROID_STORAGE in src/native.js)
     #[cfg(target_os = "android")]
     let in_app_folders = in_app_folders || under(Some(std::path::PathBuf::from("/storage/emulated/0/Documents/InText")));

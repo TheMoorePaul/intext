@@ -234,7 +234,7 @@ try{
   await click('#bMenu');await sleep(200);
   ok(await js(`!document.querySelector('#menu [data-m="keys"]')&&/^Settings/.test(document.querySelector('#menu [data-m="look"]').textContent)`),'⋯ has Settings… (Keyboard shortcuts is inside it now)');
   await js(`document.querySelector('#menu [data-m="look"]').click()`);await sleep(400);
-  ok(await js(`!document.getElementById('lookd').hidden`)&&await js(`[...document.querySelectorAll('#lookd .ptabs [role=tab]')].filter(t=>!t.hidden).map(t=>t.textContent).join('|')==='Theme|Page|View|Shortcuts|Saving|Spelling|Export|Updates'&&document.getElementById('lookH').textContent==='Settings'`),'Settings has Theme, Page, View, Shortcuts, Saving, Spelling, Export and Updates');
+  ok(await js(`!document.getElementById('lookd').hidden`)&&await js(`[...document.querySelectorAll('#lookd .ptabs [role=tab]')].filter(t=>!t.hidden).map(t=>t.textContent).join('|')==='Theme|Page|View|Shortcuts|Saving|Spelling|Export|Profile|Updates'&&document.getElementById('lookH').textContent==='Settings'`),'Settings has Theme, Page, View, Shortcuts, Saving, Spelling, Export, Profile and Updates');
   await js(`document.querySelector('#lookd [data-pt=\"keys\"]').click()`);await sleep(200);
   ok(await js(`document.querySelectorAll('#klist .krow').length>8&&!document.getElementById('pt-keys').hidden`),'Shortcuts lists every shortcut');
   await js(`document.querySelector('#lookd [data-pt=\"spell\"]').click()`);await sleep(200);
@@ -734,6 +734,64 @@ try{
   }
   await infobar('f');await click('#list [data-tv="all"]');await sleep(600);
   ok((await stored()).includes('Second/.binder/')&&await js(`!!document.querySelector('#list [data-bh="/web/Second"].here')&&!!document.querySelector('#list [data-bh="/web/Pilot"]')`),'a new folder made there becomes a Binder, opened, and on the Shelf beside the others');
+
+  // -- Profiles (Settings › Profile): name and initials sign comments; a second profile keeps its own settings; switching
+  // reloads with them, back where the writer was; a profile not in use goes to the Trash
+  {
+    await js(`window.EV=()=>{const c=document.querySelector('#ed .cm-content')||document.querySelector('.cm-content');return (c.cmView&&c.cmView.view)||(c.cmTile&&c.cmTile.view)}`);
+    const docText=()=>js(`EV().state.doc.toString()`);
+    const typeKey=async(ch,code,vk)=>{await send('Input.dispatchKeyEvent',{type:'keyDown',key:ch,code,windowsVirtualKeyCode:vk,text:ch,unmodifiedText:ch});await send('Input.dispatchKeyEvent',{type:'keyUp',key:ch,code,windowsVirtualKeyCode:vk});await sleep(80)};
+    const profsNow=()=>js(`JSON.parse(localStorage.getItem('fountain:profiles'))`);
+    const p0=await profsNow();
+    if(await js(`document.body.classList.contains('open')`)){await js(`document.getElementById('sh').click()`);await sleep(400)}   // (the Infodrawer from the step before: a tap on the shade beside it closes it)
+    ok(p0&&p0.list.length===1&&p0.list[0].id===p0.active&&await js(`document.getElementById('spProfN').textContent`)===p0.list[0].name,'there is always a profile: the first one made by itself, named on the start page '+JSON.stringify(p0));
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
+    await js(`(()=>{const i=document.getElementById('profName');i.value='Paul Moore';i.dispatchEvent(new Event('input'))})()`);await sleep(200);
+    ok(await js(`document.getElementById('profIni').value==='PM'&&document.getElementById('profSig').textContent==='[[PM: like this]]'&&JSON.parse(localStorage.getItem('fountain:profiles')).list[0].name==='Paul Moore'`),'the name sets the initials, which sign comments: [[PM: like this]]');
+    await click('#lookX');await sleep(300);
+    // Add Comment's shortcut (Ctrl+Alt+M) signs it; typing [[ signs a note; [[ then image: is a picture line, unsigned
+    await js(`(()=>{const v=EV();v.focus();v.dispatch({selection:{anchor:v.state.doc.length}})})()`);
+    await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'m',code:'KeyM',windowsVirtualKeyCode:77,modifiers:3});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'m',code:'KeyM',windowsVirtualKeyCode:77,modifiers:3});await sleep(500);
+    const c1=await docText();
+    await js(`(()=>{const v=EV();v.focus();v.dispatch({changes:{from:v.state.doc.length,insert:'\\n\\nAction. '},selection:{anchor:v.state.doc.length+10}})})()`);
+    await typeKey('[','BracketLeft',219);await typeKey('[','BracketLeft',219);await sleep(500);
+    const inCard=await js(`!!document.activeElement&&(document.activeElement.classList.contains('mnote')||document.activeElement.classList.contains('cpop')||document.activeElement.isContentEditable)&&!document.activeElement.classList.contains('cm-content')`);
+    await send('Input.insertText',{text:'Check this'});await sleep(300);
+    const c2=await docText();
+    await js(`(()=>{const v=EV();v.dispatch({changes:{from:v.state.doc.length,insert:'\\n\\n'},selection:{anchor:v.state.doc.length+2}})})()`);
+    await js(`EV().focus()`);await typeKey('[','BracketLeft',219);await typeKey('[','BracketLeft',219);await sleep(500);await send('Input.insertText',{text:'image: pic.png'});await sleep(300);
+    const c3=await docText();
+    ok(/\[\[PM: Comment\]\]/.test(c1),'Add Comment (Ctrl+Alt+M) signs the comment: [[PM: Comment]] '+JSON.stringify(c1.slice(-40)));
+    ok(inCard&&/Action\. \[\[PM: Check this\]\]$/.test(c2),'typing [[ starts a signed comment, as Add Comment does: its card open, the placeholder selected to type over '+JSON.stringify(c2.slice(-40)));
+    ok(/\[\[image: pic\.png\]\]$/.test(c3),'[[ then image: … is a picture line, the signature taken out '+JSON.stringify(c3.slice(-30)));
+    await js(`(()=>{const v=EV();v.dispatch({changes:{from:0,to:v.state.doc.length,insert:'INT. DINER - NIGHT\\n'}})})()`);await sleep(1500);
+    // a second profile: New Profile… switches to it (a reload), back in this Binder
+    const theme0=await js(`localStorage.getItem('fountain:theme')`);
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
+    await click('#profNew');await answer('Pen Name');
+    await until(`document.documentElement.classList.contains('booted')&&JSON.parse(localStorage.getItem('fountain:profiles')).list.length===2`,15000);await sleep(2500);
+    const p1=await profsNow(),pen=p1.list.find(x=>x.name==='Pen Name');
+    ok(pen&&p1.active===pen.id&&pen.initials==='PN'&&await js(`document.getElementById('spProfN').textContent==='Pen Name'&&document.getElementById('splash').classList.contains('closed')&&document.getElementById('tTitle').textContent==='Second Start'`),
+      'New Profile switches to it, and InText opens again where it was '+JSON.stringify(p1));
+    const other=theme0==='dark'?'light':'dark';
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#themes [data-th="'+other+'"]');await sleep(200);
+    await click('#ptb-profile');await sleep(300);
+    const filePM=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('profiles')).then(d=>d.getFileHandle(${JSON.stringify(p0.list[0].id+'.intextprofile')})).then(f=>f.getFile()).then(f=>f.text())`).catch(()=>'');
+    ok(/"format": "intext-profile"/.test(filePM)&&/"name": "Paul Moore"/.test(filePM),'the profile switched away from is kept as its own file, profiles/<id>.intextprofile');
+    await click('#profList [data-id="'+p0.list[0].id+'"] [data-pa="switch"]');
+    await until(`document.documentElement.classList.contains('booted')&&JSON.parse(localStorage.getItem('fountain:profiles')).active===${JSON.stringify(p0.list[0].id)}`,15000);await sleep(2500);
+    ok(await js(`localStorage.getItem('fountain:theme')`)===theme0&&await js(`document.getElementById('spProfN').textContent==='Paul Moore'`),'switching back brings back that profile\'s theme ('+theme0+'), not the other\'s ('+other+')');
+    const fileP=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('profiles')).then(d=>d.getFileHandle(${JSON.stringify(pen.id+'.intextprofile')})).then(f=>f.getFile()).then(f=>f.text())`).catch(()=>'');
+    ok(new RegExp('"fountain:theme": "'+other+'"').test(fileP),'and Pen Name kept its own theme in its file');
+    // Delete… a profile not in use: asked first, then to the Trash
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
+    ok(await js(`!document.querySelector('#profList [data-id="${p0.list[0].id}"] [data-pa="delete"]')`),'the profile in use can\'t be deleted');
+    await click('#profList [data-id="'+pen.id+'"] [data-pa="delete"]');
+    const q=await js(`document.getElementById('askM').textContent`);await click('#askOk');await sleep(800);
+    const gone=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('profiles')).then(d=>d.getFileHandle(${JSON.stringify(pen.id+'.intextprofile')})).then(()=>false,()=>true)`);
+    ok(/Trash/.test(q)&&gone&&(await profsNow()).list.length===1,'Delete asks first, then moves the profile\'s file to the Trash '+JSON.stringify(q));
+    await click('#lookX');await sleep(300);
+  }
 
   ok(await js(`window.__csp.length===0`),'still nothing blocked after using it (Binders, the Trash, the service worker)'+(await js(`window.__csp.join(', ')`).then(x=>x?': '+x:'')));
   // anything marked hidden really is hidden (a display rule in the stylesheet can override the hidden attribute; modals fade out instead)

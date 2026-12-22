@@ -9,6 +9,11 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Profiles (Settings › Profile, and "Writing as …" on the start page): who's writing on this device, with their settings. Several per device (a shared computer, a pen name); switching saves one profile's settings and brings the other's back. A profile carries the theme, accent color, background picture and blur, the page and view switches, export and picture options, keyboard shortcuts, spelling on or off, the backup interval, Your Dictionary's words, and the Credit, Author and Contact New Screenplay fills in.
+- Export… saves a profile as one .intextprofile file, and Import Profile… adds it on another device (offering to replace the profile it came from if that's there, and to switch to it). Delete… asks first and moves the profile's file to the Trash.
+- Signed comments: the profile's initials sign the comments you add, [[PM: like this]] (<!-- PM: like this --> in notes), so co-writers can see whose note is whose.
+- Add Comment has a shortcut, Ctrl+Alt+M (⌘⌥M on a Mac), and typing [[ in a screenplay starts a comment the same way (with initials set): its card opens with "Comment" selected.
 
 ## [0.43.0] - 2026-12-22
 ### Added

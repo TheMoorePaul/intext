@@ -49,6 +49,12 @@
           "path": "$APPCONFIG/backgrounds/**"
         },
         {
+          "path": "$APPCONFIG/profiles"
+        },
+        {
+          "path": "$APPCONFIG/profiles/**"
+        },
+        {
           "path": "$APPCONFIG/.binder"
         },
         {

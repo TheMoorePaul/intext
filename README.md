@@ -550,11 +550,40 @@ paper-colored, so the words always sit on the page). **Find a CC0 Picture…** s
 search engine for openly licensed pictures, for wide pictures whose owners marked them CC0 (no rights reserved, so any use is
 fine, credit or not); **Upload a Picture…** uses one of your own (PNG, JPEG, GIF or WebP; your file isn't touched). Either way InText
 keeps a screen-sized JPEG copy on this device, in the app's configuration folder (`backgrounds/`), and Settings shows where it came
-from under the preview. A new picture replaces that copy; **No Picture** goes back to the plain backdrop. **Blur** (Off to 40 px) softens the
+from under the preview. It belongs to your profile, so it goes along when you export one (see Profiles). A new picture replaces that copy; **No Picture** goes back to the plain backdrop. **Blur** (Off to 40 px) softens the
 picture, so a busy photo can sit quietly behind the words. Openverse is asked without an account (the same way openverse.org asks),
 only for CC0 pictures, and the previews and the picture both come through Openverse's own image service, so `api.openverse.org`
 is the only address InText talks to for it. On a phone the page fills the screen, so a background shows mostly in landscape and
 on tablets.
+
+## Profiles
+
+A profile is who's writing, with their settings. ⋯ › Settings… › **Profile** has your **Name** and **Initials**, and the list of
+profiles on this device; the start page says **Writing as …** (click it to switch). A device can hold several: a shared
+computer, or a pen name.
+
+- **Signed comments.** Your initials sign the comments you add, `[[PM: like this]]`, so co-writers in a shared Binder can
+  see whose note is whose. Right-click › Add comment, Ctrl+Alt+M (⌘⌥M on a Mac, changeable in Settings › Shortcuts), or type
+  `[[` in a screenplay: each opens the comment's card with "Comment" selected to type over. In notes the comment is
+  `<!-- PM: like this -->`. The initials start from your name (Paul Moore, PM) and can be anything up to six letters,
+  digits, dots or hyphens. With no initials, comments aren't signed. A card left with only its signature is removed like an
+  empty one, and `image: …` typed into a new card makes a picture line, which isn't signed.
+- **What a profile carries:** the theme, accent color and background picture (with its blur); the title page, scene numbers
+  and force flags switches; export and picture options; keyboard shortcuts; spelling on or off; how often backups are made;
+  the words in Your Dictionary; and the Credit, Author and Contact New Screenplay fills in. Not carried: things that belong to
+  the device or to what's open (the Shelf, recent files, window and panel positions, updates, Location, folds), and anything
+  kept in a Binder, which travels with the Binder.
+- **Switching** saves the current profile's settings, puts the other profile's in their place, and reloads InText, back
+  where you were.
+- **New Profile…** asks for a name and starts with the settings in use now, with no title page details of its own yet.
+- **Export…** saves a profile as one `.intextprofile` file; **Import Profile…** on another device adds it (or replaces the
+  profile it came from, if that's already there, when you choose to) and offers to switch to it. No account and no server:
+  the file goes however you like (email, a USB stick, a synced folder).
+- **Delete…** is for a profile not in use. It asks first, then moves the profile's file to the Trash, from where Import
+  Profile can bring it back.
+
+Profiles live in the app's configuration folder, `profiles/<id>.intextprofile`, one file each (the format is in
+[docs/FILE-FORMAT.md](docs/FILE-FORMAT.md)).
 
 ## Location
 

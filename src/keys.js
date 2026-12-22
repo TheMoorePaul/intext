@@ -15,6 +15,8 @@ export const ACTIONS=[
   {id:'open',label:'Open…',def:'Mod-o'},
   // New Screenplay: ⌘N / Ctrl+N in the apps; no key by default in the web app (see inApp), where one can still be set
   {id:'newScript',label:'New Screenplay',def:inApp?'Mod-n':''},
+  // Add Comment: the shortcut Word and Google Docs use for a comment (Ctrl+Alt+M, ⌘⌥M on a Mac); signed with the profile's initials
+  {id:'addComment',label:'Add Comment',def:'Mod-Alt-m'},
   {id:'undo',label:'Undo',def:'Mod-z'},
   {id:'redo',label:'Redo',def:'Mod-Shift-z'},
   {id:'find',label:'Find and Replace',def:'Mod-f'},

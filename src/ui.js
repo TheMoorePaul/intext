@@ -58,7 +58,8 @@ export function ask(o){
   return turn;
 }
 // hint(value, el): for a typed answer, fills a line under the box as it's typed (New Note shows the file name it'll get there)
-function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false,hint=null}){
+// cancel: the cancel button's label, when "Cancel" isn't the right word ("Not Now")
+function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false,hint=null,cancel='Cancel'}){
   return new Promise(resolve=>{
     const d=$('ask'),inp=$('askI'),list=$('askL'),okb=$('askOk');
     $('askT').textContent=title;$('askM').textContent=message;$('askM').hidden=!message;
@@ -72,7 +73,7 @@ function askNow({title,message='',input=false,value='',choices=null,ok='OK',dang
     const key=e=>{if(d.hidden)return;if(e.key==='Escape')done(null);else if(e.key==='Enter'&&input)done(inp.value)};
     if(choices)choices.forEach(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=()=>done(c.value);list.appendChild(b)});
     okb.onclick=()=>done(input?inp.value:true);
-    $('askX').onclick=()=>done(null);
+    $('askX').textContent=cancel;$('askX').onclick=()=>done(null);
     d.onclick=e=>{if(e.target===d)done(null)};
     document.addEventListener('keydown',key);
     d.hidden=false;

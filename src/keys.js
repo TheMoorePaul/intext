@@ -90,11 +90,15 @@ function keyName(e){
   return e.key;
 }
 // The shortcut a keyboard event makes, or null for a lone modifier key. Shift+a letter records as "Shift-a", not "A".
-export function fromEvent(e){
-  if(/^(Shift|Control|Alt|Meta|OS|CapsLock|Dead)$/.test(e.key))return null;
-  let k=keyName(e);
+// On a Mac, Option changes the letter a key types (⌥M is µ), so a shortcut with Option is read by the key's place instead
+// (⌘⌥M is Mod-Alt-m). Not elsewhere: there Ctrl+Alt is AltGr on many keyboards, and AltGr+M has to keep typing µ (German).
+export function fromEvent(e){return fromEventOn(e,isMac)}
+export function fromEventOn(e,mac){
+  const byPlace=mac&&e.altKey&&/^Key[A-Z]$/.test(e.code||'');   // (⌥N and ⌥E are "Dead" keys on a Mac: still read by place)
+  if(!byPlace&&/^(Shift|Control|Alt|Meta|OS|CapsLock|Dead)$/.test(e.key))return null;
+  let k=byPlace?e.code.slice(3).toLowerCase():keyName(e);
   if(e.shiftKey&&k.length===1&&e.code&&/^Key[A-Z]$/.test(e.code))k=e.code.slice(3).toLowerCase();
-  const m=[];
+  const isMac=mac,m=[];
   if(isMac?e.metaKey:e.ctrlKey)m.push('Mod');
   if(isMac&&e.ctrlKey)m.push('Ctrl');
   if(!isMac&&e.metaKey)m.push('Meta');

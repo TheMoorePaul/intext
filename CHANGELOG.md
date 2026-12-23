@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- On a Mac, keyboard shortcuts with Option and a letter (⌘⌥M, or any you set) work: Option changes the letter a key types (⌥M types µ), so those are now read by the key's place. Elsewhere they're still read by the letter typed, so AltGr+M on a German keyboard keeps typing µ.
 ### Added
 - Profiles (Settings › Profile, and "Writing as …" on the start page): who's writing on this device, with their settings. Several per device (a shared computer, a pen name); switching saves one profile's settings and brings the other's back. A profile carries the theme, accent color, background picture and blur, the page and view switches, export and picture options, keyboard shortcuts, spelling on or off, the backup interval, Your Dictionary's words, and the Credit, Author and Contact New Screenplay fills in.
 - Export… saves a profile as one .intextprofile file, and Import Profile… adds it on another device (offering to replace the profile it came from if that's there, and to switch to it). Delete… asks first and moves the profile's file to the Trash.

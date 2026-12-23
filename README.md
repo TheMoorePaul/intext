@@ -559,7 +559,8 @@ on tablets.
 
 ## Profiles
 
-A profile is who's writing, with their settings. ⋯ › Settings… › **Profile** has your **Name** and **Initials**, and the list of
+A profile is who's writing, with their settings. ⋯ › Settings… › **Profile** has its **Name** (and **Initials**, shown only while
+you have no pen names), your pen names, and the list of
 profiles on this device; the start page says **Writing as …** (click it to switch). A device can hold several: a shared
 computer, or a pen name.
 

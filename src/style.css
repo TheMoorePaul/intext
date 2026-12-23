@@ -565,6 +565,8 @@ html.native #splash .sp-in{padding-top:56px}
 @media (hover:hover){.sp-prof:hover{border-color:var(--line);color:var(--fg)}}
 /* Settings › Profile: name and initials side by side, the initials box narrow; the list of profiles like the shortcuts list */
 .proff{grid-template-columns:1fr 90px}
+.proff.one{grid-template-columns:1fr}
+#profIniL[hidden]{display:none}
 .proflist{max-height:none;margin:4px 18px 8px}
 .proflist .krow>span b{font-weight:600}
 .proflist .krow button{padding:4px 10px;border-radius:var(--r);background:var(--line);font-size:13px}
@@ -845,7 +847,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 /* ---- The Appearance and Export panels ---- */
 .dlg.panel{width:min(480px,100%)}
 /* Appearance keeps one height whichever tab is showing (the tallest, Theme, scrolls on short screens), so it doesn't jump */
-#lookd .dlg{height:min(640px,100%);width:min(680px,100%)}   /* room for all eight tabs */
+#lookd .dlg{height:min(640px,100%);width:min(760px,100%)}   /* room for all nine tabs */
 #lookd .pbody{flex:1}
 .locf[hidden]{display:none}
 .panel .pbody{overflow-y:auto;padding:0 18px 4px;min-height:0}

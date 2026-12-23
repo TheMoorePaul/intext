@@ -821,7 +821,15 @@ async function snapshotProf(){
   PROFILE_KEYS.forEach(function(k){var v=store(k);if(typeof v==='string')settings[k]=v});
   var bg=null;
   try{var d=await bgDir(),f=join(d,'background.jpg');if(store('fountain:bg')==='on'&&await exists(f))bg={info:await readJson(join(d,'background.json'),{}),jpeg:b64(await readBytes(f))}}catch(e){}
-  return makeProfileFile({profile:a,settings:settings,dictionary:getDict('central'),background:bg});
+  return makeProfileFile({profile:a,settings:settings,dictionary:await centralWords(),background:bg});
+}
+// Your Dictionary's words as they are now. Until a Binder or screenplay has opened they haven't been read (loadDicts), and the
+// start page, where "Writing as" switches profiles, is exactly that moment: read them from where they're kept, so a profile is
+// never saved with an empty list (which switching back would then write over the real one).
+async function centralWords(){
+  if(centralLoaded)return getDict('central');
+  if(!native){try{return JSON.parse(store('fountain:dict:central')||'[]')}catch(e){return []}}
+  return readJson(join(await appConfigPath(),'dictionary.json'),[]);
 }
 // Puts a profile's settings in place of the ones in use (then the caller reloads)
 async function applyProf(r){
@@ -883,7 +891,7 @@ async function importProf(){
   await writeText(await profPath(r.profile.id),makeProfileFile(r));
   if(same){same.name=r.profile.name;same.initials=r.profile.initials}else p.list.push({id:r.profile.id,name:r.profile.name,initials:r.profile.initials});
   saveProfs(p);renderProfiles();
-  var go=await ask({title:'Import Profile',message:'“'+r.profile.name+'” is ready. Switch to it now?',choices:[{label:'Not Now',value:''},{label:'Switch',value:'go'}]});
+  var go=await ask({title:'Import Profile',message:'“'+r.profile.name+'” is ready. Switch to it now?',choices:[{label:'Switch',value:'go'}],cancel:'Not Now'});
   if(go)await switchProf(r.profile.id);
 }
 // Delete…: only a profile not in use (switch first), after asking; its file goes to the Trash, where it can be imported from again
@@ -900,11 +908,11 @@ function renderProfiles(){
   if(document.activeElement!==$('profName'))$('profName').value=a.name;
   if(document.activeElement!==$('profIni'))$('profIni').value=a.initials;
   $('profSig').textContent='[['+sigText(signerNow())+'like this]]';
-  renderPens();
+  renderPens();iniBox();
   var k=keyText(getKey('addComment'));$('profKey').hidden=!k;$('profKey').querySelector('kbd').textContent=k;   // (as set now in Shortcuts)
   $('profList').innerHTML=p.list.map(function(x){
     var on=x.id===a.id;
-    return '<div class="krow" data-id="'+esc(x.id)+'"><span><b>'+esc(x.name)+'</b>'+(x.initials?' <em>'+esc(x.initials)+'</em>':'')+(on?' <em>· in use</em>':'')+'</span>'+
+    return '<div class="krow" data-id="'+esc(x.id)+'"><span><b>'+esc(x.name)+'</b>'+(on?' <em>· in use</em>':'')+'</span>'+
       (on?'':'<button data-pa="switch">Switch</button>')+'<button data-pa="export">Export…</button>'+(on?'':'<button data-pa="delete">Delete…</button>')+'</div>';
   }).join('');
   $('spProfN').textContent=a.name;
@@ -921,7 +929,9 @@ function renderPens(){
       '<button class="kreset" data-pr aria-label="Remove '+esc(p.name)+'" title="Remove">×</button></div>';
   }).join(''):'<div class="penempty">No pen names yet: Add Pen Name puts the first one here, as the default.</div>';
 }
-function keepPens(){savePens(penEdit);$('profSig').textContent='[['+sigText(signerNow())+'like this]]'}
+function keepPens(){savePens(penEdit);$('profSig').textContent='[['+sigText(signerNow())+'like this]]';iniBox()}
+// The profile's own Initials only matter with no pen names, so the box shows only then
+function iniBox(){var none=!pens().length;$('profIniL').hidden=!none;$('profIniL').parentNode.classList.toggle('one',!none)}
 $('penList').addEventListener('input',function(e){
   var row=e.target.closest('[data-i]');if(!row)return;var p=penEdit[+row.dataset.i];
   if(e.target.classList.contains('pn')){var follow=!p.initials||p.initials===initialsOf(p.name);p.name=e.target.value;if(follow){p.initials=initialsOf(p.name);row.querySelector('.pi').value=p.initials}}
@@ -955,6 +965,7 @@ $('profName').addEventListener('input',function(){
   a.name=cleanProfName(this.value)||a.name;if(follow)a.initials=initialsOf(a.name);
   saveProfs(p);applySigner();renderProfiles();
 });
+$('profName').addEventListener('blur',function(){var a=activeProf();if(a&&!cleanProfName(this.value))this.value=a.name});   // (a name can't be blank: the one kept comes back)
 $('profIni').addEventListener('input',function(){
   var p=profs(),a=p.list.find(function(x){return x.id===p.active});if(!a)return;
   var v=cleanInitials(this.value);if(v!==this.value)this.value=v;
@@ -3270,6 +3281,7 @@ async function applyPack(p,rel){
 /* --- dictionaries --- */
 // Binder dictionary: <binder>/.binder/dictionary.json. Central dictionary: the app's configuration folder, shared by every binder.
 // In a browser both fall back to localStorage.
+var centralLoaded=false;                                     // (the words are read when a Binder or screenplay first opens)
 async function loadDicts(){
   try{
     if(native){
@@ -3280,6 +3292,7 @@ async function loadDicts(){
       setDict('binder',JSON.parse(store('fountain:dict:binder')||'[]'));
     }
   }catch(e){}
+  centralLoaded=true;
   ['binder','central'].forEach(function(w){dictBase[w]=new Set(getDict(w));dictGone[w]=new Set()});   // what the file held when we loaded it
   refreshSpellUi();
 }

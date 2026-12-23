@@ -1094,6 +1094,11 @@ console.log('\nProfiles');
     'Copyright follows the Author while it names the old one (keeping its year); a line of the writer\'s own is left alone');
   ok(P.sigText('PM')==='PM: '&&P.sigText('')===''&&P.sigLength('PM: Comment')===4&&P.sigLength('Comment')===0&&P.sigLength('J.-R.: x')===7,'signatures: "PM: " before the note, and how long one is');
   // where they're used
+  {
+    const mm=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+    ok(/dictionary:await centralWords\(\)/.test(mm)&&/async function centralWords\(\)\{\s*if\(centralLoaded\)return getDict\('central'\);[\s\S]{0,200}readJson\(join\(await appConfigPath\(\),'dictionary\.json'\),\[\]\)/.test(mm),
+      'a profile is saved with Your Dictionary\'s words read from where they\'re kept when they haven\'t been loaded yet (the start page), never an empty list');
+  }
   const main=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),mg=fs.readFileSync(path.join(root,'src/margins.js'),'utf8'),edr=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');
   ok(/'\[\['\+sig\+word\+'\]\]'/.test(mg)&&/'<!-- '\+sig\+word\+' -->'/.test(mg),'Add Comment signs comments in screenplays and notes');
   ok(/const signTyped=EditorView\.inputHandler/.test(edr)&&/\.\.\.\(md\?\[\]:\[signTyped\]\)/.test(edr),'typing [[ signs a note in screenplays only (notes use <!-- -->)');
@@ -1519,6 +1524,13 @@ section('Features that used to get in each other\'s way');
   // shortcuts: two actions on the same keys are found (an old custom shortcut against the new Alt defaults)
   const k=await import(pathToFileURL(path.join(root,'src/keys.js')).href);
   ok(k.clashes().length===0,'the defaults never clash');
+  {
+    const E=o=>Object.assign({key:'',code:'',metaKey:false,ctrlKey:false,altKey:false,shiftKey:false},o);
+    ok(k.fromEventOn(E({key:'µ',code:'KeyM',metaKey:true,altKey:true}),true)==='Mod-Alt-m'&&k.fromEventOn(E({key:'Dead',code:'KeyN',metaKey:true,altKey:true}),true)==='Mod-Alt-n',
+      'on a Mac, Option shortcuts are read by the key\'s place: ⌘⌥M is Mod-Alt-m though it types µ (and ⌥N, a dead key, still counts)');
+    ok(k.fromEventOn(E({key:'µ',code:'KeyM',ctrlKey:true,altKey:true}),false)==='Mod-Alt-µ'&&k.fromEventOn(E({key:'m',code:'KeyM',ctrlKey:true,altKey:true}),false)==='Mod-Alt-m'&&k.fromEventOn(E({key:'Alt',code:'AltLeft',altKey:true}),true)===null,
+      'elsewhere by the letter typed: AltGr+M on a German keyboard keeps typing µ instead of adding a comment');
+  }
   // New Screenplay: ⌘N / Ctrl+N in the apps (Tauri); a browser keeps Ctrl+N for a new window, so the web app has no key for it
   {
     const ks=fs.readFileSync(path.join(root,'src/keys.js'),'utf8');

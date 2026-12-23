@@ -189,3 +189,19 @@ export function textAbove(text){
   }
   return null;
 }
+
+// ---------- Co-authors ----------
+// A screenplay written together has one Author line naming everyone, joined by the same word: "Paul Moore & Jane Roe" or
+// "Paul Moore and Jane Roe" (in WGA credits & means a writing team, "and" writers who worked separately). The title page
+// panels show the first name in Author and the rest in Co-Authors, typed with commas. These turn one into the other.
+// "Paul Moore & Jane Roe & Kit Marlowe" -> {main:'Paul Moore', co:['Jane Roe','Kit Marlowe'], join:'&'}; no co-author, join null
+export function splitAuthors(line){
+  const parts=String(line||'').trim().split(/\s+(&|and)\s+/i);
+  const names=parts.filter((x,i)=>i%2===0).map(s=>s.trim()).filter(Boolean);
+  return {main:names[0]||'',co:names.slice(1),join:parts.length>1?(parts[1]==='&'?'&':'and'):null};
+}
+// ('Paul Moore', 'Jane Roe, Kit Marlowe', '&') -> "Paul Moore & Jane Roe & Kit Marlowe"
+export function joinAuthors(main,coText,join){
+  const co=String(coText||'').split(/\s*[,;]\s*/).map(s=>s.trim()).filter(Boolean);
+  return [String(main||'').trim()].concat(co).filter(Boolean).join(' '+(join==='and'?'and':'&')+' ');
+}

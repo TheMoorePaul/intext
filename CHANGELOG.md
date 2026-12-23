@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- I'm Collaborating, under the Author box (New Screenplay and the title page panel): ticked, a Co-Authors line (names with commas) and a choice of & or "and". The Author line names everyone with that word between each, "Paul Moore & Jane Roe", and Copyright follows it. Co-authors are never offered as pen names; the & or "and" last chosen is remembered.
 
 ## [0.44.0] - 2026-12-22
 ### Fixed

@@ -805,7 +805,19 @@ try{
     const pa0=await js(`document.querySelector('#nsF .penadd').hidden`);
     await js(`(()=>{const a=document.getElementById('nsAuthor');a.value='Kit Marlowe';a.dispatchEvent(new Event('input',{bubbles:true}));const t=document.getElementById('nsTitle');t.value='Pen Check';t.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(200);
     const pa1=await js(`[document.querySelector('#nsF .penadd').hidden,document.querySelector('#nsF .penadd').textContent.trim(),document.getElementById('nsCopyright').value]`);
-    await click('#nsF .penadd input');await click('#nsOk');await sleep(1500);
+    // I'm Collaborating: a Co-Authors line, joined to the Author line with & or "and"; never offered as a pen name
+    const co0=await js(`document.querySelector('#nsF .corow').hidden`);
+    await click('#nsF .collab input');await sleep(100);
+    await js(`(()=>{const c=document.querySelector('#nsF .coin');c.value='Jane Roe, Ann Lee';c.dispatchEvent(new Event('input',{bubbles:true}))})()`);await click('#nsF .cojoin [data-j="and"]');await sleep(150);
+    const co1=await js(`[document.getElementById('nsCopyright').value,document.querySelector('#nsF .penadd:not(.collab)').textContent.trim(),localStorage.getItem('fountain:cojoin')]`);
+    ok(co0&&co1[0]==='© '+new Date().getFullYear()+' Kit Marlowe and Jane Roe and Ann Lee'&&co1[1]==='Add “Kit Marlowe” to my pen names'&&co1[2]==='and',
+      'I\'m Collaborating shows Co-Authors; with "and" the Author line (and Copyright) names everyone, and only the writer\'s own name is offered as a pen name '+JSON.stringify(co1));
+    await click('#nsF .penadd:not(.collab) input');await click('#nsOk');await sleep(1500);
+    {
+      const f=(await stored()).find(x=>/(^|\/)Pen Check\.fountain$/.test(x))||'';
+      const tx=f?await js(`(async()=>{let d=await navigator.storage.getDirectory();const parts=${JSON.stringify(f)}.split('/');for(const q of parts.slice(0,-1))d=await d.getDirectoryHandle(q);return (await (await d.getFileHandle(parts.pop())).getFile()).text()})()`):'';
+      ok(/\nAuthor: Kit Marlowe and Jane Roe and Ann Lee\n/.test(tx),'the screenplay\'s Author line is everyone, joined by "and" '+JSON.stringify(tx.slice(0,90)));
+    }
     const pl2=await js(`localStorage.getItem('fountain:pennames')`);
     ok(pa0&&!pa1[0]&&pa1[1]==='Add “Kit Marlowe” to my pen names'&&/© \d{4} Kit Marlowe/.test(pa1[2])&&/"name":"Kit Marlowe","initials":"KM","def":false/.test(pl2),'a new Author offers "Add … to my pen names"; ticked, Create adds it (not as the default) '+JSON.stringify([pa0,pa1,pl2]));
     await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);

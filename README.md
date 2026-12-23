@@ -572,6 +572,12 @@ computer, or a pen name.
   screenplay with no copyright line doesn't get one. Type a name that isn't one of your pen names and **Add "…" to my pen
   names** appears under the box: ticked, the name joins the list (not as the default) when you create the screenplay, or when
   the title page panel closes. The Author New Screenplay used to remember became your first pen name.
+- **Co-authors.** Under Author, tick **I'm Collaborating** for a **Co-Authors** line: type the other writers' names with
+  commas, and choose **&** or **and** to go between the names. The title page's Author line then names everyone, the same
+  word between each: `Author: Paul Moore & Jane Roe & Kit Marlowe` (in WGA credits, & means a writing team and "and" writers
+  who worked separately). Copyright follows the whole line. The title page panel in the header splits an Author line like
+  that back into Author and Co-Authors, ticked, so it can be changed there; unticking leaves just your name. Co-authors are
+  never offered as pen names. New Screenplay starts with the & or "and" you chose last.
 - **Signed comments.** Your default pen name's initials (or the profile's Initials, with no pen names) sign the comments you add, `[[PM: like this]]`, so co-writers in a shared Binder can
   see whose note is whose. Right-click › Add comment, Ctrl+Alt+M (⌘⌥M on a Mac, changeable in Settings › Shortcuts), or type
   `[[` in a screenplay: each opens the comment's card with "Comment" selected to type over. In notes the comment is

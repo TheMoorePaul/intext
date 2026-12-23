@@ -1089,7 +1089,14 @@ console.log('\nProfiles');
   const pn=P.cleanPenNames([{name:' Paul  Moore'},{name:'paul moore'},{name:'P. K. Dick',initials:'P]K:D',def:true},{name:'  '},{name:'Jane Roe',def:true}]);
   ok(JSON.stringify(pn)==='[{"name":"Paul Moore","initials":"PM","def":false},{"name":"P. K. Dick","initials":"PKD","def":true},{"name":"Jane Roe","initials":"JR","def":false}]','pen names: no blanks or repeats, safe initials, exactly one default');
   ok(P.cleanPenNames([{name:'A'},{name:'B'}])[0].def&&P.cleanPenNames([]).length===0&&P.readPenNames('nonsense').length===0&&P.defaultPen(pn).name==='P. K. Dick','with no default the first is; a broken list reads as none');
-  ok(P.PROFILE_KEYS.includes('fountain:pennames'),'pen names belong to the profile');
+  ok(P.PROFILE_KEYS.includes('fountain:pennames')&&P.PROFILE_KEYS.includes('fountain:cojoin'),'pen names, and & or "and" for co-authors, belong to the profile');
+  {
+    const T=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);
+    ok(JSON.stringify(T.splitAuthors('Paul Moore & Jane Roe & Kit Marlowe'))==='{"main":"Paul Moore","co":["Jane Roe","Kit Marlowe"],"join":"&"}'&&JSON.stringify(T.splitAuthors('Paul Moore AND Jane Roe'))==='{"main":"Paul Moore","co":["Jane Roe"],"join":"and"}'&&JSON.stringify(T.splitAuthors('Paul Moore'))==='{"main":"Paul Moore","co":[],"join":null}'&&T.splitAuthors('Andrea Anderson').co.length===0,
+      'an Author line splits into the writer and co-authors, with the word between them ("Andrea Anderson" is one name)');
+    ok(T.joinAuthors('Paul Moore','Jane Roe, Kit Marlowe','&')==='Paul Moore & Jane Roe & Kit Marlowe'&&T.joinAuthors('Paul Moore',' Jane Roe ;; ','and')==='Paul Moore and Jane Roe'&&T.joinAuthors('','Jane Roe','&')==='Jane Roe'&&T.joinAuthors('Paul Moore','','and')==='Paul Moore',
+      'co-authors typed with commas join the Author line with the same word between each');
+  }
   ok(P.followCopyright('© 2025 Paul Moore','Paul Moore','Jane Roe')==='© 2025 Jane Roe'&&P.followCopyright('(c) Paul Moore','Paul Moore','Jane Roe',2026)==='© 2026 Jane Roe'&&P.followCopyright('© 2025 Studio X','Paul Moore','Jane Roe')===null&&P.followCopyright('','','Jane Roe',2026)==='© 2026 Jane Roe',
     'Copyright follows the Author while it names the old one (keeping its year); a line of the writer\'s own is left alone');
   ok(P.sigText('PM')==='PM: '&&P.sigText('')===''&&P.sigLength('PM: Comment')===4&&P.sigLength('Comment')===0&&P.sigLength('J.-R.: x')===7,'signatures: "PM: " before the note, and how long one is');

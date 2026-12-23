@@ -14,7 +14,7 @@ import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js'
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
-import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
+import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors} from './titlepage.js';
 import {esc} from './html.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -783,6 +783,31 @@ function penAddBox(box){
     toast('“'+n+'” is now one of your pen names (Settings › Profile)',3000);return true;
   }};
 }
+// "I'm Collaborating", under an Author box (New Screenplay, the title page panel): ticked, a Co-Authors line (names with
+// commas) and a choice of & or "and" between the names. The Author line on the page is then everyone joined by that word
+// (titlepage.js joinAuthors): "Paul Moore & Jane Roe". Co-Authors never offers pen names nor "Add … to my pen names": those
+// are the writer's own names. The & / and last chosen is remembered (fountain:cojoin, a profile setting).
+// start: the Author line as it is ('' for a new screenplay); changed(): called whenever the joined line changes.
+// Answers {value(): the Author line now, main(): just the writer's own name}.
+var COJOIN='fountain:cojoin';
+function coAuthors(box,start,changed){
+  var s=splitAuthors(start),join=s.join||(store(COJOIN)==='and'?'and':'&');
+  var wrap=document.createElement('div');wrap.className='coauth';
+  wrap.innerHTML='<label class="penadd collab"><input type="checkbox"> <span>I’m Collaborating</span></label>'+
+    '<div class="corow" hidden><label><span>Co-Authors</span><input class="coin" placeholder="Jane Roe, Kit Marlowe" autocomplete="off" aria-describedby="coHint"></label>'+
+    '<div class="cojoin" role="radiogroup" aria-label="Between the names"><button type="button" role="radio" data-j="&amp;">&amp;</button><button type="button" role="radio" data-j="and">and</button></div></div>';
+  var label=box.closest('label'),after=label.nextElementSibling&&label.nextElementSibling.classList.contains('penadd')?label.nextElementSibling:label;
+  after.insertAdjacentElement('afterend',wrap);
+  var cb=wrap.querySelector('.collab input'),row=wrap.querySelector('.corow'),co=wrap.querySelector('.coin');
+  if(s.co.length){box.value=s.main;co.value=s.co.join(', ');cb.checked=true;row.hidden=false}
+  var marks=function(){[].forEach.call(wrap.querySelectorAll('[data-j]'),function(b){var on=b.dataset.j===join;b.setAttribute('aria-checked',String(on));b.classList.toggle('on',on)})};
+  var value=function(){return cb.checked?joinAuthors(box.value,co.value,join):box.value.trim()};
+  marks();
+  cb.addEventListener('change',function(){row.hidden=!cb.checked;if(cb.checked)co.focus();changed()});
+  co.addEventListener('input',function(e){e.stopPropagation();changed()});
+  wrap.querySelector('.cojoin').addEventListener('click',function(e){var b=e.target.closest('[data-j]');if(!b)return;join=b.dataset.j;store(COJOIN,join);marks();changed()});
+  return {value:value,main:function(){return box.value.trim()}};
+}
 var penSug=null,penOpen=false;
 function penPicker(box){
   if(!penSug){penSug=document.createElement('div');penSug.id='penSug';penSug.className='pensug';penSug.setAttribute('role','listbox');penSug.hidden=true;document.body.appendChild(penSug)}
@@ -1150,8 +1175,12 @@ function fillTitlePanel(){
   tpDumb=b&&t?dumbIdea(t,b,function(){t.dispatchEvent(new Event('input',{bubbles:true}))}):null;
   // Author offers the pen names (penPicker), and Copyright follows it while it still names the old author (followCopyright)
   var au=$('tpF').querySelector('[data-k="Author"]');if(au){penPicker(au);tpAuthorWas=au.value}
+  // co-authors: Author shows the writer's own name, Co-Authors the rest; a change to either rewrites the one Author line.
+  // (First, so "Add … to my pen names" sees only the writer's own name.)
+  tpCo=au?coAuthors(au,au.value,function(){au.dispatchEvent(new Event('input',{bubbles:true}))}):null;
   tpPenAdd=au?penAddBox(au):null;
 }
+var tpCo=null;                                                // the title page panel's co-authors, while it's open
 var tpPenAdd=null;                                            // the title page panel's "Add … to my pen names", while it's open
 var tpAuthorWas='';
 var tpDumb=null;                                              // the title page panel's Give me a dumb idea, while it has one
@@ -1173,7 +1202,7 @@ $('tpF').addEventListener('input',function(e){
   var f=e.target,k=f.dataset.k;if(!k)return;
   if(f.tagName==='TEXTAREA'){f.style.height='auto';f.style.height=f.scrollHeight+'px'}      // grow with the text
   if(k==='Title'&&tpDumb)tpDumb.sync();
-  var w=wraps[k]||'',v=f.value;
+  var w=wraps[k]||'',v=k==='Author'&&tpCo?tpCo.value():f.value;                  // (Author: everyone, with co-authors)
   mset(tpKey(k),v&&w?w+v+w.split('').reverse().join(''):v);       // a remembered wrapper goes back around the text; "_**" closes as "**_"
   // Fountain's convention: an author comes with a credit line, "Written by" unless the writer chose another
   if(k==='Author'&&v&&!mget('Credit')){mset('Credit','Written by');var c=$('tpF').querySelector('[data-k="Credit"]');if(c)c.value='Written by'}
@@ -1748,7 +1777,10 @@ function askTitlePage(where){
       return '<label for="'+id+'"><span>'+f[0]+'</span>'+box+'</label>';
     }).join('');
     var title=$('nsTitle');
-    var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});return m};
+    var nsCo=null;
+    var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});
+      if(nsCo){var a=nsCo.value();if(a)m.Author=a;else delete m.Author}                     // (everyone, with co-authors)
+      return m};
     var sync=function(){var m=get();$('nsOk').disabled=!m.Title;
       savedAs($('nsName'),where,m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'')};
     var dumb=dumbIdea(title,$('nsDumb'),sync);
@@ -1758,9 +1790,12 @@ function askTitlePage(where){
     $('nsF').oninput=function(e){
       var f=e.target;
       if(f.tagName==='TEXTAREA'){f.style.height='auto';f.style.height=f.scrollHeight+'px'}
-      if(f.dataset.k==='Author'){var c=$('nsCopyright');if(c.value===cpAuto){cpAuto=cpFor(f.value);c.value=cpAuto}}
+      if(f.dataset.k==='Author')authorChanged();
       sync();dumb.sync();
     };
+    // Copyright follows the whole Author line, co-authors too, until the writer types a copyright of their own
+    var authorChanged=function(){var c=$('nsCopyright');if(c.value===cpAuto){cpAuto=cpFor(nsCo?nsCo.value():$('nsAuthor').value);c.value=cpAuto}};
+    nsCo=coAuthors($('nsAuthor'),'',function(){authorChanged();sync()});
     sync();dumb.sync();
     $('nsOk').onclick=function(){var m=get();if(!m.Title)return;
       store(NS_KEEP,JSON.stringify({Credit:m.Credit||'',Contact:m.Contact||''}));nsAdd.commit();done(m)};

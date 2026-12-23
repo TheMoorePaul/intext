@@ -790,6 +790,19 @@ try{
     const q=await js(`document.getElementById('askM').textContent`);await click('#askOk');await sleep(800);
     const gone=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('profiles')).then(d=>d.getFileHandle(${JSON.stringify(pen.id+'.intextprofile')})).then(()=>false,()=>true)`);
     ok(/Trash/.test(q)&&gone&&(await profsNow()).list.length===1,'Delete asks first, then moves the profile\'s file to the Trash '+JSON.stringify(q));
+    // Pen Names: added in the list, one made the default, its initials sign comments; New Screenplay starts its Author from it
+    await click('#penAdd');await send('Input.insertText',{text:'Alan Smithee'});await sleep(200);
+    await click('#penAdd');await send('Input.insertText',{text:'Jane Roe'});await sleep(200);
+    await js(`(()=>{const r=[...document.querySelectorAll('#penList .penrow')].pop().querySelector('input[type=radio]');r.click()})()`);await sleep(200);
+    const pl=await js(`localStorage.getItem('fountain:pennames')`),sig=await js(`document.getElementById('profSig').textContent`);
+    ok(/"name":"Alan Smithee","initials":"AS","def":false\},\{"name":"Jane Roe","initials":"JR","def":true/.test(pl)&&sig==='[[JR: like this]]','Pen Names: added, made the default, and its initials sign comments '+pl);
+    await click('#lookX');await sleep(300);
+    await click('#bMenu');await sleep(300);await js(`document.getElementById('mNew').click()`);await until(`!document.getElementById('nsd').hidden`);await sleep(300);
+    const au=await js(`[document.getElementById('nsAuthor').value,document.getElementById('nsCopyright').value]`);
+    await click('#nsAuthor');await sleep(200);const offered=await js(`[...document.querySelectorAll('#penSug>div')].map(d=>d.textContent)`);
+    ok(au[0]==='Jane Roe'&&au[1]==='© '+new Date().getFullYear()+' Jane Roe'&&JSON.stringify(offered)==='["Alan Smithee","Jane Roe"]','New Screenplay\'s Author starts as the default pen name, its Copyright follows, and the others are offered '+JSON.stringify([au,offered]));
+    await click('#nsX');await sleep(300);
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
     await click('#lookX');await sleep(300);
   }
 

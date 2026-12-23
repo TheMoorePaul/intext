@@ -274,9 +274,13 @@
         <label><span>Name</span><input id="profName" class="ain" autocomplete="name" maxlength="60"></label>
         <label><span>Initials</span><input id="profIni" class="ain" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6"></label>
       </div>
-      <p class="hint">Your initials sign the comments you add, <code id="profSig">[[PM: like this]]</code>, so co-writers in a shared Binder can see whose note is whose. Right-click › Add comment<span id="profKey">, <kbd data-k="addComment"></kbd>,</span> or type <code>[[</code>.</p>
+      <p class="hint">Comments you add are signed, <code id="profSig">[[PM: like this]]</code>, so co-writers in a shared Binder can see whose note is whose: with your default pen name’s initials, or these when you have no pen names. Right-click › Add comment<span id="profKey">, <kbd data-k="addComment"></kbd>,</span> or type <code>[[</code>.</p>
+      <div class="lbl">Pen Names</div>
+      <p class="hint">The names you put on title pages. The default fills New Screenplay’s Author (and Copyright) and signs your comments; the others are offered as you type an Author, there and in the title page panel.</p>
+      <div id="penList" class="klist proflist penlist" role="list"></div>
+      <div class="prow profbtns"><button id="penAdd">Add Pen Name</button></div>
       <div class="lbl">Profiles</div>
-      <p class="hint">Each profile has its own look, page and view settings, shortcuts, export options, dictionary words, background picture and title page details. Export one to use it on another device; Import adds it there.</p>
+      <p class="hint">Each profile has its own look, page and view settings, shortcuts, export options, dictionary words, background picture, pen names and title page details. Export one to use it on another device; Import adds it there.</p>
       <div id="profList" class="klist proflist"></div>
       <div class="prow profbtns"><button id="profNew">New Profile…</button><button id="profImport">Import Profile…</button></div>
     </section>

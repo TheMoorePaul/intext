@@ -206,9 +206,10 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   given the same keys. (In notes, Tab and Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.)
 - The Binder tab in the Infodrawer is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
 - **A new screenplay starts with its title page.** New screenplay (the ⋯ menu, + Screenplay, the start page) asks for the title
-  page first: Title (required), Subtitle, Credit, Author, Source, Contact, Copyright, Notes. Credit, Author and Contact start as they
-  were for your last new screenplay on this device, and Copyright fills itself in from Author ("© 2026 Paul Moore") until you
-  type one of your own. Under the fields: where the file goes and its name. The file is named "Title - Subtitle.fountain", with the
+  page first: Title (required), Subtitle, Credit, Author, Source, Contact, Copyright, Notes. Author starts as your default pen name
+  (Settings › Profile › Pen Names; your other pen names are offered as you click or type in the box), Credit and Contact as
+  they were for your last new screenplay, and Copyright fills itself in from Author ("© 2026 Paul Moore") until you type one
+  of your own. Under the fields: where the file goes and its name. The file is named "Title - Subtitle.fountain", with the
   characters a file name can't have (`< > : " / \ | ? *`) taken out of the name only; the title page keeps them. Change the title
   or subtitle later and the file follows, until you rename it yourself. The screenplays InText starts on its own (the first one
   in an empty Binder, a new one when the last is moved to the Trash) start as Untitled and then offer the same panel; Cancel
@@ -562,7 +563,13 @@ A profile is who's writing, with their settings. ⋯ › Settings… › **Profi
 profiles on this device; the start page says **Writing as …** (click it to switch). A device can hold several: a shared
 computer, or a pen name.
 
-- **Signed comments.** Your initials sign the comments you add, `[[PM: like this]]`, so co-writers in a shared Binder can
+- **Pen Names** are the names you put on title pages, each with its own initials; mark one **Default**. The list is edited in
+  place: type over a name or its initials (initials follow the name until you type your own), × removes one, **Add Pen Name**
+  adds one. The default fills New Screenplay's Author, and so its Copyright; your other pen names are offered under the Author
+  box as you click or type in it (↑ ↓ and Enter, or click or tap), in New Screenplay and in the title page panel in the header.
+  In the title page panel, a copyright line that still names the old author follows the new one, keeping its year; a
+  screenplay with no copyright line doesn't get one. The Author New Screenplay used to remember became your first pen name.
+- **Signed comments.** Your default pen name's initials (or the profile's Initials, with no pen names) sign the comments you add, `[[PM: like this]]`, so co-writers in a shared Binder can
   see whose note is whose. Right-click › Add comment, Ctrl+Alt+M (⌘⌥M on a Mac, changeable in Settings › Shortcuts), or type
   `[[` in a screenplay: each opens the comment's card with "Comment" selected to type over. In notes the comment is
   `<!-- PM: like this -->`. The initials start from your name (Paul Moore, PM) and can be anything up to six letters,
@@ -570,7 +577,7 @@ computer, or a pen name.
   empty one, and `image: …` typed into a new card makes a picture line, which isn't signed.
 - **What a profile carries:** the theme, accent color and background picture (with its blur); the title page, scene numbers
   and force flags switches; export and picture options; keyboard shortcuts; spelling on or off; how often backups are made;
-  the words in Your Dictionary; and the Credit, Author and Contact New Screenplay fills in. Not carried: things that belong to
+  the words in Your Dictionary; your pen names; and the Credit and Contact New Screenplay fills in. Not carried: things that belong to
   the device or to what's open (the Shelf, recent files, window and panel positions, updates, Location, folds), and anything
   kept in a Binder, which travels with the Binder.
 - **Switching** saves the current profile's settings, puts the other profile's in their place, and reloads InText, back

@@ -8,15 +8,15 @@
 // and Import reads on another device, so a profile moves between devices as one file, without any account or server.
 
 // What a profile carries: the look (theme, tint, background and its blur), the page and view switches, export and picture
-// options, keyboard shortcuts, spelling on or off, the backup interval, and the title page details New Screenplay fills in
-// (Credit, Author, Contact). Not carried: what belongs to this device or to what's open (recent files, window and panel
+// options, keyboard shortcuts, spelling on or off, the backup interval, the pen names, and the title page details New Screenplay fills in
+// (Credit, Contact). Not carried: what belongs to this device or to what's open (recent files, window and panel
 // positions, updates, the location for Daylight, folds), and anything kept in a Binder, which travels with the Binder.
 // The writer's own dictionary words and the background picture are files, carried in the profile file beside these.
 export const PROFILE_KEYS=[
   'fountain:theme','fountain:tint','fountain:bg','fountain:bgblur',
   'fountain:titlepage','fountain:scenenums','fountain:showflags',
   'fountain:pdf','fountain:imgopt','fountain:keys','fountain:spelloff','fountain:backupmin',
-  'fountain:newtitlepage',
+  'fountain:newtitlepage','fountain:pennames',
 ];
 
 export const FORMAT='intext-profile',VERSION=1,EXT='intextprofile';
@@ -56,6 +56,31 @@ export function readProfileFile(text){
   const bg=j.background&&typeof j.background.jpeg==='string'&&/^[A-Za-z0-9+/=]+$/.test(j.background.jpeg)?{info:j.background.info&&typeof j.background.info==='object'?j.background.info:{},jpeg:j.background.jpeg}:null;
   return {profile:{id,name,initials:cleanInitials(p.initials)||initialsOf(name)},settings,
     dictionary:Array.isArray(j.dictionary)?j.dictionary.filter(w=>typeof w==='string'&&w.length<100).slice(0,50000):[],background:bg};
+}
+
+// Pen names: the names a writer puts on title pages (Settings › Profile › Pen Names), each with its own initials. One is the
+// default: it fills New Screenplay's Author (and so its Copyright), and its initials sign comments. Kept as JSON,
+// [{name, initials, def}], in fountain:pennames (a profile setting). Cleaned on the way in: no blank or repeated names, at most
+// 30, and exactly one default when there are any (the first, if none or several say so).
+export function cleanPenNames(list){
+  const out=[],seen=new Set();
+  for(const p of Array.isArray(list)?list:[]){
+    const name=cleanName(p&&p.name);if(!name||seen.has(name.toLowerCase())||out.length>=30)continue;seen.add(name.toLowerCase());
+    out.push({name,initials:p.initials==null?initialsOf(name):cleanInitials(p.initials),def:!!p.def});
+  }
+  const d=out.findIndex(p=>p.def);out.forEach((p,i)=>{p.def=i===(d<0?0:d)});
+  return out;
+}
+export function readPenNames(json){let j=null;try{j=JSON.parse(json||'[]')}catch(e){}return cleanPenNames(j)}
+export const defaultPen=list=>list.find(p=>p.def)||null;
+// Copyright that follows the Author: "© 2026 Paul Moore". If the line still names the old author (any year), it's moved to
+// the new one, keeping its year; one the writer wrote themselves is left alone. Answers the new line, or null for no change.
+export function followCopyright(line,oldAuthor,newAuthor,year=new Date().getFullYear()){
+  const t=String(line||'').trim(),o=String(oldAuthor||'').trim(),n=String(newAuthor||'').trim();
+  if(!t)return n&&!o?'© '+year+' '+n:null;
+  const m=/^(?:©|\(c\)|copyright)\s*(\d{4})?\s*(.*)$/i.exec(t);
+  if(!m||m[2].trim()!==o||!o)return null;
+  return n?'© '+(m[1]||year)+' '+n:'';
 }
 
 // Signed notes. "[[PM: Fix this]]": the initials, a colon and a space, then the note.

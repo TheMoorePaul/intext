@@ -16,7 +16,7 @@ import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSy
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta} from './titlepage.js';
 import {esc} from './html.js';
-import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText} from './profile.js';
+import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf} from './shelf.js';
@@ -744,7 +744,53 @@ function ensureProfiles(){
   saveProfs({active:id,list:[{id:id,name:name,initials:initialsOf(name==='Me'?'':name)}]});
 }
 ensureProfiles();
-function applySigner(){var a=activeProf();setSigner(a?a.initials:'')}
+// Pen names (Settings › Profile › Pen Names; profile.js): the default's initials sign comments, the profile's own Initials
+// only when there are no pen names
+var PEN='fountain:pennames';
+function pens(){return readPenNames(store(PEN))}
+function savePens(list){store(PEN,JSON.stringify(cleanPenNames(list)));applySigner()}
+// Once per profile: the Author New Screenplay used to remember becomes its first pen name (and the default), and New Screenplay
+// stops remembering Author on its own (it starts from the default pen name instead)
+function ensurePens(){
+  if(store(PEN)!=null)return;
+  var kept={};try{kept=JSON.parse(store('fountain:newtitlepage')||'{}')||{}}catch(e){}
+  var a=cleanProfName(kept.Author);
+  store(PEN,JSON.stringify(a?cleanPenNames([{name:a,def:true}]):[]));
+  if('Author' in kept){delete kept.Author;store('fountain:newtitlepage',JSON.stringify(kept))}
+}
+ensurePens();
+function signerNow(){var d=defaultPen(pens());if(d)return d.initials;var a=activeProf();return a?a.initials:''}
+function applySigner(){setSigner(signerNow())}
+// The pen names offered under an Author box (New Screenplay, the title page panel): all of them when the box is empty or holds
+// one, otherwise those with the typed letters in them. ↑ ↓ choose, Enter picks, Escape closes the list (not the panel), and a
+// click or tap picks; picking puts the name in the box as typing would (an input event), so whatever follows typing follows.
+var penSug=null,penOpen=false;
+function penPicker(box){
+  if(!penSug){penSug=document.createElement('div');penSug.id='penSug';penSug.className='pensug';penSug.setAttribute('role','listbox');penSug.hidden=true;document.body.appendChild(penSug)}
+  var hi=-1,items=[];
+  var close=function(){penSug.hidden=true;penOpen=false;hi=-1;box.removeAttribute('aria-activedescendant')};
+  var pick=function(n){box.value=n;close();box.dispatchEvent(new Event('input',{bubbles:true}))};
+  var mark=function(){[].forEach.call(penSug.children,function(c,i){c.classList.toggle('on',i===hi);c.setAttribute('aria-selected',String(i===hi))});if(hi>=0)box.setAttribute('aria-activedescendant','penSug'+hi)};
+  var open=function(){
+    var all=pens().map(function(p){return p.name}),v=box.value.trim().toLowerCase();
+    items=!v||all.some(function(n){return n.toLowerCase()===v})?all:all.filter(function(n){return n.toLowerCase().indexOf(v)>-1});
+    if(!items.length||items.length===1&&items[0].toLowerCase()===v){close();return}
+    penSug.innerHTML=items.map(function(n,i){return '<div role="option" id="penSug'+i+'">'+esc(n)+'</div>'}).join('');
+    [].forEach.call(penSug.children,function(c,i){c.onmousedown=function(e){e.preventDefault();pick(items[i])}});
+    var r=box.getBoundingClientRect();penSug.style.left=r.left+'px';penSug.style.top=(r.bottom+2)+'px';penSug.style.width=Math.max(r.width,160)+'px';
+    penSug.hidden=false;penOpen=true;hi=-1;mark();
+  };
+  box.setAttribute('role','combobox');box.setAttribute('aria-controls','penSug');box.setAttribute('aria-autocomplete','list');
+  box.addEventListener('focus',open);box.addEventListener('click',open);
+  box.addEventListener('input',function(e){if(e.isTrusted)open()});
+  box.addEventListener('blur',function(){setTimeout(close,0)});
+  box.addEventListener('keydown',function(e){
+    if(!penOpen){if(e.key==='ArrowDown'){open();if(penOpen){hi=0;mark();e.preventDefault()}}return}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hi=(hi+(e.key==='ArrowDown'?1:-1)+items.length+1)%(items.length+1);if(hi===items.length)hi=-1;mark()}
+    else if(e.key==='Enter'&&hi>=0){e.preventDefault();e.stopPropagation();pick(items[hi])}
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
+  });
+}
 applySigner();
 async function profDir(){return join(await appConfigPath(),'profiles')}
 async function profPath(id){return join(await profDir(),id+'.'+PROF_EXT)}
@@ -789,7 +835,8 @@ async function newProf(){
   var p=profs(),a=activeProf(),id=newId();
   await flush();await ensureDir(await profDir());await writeText(await profPath(a.id),await snapshotProf());
   p.list.push({id:id,name:name,initials:initialsOf(name)});p.active=id;saveProfs(p);
-  store('fountain:newtitlepage','');                                        // its own Author, Credit and Contact, from its first New Screenplay
+  store('fountain:newtitlepage','');                                        // its own Credit and Contact, from its first New Screenplay
+  store(PEN,JSON.stringify(cleanPenNames([{name:name,def:true}])));          // and its name as its first pen name, the default
   reloadAs(name);
 }
 async function exportProf(id){
@@ -833,7 +880,8 @@ function renderProfiles(){
   var p=profs(),a=activeProf();if(!p||!a)return;
   if(document.activeElement!==$('profName'))$('profName').value=a.name;
   if(document.activeElement!==$('profIni'))$('profIni').value=a.initials;
-  $('profSig').textContent='[['+sigText(a.initials)+'like this]]';
+  $('profSig').textContent='[['+sigText(signerNow())+'like this]]';
+  renderPens();
   var k=keyText(getKey('addComment'));$('profKey').hidden=!k;$('profKey').querySelector('kbd').textContent=k;   // (as set now in Shortcuts)
   $('profList').innerHTML=p.list.map(function(x){
     var on=x.id===a.id;
@@ -842,6 +890,39 @@ function renderProfiles(){
   }).join('');
   $('spProfN').textContent=a.name;
 }
+// Settings › Profile › Pen Names: edited in place (a working copy, so a row being typed into stays while its name is blank);
+// what's kept is the cleaned list (profile.js cleanPenNames). Initials follow a name until they're typed themselves.
+var penEdit=null;
+function renderPens(){
+  penEdit=pens();
+  $('penList').innerHTML=penEdit.length?penEdit.map(function(p,i){
+    return '<div class="krow penrow" role="listitem" data-i="'+i+'"><label class="pendef"><input type="radio" name="pendef"'+(p.def?' checked':'')+'> Default</label>'+
+      '<input class="ain pn" value="'+esc(p.name)+'" aria-label="Pen name" maxlength="60" autocomplete="off">'+
+      '<input class="ain pi" value="'+esc(p.initials)+'" aria-label="Initials for '+esc(p.name)+'" maxlength="6" autocomplete="off" spellcheck="false">'+
+      '<button class="kreset" data-pr aria-label="Remove '+esc(p.name)+'" title="Remove">×</button></div>';
+  }).join(''):'<div class="penempty">No pen names yet: Add Pen Name puts the first one here, as the default.</div>';
+}
+function keepPens(){savePens(penEdit);$('profSig').textContent='[['+sigText(signerNow())+'like this]]'}
+$('penList').addEventListener('input',function(e){
+  var row=e.target.closest('[data-i]');if(!row)return;var p=penEdit[+row.dataset.i];
+  if(e.target.classList.contains('pn')){var follow=!p.initials||p.initials===initialsOf(p.name);p.name=e.target.value;if(follow){p.initials=initialsOf(p.name);row.querySelector('.pi').value=p.initials}}
+  else if(e.target.classList.contains('pi')){var v=cleanInitials(e.target.value);if(v!==e.target.value)e.target.value=v;p.initials=v}
+  else if(e.target.type==='radio'){penEdit.forEach(function(x,i){x.def=i===+row.dataset.i})}
+  keepPens();
+});
+$('penList').addEventListener('click',function(e){
+  var b=e.target.closest('[data-pr]');if(!b)return;
+  penEdit.splice(+b.closest('[data-i]').dataset.i,1);keepPens();renderPens();
+  var n=$('penList').querySelector('.pn');if(n)n.focus();else $('penAdd').focus();
+});
+// a name left blank when its box is left is dropped (it was never kept)
+$('penList').addEventListener('focusout',function(e){if(e.target.classList.contains('pn')&&!e.target.value.trim())setTimeout(function(){if(!$('penList').contains(document.activeElement)||document.activeElement.closest('[data-i]')!==e.target.closest('[data-i]'))renderPens()},0)});
+$('penAdd').onclick=function(){
+  penEdit=pens();penEdit.push({name:'',initials:'',def:!penEdit.length});
+  var keep=penEdit;renderPens();penEdit=keep;                  // (renderPens reads the kept list; the blank row is added to the view)
+  $('penList').innerHTML=(penEdit.length>1?$('penList').innerHTML:'')+'<div class="krow penrow" role="listitem" data-i="'+(penEdit.length-1)+'"><label class="pendef"><input type="radio" name="pendef"'+(penEdit.length===1?' checked':'')+'> Default</label><input class="ain pn" value="" aria-label="Pen name" maxlength="60" autocomplete="off"><input class="ain pi" value="" aria-label="Initials" maxlength="6" autocomplete="off" spellcheck="false"><button class="kreset" data-pr aria-label="Remove" title="Remove">×</button></div>';
+  $('penList').lastChild.querySelector('.pn').focus();
+};
 $('profList').addEventListener('click',function(e){
   var b=e.target.closest('button[data-pa]');if(!b)return;var id=b.closest('[data-id]').dataset.id;
   ({switch:switchProf,export:exportProf,delete:deleteProf})[b.dataset.pa](id).catch(failed);
@@ -1037,7 +1118,10 @@ function fillTitlePanel(){
   var b=$('tpDumb'),t=$('tpF').querySelector('[data-k="Title"]');
   // its idea goes in as if typed, so the title page, the header and the file name follow it as they do typing
   tpDumb=b&&t?dumbIdea(t,b,function(){t.dispatchEvent(new Event('input',{bubbles:true}))}):null;
+  // Author offers the pen names (penPicker), and Copyright follows it while it still names the old author (followCopyright)
+  var au=$('tpF').querySelector('[data-k="Author"]');if(au){penPicker(au);tpAuthorWas=au.value}
 }
+var tpAuthorWas='';
 var tpDumb=null;                                              // the title page panel's Give me a dumb idea, while it has one
 // Opens the title page panel under the title box in the header
 function openTitlePanel(){
@@ -1051,7 +1135,7 @@ function openTitlePanel(){
 }
 function closeTitlePanel(){$('tp').hidden=true;$('ttlBox').setAttribute('aria-expanded','false')}
 $('ttlBox').addEventListener('click',function(e){e.stopPropagation();if($('tp').hidden)openTitlePanel();else closeTitlePanel()});
-document.addEventListener('mousedown',function(e){if(!$('tp').hidden&&!$('tp').contains(e.target)&&!$('ttlBox').contains(e.target))closeTitlePanel()});
+document.addEventListener('mousedown',function(e){if(!$('tp').hidden&&!$('tp').contains(e.target)&&!$('ttlBox').contains(e.target)&&!(e.target.closest&&e.target.closest('#penSug')))closeTitlePanel()});   // (a pen name picked from the Author list is inside, in effect)
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('tp').hidden){closeTitlePanel();$('ttlBox').focus()}});
 $('tpF').addEventListener('input',function(e){
   var f=e.target,k=f.dataset.k;if(!k)return;
@@ -1061,6 +1145,9 @@ $('tpF').addEventListener('input',function(e){
   mset(tpKey(k),v&&w?w+v+w.split('').reverse().join(''):v);       // a remembered wrapper goes back around the text; "_**" closes as "**_"
   // Fountain's convention: an author comes with a credit line, "Written by" unless the writer chose another
   if(k==='Author'&&v&&!mget('Credit')){mset('Credit','Written by');var c=$('tpF').querySelector('[data-k="Credit"]');if(c)c.value='Written by'}
+  // (only a copyright line that's there: one isn't added to a screenplay that has none)
+  if(k==='Author'){var cp=$('tpF').querySelector('[data-k="Copyright"]'),nc=cp&&cp.value.trim()?followCopyright(cp.value,tpAuthorWas,v):null;
+    if(nc!=null){cp.value=nc;mset('Copyright',nc)}tpAuthorWas=v}
   setMetaInputs();queueSave();
   if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
 });
@@ -1608,14 +1695,15 @@ function offerTitlePage(rel){
   }).catch(failed);
 }
 // New Screenplay's panel: the title page's fields, laid out like the title page panel in the header (#tp), Title first and
-// required, the rest optional; Credit, Author and Contact start as they were for the last new screenplay on this device (a
-// writer is usually the same person each time). Where the file goes and the name it will get are shown as it's typed.
+// required, the rest optional; Author starts as the default pen name (Settings › Profile › Pen Names, the others offered as
+// it's typed: penPicker), Credit and Contact as they were for the last new screenplay (a writer is usually the same person). Where the file goes and the name it will get are shown as it's typed.
 // where: that folder, as whereIn says it. Answers {Title, Subtitle, Credit, Author, …} (empty fields left out) or null.
 var NS_KEEP='fountain:newtitlepage';
 function askTitlePage(where){
   return new Promise(function(resolve){
     var kept={};try{kept=JSON.parse(store(NS_KEEP)||'{}')||{}}catch(e){}
-    var start={Credit:kept.Credit!=null?kept.Credit:'Written by',Author:kept.Author||'',Contact:kept.Contact||''};
+    var dp=defaultPen(pens());                                 // (Author: the default pen name, Settings › Profile)
+    var start={Credit:kept.Credit!=null?kept.Credit:'Written by',Author:dp?dp.name:'',Contact:kept.Contact||''};
     // Copyright follows Author ("© 2026 Paul Moore") until the writer types a copyright of their own: it's the one field
     // that's otherwise typed the same way every time
     var cpFor=function(a){return a.trim()?'© '+new Date().getFullYear()+' '+oneLine(a):''},cpAuto=cpFor(start.Author);
@@ -1633,7 +1721,8 @@ function askTitlePage(where){
       savedAs($('nsName'),where,m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'')};
     var dumb=dumbIdea(title,$('nsDumb'),sync);
     var done=function(v){$('nsd').hidden=true;$('nsF').oninput=null;document.removeEventListener('keydown',key,true);resolve(v)};
-    var key=function(e){if($('nsd').hidden)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('nsOk').disabled){e.preventDefault();$('nsOk').click()}};
+    var key=function(e){if($('nsd').hidden||penOpen)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('nsOk').disabled){e.preventDefault();$('nsOk').click()}};
+    penPicker($('nsAuthor'));
     $('nsF').oninput=function(e){
       var f=e.target;
       if(f.tagName==='TEXTAREA'){f.style.height='auto';f.style.height=f.scrollHeight+'px'}
@@ -1642,7 +1731,7 @@ function askTitlePage(where){
     };
     sync();dumb.sync();
     $('nsOk').onclick=function(){var m=get();if(!m.Title)return;
-      store(NS_KEEP,JSON.stringify({Credit:m.Credit||'',Author:m.Author||'',Contact:m.Contact||''}));done(m)};
+      store(NS_KEEP,JSON.stringify({Credit:m.Credit||'',Contact:m.Contact||''}));done(m)};
     $('nsX').onclick=function(){done(null)};
     document.addEventListener('keydown',key,true);
     $('nsd').hidden=false;setTimeout(function(){title.focus()},50);

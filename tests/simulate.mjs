@@ -1085,6 +1085,13 @@ console.log('\nProfiles');
   let m1='',m2='',m3='';try{P.readProfileFile('not json')}catch(x){m1=x.message}try{P.readProfileFile('{"format":"other"}')}catch(x){m2=x.message}try{P.readProfileFile(JSON.stringify({format:'intext-profile',version:9,profile:{}}))}catch(x){m3=x.message}
   ok(/isn’t an InText profile/.test(m1)&&/isn’t an InText profile/.test(m2)&&/newer InText/.test(m3),'a file that isn\'t a profile, or is from a newer InText, says so');
   ok(P.PROFILE_KEYS.includes('fountain:newtitlepage')&&P.PROFILE_KEYS.includes('fountain:keys')&&!P.PROFILE_KEYS.some(k=>/recent|resume|upd|location|cardpanel|last:/.test(k)),'the title page details and shortcuts travel with a profile; recent files, updates, location and panel positions stay on the device');
+  // pen names
+  const pn=P.cleanPenNames([{name:' Paul  Moore'},{name:'paul moore'},{name:'P. K. Dick',initials:'P]K:D',def:true},{name:'  '},{name:'Jane Roe',def:true}]);
+  ok(JSON.stringify(pn)==='[{"name":"Paul Moore","initials":"PM","def":false},{"name":"P. K. Dick","initials":"PKD","def":true},{"name":"Jane Roe","initials":"JR","def":false}]','pen names: no blanks or repeats, safe initials, exactly one default');
+  ok(P.cleanPenNames([{name:'A'},{name:'B'}])[0].def&&P.cleanPenNames([]).length===0&&P.readPenNames('nonsense').length===0&&P.defaultPen(pn).name==='P. K. Dick','with no default the first is; a broken list reads as none');
+  ok(P.PROFILE_KEYS.includes('fountain:pennames'),'pen names belong to the profile');
+  ok(P.followCopyright('© 2025 Paul Moore','Paul Moore','Jane Roe')==='© 2025 Jane Roe'&&P.followCopyright('(c) Paul Moore','Paul Moore','Jane Roe',2026)==='© 2026 Jane Roe'&&P.followCopyright('© 2025 Studio X','Paul Moore','Jane Roe')===null&&P.followCopyright('','','Jane Roe',2026)==='© 2026 Jane Roe',
+    'Copyright follows the Author while it names the old one (keeping its year); a line of the writer\'s own is left alone');
   ok(P.sigText('PM')==='PM: '&&P.sigText('')===''&&P.sigLength('PM: Comment')===4&&P.sigLength('Comment')===0&&P.sigLength('J.-R.: x')===7,'signatures: "PM: " before the note, and how long one is');
   // where they're used
   const main=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),mg=fs.readFileSync(path.join(root,'src/margins.js'),'utf8'),edr=fs.readFileSync(path.join(root,'src/editor.js'),'utf8');

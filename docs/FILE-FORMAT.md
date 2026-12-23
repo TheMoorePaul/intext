@@ -125,7 +125,8 @@ one. It's JSON:
  "background": {"info": {"source": "own", "name": "sky.png"}, "jpeg": "<base64>"} or null}
 ```
 
-`settings` holds only the profile's own keys (src/profile.js `PROFILE_KEYS`); anything else in a file is ignored on import, as
+Among them, `fountain:pennames` is the profile's pen names as JSON, `[{"name": "Paul Moore", "initials": "PM", "def": true}, …]`
+(exactly one default). `settings` holds only the profile's own keys (src/profile.js `PROFILE_KEYS`); anything else in a file is ignored on import, as
 is an id that isn't plain letters and digits. The list of profiles (ids, names, initials) and which one is active is kept in
 the app's settings, not in the files. A signed comment is an ordinary Fountain note, `[[PM: like this]]` (or
 `<!-- PM: like this -->` in a note), so other apps just see a note.

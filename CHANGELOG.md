@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.44.0] - 2026-12-22
 ### Fixed
 - On a Mac, keyboard shortcuts with Option and a letter (⌘⌥M, or any you set) work: Option changes the letter a key types (⌥M types µ), so those are now read by the key's place. Elsewhere they're still read by the letter typed, so AltGr+M on a German keyboard keeps typing µ.
 ### Added

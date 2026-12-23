@@ -14,7 +14,7 @@ import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js'
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
-import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors,canonKey,canonMeta} from './titlepage.js';
+import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors,authorsShown,canonKey,canonMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -774,7 +774,8 @@ function penAddBox(box){
   var name=function(){return cleanProfName(box.value)};
   var sync=function(){
     var n=name(),known=pens().some(function(p){return p.name.toLowerCase()===n.toLowerCase()});
-    row.hidden=!n||known;txt.textContent='Add “'+n+'” to my pen names';
+    // ("Paul & Jane" would read as two writers wherever the Author line is split: co-authors go in Co-Authors)
+    row.hidden=!n||known||/\s(&|and)\s/i.test(n);txt.textContent='Add “'+n+'” to my pen names';
   };
   box.addEventListener('input',sync);sync();
   return {commit:function(){
@@ -791,6 +792,7 @@ function penAddBox(box){
 // Answers {value(): the Author line now, main(): just the writer's own name}.
 var COJOIN='fountain:cojoin';
 function coAuthors(box,start,changed){
+  // (an Authors: block, one name per line, stays one per line until & or "and" is chosen: join 'lines', neither button lit)
   var s=splitAuthors(start),join=s.join||(store(COJOIN)==='and'?'and':'&');
   var wrap=document.createElement('div');wrap.className='coauth';
   wrap.innerHTML='<label class="penadd collab"><input type="checkbox"> <span>I’m Collaborating</span></label>'+
@@ -1168,7 +1170,7 @@ function setShowTp(on){
   window.dispatchEvent(new Event('resize'));               // the script moved: the margin comments re-measure
 }
 function setMetaInputs(){
-  var t=oneLine(mget('Title')),sub=oneLine(mget('Subtitle')),by=[oneLine(mget('Credit')),oneLine(mget(tpKey('Author')))].filter(Boolean).join(' ');
+  var t=oneLine(mget('Title')),sub=oneLine(mget('Subtitle')),by=[oneLine(mget('Credit')),authorsShown(mget(tpKey('Author')))].filter(Boolean).join(' ');   // (names on lines of their own: Paul Moore & Jane Roe)
   $('tTitle').textContent=(t||'Untitled')+(sub?' - '+sub:'');$('tTitle').classList.toggle('ph',!t);   // "Title - Subtitle"
   $('tBy').textContent=by||'Add title page…';
   $('ttlBox').title=(t||'Untitled')+(sub?' - '+sub:'')+'\nClick to edit the title page';
@@ -1193,10 +1195,11 @@ function fillTitlePanel(){
   // its idea goes in as if typed, so the title page, the header and the file name follow it as they do typing
   tpDumb=b&&t?dumbIdea(t,b,function(){t.dispatchEvent(new Event('input',{bubbles:true}))}):null;
   // Author offers the pen names (penPicker), and Copyright follows it while it still names the old author (followCopyright)
-  var au=$('tpF').querySelector('[data-k="Author"]');if(au){penPicker(au);tpAuthorWas=au.value}
+  // (the line as written: an <input> drops the line breaks of an Authors: block, one name per line)
+  var au=$('tpF').querySelector('[data-k="Author"]'),auRaw=mget(tpKey('Author'));if(au){penPicker(au);tpAuthorWas=auRaw;au.value=splitAuthors(auRaw).main||au.value}
   // co-authors: Author shows the writer's own name, Co-Authors the rest; a change to either rewrites the one Author line.
   // (First, so "Add … to my pen names" sees only the writer's own name.)
-  tpCo=au?coAuthors(au,au.value,function(){au.dispatchEvent(new Event('input',{bubbles:true}))}):null;
+  tpCo=au?coAuthors(au,auRaw,function(){au.dispatchEvent(new Event('input',{bubbles:true}))}):null;
   tpPenAdd=au?penAddBox(au):null;
 }
 var tpCo=null;                                                // the title page panel's co-authors, while it's open
@@ -1579,6 +1582,19 @@ var FOUND='fountain:found';
 function shelfAll(){var r=recents(),f=[];try{f=JSON.parse(store(FOUND)||'[]')}catch(e){}return r.concat(f.filter(function(p){return r.indexOf(p)<0}))}
 function shelfBinders(){return shelfAll().filter(function(p){return !SCRIPTX.test(p)})}
 function addRecent(p){store(RECENT,JSON.stringify([p].concat(recents().filter(function(x){return x!==p})).slice(0,6)))}
+// Before the web app kept screenplays as files (0.36), a browser kept one screenplay in its own storage (fountain:doc), and
+// nothing has shown it since. The first time the web app opens with one there, it becomes a screenplay file, "Kept in this
+// browser", in Documents/InText (on the Shelf, said once). The stored text is left where it was, and it's never done twice.
+// (Not the sample screenplay a first visit used to start with.)
+async function rescueBrowserScript(){
+  var t=store(KEY);if(!t||!t.trim()||t===SAMPLE||store(KEY+':rescued'))return;
+  var md=store(KEY+':mode')==='md',dir=await looseHome(),name='Kept in this browser',ext=md?'.md':'.fountain',n=1,f;
+  do{f=join(dir,name+(n>1?' '+n:'')+ext);n++}while(await exists(f));
+  await writeText(f,t);
+  store(KEY+':rescued',new Date().toISOString());
+  addRecent(f);if(!$('splash').classList.contains('closed'))showSplash();
+  toast('The '+(md?'note':'screenplay')+' an older InText kept in this browser is now “'+baseName(f).replace(/\.(fountain|md)$/,'')+'” on your Shelf, in Documents/InText.',10000);
+}
 // Back to the start page with the Shelf (the last screenplay was closed, or none could be opened)
 function showSplash(){
   pruneStore();
@@ -5077,6 +5093,7 @@ if(native){
     var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
     root.classList.toggle('evict',!standalone&&/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|Android/.test(navigator.userAgent));
     keepStorage().catch(function(){});                                     // ask the browser not to clear its storage when space runs low
+    rescueBrowserScript().catch(function(e){console.warn('rescue',e)});
   }
   // phones and tablets: no scene collapsing and no full screen, so Settings › View offers neither (Focus mode is in the ⋯ menu)
   if(mobile){$('spUpd').hidden=!isAndroid();['foldall','unfoldall','full'].forEach(function(m){var b=document.querySelector('#lookd [data-m="'+m+'"]');if(b)b.hidden=true})}

@@ -86,9 +86,24 @@ export function canonMeta(meta){
 // Reads the title page as the writer meant it, and says what was wrong with it as written. Returns null when the file has no
 // title page at the top, or nothing to fix; otherwise {raw, fixed, notes, text}: the title page as it is, as it would be, the
 // fixes in plain words, and the whole file with the fix.
+// Is the top of a screenplay a title page? The one rule for it, used where it's hidden from the Writing Desk (meta.js
+// splitMeta), by the parser (what's styled and printed as title page) and by the repair panel, so they never disagree.
+// The first line is a "Key: value" line and not screenplay, and before the first blank line (or the first line that's plainly
+// screenplay, a scene heading or transition) there's a real title page key: Title, Author, Credit …, by any of their usual
+// names or slightly misspelled. So "FADE IN:", "SUPER: LOS ANGELES, 1947" or "MAYA: Hello." on top are the script's first line.
+// lines: the screenplay's lines. Answers how many lines the title page has (0: none).
+export function titleTop(lines){
+  const first=lines[0]||'';
+  if(!/^\S/.test(first)||!keyLine(first)||scriptLike(first))return 0;
+  let end=0;
+  while(end<lines.length&&lines[end].trim()!==''&&!(end>0&&scriptLike(lines[end])))end++;
+  return lines.slice(0,end).some(l=>{const k=knownKeyLine(l);return k&&k.indent<3})?end:0;
+}
+
 export function repairTop(text){
   const all=String(text).replace(/^﻿/,'').replace(/\r\n?/g,'\n').split('\n');
-  if(!all.length||!keyLine(all[0].replace(/^\s+/,'')))return null;       // no title page at the top
+  // no title page at the top (by the rule above; a first line indented by mistake still counts, as that's one of the repairs)
+  if(!all.length||!titleTop([all[0].replace(/^\s+/,'')].concat(all.slice(1))))return null;
   const notes=[],entries=[];let cur=null,i=0,end=0,blankInside=false;
   const add=(key,first,raw)=>{cur={key,lines:first?[first]:[],raw};entries.push(cur);return cur};
   if(/^\s+/.test(all[0])){notes.push('The first line starts with spaces, so other apps don’t see a title page. The spaces are taken out.')}
@@ -212,14 +227,22 @@ export function textAbove(text){
 // A screenplay written together has one Author line naming everyone, joined by the same word: "Paul Moore & Jane Roe" or
 // "Paul Moore and Jane Roe" (in WGA credits & means a writing team, "and" writers who worked separately). The title page
 // panels show the first name in Author and the rest in Co-Authors, typed with commas. These turn one into the other.
-// "Paul Moore & Jane Roe & Kit Marlowe" -> {main:'Paul Moore', co:['Jane Roe','Kit Marlowe'], join:'&'}; no co-author, join null
+// "Paul Moore & Jane Roe & Kit Marlowe" -> {main:'Paul Moore', co:['Jane Roe','Kit Marlowe'], join:'&'}; no co-author, join null.
+// Fountain's other way, one name per line under "Authors:" ("Paul Moore\nJane Roe"), splits by line: join 'lines'.
 export function splitAuthors(line){
-  const parts=String(line||'').trim().split(/\s+(&|and)\s+/i);
+  const s=String(line||'').trim();
+  if(s.includes('\n')&&!/\s(&|and)\s/i.test(s)){const n=s.split(/\n/).map(x=>x.trim()).filter(Boolean);return {main:n[0]||'',co:n.slice(1),join:n.length>1?'lines':null}}
+  const parts=s.split(/\s+(&|and)\s+/i);
   const names=parts.filter((x,i)=>i%2===0).map(s=>s.trim()).filter(Boolean);
   return {main:names[0]||'',co:names.slice(1),join:parts.length>1?(parts[1]==='&'?'&':'and'):null};
 }
-// ('Paul Moore', 'Jane Roe, Kit Marlowe', '&') -> "Paul Moore & Jane Roe & Kit Marlowe"
+// ('Paul Moore', 'Jane Roe, Kit Marlowe', '&') -> "Paul Moore & Jane Roe & Kit Marlowe"; join 'lines': one name per line
 export function joinAuthors(main,coText,join){
   const co=String(coText||'').split(/\s*[,;]\s*/).map(s=>s.trim()).filter(Boolean);
-  return [String(main||'').trim()].concat(co).filter(Boolean).join(' '+(join==='and'?'and':'&')+' ');
+  const n=[String(main||'').trim()].concat(co).filter(Boolean);
+  return join==='lines'?n.join('\n'):n.join(' '+(join==='and'?'and':'&')+' ');
+}
+// An author line as the header shows it: names on lines of their own (Authors:) joined with & ("Paul Moore & Jane Roe")
+export function authorsShown(line){
+  const s=splitAuthors(line);return s.join==='lines'?[s.main].concat(s.co).join(' & '):String(line||'').replace(/\s*\n\s*/g,' ').trim();
 }

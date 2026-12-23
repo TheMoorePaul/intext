@@ -9,6 +9,15 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- The title page repair panel no longer offers to "fix" a screenplay that starts with "FADE IN:" (or "SUPER: …") right above a scene heading: its fix deleted that line. The repair panel, the parser and the title page reader now share one rule for what's a title page.
+- "FADE IN:", "SUPER: LOS ANGELES, 1947" and other first lines with a colon are styled and printed as script, not left off the PDF as a title page.
+- A title page with the authors one per line under "Authors:" no longer runs the names together ("Paul MooreJane Roe") when the Author box is edited: it opens as Author and Co-Authors, saves one name per line, and the header shows "Paul Moore & Jane Roe".
+- A name with & or "and" in it isn't offered as one pen name (it would read as two writers).
+- A shortcut you set yourself keeps its key when a new version adds a default on the same one (Add Comment's Ctrl+Alt+M, New Screenplay's Ctrl+N): the new one has no key until you give it one.
+- On a Mac, Option shortcuts set before 0.44 work again: they were kept as the symbol the key types (⌥K as ˚) and are turned back into the letter once.
+- Web app: an update can no longer leave a blank page on a host that lets pages be cached (GitHub Pages): the new version fetches each of its files fresh when it installs.
+- Web app: a screenplay that an InText before 0.36 kept in the browser (and that nothing has shown since) becomes a screenplay, "Kept in this browser", on the Shelf the first time the web app opens. The stored text is left where it was.
 
 ## [0.45.0] - 2026-12-22
 ### Fixed

@@ -1092,6 +1092,26 @@ console.log('\nReading title pages');
   ok(M.joinMeta({},'Title: Big Fish\nAuthor: P\n\nINT.')==='\nTitle: Big Fish\nAuthor: P\n\nINT.'&&M.joinMeta({},'FADE IN:\n\nINT.')==='FADE IN:\n\nINT.','with no title page, a blank line goes on top only when the script would read as one (not for FADE IN:)');
   const cm=T.canonMeta({Title:'Night Shift','Written by':'Jane Roe','E-mail':'jane@x.com',Phone:'555 0100',Revision:'Blue'});
   ok(cm.title==='Night Shift'&&cm.credit==='Written by'&&cm.author==='Jane Roe'&&cm.contact==='jane@x.com\n555 0100'&&cm.revision==='Blue','other names for a field count as it for showing and printing: Written by: as credit and author, E-mail and Phone as contact');
+  // the one rule for a title page on top, shared by the reader, the parser and the repair panel
+  {
+    const Pz=await import(pathToFileURL(path.join(root,'src/parser.js')).href);
+    const types=t=>Pz.parse(t.split('\n')).slice(0,2).map(x=>x.type).join(',');
+    ok(T.repairTop('FADE IN:\nINT. HOUSE - DAY\n\nMaya enters.')===null&&T.repairTop('SUPER: LOS ANGELES, 1947\nINT. OFFICE - NIGHT')===null,
+      'the repair panel never offers to "fix" FADE IN: or SUPER: above a scene heading (its fix deleted the line)');
+    ok(T.repairTop('Title: X\nINT. A - DAY')!==null&&T.repairTop('  Title: X\nAuthor: P\n\nINT. A')!==null,'it still offers the real repairs (no blank line under a title page, an indented first line)');
+    ok(types('FADE IN:\n\nINT. HOUSE')==='action,blank'&&!/meta/.test(types('SUPER: LOS ANGELES, 1947\n\nINT. OFFICE'))&&types('Title: X\nAuthor: P\n\nINT. A')==='meta,meta',
+      'the parser agrees: FADE IN: and SUPER: on top are script (styled and printed), a real title page is title page');
+  }
+  ok(JSON.stringify(T.splitAuthors('Paul Moore\nJane Roe'))==='{"main":"Paul Moore","co":["Jane Roe"],"join":"lines"}'&&T.joinAuthors('Paul Moore','Jane Roe, Ann Lee','lines')==='Paul Moore\nJane Roe\nAnn Lee'&&T.authorsShown('Paul Moore\nJane Roe')==='Paul Moore & Jane Roe'&&T.authorsShown('Paul & Jane')==='Paul & Jane',
+    'an Authors: block, one name per line, reads as the writer and co-authors and is written back one per line; the header shows it with &');
+  ok(/row\.hidden=!n\|\|known\|\|\/\\s\(&\|and\)\\s\/i\.test\(n\)/.test(fs.readFileSync(path.join(root,'src/main.js'),'utf8')),'a name with & or "and" in it isn\'t offered as one pen name (it would read as two writers)');
+  {
+    const sw=fs.readFileSync(path.join(root,'src/sw-template.js'),'utf8');
+    ok(/c\.addAll\(FILES\.map\(f=>new Request\(f,\{cache:'reload'\}\)\)\)/.test(sw),'the web app\'s offline copy fetches each file fresh when it installs, never an old page from the browser\'s cache (which opened blank)');
+    const mm=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+    ok(/rescueBrowserScript\(\)\.catch/.test(mm)&&/if\(!t\|\|!t\.trim\(\)\|\|t===SAMPLE\|\|store\(KEY\+':rescued'\)\)return;/.test(mm)&&/await writeText\(f,t\);\s*store\(KEY\+':rescued'/.test(mm)&&!/localStorage\.removeItem\(KEY\)|store\(KEY,''\)/.test(mm),
+      'a screenplay an InText before 0.36 kept in the browser becomes a file once, on the Shelf; the stored text is left where it was');
+  }
   const main=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/backup\(text\)\.catch/.test(main)&&/var t=orig!=null\?orig:composeText\(\)/.test(main),'the backup made as a screenplay opens is the file exactly as it was read, so a misreading can always be undone from Backups');
   ok(/function lowerMeta\(\)\{return canonMeta\(meta\)\}/.test(main)&&/const cm=canonMeta\(meta\)/.test(fs.readFileSync(path.join(root,'src/fdx.js'),'utf8')),'the PDF and the Final Draft export print fields written under other names');
@@ -1559,6 +1579,12 @@ section('Features that used to get in each other\'s way');
   // shortcuts: two actions on the same keys are found (an old custom shortcut against the new Alt defaults)
   const k=await import(pathToFileURL(path.join(root,'src/keys.js')).href);
   ok(k.clashes().length===0,'the defaults never clash');
+  {
+    ok(k.optionLetters('Mod-Alt-˚')==='Mod-Alt-k'&&k.optionLetters('Mod-Alt-µ')==='Mod-Alt-m'&&k.optionLetters('Mod-Alt-ArrowLeft')==='Mod-Alt-ArrowLeft'&&k.optionLetters('Mod-Shift-z')==='Mod-Shift-z',
+      'Mac Option shortcuts kept as the symbol typed (before 0.44) turn back into their letter, once');
+    const ks=fs.readFileSync(path.join(root,'src/keys.js'),'utf8');
+    ok(/for\(const o in custom\)if\(o!==id&&same\(custom\[o\],d\)\)return '';/.test(ks),'a default never takes a key the writer gave to something else (Add Comment\'s Ctrl+Alt+M on an older custom shortcut)');
+  }
   {
     const E=o=>Object.assign({key:'',code:'',metaKey:false,ctrlKey:false,altKey:false,shiftKey:false},o);
     ok(k.fromEventOn(E({key:'µ',code:'KeyM',metaKey:true,altKey:true}),true)==='Mod-Alt-m'&&k.fromEventOn(E({key:'Dead',code:'KeyN',metaKey:true,altKey:true}),true)==='Mod-Alt-n',

@@ -1,20 +1,19 @@
 // Fountain parser: one entry per source line (type, display text, force flag, dual flag).
-import {blockEnd,blockMeta,loneTitle} from './titlepage.js';
+import {blockEnd,blockMeta,loneTitle,titleTop,keyLine} from './titlepage.js';
 /* ---------- Fountain parser: one entry per line ---------- */
 export function parse(lines){
   // State carried from line to line: dlg = we are inside a speech, bone = inside a /* boneyard */, curG/curC = the dual-dialogue
   // group and column of the current speech, sizes = how many blocks each group already has.
   var out=[],meta={},i=0,e,dlg=false,bone=false,last=null,curG=null,curC=0,gid=0,sizes={};
-  // Title page: 'Key: value' lines at the very top, ended by the first blank line. Indented lines continue the previous value.
-  // The first line must look like a key, otherwise an ordinary first line of action would be swallowed.
-  if(/^[A-Za-z ]+:/.test(lines[0]||'')){
-    for(;i<lines.length&&lines[i].trim()!=='';i++){
-      var m=lines[i].match(/^([A-Za-z ]+):\s*(.*)$/);
-      if(m){last=m[1].toLowerCase().trim();meta[last]=m[2]}
-      else if(/^\s+\S/.test(lines[i])&&last)meta[last]+=' '+lines[i].trim();
-      else break;
-      out.push({type:'meta',text:lines[i]});
-    }
+  // Title page: 'Key: value' lines at the very top, by the same rule as everywhere else (titlepage.js titleTop): it needs a real
+  // title page key, so "FADE IN:" or "SUPER: …" on top are script, styled and printed as such. A line under a key that isn't a
+  // key of its own continues it.
+  var top=titleTop(lines);
+  for(;i<top;i++){
+    var kl=keyLine(lines[i]);
+    if(kl&&kl.indent<3&&!/^\/\//.test(kl.value)){last=kl.key.toLowerCase().trim();meta[last]=kl.value}
+    else if(last)meta[last]+=' '+lines[i].trim();
+    out.push({type:'meta',text:lines[i]});
   }
   for(;i<lines.length;i++){
     // pb = the previous line was blank. Scene headings, characters and transitions only count after a blank line, which is what

@@ -36,6 +36,8 @@ listed here first.
   starts with that line; it isn't hidden as a title page. Other keys beside the known ones (`Revision: Blue`) are kept. A
   byte-order mark at the very start of the file is ignored. Fields under other names show and print as what they mean, and the
   repair panel offers to rename them.
+- Authors one per line under `Authors:` (Fountain's other way to list them) are read as the writer and co-authors, and written
+  back one per line. `Author: Paul Moore & Jane Roe` (or `and`) is the one-line way, which I'm Collaborating writes.
 - InText adds one key you may not have written yourself: `Subtitle:`, if you fill in a subtitle.
 - **The one thing InText changes on its own:** each save sets `Draft date:` to today, written the way the file already writes dates
   (`12/13/2026` stays in that style, `December 13, 2026` in that one).

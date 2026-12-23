@@ -523,7 +523,7 @@ try{
   // a character's role is kept with the screenplay, in the Binder's .binder/styles (back to the screenplay first)
   await infobar('f');
   await click('#list .fr[data-rel="'+scriptRel+'"]');await sleep(1200);
-  await infobar('c');
+  await infobar('c');await until(`!!document.querySelector('#list .role[data-role="MAYA"]')`,5000);   // (drawn once the screenplay is read)
   await click('#list .role[data-role="MAYA"]');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Main').click()`);await sleep(800);
   ok(await js(`(async()=>{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder');const st=await d.getDirectoryHandle('styles');for await(const [n,h] of st.entries()){const j=JSON.parse(await (await h.getFile()).text());if(j.roles&&j.roles.MAYA==='main')return true}return false})()`),'a role (Maya: Main) is kept in the Binder, in .binder/styles beside the screenplay\'s fonts and sizes');

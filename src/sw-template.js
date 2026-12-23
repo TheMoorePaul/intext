@@ -6,8 +6,11 @@
 //   main.js says when one is ready.
 const VERSION=__VERSION__,FILES=__FILES__,CACHE='intext-'+VERSION;
 
+// Each file is fetched fresh from the server (cache:'reload'), never from the browser's own cache: a host that lets the page
+// be cached (GitHub Pages keeps it 10 minutes) could otherwise hand back the OLD index.html, whose code files are gone from
+// the new version, and the app would open blank until the site's data was cleared.
 self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));
 });
 self.addEventListener('activate',e=>{
   // earlier versions' stores go once this one is in charge

@@ -1,6 +1,6 @@
 // The title page ("Key: value" lines at the very top of a Fountain file) is kept out of the editor: it is read into an
 // object, edited in the header, and written back on top of the script whenever the file is saved.
-import {keyLine,knownKeyLine,scriptLike} from './titlepage.js';
+import {keyLine,titleTop} from './titlepage.js';
 
 // text -> {meta, body}. meta keeps the file's own key spelling and order ("Title", "Draft date", ...).
 // Also returns `blocks`: the keys whose value sat on the lines UNDER the key ("Title:\n    My Film"), so saving can keep that
@@ -21,11 +21,7 @@ import {keyLine,knownKeyLine,scriptLike} from './titlepage.js';
 export function splitMeta(text){
   const lines=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
   const none={meta:{},blocks:[],body:lines.join('\n').replace(/^\n+/,''),raw:''};
-  const first=lines[0]||'';
-  if(!/^\S/.test(first)||!keyLine(first)||scriptLike(first))return none;
-  let end=0;
-  while(end<lines.length&&lines[end].trim()!==''&&!(end>0&&scriptLike(lines[end])))end++;
-  if(!lines.slice(0,end).some(l=>{const k=knownKeyLine(l);return k&&k.indent<3}))return none;
+  const end=titleTop(lines);if(!end)return none;                  // (titlepage.js: the one rule for a title page on top)
   const meta={},blocks=[],parts={};let key=null;
   for(let i=0;i<end;i++){
     const k=keyLine(lines[i]);

@@ -465,7 +465,8 @@ heard before the first picture (the blank line keeps that from reading as dialog
 takes one, or click or tap it. Escape, or typing anything else, puts the list away; Escape keeps it away until the text changes.
 
 **New Screenplay** is ⌘N on a Mac and Ctrl+N on Windows, Linux and a keyboard plugged into Android, in the apps. The web app has
-no key for it by default, since browsers keep that one for a new window; Settings › Shortcuts can give it one.
+no key for it by default, since browsers keep that one for a new window; Settings › Shortcuts can give it one. (A key you've
+already given to something else in Settings › Shortcuts stays yours: a new default never takes it.)
 
 Right-click a word, a selection or a line for **Change font…** and **Text size** (75% to 200%). Both are saved in the Binder's
 `.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.

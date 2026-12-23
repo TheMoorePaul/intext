@@ -49,12 +49,31 @@ export const ACTIONS=[
 const STORE='fountain:keys';
 let custom={};
 try{custom=JSON.parse(localStorage.getItem(STORE)||'{}')||{}}catch(e){custom={}}
+// Before 0.44 a Mac shortcut with Option was kept as the symbol the key typed (⌥K is "˚", so "Mod-Alt-˚"); shortcuts are now
+// read by the key's place (fromEventOn), so one kept that way would never match. Once, those are turned back into the letter,
+// by the standard US Mac layout (the one most Macs use; a key it doesn't know is left as it is, to set again in Shortcuts).
+const OPT={'å':'a','∫':'b','ç':'c','∂':'d','´':'e','ƒ':'f','©':'g','˙':'h','ˆ':'i','∆':'j','˚':'k','¬':'l','µ':'m','˜':'n','ø':'o','π':'p','œ':'q','®':'r','ß':'s','†':'t','¨':'u','√':'v','∑':'w','≈':'x','¥':'y','Ω':'z'};
+export function optionLetters(k){
+  if(typeof k!=='string'||!/(^|-)Alt-/.test(k))return k;
+  const i=k.lastIndexOf('-'),ch=k.slice(i+1);
+  return ch.length===1&&OPT[ch]?k.slice(0,i+1)+OPT[ch]:k;
+}
+if(isMac){let changed=false;for(const id in custom){const v=optionLetters(custom[id]);if(v!==custom[id]){custom[id]=v;changed=true}}
+  if(changed)try{localStorage.setItem(STORE,JSON.stringify(custom))}catch(e){}}
 const listeners=[];
 function save(){try{localStorage.setItem(STORE,JSON.stringify(custom))}catch(e){}listeners.forEach(f=>f())}
 
 // An action's default: its Mac one on a Mac, if it has one
 export const defKey=a=>isMac&&a.mac?a.mac:a.def;
-export function getKey(id){if(id in custom)return custom[id];const a=ACTIONS.find(x=>x.id===id);return a?defKey(a):''}
+// A shortcut not set by hand has its default, unless the writer has given that key to something else: theirs keeps it, and this
+// one has none (so a new default, like Add Comment's Ctrl+Alt+M, never silently takes a key someone already chose).
+export function getKey(id){
+  if(id in custom)return custom[id];
+  const a=ACTIONS.find(x=>x.id===id);if(!a)return '';
+  const d=defKey(a);if(!d)return '';
+  for(const o in custom)if(o!==id&&same(custom[o],d))return '';
+  return d;
+}
 export function isCustom(id){return id in custom}
 export function onKeysChange(f){listeners.push(f)}
 // Set a shortcut. Any other action that had the same keys loses them (one key, one action); returns that action's id, if any.

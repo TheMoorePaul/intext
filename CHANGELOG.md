@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.45.0] - 2026-12-22
 ### Fixed
 - A screenplay that starts with "FADE IN:" (or "COLD OPEN:", "TEASER:" …) no longer loses that line: it was read as an empty title page field, hidden, and left out when saving. A first line like "SUPER: LOS ANGELES, 1947" or "MAYA: Hello." is no longer hidden from the Writing Desk (and left off the PDF) either. The lines at the top count as a title page only when they include a real title page key (Title, Author, Credit …, by any of their usual names).
 - The backup made when a screenplay opens is the file exactly as it was read, so anything InText misread can be brought back from Backups.

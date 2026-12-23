@@ -801,7 +801,13 @@ try{
     const au=await js(`[document.getElementById('nsAuthor').value,document.getElementById('nsCopyright').value]`);
     await click('#nsAuthor');await sleep(200);const offered=await js(`[...document.querySelectorAll('#penSug>div')].map(d=>d.textContent)`);
     ok(au[0]==='Jane Roe'&&au[1]==='© '+new Date().getFullYear()+' Jane Roe'&&JSON.stringify(offered)==='["Alan Smithee","Jane Roe"]','New Screenplay\'s Author starts as the default pen name, its Copyright follows, and the others are offered '+JSON.stringify([au,offered]));
-    await click('#nsX');await sleep(300);
+    // a name that isn't a pen name gets "Add … to my pen names" under the box; ticked, Create adds it
+    const pa0=await js(`document.querySelector('#nsF .penadd').hidden`);
+    await js(`(()=>{const a=document.getElementById('nsAuthor');a.value='Kit Marlowe';a.dispatchEvent(new Event('input',{bubbles:true}));const t=document.getElementById('nsTitle');t.value='Pen Check';t.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(200);
+    const pa1=await js(`[document.querySelector('#nsF .penadd').hidden,document.querySelector('#nsF .penadd').textContent.trim(),document.getElementById('nsCopyright').value]`);
+    await click('#nsF .penadd input');await click('#nsOk');await sleep(1500);
+    const pl2=await js(`localStorage.getItem('fountain:pennames')`);
+    ok(pa0&&!pa1[0]&&pa1[1]==='Add “Kit Marlowe” to my pen names'&&/© \d{4} Kit Marlowe/.test(pa1[2])&&/"name":"Kit Marlowe","initials":"KM","def":false/.test(pl2),'a new Author offers "Add … to my pen names"; ticked, Create adds it (not as the default) '+JSON.stringify([pa0,pa1,pl2]));
     await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
     await click('#lookX');await sleep(300);
   }

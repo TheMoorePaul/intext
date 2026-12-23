@@ -764,6 +764,25 @@ function applySigner(){setSigner(signerNow())}
 // The pen names offered under an Author box (New Screenplay, the title page panel): all of them when the box is empty or holds
 // one, otherwise those with the typed letters in them. ↑ ↓ choose, Enter picks, Escape closes the list (not the panel), and a
 // click or tap picks; picking puts the name in the box as typing would (an input event), so whatever follows typing follows.
+// "Add … to my pen names", under an Author box: shown only when the box holds a name that isn't a pen name yet, unchecked
+// unless ticked. commit() adds the name if it's ticked (New Screenplay on Create, the title page panel as it closes).
+function penAddBox(box){
+  var row=document.createElement('label');row.className='penadd';row.hidden=true;
+  row.innerHTML='<input type="checkbox"> <span></span>';
+  var cb=row.firstChild,txt=row.lastChild,label=box.closest('label');
+  (label||box).insertAdjacentElement('afterend',row);
+  var name=function(){return cleanProfName(box.value)};
+  var sync=function(){
+    var n=name(),known=pens().some(function(p){return p.name.toLowerCase()===n.toLowerCase()});
+    row.hidden=!n||known;txt.textContent='Add “'+n+'” to my pen names';
+  };
+  box.addEventListener('input',sync);sync();
+  return {commit:function(){
+    var n=name();if(row.hidden||!cb.checked||!n)return false;
+    var l=pens();l.push({name:n,def:!l.length});savePens(l);row.hidden=true;cb.checked=false;
+    toast('“'+n+'” is now one of your pen names (Settings › Profile)',3000);return true;
+  }};
+}
 var penSug=null,penOpen=false;
 function penPicker(box){
   if(!penSug){penSug=document.createElement('div');penSug.id='penSug';penSug.className='pensug';penSug.setAttribute('role','listbox');penSug.hidden=true;document.body.appendChild(penSug)}
@@ -1120,7 +1139,9 @@ function fillTitlePanel(){
   tpDumb=b&&t?dumbIdea(t,b,function(){t.dispatchEvent(new Event('input',{bubbles:true}))}):null;
   // Author offers the pen names (penPicker), and Copyright follows it while it still names the old author (followCopyright)
   var au=$('tpF').querySelector('[data-k="Author"]');if(au){penPicker(au);tpAuthorWas=au.value}
+  tpPenAdd=au?penAddBox(au):null;
 }
+var tpPenAdd=null;                                            // the title page panel's "Add … to my pen names", while it's open
 var tpAuthorWas='';
 var tpDumb=null;                                              // the title page panel's Give me a dumb idea, while it has one
 // Opens the title page panel under the title box in the header
@@ -1133,7 +1154,7 @@ function openTitlePanel(){
   tp.hidden=false;$('ttlBox').setAttribute('aria-expanded','true');
   var first=tp.querySelector('[data-k]');if(first)first.focus();
 }
-function closeTitlePanel(){$('tp').hidden=true;$('ttlBox').setAttribute('aria-expanded','false')}
+function closeTitlePanel(){if(!$('tp').hidden&&tpPenAdd)tpPenAdd.commit();$('tp').hidden=true;$('ttlBox').setAttribute('aria-expanded','false')}
 $('ttlBox').addEventListener('click',function(e){e.stopPropagation();if($('tp').hidden)openTitlePanel();else closeTitlePanel()});
 document.addEventListener('mousedown',function(e){if(!$('tp').hidden&&!$('tp').contains(e.target)&&!$('ttlBox').contains(e.target)&&!(e.target.closest&&e.target.closest('#penSug')))closeTitlePanel()});   // (a pen name picked from the Author list is inside, in effect)
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('tp').hidden){closeTitlePanel();$('ttlBox').focus()}});
@@ -1722,7 +1743,7 @@ function askTitlePage(where){
     var dumb=dumbIdea(title,$('nsDumb'),sync);
     var done=function(v){$('nsd').hidden=true;$('nsF').oninput=null;document.removeEventListener('keydown',key,true);resolve(v)};
     var key=function(e){if($('nsd').hidden||penOpen)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('nsOk').disabled){e.preventDefault();$('nsOk').click()}};
-    penPicker($('nsAuthor'));
+    penPicker($('nsAuthor'));var nsAdd=penAddBox($('nsAuthor'));
     $('nsF').oninput=function(e){
       var f=e.target;
       if(f.tagName==='TEXTAREA'){f.style.height='auto';f.style.height=f.scrollHeight+'px'}
@@ -1731,7 +1752,7 @@ function askTitlePage(where){
     };
     sync();dumb.sync();
     $('nsOk').onclick=function(){var m=get();if(!m.Title)return;
-      store(NS_KEEP,JSON.stringify({Credit:m.Credit||'',Contact:m.Contact||''}));done(m)};
+      store(NS_KEEP,JSON.stringify({Credit:m.Credit||'',Contact:m.Contact||''}));nsAdd.commit();done(m)};
     $('nsX').onclick=function(){done(null)};
     document.addEventListener('keydown',key,true);
     $('nsd').hidden=false;setTimeout(function(){title.focus()},50);

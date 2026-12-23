@@ -568,7 +568,9 @@ computer, or a pen name.
   adds one. The default fills New Screenplay's Author, and so its Copyright; your other pen names are offered under the Author
   box as you click or type in it (↑ ↓ and Enter, or click or tap), in New Screenplay and in the title page panel in the header.
   In the title page panel, a copyright line that still names the old author follows the new one, keeping its year; a
-  screenplay with no copyright line doesn't get one. The Author New Screenplay used to remember became your first pen name.
+  screenplay with no copyright line doesn't get one. Type a name that isn't one of your pen names and **Add "…" to my pen
+  names** appears under the box: ticked, the name joins the list (not as the default) when you create the screenplay, or when
+  the title page panel closes. The Author New Screenplay used to remember became your first pen name.
 - **Signed comments.** Your default pen name's initials (or the profile's Initials, with no pen names) sign the comments you add, `[[PM: like this]]`, so co-writers in a shared Binder can
   see whose note is whose. Right-click › Add comment, Ctrl+Alt+M (⌘⌥M on a Mac, changeable in Settings › Shortcuts), or type
   `[[` in a screenplay: each opens the comment's card with "Comment" selected to type over. In notes the comment is

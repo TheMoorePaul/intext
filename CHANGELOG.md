@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.45.1] - 2026-12-23
 ### Fixed
 - The title page repair panel no longer offers to "fix" a screenplay that starts with "FADE IN:" (or "SUPER: …") right above a scene heading: its fix deleted that line. The repair panel, the parser and the title page reader now share one rule for what's a title page.
 - "FADE IN:", "SUPER: LOS ANGELES, 1947" and other first lines with a colon are styled and printed as script, not left off the PDF as a title page.

@@ -27,7 +27,15 @@ listed here first.
 
 - Plain [Fountain](https://fountain.io/syntax) text, UTF-8. Line endings are kept as the file has them (Windows `CRLF` stays `CRLF`).
 - The title page is the standard Fountain block at the top (`Title:`, `Credit:`, `Author:`, `Contact:` ...). InText keeps the layout
-  you wrote it in: the order of the keys, indented multi-line values, `**bold**` around the title.
+  you wrote it in: the order of the keys, indented multi-line values, `**bold**` around the title. A field you didn't change is
+  written back exactly as it was (tabs, spacing); only fields that changed are rewritten.
+- What counts as a title page: the first line is a `Key: value` line, not indented, and the block (up to the first blank line, or
+  the first line that's plainly screenplay, like a scene heading) has at least one real title page key: Title, Credit, Author,
+  Source, Draft date, Contact, Copyright, Notes, in any capitalization, by another common name (Writer, Written by, E-mail,
+  Phone …) or slightly misspelled. So a screenplay that starts with `FADE IN:`, `SUPER: LOS ANGELES, 1947` or `MAYA: Hello.`
+  starts with that line; it isn't hidden as a title page. Other keys beside the known ones (`Revision: Blue`) are kept. A
+  byte-order mark at the very start of the file is ignored. Fields under other names show and print as what they mean, and the
+  repair panel offers to rename them.
 - InText adds one key you may not have written yourself: `Subtitle:`, if you fill in a subtitle.
 - **The one thing InText changes on its own:** each save sets `Draft date:` to today, written the way the file already writes dates
   (`12/13/2026` stays in that style, `December 13, 2026` in that one).

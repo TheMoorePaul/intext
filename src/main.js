@@ -14,7 +14,7 @@ import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js'
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
-import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors} from './titlepage.js';
+import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors,canonKey,canonMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
@@ -1047,6 +1047,11 @@ var diskText='';        // the text of the script file as we last read or wrote 
 var fileEol='\n';       // line endings of the file as opened, so saving doesn't silently convert a Windows file
 var ioBusy=false;       // true while we are writing, so the "changed outside InText" check never mistakes our own save for someone else's
 var metaBlocks=[];      // title page keys whose value sits on the lines below the key, kept that way when saving
+// The title page as it was read (splitMeta's orig): fields that haven't changed are written back exactly as they were (joinMeta)
+var metaOrig=null;
+// Takes in a title page as splitMeta read it. (Its fields are compared before liftSubtitle: a title over two lines that
+// becomes Title and Subtitle is a change, written as such on the next save.)
+function takeMeta(s){meta=liftSubtitle(s.meta);metaBlocks=s.blocks||[];metaOrig=s.orig||null}
 var wraps={};           // emphasis wrapper ("**") around each title page field, shown in the header without the asterisks
 var loose=false;        // the open screenplay isn't in a binder (opened or created from the splash screen); binder is then just its folder
 var centralBinder=null; // <app config>/.binder: InText's files for loose screenplays
@@ -1075,30 +1080,44 @@ function fileNameFrom(title,subtitle){
 
 /* --- title page (kept outside the editor) --- */
 // Keys are matched ignoring case, so a file that says "title:" or "Draft Date:" is edited in place instead of duplicated.
-function mkey(k){var l=k.toLowerCase();return Object.keys(meta).filter(function(x){return x.toLowerCase()===l})[0]||k}
-function mget(k){return meta[mkey(k)]||''}
+// The key a field is written under: the file's own spelling of it (any capitalization), else another name for it the file uses
+// ("Writer" for Author, "E-mail" for Contact, "Written by" for Author), so editing changes that line instead of adding a second.
+function mkey(k){
+  var l=k.toLowerCase(),x=Object.keys(meta).filter(function(x){return x.toLowerCase()===l})[0];if(x)return x;
+  return synKeys(k)[0]||k;
+}
+// The keys written under other names for a field (E-mail and Phone for Contact), when the file has none under its own name
+function synKeys(k){
+  var l=k.toLowerCase();if(l==='credit')return [];                   // ("Written by: Paul" is the author's line, not the credit's)
+  var ks=Object.keys(meta);if(ks.some(function(x){return x.toLowerCase()===l}))return [];
+  return ks.filter(function(x){var c=canonKey(x);return c&&c.how!=='same'&&c.key.toLowerCase()===l});
+}
+function mget(k){var key=mkey(k);return key in meta&&synKeys(k).length<2?meta[key]||'':canonMeta(meta)[k.toLowerCase()]||''}   // ("Written by" as the Credit, from "Written by: Paul")
 // The usual order of a title page. A field added later is slotted into this order, so the file reads naturally.
 var ORDER=['title','subtitle','credit','author','authors','source','draft date','contact','copyright','notes'];
 function mset(k,v){
-  var key=mkey(k);
+  var key=mkey(k),syn=synKeys(k);
+  // a field written under several other names (E-mail, Phone): edited as one, it's kept under the first, the rest emptied
+  // (and so left out when saving)
+  if(syn.length>1)syn.slice(1).forEach(function(x){meta[x]=''});
   if(key in meta||!v){if(key in meta)meta[key]=v;return}
   var at=ORDER.indexOf(key.toLowerCase()),o={},done=at<0;
   Object.keys(meta).forEach(function(x){if(!done&&ORDER.indexOf(x.toLowerCase())>at){o[key]=v;done=true}o[x]=meta[x]});
   if(!(key in o))o[key]=v;
   meta=o;
 }
-function lowerMeta(){var o={};Object.keys(meta).forEach(function(k){o[k.toLowerCase()]=meta[k]});return o}
+function lowerMeta(){return canonMeta(meta)}                // (for printing: other names for a field count as it)
 function composeText(){
   if(mdMode)return view.state.doc.toString();                // notes have no title page
   var d=view.state.doc.toString(),p=getPreamble(view);
   // text above the title page, folded in the editor: it stays at the very top of the file, with the title page under it
-  if(p)return d.slice(0,p).replace(/\n*$/,'\n')+joinMeta(meta,d.slice(p).replace(/^\n+/,''),metaBlocks);
-  return joinMeta(meta,d,metaBlocks);
+  if(p)return d.slice(0,p).replace(/\n*$/,'\n')+joinMeta(meta,d.slice(p).replace(/^\n+/,''),metaBlocks,metaOrig);
+  return joinMeta(meta,d,metaBlocks,metaOrig);
 }
 // The screenplay as other apps should get it (Final Draft export): without the text above the title page
 function scriptText(){var p=getPreamble(view);return p&&!mdMode?joinMeta(meta,view.state.doc.toString().slice(p).replace(/^\n+/,''),metaBlocks):composeText()}
 // Fountain allows "Authors:" too; use whichever the file already has
-function tpKey(k){return k==='Author'&&!Object.keys(meta).some(function(x){return x.toLowerCase()==='author'})&&Object.keys(meta).some(function(x){return x.toLowerCase()==='authors'})?mkey('Authors'):mkey(k)}
+function tpKey(k){return k==='Author'&&!Object.keys(meta).some(function(x){return x.toLowerCase()==='author'})&&Object.keys(meta).some(function(x){return x.toLowerCase()==='authors'})?mkey('Authors'):k}   // (mget and mset find the file's own key for it, other names included)
 // A value as one line of plain text: emphasis markers off each line, lines joined by a space (for the header and file names)
 function oneLine(v){return String(v||'').split('\n').map(function(l){return plain(l.trim()).text}).filter(Boolean).join(' ')}
 
@@ -1161,7 +1180,7 @@ function fillTitlePanel(){
   wraps={};
   var known=TPF.map(function(f){return f[0].toLowerCase()}).concat(['authors','draft date']);
   // any other fields the file already has stay editable too
-  var extra=Object.keys(meta).filter(function(x){return known.indexOf(x.toLowerCase())<0}).map(function(x){return [x,/\n/.test(meta[x]),'']});
+  var extra=Object.keys(meta).filter(function(x){var c=canonKey(x);return known.indexOf(x.toLowerCase())<0&&!(c&&c.how!=='same')}).map(function(x){return [x,/\n/.test(meta[x]),'']});
   $('tpF').innerHTML=TPF.concat(extra).map(function(f){
     var k=f[0],v=mget(tpKey(k)),p=v.indexOf('\n')>-1?{text:v,wrap:''}:plain(v);wraps[k]=p.wrap;
     var a=' data-k="'+esc(k)+'" placeholder="'+esc(f[2])+'" autocomplete="off"';
@@ -1328,7 +1347,7 @@ async function checkUnsaved(p,disk){
   if(p!==filePath)return;                                      // another file was opened meanwhile: ask again next time
   if(c==='restore'){
     var s=isNoteName(fileRel)?{meta:{},blocks:[],body:norm(j.t)}:splitMeta(norm(j.t));
-    if(!mdMode){meta=liftSubtitle(s.meta);metaBlocks=s.blocks;setMetaInputs()}
+    if(!mdMode){takeMeta(s);setMetaInputs()}
     view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}});    // one change, so Undo takes it back
     queueSave();toast('Restored your unsaved changes',3000);
   }else if(c==='keep'){
@@ -1418,10 +1437,12 @@ function scheduleBackups(){clearInterval(bkTimer);bkTimer=setInterval(function()
 // The one place a backup's name is made: "<path, folders joined with ' - '> <YYYY-MM-DD HH-MM-SS><ext>" (diff.js backupTime and
 // audit.js backupOwner read it back)
 function backupName(rel){return backupBaseOf(rel)+' '+stamp()+extOf(rel)}
-async function backup(){
+// orig: the file exactly as it was read, for the backup made as it opens. A backup is otherwise what InText has understood of
+// it; if InText ever misread something, that first backup still holds every line of the file as it was.
+async function backup(orig){
   if(!native||!binder||!filePath)return;
-  var t=composeText(),st=styleNow();
-  if(!view.state.doc.length&&(mdMode||!mget('Title')))return;         // nothing written yet
+  var t=orig!=null?orig:composeText(),st=styleNow();
+  if(orig!=null?!orig.trim():!view.state.doc.length&&(mdMode||!mget('Title')))return;         // nothing written yet
   // a change of font, text size or picture width alone is worth a backup too (the text is then the same as the last one)
   var sig=t+(st?'\u0000'+JSON.stringify([st.fonts,st.sizes,st.images]):'');
   if(sig===lastBackup)return;
@@ -1707,10 +1728,10 @@ function setScript(rel,text,auto){
   var note=isNoteName(rel);closeTitlePanel();
   if(cardp&&(cardp.b!==binder||cardp.rel===rel))closeCardPanel().catch(failed);   // one file is never open twice
   // A note is just text: no title page to split off and nothing hidden from the editor.
-  var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;
+  var s=note?{meta:{},blocks:[],body:text.replace(/\r\n?/g,'\n')}:splitMeta(text);takeMeta(s);
   resetDoc(view,s.body,note?'md':'fountain');caretMoved=false;applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
   loadImages().then(refreshImagesUi).catch(function(){});
-  loadStyles().catch(function(){});backup().catch(function(){});
+  loadStyles().catch(function(){});backup(text).catch(function(){});
   restoreFolds();
   boardText=false;refreshBoard();                           // a list of cards opens as its grid
   if(native)checkUnsaved(filePath,text).catch(function(){});
@@ -3168,7 +3189,7 @@ async function loadFile(f){
       tree=await scanTree();setScript(rel,r.text,false);store(LAST+binder,rel);renderDrawer();
       toast('Imported '+f.name+(asNote?' as a new note':' as a new screenplay')+(rpt&&rpt.missing.length?'. Not available, shown in the default font: '+rpt.missing.join(', '):''),rpt&&rpt.missing.length?7000:3500);
     }else{
-      var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);meta=liftSubtitle(s.meta);metaBlocks=s.blocks;closeTitlePanel();setMetaInputs();
+      var s=asNote?{meta:{},blocks:[],body:r.text}:splitMeta(r.text);takeMeta(s);closeTitlePanel();setMetaInputs();
       if(asNote!==mdMode){                                           // the other editor variant: a fresh state (no Undo across the switch)
         resetDoc(view,s.body,asNote?'md':'fountain');caretMoved=false;applyMode(asNote);sync(view.state);queueSave();
         toast('Opened '+f.name+(r.pack?'. (Fonts and styling from the Yeet Binder need the desktop app.)':''),3500);
@@ -3955,7 +3976,7 @@ $('cmpRestore').onclick=async function(){
     // back afterwards wherever their words are found again, as after a sync (editor.js markSet put)
     var keepF=getFontMarks(view),keepS=getSizeMarks(view);
     if(mdMode)view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text.replace(/\r\n/g,'\n')}});
-    else{var s=splitMeta(text.replace(/\r\n/g,'\n'));meta=liftSubtitle(s.meta);metaBlocks=s.blocks;setMetaInputs();view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}})}
+    else{var s=splitMeta(text.replace(/\r\n/g,'\n'));takeMeta(s);setMetaInputs();view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}})}
     // a backup with its styling (0.40 on) brings back its fonts, text sizes and pictures; an older one keeps today's
     var back=[];
     if(side&&typeof side==='object'){back=await restoreSide(bpath('backups'),side);setFontMarks(view,side.fonts||[]);setSizeMarks(view,side.sizes||[])}
@@ -4784,7 +4805,7 @@ $('tpfixGo').onclick=function(){
   // the file as it is on disk stays the reference (so saving doesn't take the fix for someone else's change); a backup of it
   // was made when it opened
   if(rolesHere()){var orig=diskText;setScript(fileRel,r.text,autoNamed);diskText=orig;dirty=true;queueSave()}
-  else{var sp=splitMeta(r.text);meta=liftSubtitle(sp.meta);metaBlocks=sp.blocks;resetDoc(view,sp.body,'fountain');sync(view.state);setMetaInputs();queueSave()}
+  else{var sp=splitMeta(r.text);takeMeta(sp);resetDoc(view,sp.body,'fountain');sync(view.state);setMetaInputs();queueSave()}
   toast(rolesHere()?'Title page fixed. The way it was is in Backups (⋯ › Compare with a backup…).':'Title page fixed.',5000);
 };
 $('tpfixX').onclick=function(){
@@ -4796,7 +4817,7 @@ function foldAbove(ta,src){
   var lines=src.replace(/\r\n?/g,'\n').split('\n'),pre=lines.slice(0,ta.from).join('\n')+'\n';
   var block=lines.slice(ta.from,ta.to+1).join('\n'),rest=lines.slice(ta.to+1);
   while(rest.length&&!rest[0].trim())rest.shift();
-  var s=splitMeta(block+'\n\n');meta=liftSubtitle(s.meta);metaBlocks=s.blocks;
+  var s=splitMeta(block+'\n\n');takeMeta(s);
   resetDoc(view,pre+rest.join('\n'),'fountain');sync(view.state);setMetaInputs();showDraft();
   var ex=titleAns();setTitleFlags(view,{pre:pre.length,offer:false,ignore:Array.isArray(ex.notTitle)?ex.notTitle:[]});
   view.dispatch({selection:{anchor:Math.min(pre.length,view.state.doc.length)}});        // the caret below the fold, so it stays folded
@@ -5019,7 +5040,7 @@ document.addEventListener('keydown',function(e){
 // In a browser the last document is remembered along with which editor variant it needs.
 var bootMode=!native&&store(KEY+':mode')==='md';
 var first=bootMode?{meta:{},blocks:[],body:store(KEY)||''}:splitMeta(native?'':(store(KEY)!==null?store(KEY):SAMPLE));
-meta=liftSubtitle(first.meta);metaBlocks=first.blocks;
+takeMeta(first);
 setImageHost({url:imageUrl,width:imageWidth});
 view=createEditor(ed,{
   mode:bootMode?'md':'fountain',

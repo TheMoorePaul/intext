@@ -46,7 +46,7 @@ export function canonKey(raw){
 
 // "Key: value" (key at most 3 spaces in, as Fountain's continuation lines are indented further): {key, value, indent} or null.
 // Keys may carry the odd punctuation people use (Author(s), E-mail, ©).
-const KEY_LINE=/^([ \t]{0,3})([A-Za-z©(][A-Za-z ()'\/.©&-]{0,30}?)\s*:\s*(.*)$/;
+const KEY_LINE=/^([ \t]{0,3})([A-Za-z©(][A-Za-z0-9 ()'\/.©&#-]{0,30}?)\s*:\s*(.*)$/;   // (digits and #: "WGA Reg #2:")
 export function keyLine(line){
   const m=KEY_LINE.exec(line);if(!m||/^\s*(INT|EXT|EST|I\/E)\b/i.test(line))return null;
   return {key:m[2].trim(),value:m[3].trim(),indent:m[1].length};
@@ -63,6 +63,24 @@ const isCreditPhrase=l=>/^(written|screenplay|teleplay|story|created|adapted)(\s
 const looksContact=l=>/@|\+?\d[\d ().-]{6,}\d|\b(street|st\.|avenue|ave\.|road|rd\.|suite|p\.?o\.? box)\b/i.test(l);
 // A line that's only a date (December 13, 2026 · 12/13/2026 · 2026-12-13): a Draft date
 const looksDate=l=>/^((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2})$/i.test(l.trim());
+
+// A title page's fields under Fountain's own names, lower case, for showing and printing: {title, credit, author, contact …}.
+// Another name or a small misspelling counts as what it means ("Writer" as author, "E-mail" and "Phone" join the contact),
+// so the header, the PDF and the Final Draft export show them before (or without) the repair panel's rewrite. "Written by:
+// Paul Moore" is a credit with its author. Fields under Fountain's own names come first; other keys are kept as written.
+export function canonMeta(meta){
+  const o={},keys=Object.keys(meta||{});
+  for(const k of keys){const c=canonKey(k);if(c&&c.how==='same')o[c.key.toLowerCase()]=meta[k]}
+  for(const k of keys){
+    const c=canonKey(k),v=meta[k];
+    if(!c){const l=k.toLowerCase();if(!(l in o))o[l]=v;continue}
+    if(c.how==='same')continue;
+    if(c.credit){if(o.credit==null)o.credit=k;if(o.author==null)o.author=v;continue}
+    const t=c.key.toLowerCase();
+    o[t]=o[t]==null||o[t]===''?v:(v?o[t]+'\n'+v:o[t]);
+  }
+  return o;
+}
 
 // ---- the title page at the top of the file ----
 // Reads the title page as the writer meant it, and says what was wrong with it as written. Returns null when the file has no

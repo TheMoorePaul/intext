@@ -1068,6 +1068,34 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   ok(/- run: npm ci\n/.test(y)&&!/npm ci \|\| npm install/.test(y)&&/cargo fetch --locked/.test(y),'builds install exactly the locked library versions ('+wf+')');
   ok(lock.version===pkg.version&&cl.includes('name = "intext"\nversion = "'+pkg.version+'"')&&Object.keys(pkg.dependencies||{}).every(d=>lock.packages['node_modules/'+d]),'the lock files match package.json and the app version');
 }
+// --- Reading a title page: what's hidden from the Writing Desk, and what a save writes back (meta.js, titlepage.js) ---
+console.log('\nReading title pages');
+{
+  const M=await import(pathToFileURL(path.join(root,'src/meta.js')).href),T=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);
+  const round=t=>{const s=M.splitMeta(t);return M.joinMeta(s.meta,s.body,s.blocks,s.orig)};
+  const fade='FADE IN:\n\nINT. HOUSE - DAY\n\nMaya enters.\n',s1=M.splitMeta(fade);
+  ok(!Object.keys(s1.meta).length&&s1.body===fade&&round(fade)===fade,'"FADE IN:" first is the screenplay\'s first line, not an empty title page field (which was left out when saving)');
+  const sup=M.splitMeta('SUPER: LOS ANGELES, 1947\n\nINT. OFFICE - NIGHT\n'),cue=M.splitMeta('MAYA: Hello there.\n\nINT. HOUSE - DAY\n');
+  ok(!Object.keys(sup.meta).length&&/^SUPER: LOS ANGELES/.test(sup.body)&&!Object.keys(cue.meta).length,'a first line with a colon that isn\'t a title page key (SUPER:, MAYA:) stays in the script, where it\'s seen and printed');
+  const rev=M.splitMeta('Revision: Blue\nTitle: Big Fish\nAuthor: Paul\n\nINT. HOUSE - DAY\n');
+  ok(rev.meta.Revision==='Blue'&&rev.meta.Title==='Big Fish'&&/^INT\./.test(rev.body),'a key InText doesn\'t know is still kept beside known ones');
+  const bom=M.splitMeta('\uFEFFTitle: Big Fish\nAuthor: Paul\n\nINT. HOUSE - DAY\n');
+  ok(bom.meta.Title==='Big Fish'&&/^INT\./.test(bom.body),'an invisible byte-order mark at the start (Notepad, Word) doesn\'t hide the title page');
+  const glued=M.splitMeta('Title: Big Fish\nINT. HOUSE - DAY\n\nMaya enters.\n');
+  ok(glued.meta.Title==='Big Fish'&&glued.body.startsWith('INT. HOUSE - DAY')&&round('Title: Big Fish\nINT. HOUSE - DAY\n\nMaya enters.\n')==='Title: Big Fish\n\nINT. HOUSE - DAY\n\nMaya enters.\n','a scene heading straight under the title page is the script\'s first line (saving adds the blank line between)');
+  const odd=M.splitMeta('Title: Big Fish\nWGA Reg #2: 12345\nE-mail: p@x.com\nAuthor(s): Paul\nContact: https://paul.example\n\nINT. HOUSE - DAY\n');
+  ok(odd.meta['WGA Reg #2']==='12345'&&odd.meta['E-mail']==='p@x.com'&&odd.meta['Author(s)']==='Paul'&&odd.meta.Title==='Big Fish'&&odd.meta.Contact==='https://paul.example','keys with digits, # or punctuation are keys of their own, not lines glued to the title; a web address isn\'t a key');
+  const tabs='Title:\n\tBig Fish\n\tPart 2\nAuthor:   Paul\nDraft date: 1/2/2025\n\nINT. HOUSE - DAY\n';
+  ok(round(tabs)===tabs,'a title page nothing changed on is written back exactly as it was (tabs, spacing)');
+  {const s=M.splitMeta(tabs);s.meta['Draft date']='12/22/2026';
+   ok(M.joinMeta(s.meta,s.body,s.blocks,s.orig)==='Title:\n\tBig Fish\n\tPart 2\nAuthor:   Paul\nDraft date: 12/22/2026\n\nINT. HOUSE - DAY\n','when one field changes (the draft date), only its line is rewritten; the others stay as written')}
+  ok(M.joinMeta({},'Title: Big Fish\nAuthor: P\n\nINT.')==='\nTitle: Big Fish\nAuthor: P\n\nINT.'&&M.joinMeta({},'FADE IN:\n\nINT.')==='FADE IN:\n\nINT.','with no title page, a blank line goes on top only when the script would read as one (not for FADE IN:)');
+  const cm=T.canonMeta({Title:'Night Shift','Written by':'Jane Roe','E-mail':'jane@x.com',Phone:'555 0100',Revision:'Blue'});
+  ok(cm.title==='Night Shift'&&cm.credit==='Written by'&&cm.author==='Jane Roe'&&cm.contact==='jane@x.com\n555 0100'&&cm.revision==='Blue','other names for a field count as it for showing and printing: Written by: as credit and author, E-mail and Phone as contact');
+  const main=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/backup\(text\)\.catch/.test(main)&&/var t=orig!=null\?orig:composeText\(\)/.test(main),'the backup made as a screenplay opens is the file exactly as it was read, so a misreading can always be undone from Backups');
+  ok(/function lowerMeta\(\)\{return canonMeta\(meta\)\}/.test(main)&&/const cm=canonMeta\(meta\)/.test(fs.readFileSync(path.join(root,'src/fdx.js'),'utf8')),'the PDF and the Final Draft export print fields written under other names');
+}
 // --- Profiles: the profile file and signed notes (profile.js) ---
 console.log('\nProfiles');
 {

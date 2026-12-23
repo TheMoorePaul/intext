@@ -9,6 +9,14 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Fixed
+- A screenplay that starts with "FADE IN:" (or "COLD OPEN:", "TEASER:" …) no longer loses that line: it was read as an empty title page field, hidden, and left out when saving. A first line like "SUPER: LOS ANGELES, 1947" or "MAYA: Hello." is no longer hidden from the Writing Desk (and left off the PDF) either. The lines at the top count as a title page only when they include a real title page key (Title, Author, Credit …, by any of their usual names).
+- The backup made when a screenplay opens is the file exactly as it was read, so anything InText misread can be brought back from Backups.
+- A title page with no blank line before the script ends at the scene heading (or transition, section …) instead of swallowing it into the title; saving adds the blank line.
+- Title page keys with digits, # or punctuation ("WGA Reg #2:", "E-mail:", "Author(s):") are keys of their own instead of lines glued to the field above (where "WGA Reg 2" even became the Subtitle). A web address under a key stays part of it.
+- A file that starts with an invisible byte-order mark (Notepad, Word) has its title page read.
+- Fields written under other names ("Writer:", "Written by:", "E-mail:", "Phone:") show in the header and the title page panel, and print on the PDF and Final Draft title pages, as what they mean, before (or without) the repair panel's rewrite. Editing one there changes that line instead of adding a second.
+- Saving no longer re-lays-out a title page: fields that didn't change are written back exactly as they were (tabs, spacing), and only changed ones are rewritten.
 ### Added
 - I'm Collaborating, under the Author box (New Screenplay and the title page panel): ticked, a Co-Authors line (names with commas) and a choice of & or "and". The Author line names everyone with that word between each, "Paul Moore & Jane Roe", and Copyright follows it. Co-authors are never offered as pen names; the & or "and" last chosen is remembered.
 

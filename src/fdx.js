@@ -7,6 +7,7 @@
 // pictures, and InText's custom fonts and text sizes (Final Draft uses its own Courier layout).
 import {parse} from './parser.js';
 import {splitMeta,liftSubtitle} from './meta.js';
+import {canonMeta} from './titlepage.js';
 
 const TYPE={scene:'Scene Heading',action:'Action',center:'Action',char:'Character',par:'Parenthetical',dia:'Dialogue',lyric:'Dialogue',tr:'Transition'};
 import {esc} from './html.js';
@@ -45,7 +46,7 @@ function para(type,text,attrs){
 // details and the like at the bottom left. Final Draft positions everything with empty paragraphs.
 // One title page's paragraphs (a mid-script title page's first paragraph starts a new page)
 function titleParas(meta){
-  const get=k=>{const key=Object.keys(meta).find(x=>x.toLowerCase()===k);return key?String(meta[key]||'').trim():''};
+  const cm=canonMeta(meta),get=k=>String(cm[k]||'').trim();      // (other names for a field count as it: Writer, E-mail …)
   const lines=v=>v?v.split('\n').map(l=>l.trim()).filter(Boolean):[];
   const author=get('author')||get('authors');
   const mid=[...lines(get('title')).map(t=>t.toUpperCase()),...lines(get('subtitle'))];

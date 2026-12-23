@@ -1,24 +1,41 @@
 // The title page ("Key: value" lines at the very top of a Fountain file) is kept out of the editor: it is read into an
 // object, edited in the header, and written back on top of the script whenever the file is saved.
+import {keyLine,knownKeyLine,scriptLike} from './titlepage.js';
 
 // text -> {meta, body}. meta keeps the file's own key spelling and order ("Title", "Draft date", ...).
-// Also returns `blocks`: the keys whose value sat on the lines UNDER the key ("Title:\n    My Film"), so saving can keep that layout.
+// Also returns `blocks`: the keys whose value sat on the lines UNDER the key ("Title:\n    My Film"), so saving can keep that
+// layout, and `raw`: the title page exactly as written (with the blank lines under it), so a save that changes nothing on it
+// writes it back untouched (joinMeta).
+//
+// What's a title page here is what titlepage.js understands as one (the repair panel, the PDF and the flags use the same):
+// - the first line is a "Key: value" line, not indented (as Fountain says) and not screenplay. An invisible byte-order mark
+//   at the very start (Notepad, Word) is dropped first, or the title page wouldn't be seen.
+// - and somewhere before the blank line there's a real title page key (Title, Author, Credit …, in any capitalization, by
+//   another name like Writer or E-mail, or slightly misspelled). Without one, "FADE IN:", "SUPER: LOS ANGELES, 1947" or
+//   "MAYA: Hello." are the screenplay's first line, not a title page: hiding them lost them (an empty "FADE IN:" was even left
+//   out when saving). A key InText doesn't know ("Revision: Blue") is kept when it's beside known ones.
+// - it ends at the first blank line, or at a line that's clearly screenplay (a scene heading, transition, section …) when
+//   the writer left no blank line: that line is the script's first, not part of the title.
+// Under a key, a line that isn't a new key (or is indented further, as Fountain's continuation lines are) belongs to it,
+// indented or not: some apps don't indent them. A web address ("https://…") is never a key.
 export function splitMeta(text){
-  const lines=text.replace(/\r\n?/g,'\n').split('\n');
-  // Like Fountain itself: the title page only exists if the very first line is a "Key:" line.
-  if(!/^[A-Za-z][A-Za-z ]*:/.test(lines[0]||''))return {meta:{},blocks:[],body:lines.join('\n').replace(/^\n+/,'')};
-  const meta={},blocks=[];let i=0,key=null;
-  for(;i<lines.length&&lines[i].trim()!=='';i++){
-    const m=lines[i].match(/^([A-Za-z][A-Za-z ]*):\s*(.*)$/);
-    if(m&&!/^\s/.test(lines[i])){key=m[1];meta[key]=m[2];if(m[2]==='')blocks.push(key)}                                    // "Key: value"
-    // A continuation line. Fountain says these are indented, but some apps (and hand-edited files) don't indent them. Until the
-    // blank line that ends the title page, any line that isn't a new "Key:" still belongs to the key above it; stopping early
-    // would spill the rest of the title page (Credit, Author ...) into the script.
-    else if(key)meta[key]=(meta[key]?meta[key]+'\n':'')+lines[i].trim();
-    else break;
+  const lines=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
+  const none={meta:{},blocks:[],body:lines.join('\n').replace(/^\n+/,''),raw:''};
+  const first=lines[0]||'';
+  if(!/^\S/.test(first)||!keyLine(first)||scriptLike(first))return none;
+  let end=0;
+  while(end<lines.length&&lines[end].trim()!==''&&!(end>0&&scriptLike(lines[end])))end++;
+  if(!lines.slice(0,end).some(l=>{const k=knownKeyLine(l);return k&&k.indent<3}))return none;
+  const meta={},blocks=[],parts={};let key=null;
+  for(let i=0;i<end;i++){
+    const k=keyLine(lines[i]);
+    if(k&&k.indent<3&&!/^\/\//.test(k.value)){key=k.key;meta[key]=k.value;parts[key]=[lines[i]];if(k.value==='')blocks.push(key)}     // "Key: value"
+    else if(key){meta[key]=(meta[key]?meta[key]+'\n':'')+lines[i].trim();parts[key].push(lines[i])}
   }
-  while(i<lines.length&&lines[i].trim()==='')i++;
-  return {meta,blocks,body:lines.slice(i).join('\n')};
+  let i=end;while(i<lines.length&&lines[i].trim()==='')i++;
+  // (no blank line before the script: one is added, so other apps read the script as script)
+  const raw=lines.slice(0,i).join('\n')+(i>end?'\n':'\n\n');
+  return {meta,blocks,body:lines.slice(i).join('\n'),raw,orig:{raw,meta:Object.assign({},meta),parts}};
 }
 
 // A title written over several lines (more lines under "Title:" before "Credit:") keeps only its first line as the title; the
@@ -40,15 +57,22 @@ export function liftSubtitle(meta){
 }
 
 // {meta, body} -> text. Empty fields are left out; multi-line values use Fountain's indented form.
-export function joinMeta(meta,body,blocks=[]){
+// orig: the title page as it was read (splitMeta's orig: its text, fields and each field's own lines). Nothing changed: it's
+// written back exactly as it was. Otherwise each field that's still what it was keeps its own lines as written, and only the
+// fields that changed (or are new) are written afresh, so a save doesn't re-lay-out a title page (tabs to spaces, and so on)
+// because the draft date moved on.
+export function joinMeta(meta,body,blocks=[],orig=null){
+  if(orig&&orig.raw&&JSON.stringify(meta)===JSON.stringify(orig.meta))return orig.raw+body;
   const out=[];
   for(const k of Object.keys(meta)){
     const v=(meta[k]||'').trim();if(!v)continue;
+    if(orig&&orig.parts&&orig.parts[k]&&orig.meta[k]===meta[k]){out.push(...orig.parts[k]);continue}     // as written
     if(v.includes('\n')||blocks.includes(k))out.push(k+':',...v.split('\n').map(l=>'    '+l));else out.push(k+': '+v);
   }
   if(out.length)return out.join('\n')+'\n\n'+body;
-  // No title page, but the script's own first line looks like "Word: ..." - a leading blank line stops it being read as one next time.
-  return /^[A-Za-z][A-Za-z ]*:/.test(body.split('\n')[0])?'\n'+body:body;
+  // No title page, but the script's first lines would read as one ("Title: …" as a line of action): a leading blank line
+  // stops that next time. "FADE IN:" and the like aren't read as a title page, so they're left as they are.
+  return splitMeta(body).raw?'\n'+body:body;
 }
 
 // Draft date as written into the file. Fountain treats it as free text, so a plain readable date is used.

@@ -5,8 +5,6 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {execFileSync} from 'node:child_process';
 
 const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
-// Run as a script (npm run build); importing it (the tests) only gets the functions below
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main();
 function main(){
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const seen=new Map();
@@ -106,6 +104,8 @@ export function rustNotices(triple,meta){
 // The Java/Kotlin libraries Gradle puts into the APK (AndroidX, Kotlin, Google's), read from the generated Android project's
 // release dependencies. These come from Google and JetBrains under Apache-2.0, whose text follows the list.
 export function androidNotices(listing){
+  // the release workflow lists them in a step of its own before the build, where Gradle's errors show in the log
+  if(listing==null&&process.env.ANDROID_DEPS_FILE&&fs.existsSync(process.env.ANDROID_DEPS_FILE))listing=fs.readFileSync(process.env.ANDROID_DEPS_FILE,'utf8');
   if(listing==null){
     const dir=path.join(root,'src-tauri','gen','android'),gw=path.join(dir,process.platform==='win32'?'gradlew.bat':'gradlew');
     if(!fs.existsSync(gw))throw new Error('no generated Android project');
@@ -125,3 +125,7 @@ export function androidNotices(listing){
   console.log('licenses: '+list.length+' Android libraries listed');
   return s;
 }
+
+// Run as a script (npm run build); importing it (the tests) only gets the functions above. At the end of the file, so every
+// const it uses (rule, TEXTS, MIT) is defined by the time it runs.
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main();

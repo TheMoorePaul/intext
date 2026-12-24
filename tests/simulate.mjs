@@ -1034,7 +1034,7 @@ section('Scenes tab: lengths in eighths, section times, moving a scene, name and
 }
 
 section('Daylight theme in different time zones (noon is day, 22:00 and 00:30 are night, 1h before sunset is day, 1h after is night)');
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 const probe=`import {isNight,guessLocation,sunTimes} from ${JSON.stringify(pathToFileURL(path.join(work,'src','sun.js')).href)};
 const l=guessLocation(),r=[];
 for(const [m,d] of [[11,21],[5,21],[2,20],[8,22]]){
@@ -1114,6 +1114,11 @@ console.log('\nLicense notices');
     'Android notices list each library once, at the version Gradle picked, with the Apache License text');
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
   ok(/data-m="licenses"/.test(html)&&/id="licd"/.test(html)&&/trademarks of their owners/.test(html),'Help has Licenses and notices…, which shows the notices with a trademark line');
+  // run as the build runs it: every helper is defined by then (0.46.0's first build listed nothing: "Cannot access 'rule'
+  // before initialization"), and the Android list made by the workflow is read
+  fs.writeFileSync(tmp+'/deps.txt','+--- androidx.core:core:1.13.1\n');
+  const run=spawnSync(process.execPath,[path.join(root,'scripts/licenses.mjs')],{env:{...process.env,TAURI_ENV_PLATFORM:'android',ANDROID_DEPS_FILE:tmp+'/deps.txt'},encoding:'utf8'});
+  ok(!/before initialization|ReferenceError/.test(run.stderr+run.stdout)&&/1 Android libraries listed/.test(run.stdout),'run by the build, the script lists the Android libraries and reaches the Rust crates without an error '+JSON.stringify((run.stderr||'').split('\n').filter(l=>/initiali|Error/.test(l)).slice(0,2)));
   fs.rmSync(tmp,{recursive:true,force:true});
 }
 

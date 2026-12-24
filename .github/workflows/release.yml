@@ -144,8 +144,20 @@ jobs:
           KEYPASS="${KEYPASS//\\/\\\\}"                  # a backslash in the password must be doubled in a .properties file
           { echo "storeFile=$RUNNER_TEMP/intext-release.jks"; echo "password=$KEYPASS"; echo "keyAlias=${KEYALIAS:-intext}"; } > src-tauri/gen/android/keystore.properties
           node scripts/android-patch.mjs
+      # The Java/Kotlin libraries that go into the APK, for its license notices (scripts/licenses.mjs reads the list while the
+      # build runs npm run build). A step of its own so Gradle's errors show here; a failure leaves the notices without them.
+      - name: List the Android libraries for the notices
+        if: env.HAS_KEY == 'true'
+        continue-on-error: true
+        working-directory: src-tauri/gen/android
+        run: |
+          chmod +x gradlew
+          ./gradlew -q :app:dependencies --configuration universalReleaseRuntimeClasspath > "$RUNNER_TEMP/android-deps.txt" \
+            || ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/android-deps.txt"
+          grep -c -- '--- ' "$RUNNER_TEMP/android-deps.txt"
       - name: Build the signed APK
         if: env.HAS_KEY == 'true'
+        env: { ANDROID_DEPS_FILE: '${{ runner.temp }}/android-deps.txt' }
         run: npx tauri android build --apk --target aarch64 --ci
       # Refuse to publish anything that isn't signed with the release key
       - name: Check the signature, and add it to the draft

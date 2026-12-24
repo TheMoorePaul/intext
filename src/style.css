@@ -210,11 +210,10 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .native #splash:not(.closed){display:flex}
 .sp-in{margin:auto;max-width:460px;width:100%;padding:32px 0;text-align:center}
 .sp-in .logo{margin:0 auto 18px}
-/* SCREENTYPER under the start page's wordmark (the full name is InText Screentyper). Spaced capitals in the interface font,
-   spread edge to edge across the wordmark's width (192px) so the two read as one block. Each letter is its own span and the
-   row is spaced by flexbox, not letter-spacing, so it lines up whatever the system font's letter widths are. */
-.sp-in .logo:has(+.sp-name){margin-bottom:9px}
-.sp-name{display:flex;justify-content:space-between;width:192px;margin:0 auto 22px;font-size:12px;font-weight:600;line-height:1;color:var(--mute)}
+/* The start page's lockup: the wordmark with SCREENTYPER drawn under it (index.html), one picture so the two line up
+   exactly on every system. Taller than the wordmark alone (418 x 152), same width. */
+.logo.big.lockup{height:auto;aspect-ratio:418/152}
+.logo .st{fill:none;stroke:var(--mute);stroke-linejoin:miter;stroke-linecap:butt}
 .sp-sub{margin:0 0 28px;color:var(--mute);font-size:15px;line-height:1.5}
 /* The four splash buttons form one grid: two equal columns spanning the same width as the Shelf list below, so every outer edge lines up. */
 .sp-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}

@@ -15,7 +15,7 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Empty Trash is outlined in red, filled only under the pointer, and dimmed while this Binder has nothing in the Trash.
 - The Find and replace bar's words are in sentence case (Next, Previous, Match case, Whole words, Replace all …).
 - New Screenplay is the same width as the other small panels.
-- SCREENTYPER under the start page's wordmark lines up with its edges in any system font (each letter's side bearing is measured and allowed for).
+- SCREENTYPER under the start page's wordmark is drawn as a clean monoline sans matched to the wordmark's strokes, instead of set in the system font, so the two read as one lockup and look the same on every system.
 - The stats box shows "<1 min" for a script under half a page, which fits on one line.
 
 ### Fixed

@@ -297,7 +297,7 @@
         <p id="updSkip" class="hint" hidden><span id="updSkipT"></span> <button id="updSkipX" class="linkb">Ask About It Again</button></p>
         <div class="prow"><button id="updCheck">Check for Updates…</button></div>
       </div>
-      <p id="updObt" class="hint" hidden>Using Obtainium? Add github.com/TheMoorePaul/intext there, and set the update schedule here to Update Manually.</p>
+      <p id="updObt" class="hint" hidden>Using Obtainium? Add github.com/TheMoorePaul/intext-screentyper there, and set the update schedule here to Update Manually.</p>
       <p id="updWeb" class="hint" hidden>The web app updates itself: the newest version loads the next time you open it.</p>
     </section>
   </div>
@@ -305,6 +305,16 @@
 </div></div>
 <!-- Help: how to use InText, by topic, with Keyboard shortcuts and Report a problem. Lines marked hl-app, hl-web, hl-srv or
      hl-files show only in that version (see the CSS); <kbd data-k> boxes show the shortcut as it is set now (main.js openHelp). -->
+<!-- Licenses and Notices: the third-party-licenses.txt that ships with the app, shown here so the notices the licenses ask
+     for can be read from inside InText, not only found in its files -->
+<div id="licd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="licH">
+  <h2 id="licH">Licenses and Notices</h2>
+  <div class="pbody">
+    <p class="hint">InText is MIT-licensed. Final Draft, Fade In, Highland, WriterDuet, Google Fonts and other product names mentioned in InText are trademarks of their owners, used only to say what InText works with. InText isn’t affiliated with or endorsed by them.</p>
+    <pre id="licT" class="lict">Loading…</pre>
+  </div>
+  <div class="dbtns"><button id="licX" class="pri">Done</button></div>
+</div></div>
 <div id="helpd" class="modal" hidden><div class="dlg panel" role="dialog" aria-labelledby="helpH">
   <h2 id="helpH">Help</h2>
   <div class="ptabs" role="tablist" aria-label="Help">
@@ -383,6 +393,7 @@
       <button class="row" data-m="keys"><span>Keyboard shortcuts…<small>Settings › Shortcuts: every shortcut, and changing any of them. Two actions on the same keys are marked.</small></span></button>
       <button class="row" data-m="report"><span>Report a problem…<small>Opens a new report on GitHub, filled in with your version and system. You can read everything before sending it.</small></span></button>
       <button class="row" data-m="guide"><span>The full guide<small>InText’s README on GitHub: everything in more detail.</small></span></button>
+      <button class="row" data-m="licenses"><span>Licenses and notices…<small>The open-source software InText is built from, with each license in full, and trademark notices.</small></span></button>
       <p class="hver" id="helpVer"></p>
     </section>
   </div>
@@ -487,7 +498,8 @@
 <!-- Splash: shown at every launch of the native app until a binder folder is chosen -->
 <div id="splash" data-tauri-drag-region>
   <div class="sp-in">
-    <svg class="logo big" viewBox="0 0 418.0 100" role="img" aria-label="InText" focusable="false"><title>InText</title><g class="lt"><polygon points="0.0,0.0 20.0,0.0 20.0,100.0 0.0,100.0"/><polygon points="35.0,0.0 55.0,0.0 55.0,100.0 35.0,100.0"/><polygon points="85.0,0.0 105.0,0.0 105.0,100.0 85.0,100.0"/><polygon points="35.0,0.0 56.0,0.0 105.0,100.0 84.0,100.0"/><polygon points="120.0,0.0 184.0,0.0 184.0,20.0 120.0,20.0"/><polygon points="142.0,0.0 162.0,0.0 162.0,100.0 142.0,100.0"/><polygon points="198.0,0.0 218.0,0.0 218.0,100.0 198.0,100.0"/><polygon points="198.0,0.0 256.0,0.0 256.0,20.0 198.0,20.0"/><polygon points="198.0,40.0 248.0,40.0 248.0,60.0 198.0,60.0"/><polygon points="198.0,80.0 256.0,80.0 256.0,100.0 198.0,100.0"/><polygon points="271.0,0.0 295.0,0.0 339.0,100.0 315.0,100.0"/><polygon points="315.0,0.0 339.0,0.0 295.0,100.0 271.0,100.0"/><polygon points="354.0,0.0 418.0,0.0 418.0,20.0 354.0,20.0"/><polygon points="376.0,0.0 396.0,0.0 396.0,100.0 376.0,100.0"/></g><polygon class="cut" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/><polygon class="sl" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/></svg>
+    <svg class="logo big" viewBox="0 0 418.0 100" role="img" aria-label="InText Screentyper" focusable="false"><title>InText</title><g class="lt"><polygon points="0.0,0.0 20.0,0.0 20.0,100.0 0.0,100.0"/><polygon points="35.0,0.0 55.0,0.0 55.0,100.0 35.0,100.0"/><polygon points="85.0,0.0 105.0,0.0 105.0,100.0 85.0,100.0"/><polygon points="35.0,0.0 56.0,0.0 105.0,100.0 84.0,100.0"/><polygon points="120.0,0.0 184.0,0.0 184.0,20.0 120.0,20.0"/><polygon points="142.0,0.0 162.0,0.0 162.0,100.0 142.0,100.0"/><polygon points="198.0,0.0 218.0,0.0 218.0,100.0 198.0,100.0"/><polygon points="198.0,0.0 256.0,0.0 256.0,20.0 198.0,20.0"/><polygon points="198.0,40.0 248.0,40.0 248.0,60.0 198.0,60.0"/><polygon points="198.0,80.0 256.0,80.0 256.0,100.0 198.0,100.0"/><polygon points="271.0,0.0 295.0,0.0 339.0,100.0 315.0,100.0"/><polygon points="315.0,0.0 339.0,0.0 295.0,100.0 271.0,100.0"/><polygon points="354.0,0.0 418.0,0.0 418.0,20.0 354.0,20.0"/><polygon points="376.0,0.0 396.0,0.0 396.0,100.0 376.0,100.0"/></g><polygon class="cut" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/><polygon class="sl" points="191.0,0.0 207.0,0.0 169.0,100.0 153.0,100.0"/></svg>
+    <p class="sp-name" aria-hidden="true"><span>S</span><span>C</span><span>R</span><span>E</span><span>E</span><span>N</span><span>T</span><span>Y</span><span>P</span><span>E</span><span>R</span></p>
     <p class="sp-sub">Writing software designed by humans for humans, written by robots.</p>
     <div class="sp-actions"><button id="spOpen" class="pri">Open Binder</button><button id="spNew">Create Binder</button></div>
     <!-- A single screenplay, outside any binder. Its InText files go in the central .binder in the app's configuration folder. -->

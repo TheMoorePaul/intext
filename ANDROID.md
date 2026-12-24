@@ -20,8 +20,8 @@ the download went through your browser.)
 
 **Updating with Obtainium instead:** [Obtainium](https://github.com/ImranR98/Obtainium) installs and updates apps straight from
 their GitHub releases, and InText's releases already work with it as they are:
-1. In Obtainium, Add app, and paste `https://github.com/TheMoorePaul/intext` (or open
-   `obtainium://add/https://github.com/TheMoorePaul/intext` on the phone).
+1. In Obtainium, Add app, and paste `https://github.com/TheMoorePaul/intext-screentyper` (or open
+   `obtainium://add/https://github.com/TheMoorePaul/intext-screentyper` on the phone).
 2. Leave the source as GitHub. Each release has one APK (`InText_<version>_droid_aarch64.apk`), so no filter is needed; if
    you'd like one anyway, use `_droid_aarch64\.apk$` as the APK filter.
 3. Add it. If InText is already installed from a release, Obtainium recognizes it (same app, same signing key) and takes over

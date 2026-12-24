@@ -24,13 +24,27 @@ Notes on the two that aren't plain MIT:
 - **dictionary-en word lists (SCOWL).** Free to use, copy, modify and sell for any purpose, provided the copyright notices are kept
   with every copy. They are reproduced in full from the package's `license` file in `third-party-licenses.txt`.
 
-## Compiled into the desktop app (Rust)
+## Compiled into the desktop and Android apps (Rust)
 
-tauri, tauri-build, tauri-plugin-dialog, tauri-plugin-fs, tauri-plugin-persisted-scope, tauri-plugin-updater, tauri-plugin-process,
-tauri-plugin-window-state, serde, serde_json, trash (moving files to the Trash) and windows (the Windows Share panel) are all
-**MIT OR Apache-2.0**, as are nearly all of the crates they pull in; objc (the macOS Dock icon) is MIT. To produce a full list for a release build, run
-[cargo-about](https://github.com/EmbarkStudios/cargo-about) in `src-tauri` (`cargo install cargo-about`, then
-`cargo about generate about.hbs > ../public/rust-licenses.html`), and ship the result next to `third-party-licenses.txt`.
+tauri and its plugins, serde, serde_json, trash (moving files to the Trash), windows (the Windows Share panel) and objc (the macOS
+Dock icon) pull in a few hundred crates. Most are MIT, Apache-2.0 or both; a few are not:
+
+- **MPL-2.0:** cssparser, cssparser-macros, selectors, dtoa-short and option-ext (used by Tauri for its HTML handling and folder
+  lookup). MPL-2.0 allows shipping them in an MIT app unmodified; it asks that recipients can find their source, so the notices
+  give each one's crates.io address. InText doesn't modify them.
+- **Unicode-3.0:** unicode-ident's data tables. Free to use with the notice kept.
+- **ring** (Apache-2.0 and ISC, both permissive) and **r-efi** (MIT, Apache-2.0 or LGPL-2.1; used under MIT or Apache-2.0).
+
+Nothing is copied by hand: when Tauri builds an app it runs `npm run build`, and `scripts/licenses.mjs` then also runs
+`cargo metadata` for that target and adds every crate, with its license text, to the app's `third-party-licenses.txt`. A crate
+that ships no license file gets the standard text of the license it declares (kept in `scripts/license-texts/`).
+
+## Android app only (Java and Kotlin)
+
+The Android app also contains AndroidX, the Kotlin standard library and a few Google libraries, all Apache-2.0. The same script
+asks Gradle for the release build's libraries and lists them, with the Apache License text, in the Android app's notices.
+
+You can read the full notices in the app: Help › Licenses and notices….
 
 ## Development tools only (not shipped)
 
@@ -54,6 +68,13 @@ Each is reached only when you use the feature, and none needs an account or key.
   Global Dictionary: the dictionary you ask for is downloaded under its own license (shown beside it), never shipped with InText.
 - **Fontsource** and **Google Fonts**: see Fonts installed by users, above.
 - **GitHub**: updates, Report a problem, and the list of dictionary languages.
+
+## Trademarks
+
+Final Draft, Fade In, Highland, WriterDuet, Fontsource, Google Fonts and other product names mentioned in InText and its
+documentation are trademarks of their owners. They're named only to say which formats and services InText works with; InText
+isn't affiliated with, sponsored by or endorsed by any of them. Save the Cat! is a registered trademark of Blake Snyder
+Enterprises, LLC; InText's Beat Sheet outline credits it and isn't endorsed by it.
 
 ## Not covered by any license here
 

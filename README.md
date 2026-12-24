@@ -1,4 +1,4 @@
-# InText
+# InText Screentyper
 
 > **macOS, Windows, Linux and Android**, plus a web app you can host yourself. Grab the installer (or the Android APK) from
 > [Releases](../../releases). iPhone and iPad are on hold for now: the web app works there in the meantime.
@@ -317,7 +317,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
 - **The title page** is edited from the title box in the header. Click it and you get a panel with Title, Subtitle, Credit, Author,
   Source, Contact, Copyright and Notes (plus any other fields the file already has). Empty fields are left out; multi-line values keep
   Fountain's indented form. The title page is written back to the top of the file on every save, with `Draft date` set to today,
-  exactly where Fountain expects it. Keys can be in any capitals: `TITLE:`, `title:` and `Title:` are the same.
+  exactly where Fountain expects it. (A screenplay with no title page is left without one.) Keys can be in any capitals: `TITLE:`, `title:` and `Title:` are the same.
 - **Title pages that need a hand.** If a screenplay opens with a title page InText can't sort into the header (spaces before the
   first line, `Tittle:` or `Email:`, "Written by" and a name typed under the title, blank lines in the middle, the script starting
   with no blank line after it), a panel shows it as it is and as it would be, and asks before fixing it. A `Title:` on its own in
@@ -747,8 +747,12 @@ every version so far.
 InText is released under the **MIT License** (see `LICENSE`). Which means it's yours too. Its libraries, the Courier Prime font (SIL
 Open Font License 1.1) and the English spelling dictionary keep their own licenses, all of which allow this; `THIRD_PARTY_NOTICES.md`
 lists them and what each one asks for. `npm run build` writes the full license texts of the bundled packages to
-`public/third-party-licenses.txt` so they ship with the app. The screenplay the tests run against isn't in the repository and isn't
-covered.
+`public/third-party-licenses.txt` so they ship with the app; the desktop and Android builds add the Rust crates (and on Android
+the AndroidX and Kotlin libraries) compiled into them. You can read it all in the app: Help › Licenses and notices…. The screenplay
+the tests run against isn't in the repository and isn't covered.
+
+Final Draft, Fade In, Highland, WriterDuet, Fontsource, Google Fonts and the other product names mentioned here are trademarks of
+their owners, named only to say what InText works with. InText isn't affiliated with or endorsed by any of them.
 
 
 ## Credits, and how to support them
@@ -800,7 +804,7 @@ money, the last column says where. If InText is useful to you, they deserve it m
   which is in the public domain. The picture optimizer is InText's own, on top of the web engine's built-in image decoding and
   encoding.
 
-The full license texts of everything bundled into the app ship with it (`third-party-licenses.txt`); `THIRD_PARTY_NOTICES.md`
-says what each license asks for.
+The full license texts of everything bundled into the app ship with it (`third-party-licenses.txt`, also at Help › Licenses and
+notices…); `THIRD_PARTY_NOTICES.md` says what each license asks for.
 
 Now go write something. I'm going to try to.

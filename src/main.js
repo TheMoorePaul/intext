@@ -247,6 +247,7 @@ function runAction(a){
   else if(a==='keys')openLook('keys');                       // Settings › Shortcuts (from Help, or its own shortcut)
   else if(a==='help')openHelp();
   else if(a==='guide')openGuide().catch(failed);
+  else if(a==='licenses')openLicenses();
   else if(a==='full')toggleFull().catch(failed);
   else if(a==='open')openDoc().catch(failed);
   else if(a==='find')openFind(view);
@@ -558,15 +559,25 @@ document.querySelector('#helpd .ptabs').addEventListener('keydown',function(e){
   if(i<0||!d)return;e.preventDefault();var n=HELP_TABS[(i+d+HELP_TABS.length)%HELP_TABS.length];showHelpTab(n);document.querySelector('#helpd [data-ht="'+n+'"]').focus();
 });
 $('helpX').onclick=function(){$('helpd').hidden=true};
+// Help › Licenses and notices…: the notices file is read from the app itself (it's bundled, so this works offline)
+function openLicenses(){
+  $('licd').hidden=false;$('licd').querySelector('.pbody').scrollTop=0;
+  if($('licT').dataset.done)return;
+  fetch('third-party-licenses.txt').then(function(r){if(!r.ok)throw 0;return r.text()})
+    .then(function(t){$('licT').textContent=t;$('licT').dataset.done='1'})
+    .catch(function(){$('licT').textContent='The notices file couldn’t be read. It’s also in the source repository: THIRD_PARTY_NOTICES.md.'});
+}
+$('licX').onclick=function(){$('licd').hidden=true};
+$('licd').addEventListener('click',function(e){if(e.target===$('licd'))$('licd').hidden=true});
 // The full guide (README) on GitHub. The desktop app asks the system browser (open_guide in lib.rs: a fixed address); a phone
 // app has no browser to hand it to from here, so it gives the address.
 async function openGuide(){
-  var url='https://github.com/TheMoorePaul/intext#readme';
+  var url='https://github.com/TheMoorePaul/intext-screentyper#readme';
   if(!tauri){window.open(url,'_blank','noopener');return}
   if(!mobile){await (await import('@tauri-apps/api/core')).invoke('open_guide');return}
   if(openLink(url))return;                                  // Android: the phone's browser (InTextLinks)
   try{await navigator.clipboard.writeText(url)}catch(e){}
-  toast('The guide is at github.com/TheMoorePaul/intext (address copied).',6000);
+  toast('The guide is at github.com/TheMoorePaul/intext-screentyper (address copied).',6000);
 }
 $('expd').addEventListener('click',function(e){
   if(e.target===$('expd')){$('expd').hidden=true;return}
@@ -1230,12 +1241,16 @@ $('tpF').addEventListener('input',function(e){
   // Fountain's convention: an author comes with a credit line, "Written by" unless the writer chose another
   if(k==='Author'&&v&&!mget('Credit')){mset('Credit','Written by');var c=$('tpF').querySelector('[data-k="Credit"]');if(c)c.value='Written by'}
   // (only a copyright line that's there: one isn't added to a screenplay that has none)
-  if(k==='Author'){var cp=$('tpF').querySelector('[data-k="Copyright"]'),nc=cp&&cp.value.trim()?followCopyright(cp.value,tpAuthorWas,v):null;
+  // An empty Author is skipped, and the last name kept: clearing the box to retype a name would otherwise empty the
+  // copyright line, and the new name would then find nothing to follow
+  if(k==='Author'&&v.trim()){var cp=$('tpF').querySelector('[data-k="Copyright"]'),nc=cp&&cp.value.trim()?followCopyright(cp.value,tpAuthorWas,v):null;
     if(nc!=null){cp.value=nc;mset('Copyright',nc)}tpAuthorWas=v}
   setMetaInputs();queueSave();
   if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
 });
-function stampDraft(){mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}   // today, written the way the file already writes dates
+// Today, written the way the file already writes dates. Only on a screenplay that has a title page: one without was left
+// that way on purpose, and a lone "Draft date:" would give it a title page (above any custom-field lines it starts with)
+function stampDraft(){if(Object.keys(meta).length)mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}
 // the corner box over the page, and the same line under the Infodrawer stats (used instead on phones, where the box would cover the text)
 function showDraft(){$('draft').textContent=$('stDraft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
 // The same text used for PDFs, with the draft date brought up to today
@@ -3263,11 +3278,11 @@ function problemReport(){
 async function reportProblem(){
   var body=problemReport(),title='';
   if(tauri&&!root.classList.contains('mobile')){await (await import('@tauri-apps/api/core')).invoke('report_problem',{title:title,body:body});toast('Opened a new problem report in your web browser',4000);return}
-  if(!tauri){window.open('https://github.com/TheMoorePaul/intext/issues/new?title=&body='+encodeURIComponent(body),'_blank','noopener');return}
+  if(!tauri){window.open('https://github.com/TheMoorePaul/intext-screentyper/issues/new?title=&body='+encodeURIComponent(body),'_blank','noopener');return}
   // Android: the phone's browser, through InTextLinks. Without it (an older build), the details go to the clipboard.
-  if(openLink('https://github.com/TheMoorePaul/intext/issues/new?title=&body='+encodeURIComponent(body))){toast('Opened a new problem report in your browser',4000);return}
+  if(openLink('https://github.com/TheMoorePaul/intext-screentyper/issues/new?title=&body='+encodeURIComponent(body))){toast('Opened a new problem report in your browser',4000);return}
   try{await navigator.clipboard.writeText(body)}catch(e){}
-  toast('Copied the details. Report the problem at github.com/TheMoorePaul/intext/issues and paste them in.',8000);
+  toast('Copied the details. Report the problem at github.com/TheMoorePaul/intext-screentyper/issues and paste them in.',8000);
 }
 // Export to Final Draft (FDX): the screenplay as a .fdx file for Final Draft and the apps that read it (see fdx.js for what
 // carries over). It's a copy for sending on, like a PDF: the open screenplay stays the .fountain file.
@@ -4462,7 +4477,7 @@ var APK=/_droid_[\w.-]*\.apk$/;
 // list is fetched and filtered (drafts, pre-releases and odd tags left out), for the Android check and Check for updates….
 // Throws a sentence fit to show the writer.
 async function releasesWith(has,n){
-  var r;try{r=await fetch('https://api.github.com/repos/TheMoorePaul/intext/releases?per_page='+n,{headers:{Accept:'application/vnd.github+json'}})}
+  var r;try{r=await fetch('https://api.github.com/repos/TheMoorePaul/intext-screentyper/releases?per_page='+n,{headers:{Accept:'application/vnd.github+json'}})}
   catch(e){throw new Error('Couldn’t reach GitHub to look for versions (are you online?).')}
   if(!r.ok)throw new Error('GitHub didn’t answer ('+r.status+'). Try again in a little while.');
   return (await r.json()).filter(function(x){return !x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name)&&(x.assets||[]).some(function(a){return has(a.name)})})
@@ -4500,8 +4515,8 @@ async function getApk(v,apk,page){
   toast('Couldn’t download InText '+v+': '+why+'.',6000);         // (kept for Report a problem too)
   var c=await ask({title:'Download InText '+v+' yourself',message:'The download couldn’t start here ('+why+'). The file is '+apk.name+', at:\n\n'+apk.browser_download_url,
     choices:[{label:'Copy the link',value:'copy'},{label:'Open the release page',value:'page'}],ok:'OK'});
-  if(c==='copy'){try{await navigator.clipboard.writeText(apk.browser_download_url);toast('Link copied. Paste it into your browser.',4000)}catch(e){toast('Couldn’t copy it. The release page is github.com/TheMoorePaul/intext/releases',6000)}}
-  else if(c==='page'&&!openLink(page||'https://github.com/TheMoorePaul/intext/releases'))toast('Couldn’t open the browser. The release page is github.com/TheMoorePaul/intext/releases',6000);
+  if(c==='copy'){try{await navigator.clipboard.writeText(apk.browser_download_url);toast('Link copied. Paste it into your browser.',4000)}catch(e){toast('Couldn’t copy it. The release page is github.com/TheMoorePaul/intext-screentyper/releases',6000)}}
+  else if(c==='page'&&!openLink(page||'https://github.com/TheMoorePaul/intext-screentyper/releases'))toast('Couldn’t open the browser. The release page is github.com/TheMoorePaul/intext-screentyper/releases',6000);
 }
 // Opens one of InText's own GitHub pages in the phone's browser (the InTextLinks bridge, scripts/android-patch.mjs, which
 // refuses any other address). Returns false where there's no bridge (an older test build).
@@ -4734,9 +4749,11 @@ function measureScenes(){
     // comparable between screenplays (and with what a producer expects) on standard pages. The PDF does print the sizes, so
     // when they change its length, the stats box says how many pages the PDF actually has.
     var base=Object.assign({},pdfDefaults(),{images:pdfImgInfo||{}}),sz=lineSizes();   // laid out as a PDF made now would be
-    var r=m.sceneLengths(its,base),lens={};
-    r.scenes.forEach(function(x){lens[x.i]=x.eighths});
-    sceneInfo={lens:lens,secs:sectionEighths(its,lens,function(i){return view.state.doc.line(i+1).text}),pages:r.pages};
+    var r=m.sceneLengths(its,base),lens={},exact={};
+    r.scenes.forEach(function(x){lens[x.i]=x.eighths;exact[x.i]=x.exact});
+    // A section adds up its scenes' exact lengths and is rounded once, when shown: summing the per-scene eighths (each at
+    // least 1/8) would make a run of short scenes look far longer than it is
+    sceneInfo={lens:lens,secs:sectionEighths(its,exact,function(i){return view.state.doc.line(i+1).text}),pages:r.pages};
     var std=Math.max(1,Math.ceil(r.pages-.01)),printed=Object.keys(sz).length?Math.max(1,Math.ceil(m.sceneLengths(its,Object.assign({},base,{sizes:sz})).pages-.01)):std;
     $('stPages').textContent=std;
     $('stPagesL').textContent=printed!==std?'standard pages':(std===1?'page':'pages');

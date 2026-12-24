@@ -277,7 +277,7 @@ try{
   await js(`window.__opened=null;window.open=(u)=>{window.__opened=u;return null}`);
   await click('#helpd [data-ht="help"]');await click('#helpd [data-m="report"]');await sleep(200);
   const rep=await js(`window.__opened`)||'';
-  ok(rep.startsWith('https://github.com/TheMoorePaul/intext/issues/new?')&&decodeURIComponent(rep).includes('**What happened?**')&&/InText \d+\.\d+\.\d+ · \w+ · web browser/.test(decodeURIComponent(rep)),'Report a problem opens a new GitHub issue with a short form and InText\'s version and system filled in');
+  ok(rep.startsWith('https://github.com/TheMoorePaul/intext-screentyper/issues/new?')&&decodeURIComponent(rep).includes('**What happened?**')&&/InText \d+\.\d+\.\d+ · \w+ · web browser/.test(decodeURIComponent(rep)),'Report a problem opens a new GitHub issue with a short form and InText\'s version and system filled in');
 
   // -- One panel at a time: panels that open on their own wait their turn; one opened from inside the showing panel goes on top
   await key('Escape');await sleep(300);await js(`document.querySelector('.cm-content').focus()`);

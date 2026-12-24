@@ -142,6 +142,15 @@ try{
     const t=await js(`document.querySelector('#tpF [data-k="Title"]').value`),hd=await js(`document.getElementById('tTitle')?document.getElementById('tTitle').textContent:''`);
     const off=await js(`document.getElementById('tpDumb').disabled===false`);
     ok(has&&/^\p{Lu}\p{L}+ \p{Lu}\p{L}+$/u.test(t)&&off,'the title page panel of an Untitled screenplay has Give me a dumb idea, and its idea goes in as the title '+JSON.stringify([t,hd]));
+    // Clearing the Author to retype it keeps the Copyright, which then follows the new name (it used to be emptied for good)
+    {const set=(k,v)=>js(`(()=>{const i=document.querySelector('#tpF [data-k="${k}"]');if(!i)return false;i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+     const cpv=()=>js(`(document.querySelector('#tpF [data-k="Copyright"]')||{}).value`);
+     await set('Author','Paul Moore');await sleep(150);const hadCp=await set('Copyright','© 2025 Paul Moore');await sleep(150);
+     await set('Author','');await sleep(150);const kept=await cpv();
+     for(const n of ['J','Ja','Jane','Jane Roe']){await set('Author',n);await sleep(60)}
+     const now=await cpv();
+     ok(!hadCp||kept==='© 2025 Paul Moore'&&now==='© 2025 Jane Roe','clearing Author keeps the Copyright line, and typing the new name moves it there '+JSON.stringify([hadCp,kept,now]));
+     await set('Author','');await set('Copyright','');await set('Credit','');await sleep(300)}
     // put it back the way it was, so the steps below find Untitled.fountain as they expect
     await js(`(()=>{const i=document.querySelector('#tpF [data-k="Title"]');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(300);
     await js(`document.getElementById('ttlBox').click()`);await sleep(300);

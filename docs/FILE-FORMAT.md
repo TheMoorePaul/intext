@@ -40,7 +40,9 @@ listed here first.
   back one per line. `Author: Paul Moore & Jane Roe` (or `and`) is the one-line way, which I'm Collaborating writes.
 - InText adds one key you may not have written yourself: `Subtitle:`, if you fill in a subtitle.
 - **The one thing InText changes on its own:** each save sets `Draft date:` to today, written the way the file already writes dates
-  (`12/13/2026` stays in that style, `December 13, 2026` in that one).
+  (`12/13/2026` stays in that style, `December 13, 2026` in that one). A screenplay without a title page doesn't get one.
+- A title page can be custom fields only (`Episode: 3`, `Production: Night Owl`). InText reads two or more such lines at the
+  top as a title page when their keys are in ordinary case and a blank line follows; `MAYA: Hello.` on top stays script.
 - InText-only things are written as standard Fountain, so other apps simply show them as notes:
   - pictures: `[[image: name]]`, where `name` is a file in `.binder/images`;
   - comments: `[[like this]]`, shown in the margin.

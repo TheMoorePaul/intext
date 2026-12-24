@@ -32,7 +32,7 @@ Binders are kept in their own browser, on their own device.
 
 ## 1. Get the files
 
-**From a release:** download `intext-web-<version>.zip` from [Releases](https://github.com/TheMoorePaul/intext/releases) and unzip it. Everything inside goes
+**From a release:** download `intext-web-<version>.zip` from [Releases](https://github.com/TheMoorePaul/intext-screentyper/releases) and unzip it. Everything inside goes
 on your web server as it is.
 
 **Or build it:** with Node.js 22, in a copy of this repository:

@@ -11,6 +11,17 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 ## [Unreleased]
 ### Added
 - Outlines: New Note's Start from can make the note an outline of a story structure to fill in, a heading for every beat with a one-line prompt. It offers the ones that fit what the Binder is for (Feature, Series, Short; all of them for Undefined), each with a line saying what it's good for: Three-Act Structure, Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (Vogler's or Campbell's), the Story Circle, the Seven-Point Structure, a Beat Sheet (after the one in Blake Snyder's Save the Cat!), and for series and shorts Sitcom, One-Hour Drama, Pilot, Season Arc, Short Film and Sketch. Each says where it comes from; the prompts are InText's own words. Named after the structure and the open screenplay unless a name is typed.
+- The full name is now InText Screentyper: SCREENTYPER sits under the wordmark on the start page, and the project lives at github.com/TheMoorePaul/intext-screentyper (the old address still redirects there; links in the app use the new one). The app is still called InText everywhere else, and its settings and files stay where they are.
+- Help › Licenses and notices… shows the open-source licenses InText is built from, in full, with a trademark notice for the product names it mentions.
+- A title page can be custom fields only (`Episode: 3`, `Production: Night Owl`): two or more such lines at the top, in ordinary case and followed by a blank line, are read as a title page instead of printed as script.
+
+### Changed
+- Saving no longer adds a title page to a screenplay that has none. Draft date is brought up to today only on a screenplay that already has a title page.
+- Section running times in the Infodrawer add up their scenes' exact lengths and round once, so a run of short scenes no longer looks longer than it is. A script under half a page runs "under 1 min", not "0 min".
+- The desktop and Android apps' notices now list every Rust crate compiled into them (and on Android, the AndroidX and Kotlin libraries), each with its license text and, for the MPL-2.0 ones, where their source is.
+
+### Fixed
+- Clearing the Author in the title page panel to retype it no longer empties the Copyright line for good; it follows the new name.
 
 ## [0.45.1] - 2026-12-23
 ### Fixed

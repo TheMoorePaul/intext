@@ -67,7 +67,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 // The only web addresses the page may hand to Android: InText's own repository on GitHub
-private const val OURS = "https://github.com/TheMoorePaul/intext/"
+// The repository is TheMoorePaul/intext-screentyper; it was TheMoorePaul/intext, and GitHub still redirects that address,
+// so links written with either name are InText's own
+private val OURS = listOf("https://github.com/TheMoorePaul/intext-screentyper/", "https://github.com/TheMoorePaul/intext/")
 
 // InText's main screen. It keeps the app clear of the phone's own bars and cut-outs, and on the first launch it asks for storage
 // access (see scripts/android-patch.mjs); after that, never again.
@@ -135,7 +137,7 @@ class MainActivity : TauriActivity() {
   inner class Links {
     @JavascriptInterface
     fun open(url: String): Boolean {
-      if (!url.startsWith(OURS)) return false
+      if (OURS.none { url.startsWith(it) }) return false
       return try {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
@@ -147,7 +149,7 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun download(url: String, name: String): String {
       val plain = name.endsWith(".apk") && name.all { it.isLetterOrDigit() || it == '.' || it == '_' || it == '-' }
-      if (!url.startsWith(OURS + "releases/download/") || !plain) return "refused"
+      if (OURS.none { url.startsWith(it + "releases/download/") } || !plain) return "refused"
       return try {
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val req = DownloadManager.Request(Uri.parse(url))

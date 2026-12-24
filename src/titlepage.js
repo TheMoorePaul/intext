@@ -97,7 +97,22 @@ export function titleTop(lines){
   if(!/^\S/.test(first)||!keyLine(first)||scriptLike(first))return 0;
   let end=0;
   while(end<lines.length&&lines[end].trim()!==''&&!(end>0&&scriptLike(lines[end])))end++;
-  return lines.slice(0,end).some(l=>{const k=knownKeyLine(l);return k&&k.indent<3})?end:0;
+  const block=lines.slice(0,end);
+  if(block.some(l=>{const k=knownKeyLine(l);return k&&k.indent<3}))return end;
+  return customTop(block,lines[end])?end:0;
+}
+// A title page of custom fields only ("Episode: 3", "Production: Night Owl"), which Fountain allows. Read as one only when
+// it can't be script: two or more "Key: value" lines with nothing else but indented continuation lines, each key written
+// in ordinary case (so "MAYA: Hello." and "SUPER: 1947" stay script), and a blank line after it, not a scene heading.
+function customTop(block,after){
+  if(after===undefined||after.trim()!=='')return false;
+  let keys=0;
+  for(const l of block){
+    const k=/^\S/.test(l)?keyLine(l):null;
+    if(k){if(!/[a-z]/.test(k.key))return false;keys++}
+    else if(!/^(?: {3,}|\t)\S/.test(l))return false;
+  }
+  return keys>=2;
 }
 
 export function repairTop(text){

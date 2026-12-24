@@ -532,7 +532,7 @@ async fn install_version(app: tauri::AppHandle, version: String) -> Result<(), S
     #[cfg(desktop)]
     {
         use tauri_plugin_updater::UpdaterExt;
-        let url: tauri::Url = format!("https://github.com/TheMoorePaul/intext/releases/download/v{version}/latest.json")
+        let url: tauri::Url = format!("https://github.com/TheMoorePaul/intext-screentyper/releases/download/v{version}/latest.json")
             .parse()
             .map_err(|e| format!("{e}"))?;
         let updater = app
@@ -570,7 +570,7 @@ fn report_problem(title: String, body: String) -> Result<(), String> {
     // GitHub refuses very long addresses; the text is a short form plus a few lines of details, far below this
     let body: String = body.chars().take(6000).collect();
     let url = format!(
-        "https://github.com/TheMoorePaul/intext/issues/new?title={}&body={}",
+        "https://github.com/TheMoorePaul/intext-screentyper/issues/new?title={}&body={}",
         enc(&title.chars().take(200).collect::<String>()),
         enc(&body)
     );
@@ -581,7 +581,7 @@ fn report_problem(title: String, body: String) -> Result<(), String> {
 // app to open anything else.
 #[tauri::command]
 fn open_guide() -> Result<(), String> {
-    open_in_browser("https://github.com/TheMoorePaul/intext#readme")
+    open_in_browser("https://github.com/TheMoorePaul/intext-screentyper#readme")
 }
 
 // Opens an address in the system's web browser (desktop only; the phone apps have no browser to hand it to from here)

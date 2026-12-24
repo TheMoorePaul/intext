@@ -4,6 +4,7 @@
 // Screen time: the usual rule of thumb is one page a minute. Shown as minutes, or h:mm from an hour up.
 export function runTime(pages){
   const m=Math.max(0,Math.round(pages));
+  if(m<1&&pages>0)return 'under 1 min';      // a few lines still play: "0 min" would read as an empty script
   return m<60?m+' min':Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
 }
 

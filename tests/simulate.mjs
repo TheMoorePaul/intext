@@ -1002,6 +1002,12 @@ section('Scenes tab: lengths in eighths, section times, moving a scene, name and
   ok(Math.abs(sum-r.pages)<r.scenes.length/16+1,'the scene lengths add up to the page count ('+sum+' vs '+r.pages.toFixed(2)+' pages)');
   ok(pdf.eighthsText(3)==='3/8'&&pdf.eighthsText(8)==='1'&&pdf.eighthsText(19)==='2 3/8','eighths read like a breakdown sheet: 3/8, 1, 2 3/8');
   ok(sc.runTime(42.4)==='42 min'&&sc.runTime(114.9)==='1:55','running time reads 42 min, or 1:55 from an hour up');
+  ok(sc.runTime(0.3)==='under 1 min'&&sc.runTime(0)==='0 min','a script under half a page runs "under 1 min", not "0 min" (an empty one is still 0)');
+  ok(r.scenes.every(x=>typeof x.exact==='number'&&x.eighths===Math.max(1,Math.round(x.exact))),'each scene also carries its unrounded length, which its eighths are rounded from');
+  {const many='# Act\n\n'+Array.from({length:40},(_,k)=>'INT. ROOM '+k+' - DAY\n\nA.\n').join('\n'),ML=many.split('\n'),mit=parser.parse(ML),mr=pdf.sceneLengths(mit,{});
+   const ex={},rd={};mr.scenes.forEach(x=>{ex[x.i]=x.exact;rd[x.i]=x.eighths});
+   const fromExact=sc.sectionEighths(mit,ex,i=>ML[i])[0]/8,fromRounded=sc.sectionEighths(mit,rd,i=>ML[i])[0]/8;
+   ok(Math.abs(fromExact-mr.pages)<0.05&&fromRounded>fromExact,'a section of 40 short scenes adds up their exact lengths ('+fromExact.toFixed(2)+' pages, the script is '+mr.pages.toFixed(2)+'), not their rounded eighths ('+fromRounded+')')}
   // a small script with two acts, for the section times and the scene moves
   const src='# Act One\n\nINT. A - DAY\n\nAlpha.\n\nEXT. B - NIGHT\n\n= B synopsis\n\nBravo.\n\n# Act Two\n\n## Part\n\nINT. C - DAY\n\nCharlie.',L=src.split('\n'),it=parser.parse(L);
   const ix=h=>L.indexOf(h);
@@ -1089,11 +1095,38 @@ console.log('\nOutlines');
   const a=O.outlineText(O.outlineById('three-act'),'');
   ok(/^# Three-Act Structure\n/.test(a)&&/\n## Act One: Setup\n\n### Opening\n/.test(a),'acts are headings with their beats under them');
 }
+// --- The notices shipped with the desktop and Android apps (scripts/licenses.mjs) ---
+console.log('\nLicense notices');
+{
+  const L=await import(pathToFileURL(path.join(root,'scripts/licenses.mjs')).href);
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'crates-'));fs.mkdirSync(tmp+'/a');fs.mkdirSync(tmp+'/b');fs.mkdirSync(tmp+'/c');
+  fs.writeFileSync(tmp+'/a/LICENSE-MIT','Copyright (c) A people\nMIT text');
+  const meta={workspace_members:['me'],packages:[{id:'me',name:'intext',version:'1.0.0',manifest_path:'/x/Cargo.toml'},
+    {id:'a',name:'aa',version:'1.0.0',license:'MIT OR Apache-2.0',manifest_path:tmp+'/a/Cargo.toml'},
+    {id:'b',name:'cssparser',version:'0.38.0',license:'MPL-2.0',authors:['Simon'],manifest_path:tmp+'/b/Cargo.toml'},
+    {id:'c',name:'cc',version:'2.0.0',license:'MIT',authors:['Cee <c@x>'],manifest_path:tmp+'/c/Cargo.toml'}]};
+  const r=L.rustNotices(null,meta);
+  ok(r.includes('MIT text')&&!/\bintext 1\.0\.0/.test(r),'Rust notices carry each crate\'s own license file, and leave out InText itself');
+  ok(r.includes('https://crates.io/crates/cssparser/0.38.0')&&r.includes('Mozilla Public License Version 2.0'),'an MPL-2.0 crate gets its source address, and the MPL text is included');
+  ok(/Copyright \(c\) Cee <c@x>\n\nPermission is hereby granted/.test(r),'a crate with no license file gets the standard text of what it declares, with its authors');
+  const a=L.androidNotices('+--- androidx.core:core-ktx:1.13.1\n|    +--- org.jetbrains.kotlin:kotlin-stdlib:1.9.0 -> 2.0.21 (*)\n\\--- androidx.core:core-ktx:1.13.1 (*)\n');
+  ok(/androidx\.core:core-ktx 1\.13\.1 {2}\(Apache-2\.0\)/.test(a)&&/kotlin-stdlib 2\.0\.21/.test(a)&&a.split('core-ktx').length===2&&a.includes('Apache License'),
+    'Android notices list each library once, at the version Gradle picked, with the Apache License text');
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  ok(/data-m="licenses"/.test(html)&&/id="licd"/.test(html)&&/trademarks of their owners/.test(html),'Help has Licenses and notices…, which shows the notices with a trademark line');
+  fs.rmSync(tmp,{recursive:true,force:true});
+}
+
 // --- Reading a title page: what's hidden from the Writing Desk, and what a save writes back (meta.js, titlepage.js) ---
 console.log('\nReading title pages');
 {
   const M=await import(pathToFileURL(path.join(root,'src/meta.js')).href),T=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);
   const round=t=>{const s=M.splitMeta(t);return M.joinMeta(s.meta,s.body,s.blocks,s.orig)};
+  {const cu=M.splitMeta('Episode: 3\nProduction: Night Owl\n\nINT. A - DAY\n'),one=M.splitMeta('Episode: 3\n\nINT. A - DAY\n'),cues=M.splitMeta('MAYA: Hello.\nJOHN: Hi.\n\nINT. A - DAY\n');
+   ok(cu.meta.Episode==='3'&&cu.meta.Production==='Night Owl'&&/^INT\. A/.test(cu.body)&&!Object.keys(one.meta).length&&!Object.keys(cues.meta).length,
+     'a title page of custom fields only (Episode:, Production:) is a title page; one such line, or capitalized cues (MAYA:, JOHN:), stay script');
+   const tight=M.splitMeta('Episode: 3\nProduction: X\nINT. A - DAY\n');
+   ok(!Object.keys(tight.meta).length,'custom fields run straight into a scene heading stay script (a title page ends at a blank line)')}
   const fade='FADE IN:\n\nINT. HOUSE - DAY\n\nMaya enters.\n',s1=M.splitMeta(fade);
   ok(!Object.keys(s1.meta).length&&s1.body===fade&&round(fade)===fade,'"FADE IN:" first is the screenplay\'s first line, not an empty title page field (which was left out when saving)');
   const sup=M.splitMeta('SUPER: LOS ANGELES, 1947\n\nINT. OFFICE - NIGHT\n'),cue=M.splitMeta('MAYA: Hello there.\n\nINT. HOUSE - DAY\n');
@@ -1534,13 +1567,13 @@ section('Thinning backups: offered by the audit, the rest to the Trash in one fo
 section('Android updates: the download goes through Android\'s download manager, with fallbacks that say what to do');
 {
   const patch=fs.readFileSync(path.join(root,'scripts/android-patch.mjs'),'utf8'),mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
-  ok(/fun download\(url: String, name: String\): String/.test(patch)&&/url\.startsWith\(OURS \+ "releases\/download\/"\)/.test(patch)&&/DownloadManager\.Request/.test(patch)&&/setDestinationInExternalPublicDir\(Environment\.DIRECTORY_DOWNLOADS, name\)/.test(patch)&&/VISIBILITY_VISIBLE_NOTIFY_COMPLETED/.test(patch),'the app\'s bridge downloads only InText\'s own release files, into Downloads, with a notification that installs it');
+  ok(/fun download\(url: String, name: String\): String/.test(patch)&&/OURS\.none \{ url\.startsWith\(it \+ "releases\/download\/"\) \}/.test(patch)&&/"https:\/\/github\.com\/TheMoorePaul\/intext-screentyper\/", "https:\/\/github\.com\/TheMoorePaul\/intext\/"/.test(patch)&&/DownloadManager\.Request/.test(patch)&&/setDestinationInExternalPublicDir\(Environment\.DIRECTORY_DOWNLOADS, name\)/.test(patch)&&/VISIBILITY_VISIBLE_NOTIFY_COMPLETED/.test(patch),'the app\'s bridge downloads only InText\'s own release files (under the repository\'s new name or its old one, which GitHub redirects), into Downloads, with a notification that installs it');
   ok(!/\$\{(?!pkg\}|ind\})/.test(patch.slice(patch.indexOf('fs.writeFileSync(act,'),patch.indexOf('console.log(\'Android project patched'))),'(the Kotlin has no stray ${…} the patch script would fill in)');
   // the page: download manager first, then the browser (an app from before), then the link to copy or the release page
   const g=mjs.slice(mjs.indexOf('async function getApk('),mjs.indexOf('function openLink('));
   ok(g.indexOf('InTextLinks.download')>-1&&g.indexOf('InTextLinks.download')<g.indexOf('openLink(apk.browser_download_url)')&&/Copy the link/.test(g)&&/Open the release page/.test(g),'Download tries Android\'s download manager, then the browser, then offers the link to copy or the release page');
   const shim={};vm.runInNewContext(g+';this.getApk=getApk',Object.assign(shim,{window:{InTextLinks:{download:(u,n)=>(shim.got=[u,n],'ok')}},toast:t=>shim.t=t,openLink:()=>false,ask:async()=>null,navigator:{}}));
-  await shim.getApk('0.39.0',{browser_download_url:'https://github.com/TheMoorePaul/intext/releases/download/v0.39.0/InText_0.39.0_droid_aarch64.apk',name:'InText_0.39.0_droid_aarch64.apk'},'');
+  await shim.getApk('0.39.0',{browser_download_url:'https://github.com/TheMoorePaul/intext-screentyper/releases/download/v0.39.0/InText_0.39.0_droid_aarch64.apk',name:'InText_0.39.0_droid_aarch64.apk'},'');
   ok(shim.got&&shim.got[1]==='InText_0.39.0_droid_aarch64.apk'&&/tap the notification to install/.test(shim.t),'(it hands over the APK\'s address and name, and says to tap the notification)');
   const sh2={asked:null};vm.runInNewContext(g+';this.getApk=getApk',Object.assign(sh2,{window:{InTextLinks:{download:()=>'error: Download manager is disabled'}},toast:t=>sh2.t=t,openLink:()=>false,ask:async o=>{sh2.asked=o;return null},navigator:{}}));
   await sh2.getApk('0.39.0',{browser_download_url:'https://github.com/x/y.apk',name:'y.apk'},'');

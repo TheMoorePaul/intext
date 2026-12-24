@@ -318,7 +318,8 @@ export function sceneLengths(items,opts={}){
   const eighth=LINES/8;
   scenes.forEach((s,k)=>{
     const to=k+1<scenes.length?scenes[k+1].at:end;
-    s.eighths=Math.max(1,Math.round((to-s.at)/eighth));         // the smallest scene still counts as 1/8
+    s.exact=(to-s.at)/eighth;                                    // unrounded, for totals: rounding each scene first adds up the errors
+    s.eighths=Math.max(1,Math.round(s.exact));                   // the smallest scene still counts as 1/8
   });
   return {scenes,lines:end,pages:end/LINES};
 }

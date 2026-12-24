@@ -3,7 +3,8 @@
 //
 // The structures are methods, which copyright doesn't cover; the beat names are short phrases. Every prompt here is InText's
 // own wording, not the authors' text, and each outline credits its source. "Save the Cat!" is a registered trademark of
-// Blake Snyder Enterprises, LLC, so that one is offered by a descriptive name and credited, never named as their product.
+// Blake Snyder Enterprises, LLC, so that one goes by a plain name of InText's own (Beat Sheet) and is credited, never
+// named as their product. Names carry no counts of beats or stages: the two Hero's Journeys are told apart by their authors.
 //
 // A structure: {id, name, credit, groups: [{name|null, beats: [[heading, prompt], …]}]}. A group with a name becomes an
 // "## Act One" style heading with its beats under it as "###"; without one, beats are "##".
@@ -51,7 +52,7 @@ export const OUTLINES=[
     ['Climax','The biggest crisis: what do they do when there’s nowhere left to go?'],
     ['Falling Action','What settles, briefly, after the climax?']]}]},
 
-  {id:'heros-journey-12',name:'Hero’s Journey (12 Stages)',
+  {id:'heros-journey-12',name:'Hero’s Journey (Vogler)',
    credit:'After Christopher Vogler’s twelve-stage version for screenwriters (The Writer’s Journey), adapting Joseph Campbell’s monomyth.',
    groups:[
     {name:'Act One: Departure',beats:[
@@ -70,7 +71,7 @@ export const OUTLINES=[
       ['The Resurrection','What final test proves they’ve truly changed?'],
       ['Return with the Elixir','What do they bring home that makes their world better?']]}]},
 
-  {id:'heros-journey-17',name:'Hero’s Journey (17 Stages)',
+  {id:'heros-journey-17',name:'Hero’s Journey (Campbell)',
    credit:'After the seventeen stages of Joseph Campbell’s monomyth in The Hero with a Thousand Faces (1949).',
    groups:[
     {name:'Departure',beats:[
@@ -117,7 +118,7 @@ export const OUTLINES=[
     ['Plot Turn 2','What do they discover or gain that lets them win?'],
     ['Resolution','How does it end, and how far have they come since the Hook?']]}]},
 
-  {id:'fifteen-beat',name:'15-Beat Sheet',
+  {id:'fifteen-beat',name:'Beat Sheet',
    credit:'After the fifteen-beat sheet in Blake Snyder’s Save the Cat! (2005). Save the Cat! is a registered trademark of Blake Snyder Enterprises, LLC; this outline isn’t theirs or endorsed by them.',
    groups:[
     {name:'Act One',beats:[

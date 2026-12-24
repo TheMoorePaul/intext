@@ -1078,7 +1078,7 @@ console.log('\nOutlines');
   const counts=Object.fromEntries(O.OUTLINES.map(o=>[o.id,o.groups.reduce((n,g)=>n+g.beats.length,0)]));
   ok(counts['heros-journey-12']===12&&counts['heros-journey-17']===17&&counts['story-circle']===8&&counts['seven-point']===7&&counts['fifteen-beat']===15&&counts.kishotenketsu===4,'the stage counts are what their names say: 12, 17, 8, 7, 15, 4 '+JSON.stringify(counts));
   const fb=O.outlineById('fifteen-beat');
-  ok(!/save the cat/i.test(fb.name)&&/registered trademark of Blake Snyder Enterprises/.test(fb.credit)&&/isn’t theirs or endorsed/.test(fb.credit),'the 15-beat sheet goes by a descriptive name, credited, with the trademark noted and no endorsement claimed');
+  ok(fb.name==='Beat Sheet'&&!/save the cat/i.test(fb.name)&&!O.OUTLINES.some(o=>/\d|\b(twelve|seventeen|fifteen|eight)\b/i.test(o.name))&&O.outlineById('heros-journey-12').name==='Hero’s Journey (Vogler)'&&O.outlineById('heros-journey-17').name==='Hero’s Journey (Campbell)'&&/registered trademark of Blake Snyder Enterprises/.test(fb.credit)&&/isn’t theirs or endorsed/.test(fb.credit),'no counts in the names (the Hero’s Journeys by author); the beat sheet after Snyder is just Beat Sheet, credited, with the trademark noted and no endorsement claimed');
   const t=O.outlineText(O.outlineById('story-circle'),'Night Shift');
   ok(t.startsWith('# Story Circle: Night Shift\n\n> After Dan Harmon’s Story Circle')&&/\n## You\n\nWho is this character, comfortable where they are\?\n\n- \n/.test(t)&&(t.match(/^## /gm)||[]).length===8,'an outline note: a title (with the screenplay\'s), the credit, then a heading, a prompt and an empty bullet per beat');
   const a=O.outlineText(O.outlineById('three-act'),'');

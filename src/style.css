@@ -581,21 +581,20 @@ html.native #splash .sp-in{padding-top:56px}
 .penrow .pendef{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);flex:none;cursor:pointer}
 .penrow .ain{margin:0;min-width:0;box-sizing:border-box;font-size:14px}
 .penrow .pn{flex:1}
-.penrow .pi{width:70px;flex:none}
 /* "Add … to my pen names" under an Author box (main.js penAddBox). (#tp and .nsf style every label and input in them as a
    field, so these say what they are with more weight.) */
 #tp label.penadd,.nsf label.penadd{display:flex;align-items:center;gap:6px;margin:-4px 0 8px;font-size:12px;color:var(--mute);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400}
 #tp label.penadd[hidden],.nsf label.penadd[hidden]{display:none}
 #tp .penadd input,.nsf .penadd input{display:inline-block;width:auto;margin:0;padding:0;border:0;background:none;accent-color:var(--accent);flex:none}
 #tp .penadd span,.nsf .penadd span{display:inline;font-size:12px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--mute);margin:0}
-/* I'm Collaborating and its Co-Authors line, with & / and beside it (main.js coAuthors) */
-.corow{display:flex;gap:8px;align-items:flex-end}
-.corow[hidden]{display:none}
-.corow>label{flex:1;min-width:0}
-.cojoin{display:flex;flex:none;margin-bottom:8px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-.cojoin button{padding:5px 10px;font-size:13px;color:var(--mute);background:none;border-radius:0}
-.cojoin button+button{border-left:1px solid var(--line)}
-.cojoin button.on{background:var(--line);color:var(--fg);font-weight:600}
+/* Author and co-author lines (main.js coAuthors): a box with small square buttons beside it. Co-author lines sit under the
+   Author box with no label of their own; the & / and choice leads each one, as it's the word written before that name. */
+.coline{display:flex;gap:6px;align-items:stretch;min-width:0}
+.coline input{flex:1;min-width:0}
+.corow{margin:0 0 8px}
+.coline .coadd,.coline .codel{flex:none;width:30px;padding:0;border:1px solid var(--line);border-radius:var(--r);background:none;color:var(--mute);font-size:16px;line-height:1}
+@media (hover:hover){.coline .coadd:hover,.coline .codel:hover{border-color:var(--mute);color:var(--fg)}}
+.coline .cojw{flex:none;width:auto;padding:0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--fg);font:13px system-ui,sans-serif}
 .penempty{font-size:13px;color:var(--mute);padding:6px 0}
 /* the pen names offered under an Author box (main.js penPicker): like the right-click menu, but quiet */
 .pensug{position:fixed;z-index:70;max-height:40vh;overflow-y:auto;padding:3px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 6px 20px #0003;font-size:14px}
@@ -919,6 +918,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
    once for each case, since a media query can't be combined with "or" and a class. */
 #stDraft{display:none;margin:-4px 12px 12px;text-align:center;font:11px var(--mono);color:var(--mute)}
 body.md-mode #stDraft{display:none!important}
+#stDraft:empty{display:none!important}
 @media (max-width:753px){
   #draft{display:none!important}        /* the draft date would sit on top of the script: it moves under the Infodrawer stats */
   #stDraft{display:block}

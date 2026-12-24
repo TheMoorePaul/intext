@@ -37,7 +37,9 @@ listed here first.
   byte-order mark at the very start of the file is ignored. Fields under other names show and print as what they mean, and the
   repair panel offers to rename them.
 - Authors one per line under `Authors:` (Fountain's other way to list them) are read as the writer and co-authors, and written
-  back one per line. `Author: Paul Moore & Jane Roe` (or `and`) is the one-line way, which I'm Collaborating writes.
+  back one per line. `Author: Paul Moore & Jane Roe and Kit Marlowe` is the one-line way, which the co-author lines write (each name after the word chosen
+  on its line). When a name has "and" or & in it, the list as typed is kept in the screenplay's `.binder/styles` file
+  (`"authors": {"line", "names"}`), and used while the Author line is still that line.
 - InText adds one key you may not have written yourself: `Subtitle:`, if you fill in a subtitle.
 - **The one thing InText changes on its own:** each save sets `Draft date:` to today, written the way the file already writes dates
   (`12/13/2026` stays in that style, `December 13, 2026` in that one). A screenplay without a title page doesn't get one.

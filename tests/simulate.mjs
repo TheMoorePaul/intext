@@ -1158,7 +1158,8 @@ console.log('\nReading title pages');
   }
   ok(JSON.stringify(T.splitAuthors('Paul Moore\nJane Roe'))==='{"main":"Paul Moore","co":["Jane Roe"],"join":"lines"}'&&T.joinAuthors('Paul Moore','Jane Roe, Ann Lee','lines')==='Paul Moore\nJane Roe\nAnn Lee'&&T.authorsShown('Paul Moore\nJane Roe')==='Paul Moore & Jane Roe'&&T.authorsShown('Paul & Jane')==='Paul & Jane',
     'an Authors: block, one name per line, reads as the writer and co-authors and is written back one per line; the header shows it with &');
-  ok(/row\.hidden=!n\|\|known\|\|\/\\s\(&\|and\)\\s\/i\.test\(n\)/.test(fs.readFileSync(path.join(root,'src/main.js'),'utf8')),'a name with & or "and" in it isn\'t offered as one pen name (it would read as two writers)');
+  {const mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),ca=mj.slice(mj.indexOf('function coAuthors('),mj.indexOf('var penSug=null'));
+   ok(/row\.hidden=!n\|\|known;/.test(mj)&&!/penPicker|penAddBox/.test(ca),'the Author box holds one name, so a name with "and" in it can be a pen name; co-author lines never offer or add pen names')}
   {
     const sw=fs.readFileSync(path.join(root,'src/sw-template.js'),'utf8');
     ok(/c\.addAll\(FILES\.map\(f=>new Request\(f,\{cache:'reload'\}\)\)\)/.test(sw),'the web app\'s offline copy fetches each file fresh when it installs, never an old page from the browser\'s cache (which opened blank)');
@@ -1196,6 +1197,7 @@ console.log('\nProfiles');
     const T=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);
     ok(JSON.stringify(T.splitAuthors('Paul Moore & Jane Roe & Kit Marlowe'))==='{"main":"Paul Moore","co":["Jane Roe","Kit Marlowe"],"join":"&"}'&&JSON.stringify(T.splitAuthors('Paul Moore AND Jane Roe'))==='{"main":"Paul Moore","co":["Jane Roe"],"join":"and"}'&&JSON.stringify(T.splitAuthors('Paul Moore'))==='{"main":"Paul Moore","co":[],"join":null}'&&T.splitAuthors('Andrea Anderson').co.length===0,
       'an Author line splits into the writer and co-authors, with the word between them ("Andrea Anderson" is one name)');
+    ok(T.splitAuthors('Tom and Jerry Productions').co.length===0&&T.splitAuthors('Smith & Sons').co.length===0&&JSON.stringify(T.splitAuthors('Paul Moore and Tom and Jerry Productions').co)==='["Tom and Jerry Productions"]'&&JSON.stringify(T.splitAuthors('Paul Moore & Studio Ghibli Inc.').co)==='["Studio Ghibli Inc."]','a company name with "and" or & in it (Tom and Jerry Productions, Smith & Sons) stays one name; a full name before a company is still a co-author');
     ok(T.joinAuthors('Paul Moore','Jane Roe, Kit Marlowe','&')==='Paul Moore & Jane Roe & Kit Marlowe'&&T.joinAuthors('Paul Moore',' Jane Roe ;; ','and')==='Paul Moore and Jane Roe'&&T.joinAuthors('','Jane Roe','&')==='Jane Roe'&&T.joinAuthors('Paul Moore','','and')==='Paul Moore',
       'co-authors typed with commas join the Author line with the same word between each');
   }

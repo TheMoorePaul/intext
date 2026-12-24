@@ -14,14 +14,18 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - The full name is now InText Screentyper: SCREENTYPER sits under the wordmark on the start page, and the project lives at github.com/TheMoorePaul/intext-screentyper (the old address still redirects there; links in the app use the new one). The app is still called InText everywhere else, and its settings and files stay where they are.
 - Help › Licenses and notices… shows the open-source licenses InText is built from, in full, with a trademark notice for the product names it mentions.
 - A title page can be custom fields only (`Episode: 3`, `Production: Night Owl`): two or more such lines at the top, in ordinary case and followed by a blank line, are read as a title page instead of printed as script.
+- Co-authors have a line each, in place of I'm Collaborating: + beside Author adds one below it, and each co-author line has its own & or "and", a + and a ×. A name with "and" or & in it stays one name: the list is remembered for the screenplay while its Author line matches.
 
 ### Changed
+- Comments are signed with the initials of your Writing As name (Settings › Profile), not your default pen name. Pen names are now only for the Author line, so they no longer have initials of their own.
 - Saving no longer adds a title page to a screenplay that has none. Draft date is brought up to today only on a screenplay that already has a title page.
 - Section running times in the Infodrawer add up their scenes' exact lengths and round once, so a run of short scenes no longer looks longer than it is. A script under half a page runs "under 1 min", not "0 min".
 - The desktop and Android apps' notices now list every Rust crate compiled into them (and on Android, the AndroidX and Kotlin libraries), each with its license text and, for the MPL-2.0 ones, where their source is.
 
 ### Fixed
 - Clearing the Author in the title page panel to retype it no longer empties the Copyright line for good; it follows the new name.
+- A company name in an Author line ("Tom and Jerry Productions", "Smith & Sons") is no longer split into two co-authors.
+- The Draft date box is hidden on a screenplay with no title page, and a Draft date left alone after every other title page field was emptied is dropped.
 
 ## [0.45.1] - 2026-12-23
 ### Fixed

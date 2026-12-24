@@ -150,10 +150,12 @@ try{
      for(const n of ['J','Ja','Jane','Jane Roe']){await set('Author',n);await sleep(60)}
      const now=await cpv();
      ok(!hadCp||kept==='© 2025 Paul Moore'&&now==='© 2025 Jane Roe','clearing Author keeps the Copyright line, and typing the new name moves it there '+JSON.stringify([hadCp,kept,now]));
+     ok(/^Draft · /.test(await js(`document.getElementById('draft').textContent`)),'with a title page, the draft box shows the date a save will stamp');
      await set('Author','');await set('Copyright','');await set('Credit','');await sleep(300)}
     // put it back the way it was, so the steps below find Untitled.fountain as they expect
     await js(`(()=>{const i=document.querySelector('#tpF [data-k="Title"]');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(300);
     await js(`document.getElementById('ttlBox').click()`);await sleep(300);
+    ok(await js(`document.getElementById('draft').textContent===''&&document.getElementById('stDraft').textContent===''`),'with no title page, the draft box is hidden (saving stamps no date there)');
   }
 
   // Writing is saved to the browser's storage and is there after a reload
@@ -809,12 +811,14 @@ try{
     const q=await js(`document.getElementById('askM').textContent`);await click('#askOk');await sleep(800);
     const gone=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('.config')).then(d=>d.getDirectoryHandle('profiles')).then(d=>d.getFileHandle(${JSON.stringify(pen.id+'.intextprofile')})).then(()=>false,()=>true)`);
     ok(/Trash/.test(q)&&gone&&(await profsNow()).list.length===1,'Delete asks first, then moves the profile\'s file to the Trash '+JSON.stringify(q));
-    // Pen Names: added in the list, one made the default, its initials sign comments; New Screenplay starts its Author from it
+    // Pen Names: added in the list, one made the default; New Screenplay starts its Author from it. They're only for the Author
+    // line: comments stay signed with the Writing As name's initials
+    const sig0=await js(`document.getElementById('profSig').textContent`);
     await click('#penAdd');await send('Input.insertText',{text:'Alan Smithee'});await sleep(200);
     await click('#penAdd');await send('Input.insertText',{text:'Jane Roe'});await sleep(200);
     await js(`(()=>{const r=[...document.querySelectorAll('#penList .penrow')].pop().querySelector('input[type=radio]');r.click()})()`);await sleep(200);
     const pl=await js(`localStorage.getItem('fountain:pennames')`),sig=await js(`document.getElementById('profSig').textContent`);
-    ok(/"name":"Alan Smithee","initials":"AS","def":false\},\{"name":"Jane Roe","initials":"JR","def":true/.test(pl)&&sig==='[[JR: like this]]','Pen Names: added, made the default, and its initials sign comments '+pl);
+    ok(/"name":"Alan Smithee","initials":"AS","def":false\},\{"name":"Jane Roe","initials":"JR","def":true/.test(pl)&&sig===sig0&&/^\[\[[A-Z]+: like this\]\]$/.test(sig)&&!(await js(`!!document.querySelector('#penList .pi')`))&&!(await js(`document.getElementById('profIniL').hidden`)),'Pen Names: added and made the default, with no initials of their own; comments are still signed with the Writing As initials '+JSON.stringify([pl,sig0,sig]));
     await click('#lookX');await sleep(300);
     await click('#bMenu');await sleep(300);await js(`document.getElementById('mNew').click()`);await until(`!document.getElementById('nsd').hidden`);await sleep(300);
     const au=await js(`[document.getElementById('nsAuthor').value,document.getElementById('nsCopyright').value]`);
@@ -824,18 +828,28 @@ try{
     const pa0=await js(`document.querySelector('#nsF .penadd').hidden`);
     await js(`(()=>{const a=document.getElementById('nsAuthor');a.value='Kit Marlowe';a.dispatchEvent(new Event('input',{bubbles:true}));const t=document.getElementById('nsTitle');t.value='Pen Check';t.dispatchEvent(new Event('input',{bubbles:true}))})()`);await sleep(200);
     const pa1=await js(`[document.querySelector('#nsF .penadd').hidden,document.querySelector('#nsF .penadd').textContent.trim(),document.getElementById('nsCopyright').value]`);
-    // I'm Collaborating: a Co-Authors line, joined to the Author line with & or "and"; never offered as a pen name
-    const co0=await js(`document.querySelector('#nsF .corow').hidden`);
-    await click('#nsF .collab input');await sleep(100);
-    await js(`(()=>{const c=document.querySelector('#nsF .coin');c.value='Jane Roe, Ann Lee';c.dispatchEvent(new Event('input',{bubbles:true}))})()`);await click('#nsF .cojoin [data-j="and"]');await sleep(150);
-    const co1=await js(`[document.getElementById('nsCopyright').value,document.querySelector('#nsF .penadd:not(.collab)').textContent.trim(),localStorage.getItem('fountain:cojoin')]`);
-    ok(co0&&co1[0]==='© '+new Date().getFullYear()+' Kit Marlowe and Jane Roe and Ann Lee'&&co1[1]==='Add “Kit Marlowe” to my pen names'&&co1[2]==='and',
-      'I\'m Collaborating shows Co-Authors; with "and" the Author line (and Copyright) names everyone, and only the writer\'s own name is offered as a pen name '+JSON.stringify(co1));
-    await click('#nsF .penadd:not(.collab) input');await click('#nsOk');await sleep(1500);
+    // Co-authors: + beside Author adds a line under it; each line has its own & or "and", a + and a ×. Never offered as pen names
+    const co0=await js(`[document.querySelectorAll('#nsF .corow').length,!!document.querySelector('#nsF .coline #nsAuthor+.coadd')]`);
+    const typeCo=(i,v)=>js(`(()=>{const c=document.querySelectorAll('#nsF .coin')[${i}];c.value=${JSON.stringify(v)};c.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+    await click('#nsF .coline .coadd');await sleep(100);await typeCo(0,'Jane Roe');
+    await click('#nsF .corow .coadd');await sleep(100);await typeCo(1,'Rosencrantz and Guildenstern');
+    await click('#nsF .corow:last-child .coadd');await sleep(100);await typeCo(2,'Spare');
+    await js(`(()=>{const s=document.querySelectorAll('#nsF .cojw')[1];s.value='and';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);await sleep(100);
+    const co1=await js(`[document.activeElement===document.querySelectorAll('#nsF .coin')[2],document.querySelectorAll('#nsF .cojw')[2].value]`);
+    await click('#nsF .corow:last-child .codel');await sleep(150);
+    const co2=await js(`[document.querySelectorAll('#nsF .corow').length,document.getElementById('nsCopyright').value,document.querySelector('#nsF .penadd').textContent.trim(),localStorage.getItem('fountain:cojoin')]`);
+    ok(co0[0]===0&&co0[1]&&co1[0]&&co1[1]==='&'&&co2[0]===2&&co2[1]==='© '+new Date().getFullYear()+' Kit Marlowe & Jane Roe and Rosencrantz and Guildenstern'&&co2[2]==='Add “Kit Marlowe” to my pen names'&&co2[3]==='and',
+      'co-author lines: + adds one below (focused), × removes it, each has its own & or "and"; the Author line and Copyright name everyone, and only the writer\'s own name is offered as a pen name '+JSON.stringify([co0,co1,co2]));
+    await click('#nsF .penadd input');await click('#nsOk');await sleep(1500);
     {
       const f=(await stored()).find(x=>/(^|\/)Pen Check\.fountain$/.test(x))||'';
       const tx=f?await js(`(async()=>{let d=await navigator.storage.getDirectory();const parts=${JSON.stringify(f)}.split('/');for(const q of parts.slice(0,-1))d=await d.getDirectoryHandle(q);return (await (await d.getFileHandle(parts.pop())).getFile()).text()})()`):'';
-      ok(/\nAuthor: Kit Marlowe and Jane Roe and Ann Lee\n/.test(tx),'the screenplay\'s Author line is everyone, joined by "and" '+JSON.stringify(tx.slice(0,90)));
+      ok(/\nAuthor: Kit Marlowe & Jane Roe and Rosencrantz and Guildenstern\n/.test(tx),'the screenplay\'s Author line is everyone, each after the word chosen on their line '+JSON.stringify(tx.slice(0,90)));
+      // the title page panel reads it back as the same three names (the list was remembered: "Tom and Jerry" isn't split)
+      await click('#ttlBox');await sleep(400);
+      const back=await js(`[document.querySelector('#tpF [data-k="Author"]').value,...[...document.querySelectorAll('#tpF .corow')].map(r=>r.querySelector('.cojw').value+' '+r.querySelector('.coin').value)]`);
+      ok(JSON.stringify(back)==='["Kit Marlowe","& Jane Roe","and Rosencrantz and Guildenstern"]','the title page panel shows the same names on their own lines, a name with "and" in it kept whole '+JSON.stringify(back));
+      await js(`document.getElementById('ttlBox').click()`);await sleep(300);
     }
     const pl2=await js(`localStorage.getItem('fountain:pennames')`);
     ok(pa0&&!pa1[0]&&pa1[1]==='Add “Kit Marlowe” to my pen names'&&/© \d{4} Kit Marlowe/.test(pa1[2])&&/"name":"Kit Marlowe","initials":"KM","def":false/.test(pl2),'a new Author offers "Add … to my pen names"; ticked, Create adds it (not as the default) '+JSON.stringify([pa0,pa1,pl2]));

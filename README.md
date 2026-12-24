@@ -578,21 +578,22 @@ you have no pen names), your pen names, and the list of
 profiles on this device; the start page says **Writing as …** (click it to switch). A device can hold several: a shared
 computer, or a pen name.
 
-- **Pen Names** are the names you put on title pages, each with its own initials; mark one **Default**. The list is edited in
-  place: type over a name or its initials (initials follow the name until you type your own), × removes one, **Add Pen Name**
-  adds one. The default fills New Screenplay's Author, and so its Copyright; your other pen names are offered under the Author
+- **Pen Names** are the names you put on the Author line of title pages; mark one **Default**. The list is edited in place:
+  type over a name, × removes one, **Add Pen Name** adds one. The default fills New Screenplay's Author, and so its Copyright; your other pen names are offered under the Author
   box as you click or type in it (↑ ↓ and Enter, or click or tap), in New Screenplay and in the title page panel in the header.
   In the title page panel, a copyright line that still names the old author follows the new one, keeping its year; a
   screenplay with no copyright line doesn't get one. Type a name that isn't one of your pen names and **Add "…" to my pen
   names** appears under the box: ticked, the name joins the list (not as the default) when you create the screenplay, or when
   the title page panel closes. The Author New Screenplay used to remember became your first pen name.
-- **Co-authors.** Under Author, tick **I'm Collaborating** for a **Co-Authors** line: type the other writers' names with
-  commas, and choose **&** or **and** to go between the names. The title page's Author line then names everyone, the same
-  word between each: `Author: Paul Moore & Jane Roe & Kit Marlowe` (in WGA credits, & means a writing team and "and" writers
-  who worked separately). Copyright follows the whole line. The title page panel in the header splits an Author line like
-  that back into Author and Co-Authors, ticked, so it can be changed there; unticking leaves just your name. Co-authors are
-  never offered as pen names. New Screenplay starts with the & or "and" you chose last.
-- **Signed comments.** Your default pen name's initials (or the profile's Initials, with no pen names) sign the comments you add, `[[PM: like this]]`, so co-writers in a shared Binder can
+- **Co-authors.** The **+** beside Author adds a co-author line under it. Each co-author line has its own **&** or **and**
+  (the word written before that name), a **+** for another line below it and a **×** to remove it. The title page's Author line
+  then names everyone: `Author: Paul Moore & Jane Roe and Kit Marlowe` (in WGA credits, & means a writing team and "and"
+  writers who worked separately). Copyright follows the whole line. The title page panel in the header splits an Author line
+  like that back into lines, so it can be changed there. Since every name has a box of its own, a name with "and" or & in it
+  stays one name: InText remembers the list for that screenplay (in its `.binder` styles file) for as long as the file's Author
+  line still matches, and company names (Productions, Pictures, Inc., & Sons …) are kept whole even without it. Co-authors are
+  never offered as pen names. A new line starts with the & or "and" you chose last.
+- **Signed comments.** The initials of your Writing As name (Settings › Profile) sign the comments you add, whatever your pen names, `[[PM: like this]]`, so co-writers in a shared Binder can
   see whose note is whose. Right-click › Add comment, Ctrl+Alt+M (⌘⌥M on a Mac, changeable in Settings › Shortcuts), or type
   `[[` in a screenplay: each opens the comment's card with "Comment" selected to type over. In notes the comment is
   `<!-- PM: like this -->`. The initials start from your name (Paul Moore, PM) and can be anything up to six letters,

@@ -14,7 +14,7 @@ import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js'
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
-import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors,authorsShown,canonKey,canonMeta} from './titlepage.js';
+import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,splitAuthorList,joinAuthorList,authorsNeedMemory,authorsShown,canonKey,canonMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {outlinesFor,outlineById,outlineText} from './outlines.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
@@ -756,8 +756,8 @@ function ensureProfiles(){
   saveProfs({active:id,list:[{id:id,name:name,initials:initialsOf(name==='Me'?'':name)}]});
 }
 ensureProfiles();
-// Pen names (Settings › Profile › Pen Names; profile.js): the default's initials sign comments, the profile's own Initials
-// only when there are no pen names
+// Pen names (Settings › Profile › Pen Names; profile.js) are for the Author line only. Comments are signed by who's writing:
+// the Writing As name's initials (the active profile's), whatever the pen names are
 var PEN='fountain:pennames';
 function pens(){return readPenNames(store(PEN))}
 function savePens(list){store(PEN,JSON.stringify(cleanPenNames(list)));applySigner()}
@@ -771,7 +771,7 @@ function ensurePens(){
   if('Author' in kept){delete kept.Author;store('fountain:newtitlepage',JSON.stringify(kept))}
 }
 ensurePens();
-function signerNow(){var d=defaultPen(pens());if(d)return d.initials;var a=activeProf();return a?a.initials:''}
+function signerNow(){var a=activeProf();return a?a.initials:''}
 function applySigner(){setSigner(signerNow())}
 // The pen names offered under an Author box (New Screenplay, the title page panel): all of them when the box is empty or holds
 // one, otherwise those with the typed letters in them. ↑ ↓ choose, Enter picks, Escape closes the list (not the panel), and a
@@ -786,8 +786,8 @@ function penAddBox(box){
   var name=function(){return cleanProfName(box.value)};
   var sync=function(){
     var n=name(),known=pens().some(function(p){return p.name.toLowerCase()===n.toLowerCase()});
-    // ("Paul & Jane" would read as two writers wherever the Author line is split: co-authors go in Co-Authors)
-    row.hidden=!n||known||/\s(&|and)\s/i.test(n);txt.textContent='Add “'+n+'” to my pen names';
+    // (the Author box holds the writer's one name, co-authors have lines of their own, so "and" in it is part of the name)
+    row.hidden=!n||known;txt.textContent='Add “'+n+'” to my pen names';
   };
   box.addEventListener('input',sync);sync();
   return {commit:function(){
@@ -796,31 +796,57 @@ function penAddBox(box){
     toast('“'+n+'” is now one of your pen names (Settings › Profile)',3000);return true;
   }};
 }
-// "I'm Collaborating", under an Author box (New Screenplay, the title page panel): ticked, a Co-Authors line (names with
-// commas) and a choice of & or "and" between the names. The Author line on the page is then everyone joined by that word
-// (titlepage.js joinAuthors): "Paul Moore & Jane Roe". Co-Authors never offers pen names nor "Add … to my pen names": those
-// are the writer's own names. The & / and last chosen is remembered (fountain:cojoin, a profile setting).
-// start: the Author line as it is ('' for a new screenplay); changed(): called whenever the joined line changes.
-// Answers {value(): the Author line now, main(): just the writer's own name}.
+// Co-authors, one per line under an Author box (New Screenplay, the title page panel). The Author box has a + that adds a
+// co-author line below it; each co-author line has its own & or "and" (the word written before that name, so a writing
+// team and a separate writer can share one credit: "Paul Moore & Jane Roe and Kit Marlowe"), a + for another line below
+// it, and a × that removes it. The Author line on the page is everyone joined that way (titlepage.js joinAuthorList).
+// Co-author lines never offer pen names nor "Add … to my pen names": those are the writer's own names. A new line starts
+// with the word last chosen (fountain:cojoin, a profile setting). Because each name has a box of its own, a name with "and"
+// in it stays one name; names() gives the list so the panel can remember it for the screenplay (see rememberAuthors).
+// start: the Author line as it is ('' for a new screenplay); remembered: the list saved for it, if any; changed(): called
+// whenever the joined line changes.
 var COJOIN='fountain:cojoin';
-function coAuthors(box,start,changed){
-  // (an Authors: block, one name per line, stays one per line until & or "and" is chosen: join 'lines', neither button lit)
-  var s=splitAuthors(start),join=s.join||(store(COJOIN)==='and'?'and':'&');
+function coAuthors(box,start,changed,remembered){
+  var L=splitAuthorList(start,remembered),lines=L.lines;          // (an Authors: block stays one per line until a word is chosen)
+  if(L.names.length)box.value=L.names[0].name;
   var wrap=document.createElement('div');wrap.className='coauth';
-  wrap.innerHTML='<label class="penadd collab"><input type="checkbox"> <span>I’m Collaborating</span></label>'+
-    '<div class="corow" hidden><label><span>Co-Authors</span><input class="coin" placeholder="Jane Roe, Kit Marlowe" autocomplete="off" aria-describedby="coHint"></label>'+
-    '<div class="cojoin" role="radiogroup" aria-label="Between the names"><button type="button" role="radio" data-j="&amp;">&amp;</button><button type="button" role="radio" data-j="and">and</button></div></div>';
-  var label=box.closest('label'),after=label.nextElementSibling&&label.nextElementSibling.classList.contains('penadd')?label.nextElementSibling:label;
-  after.insertAdjacentElement('afterend',wrap);
-  var cb=wrap.querySelector('.collab input'),row=wrap.querySelector('.corow'),co=wrap.querySelector('.coin');
-  if(s.co.length){box.value=s.main;co.value=s.co.join(', ');cb.checked=true;row.hidden=false}
-  var marks=function(){[].forEach.call(wrap.querySelectorAll('[data-j]'),function(b){var on=b.dataset.j===join;b.setAttribute('aria-checked',String(on));b.classList.toggle('on',on)})};
-  var value=function(){return cb.checked?joinAuthors(box.value,co.value,join):box.value.trim()};
-  marks();
-  cb.addEventListener('change',function(){row.hidden=!cb.checked;if(cb.checked)co.focus();changed()});
-  co.addEventListener('input',function(e){e.stopPropagation();changed()});
-  wrap.querySelector('.cojoin').addEventListener('click',function(e){var b=e.target.closest('[data-j]');if(!b)return;join=b.dataset.j;store(COJOIN,join);marks();changed()});
-  return {value:value,main:function(){return box.value.trim()}};
+  // the Author box and its +, side by side (the box keeps its label above it)
+  var line=document.createElement('span');line.className='coline';box.parentNode.insertBefore(line,box);line.appendChild(box);
+  var plus=function(){var b=document.createElement('button');b.type='button';b.className='coadd';b.textContent='+';b.title='Add a co-author below';b.setAttribute('aria-label','Add a co-author below');return b};
+  var mainAdd=plus();line.appendChild(mainAdd);
+  box.closest('label').insertAdjacentElement('afterend',wrap);
+  var rows=function(){return [].slice.call(wrap.querySelectorAll('.corow'))};
+  var relabel=function(){rows().forEach(function(r,i){r.querySelector('.coin').setAttribute('aria-label','Co-author '+(i+1))})};
+  var addRow=function(after,name,join,focus){
+    var r=document.createElement('div');r.className='corow coline';
+    r.innerHTML='<select class="cojw" aria-label="Word before this name" title="The word before this name: & for a writing team, “and” for writers who worked separately"><option value="&amp;">&amp;</option><option value="and">and</option></select>'+
+      '<input class="coin" autocomplete="off" placeholder="Co-author">';
+    r.appendChild(plus());
+    var x=document.createElement('button');x.type='button';x.className='codel';x.textContent='×';x.title='Remove this co-author';x.setAttribute('aria-label','Remove this co-author');r.appendChild(x);
+    r.querySelector('.cojw').value=join==='and'?'and':'&';r.querySelector('.coin').value=name||'';
+    if(after)after.insertAdjacentElement('afterend',r);else wrap.insertBefore(r,wrap.firstChild);
+    relabel();if(focus)r.querySelector('.coin').focus();
+    return r;
+  };
+  var def=function(){return store(COJOIN)==='and'?'and':'&'};
+  L.names.slice(1).forEach(function(n){addRow(rows().pop()||null,n.name,lines?def():n.join,false)});
+  var list=function(){return [{name:box.value,join:null}].concat(rows().map(function(r){return {name:r.querySelector('.coin').value,join:r.querySelector('.cojw').value}}))};
+  var value=function(){return joinAuthorList(list(),lines)};
+  mainAdd.addEventListener('click',function(){addRow(null,'',def(),true)});   // (an empty line changes nothing until a name is typed)
+  wrap.addEventListener('click',function(e){
+    var r=e.target.closest('.corow');if(!r)return;
+    if(e.target.closest('.coadd'))addRow(r,'',def(),true);
+    else if(e.target.closest('.codel')){
+      var prev=r.previousElementSibling,had=r.querySelector('.coin').value.trim();r.remove();relabel();
+      (prev?prev.querySelector('.coin'):box).focus();if(had)changed();
+    }
+  });
+  wrap.addEventListener('input',function(e){e.stopPropagation();changed()});     // (not a title page field of its own)
+  wrap.addEventListener('change',function(e){
+    if(!e.target.classList.contains('cojw'))return;
+    store(COJOIN,e.target.value);lines=false;changed();
+  });
+  return {value:value,main:function(){return box.value.trim()},names:function(){return list().filter(function(n){return n.name.trim()}).map(function(n,i){return {name:n.name.trim(),join:i?n.join:null}})}};
 }
 var penSug=null,penOpen=false;
 function penPicker(box){
@@ -947,7 +973,7 @@ function renderProfiles(){
   if(document.activeElement!==$('profName'))$('profName').value=a.name;
   if(document.activeElement!==$('profIni'))$('profIni').value=a.initials;
   $('profSig').textContent='[['+sigText(signerNow())+'like this]]';
-  renderPens();iniBox();
+  renderPens();
   var k=keyText(getKey('addComment'));$('profKey').hidden=!k;$('profKey').querySelector('kbd').textContent=k;   // (as set now in Shortcuts)
   $('profList').innerHTML=p.list.map(function(x){
     var on=x.id===a.id;
@@ -957,24 +983,21 @@ function renderProfiles(){
   $('spProfN').textContent=a.name;
 }
 // Settings › Profile › Pen Names: edited in place (a working copy, so a row being typed into stays while its name is blank);
-// what's kept is the cleaned list (profile.js cleanPenNames). Initials follow a name until they're typed themselves.
+// what's kept is the cleaned list (profile.js cleanPenNames). 
 var penEdit=null;
 function renderPens(){
   penEdit=pens();
   $('penList').innerHTML=penEdit.length?penEdit.map(function(p,i){
     return '<div class="krow penrow" role="listitem" data-i="'+i+'"><label class="pendef"><input type="radio" name="pendef"'+(p.def?' checked':'')+'> Default</label>'+
       '<input class="ain pn" value="'+esc(p.name)+'" aria-label="Pen name" maxlength="60" autocomplete="off">'+
-      '<input class="ain pi" value="'+esc(p.initials)+'" aria-label="Initials for '+esc(p.name)+'" maxlength="6" autocomplete="off" spellcheck="false">'+
       '<button class="kreset" data-pr aria-label="Remove '+esc(p.name)+'" title="Remove">×</button></div>';
   }).join(''):'<div class="penempty">No pen names yet: Add Pen Name puts the first one here, as the default.</div>';
 }
-function keepPens(){savePens(penEdit);$('profSig').textContent='[['+sigText(signerNow())+'like this]]';iniBox()}
-// The profile's own Initials only matter with no pen names, so the box shows only then
-function iniBox(){var none=!pens().length;$('profIniL').hidden=!none;$('profIniL').parentNode.classList.toggle('one',!none)}
+function keepPens(){savePens(penEdit)}
 $('penList').addEventListener('input',function(e){
   var row=e.target.closest('[data-i]');if(!row)return;var p=penEdit[+row.dataset.i];
-  if(e.target.classList.contains('pn')){var follow=!p.initials||p.initials===initialsOf(p.name);p.name=e.target.value;if(follow){p.initials=initialsOf(p.name);row.querySelector('.pi').value=p.initials}}
-  else if(e.target.classList.contains('pi')){var v=cleanInitials(e.target.value);if(v!==e.target.value)e.target.value=v;p.initials=v}
+  // (a pen name's initials, kept in the list by older versions, follow its name: they no longer sign anything)
+  if(e.target.classList.contains('pn')){p.name=e.target.value;p.initials=initialsOf(p.name)}
   else if(e.target.type==='radio'){penEdit.forEach(function(x,i){x.def=i===+row.dataset.i})}
   keepPens();
 });
@@ -988,7 +1011,7 @@ $('penList').addEventListener('focusout',function(e){if(e.target.classList.conta
 $('penAdd').onclick=function(){
   penEdit=pens();penEdit.push({name:'',initials:'',def:!penEdit.length});
   var keep=penEdit;renderPens();penEdit=keep;                  // (renderPens reads the kept list; the blank row is added to the view)
-  $('penList').innerHTML=(penEdit.length>1?$('penList').innerHTML:'')+'<div class="krow penrow" role="listitem" data-i="'+(penEdit.length-1)+'"><label class="pendef"><input type="radio" name="pendef"'+(penEdit.length===1?' checked':'')+'> Default</label><input class="ain pn" value="" aria-label="Pen name" maxlength="60" autocomplete="off"><input class="ain pi" value="" aria-label="Initials" maxlength="6" autocomplete="off" spellcheck="false"><button class="kreset" data-pr aria-label="Remove" title="Remove">×</button></div>';
+  $('penList').innerHTML=(penEdit.length>1?$('penList').innerHTML:'')+'<div class="krow penrow" role="listitem" data-i="'+(penEdit.length-1)+'"><label class="pendef"><input type="radio" name="pendef"'+(penEdit.length===1?' checked':'')+'> Default</label><input class="ain pn" value="" aria-label="Pen name" maxlength="60" autocomplete="off"><button class="kreset" data-pr aria-label="Remove" title="Remove">×</button></div>';
   $('penList').lastChild.querySelector('.pn').focus();
 };
 $('profList').addEventListener('click',function(e){
@@ -1185,6 +1208,7 @@ function setMetaInputs(){
   var t=oneLine(mget('Title')),sub=oneLine(mget('Subtitle')),by=[oneLine(mget('Credit')),authorsShown(mget(tpKey('Author')))].filter(Boolean).join(' ');   // (names on lines of their own: Paul Moore & Jane Roe)
   $('tTitle').textContent=(t||'Untitled')+(sub?' - '+sub:'');$('tTitle').classList.toggle('ph',!t);   // "Title - Subtitle"
   $('tBy').textContent=by||'Add title page…';
+  showDraft();                                                     // a title page added or emptied shows or hides the draft box
   $('ttlBox').title=(t||'Untitled')+(sub?' - '+sub:'')+'\nClick to edit the title page';
   renderTitlePage();
 }
@@ -1211,10 +1235,16 @@ function fillTitlePanel(){
   var au=$('tpF').querySelector('[data-k="Author"]'),auRaw=mget(tpKey('Author'));if(au){penPicker(au);tpAuthorWas=auRaw;au.value=splitAuthors(auRaw).main||au.value}
   // co-authors: Author shows the writer's own name, Co-Authors the rest; a change to either rewrites the one Author line.
   // (First, so "Add … to my pen names" sees only the writer's own name.)
-  tpCo=au?coAuthors(au,auRaw,function(){au.dispatchEvent(new Event('input',{bubbles:true}))}):null;
+  tpCo=au?coAuthors(au,auRaw,function(){au.dispatchEvent(new Event('input',{bubbles:true}))},styleExtra.authors):null;
   tpPenAdd=au?penAddBox(au):null;
 }
 var tpCo=null;                                                // the title page panel's co-authors, while it's open
+// A screenplay's co-author list, kept in its .binder styles file ({line, names}) when the Author line alone would read back
+// differently (a name with "and" or & in it); dropped when it wouldn't. The line is the Author line as written to the file.
+function rememberAuthors(names){
+  if(names.length>1&&authorsNeedMemory(names))styleExtra.authors={line:mget(tpKey('Author')),names:names};
+  else delete styleExtra.authors;
+}
 var tpPenAdd=null;                                            // the title page panel's "Add … to my pen names", while it's open
 var tpAuthorWas='';
 var tpDumb=null;                                              // the title page panel's Give me a dumb idea, while it has one
@@ -1245,14 +1275,18 @@ $('tpF').addEventListener('input',function(e){
   // copyright line, and the new name would then find nothing to follow
   if(k==='Author'&&v.trim()){var cp=$('tpF').querySelector('[data-k="Copyright"]'),nc=cp&&cp.value.trim()?followCopyright(cp.value,tpAuthorWas,v):null;
     if(nc!=null){cp.value=nc;mset('Copyright',nc)}tpAuthorWas=v}
+  if(k==='Author'&&tpCo)rememberAuthors(tpCo.names());
   setMetaInputs();queueSave();
   if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
 });
 // Today, written the way the file already writes dates. Only on a screenplay that has a title page: one without was left
 // that way on purpose, and a lone "Draft date:" would give it a title page (above any custom-field lines it starts with)
-function stampDraft(){if(Object.keys(meta).length)mset('Draft date',draftDateLike(mget('Draft date'),new Date()))}
+// A Draft date left alone after every other field was emptied isn't a title page: it goes too, instead of keeping one alive.
+function hasTitlePage(){return Object.keys(meta).some(function(k){return k.toLowerCase()!=='draft date'&&String(meta[k]).trim()!==''})}
+function stampDraft(){if(hasTitlePage())mset('Draft date',draftDateLike(mget('Draft date'),new Date()));else if(mget('Draft date'))mset('Draft date','')}
 // the corner box over the page, and the same line under the Infodrawer stats (used instead on phones, where the box would cover the text)
-function showDraft(){$('draft').textContent=$('stDraft').textContent='Draft · '+draftDateLike(mget('Draft date'),new Date())}
+// Empty (so hidden) on a screenplay with no title page: saving doesn't stamp a date there, so the box would show one that isn't saved
+function showDraft(){$('draft').textContent=$('stDraft').textContent=hasTitlePage()?'Draft · '+draftDateLike(mget('Draft date'),new Date()):''}
 // The same text used for PDFs, with the draft date brought up to today
 function pdfItems(){
   stampDraft();var it=items.slice();it.meta=lowerMeta();
@@ -1579,7 +1613,7 @@ async function saveStyles(){
   if(!native||!filePath||mdMode)return;
   var marks=getFontMarks(view),sz=getSizeMarks(view),p=styleFile(fileRel);
   // anything else in the file (written by a newer InText) is written back untouched
-  if(marks.length||sz.length){await ensureDir(bpath('styles'));await writeJson(p,Object.assign({},styleExtra,{fonts:marks,sizes:sz}))}
+  if(marks.length||sz.length||styleExtra.authors){await ensureDir(bpath('styles'));await writeJson(p,Object.assign({},styleExtra,{fonts:marks,sizes:sz}))}
   else if(await exists(p))await writeJson(p,Object.assign({},styleExtra,{fonts:[],sizes:[]}));     // emptied, not removed: nothing is deleted behind the writer's back
 }
 var styleExtra={};       // fields in the open file's styles that this version doesn't use (kept as they are)
@@ -1788,6 +1822,8 @@ async function newScriptIn(dir,tp){
   var text=tp?joinMeta(tp,''):'',rel=await uniqueRel(dir,tp?fileNameFrom(tp.Title,tp.Subtitle):'Untitled');
   await writeText(absPath(rel),text);
   if(dir)expanded[dir]=true;
+  // a co-author list that needs remembering goes into its styles file first, where opening it (loadStyles) finds it
+  if(tp&&tp.authorList&&native){try{await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:[],sizes:[],authors:{line:tp.Author,names:tp.authorList}})}catch(e){}}
   tree=await scanTree();setScript(rel,text,true);store(LAST+binder,rel);renderDrawer();
   view.dispatch({selection:{anchor:view.state.doc.length},scrollIntoView:true});view.focus();
 }
@@ -1833,6 +1869,8 @@ function askTitlePage(where){
     var nsCo=null;
     var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});
       if(nsCo){var a=nsCo.value();if(a)m.Author=a;else delete m.Author}                     // (everyone, with co-authors)
+      // the names as typed, for the new screenplay to remember (not a field: non-enumerable, so joinMeta never writes it)
+      if(nsCo&&m.Author&&authorsNeedMemory(nsCo.names()))Object.defineProperty(m,'authorList',{value:nsCo.names()});
       return m};
     var sync=function(){var m=get();$('nsOk').disabled=!m.Title;
       savedAs($('nsName'),where,m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'')};

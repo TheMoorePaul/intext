@@ -244,13 +244,45 @@ export function textAbove(text){
 // panels show the first name in Author and the rest in Co-Authors, typed with commas. These turn one into the other.
 // "Paul Moore & Jane Roe & Kit Marlowe" -> {main:'Paul Moore', co:['Jane Roe','Kit Marlowe'], join:'&'}; no co-author, join null.
 // Fountain's other way, one name per line under "Authors:" ("Paul Moore\nJane Roe"), splits by line: join 'lines'.
+const COMPANY=/\b(productions?|pictures|films?|studios?|entertainment|media|company|co\.?|llc|inc\.?|ltd\.?|sons)$/i;
 export function splitAuthors(line){
   const s=String(line||'').trim();
   if(s.includes('\n')&&!/\s(&|and)\s/i.test(s)){const n=s.split(/\n/).map(x=>x.trim()).filter(Boolean);return {main:n[0]||'',co:n.slice(1),join:n.length>1?'lines':null}}
   const parts=s.split(/\s+(&|and)\s+/i);
+  // A company is one name, not two people: "Tom and Jerry Productions", "Smith & Sons". A part ending in a company word is put
+  // back together with the one before it (with the & or "and" it had) when that one is a single word, as in those names; a
+  // person's full name before it ("Paul Moore & Studio Ghibli Inc.") stays a name of its own
+  for(let k=parts.length-1;k>=2;k-=2)if(COMPANY.test(parts[k].trim())&&!/\s/.test(parts[k-2].trim()))parts.splice(k-2,3,parts[k-2]+' '+parts[k-1]+' '+parts[k]);
   const names=parts.filter((x,i)=>i%2===0).map(s=>s.trim()).filter(Boolean);
   return {main:names[0]||'',co:names.slice(1),join:parts.length>1?(parts[1]==='&'?'&':'and'):null};
 }
+// The Author line as a list for the title page panel and New Screenplay, one line per name: [{name, join}], where join is the
+// word before that name ('&' or "and"; none for the first). lines: true for an Authors: block of one name per line, written
+// back that way. remembered: {line, names} that InText saved for this screenplay (its .binder styles file); while the file's
+// Author line is still exactly the line it saved, its names are used as they were typed, so a name with "and" or & in it
+// ("Tom and Jerry Productions") stays one name even where the company-word rule above can't tell.
+export function splitAuthorList(line,remembered){
+  const s=String(line||'').trim();
+  if(remembered&&remembered.line===line&&Array.isArray(remembered.names)&&remembered.names.length){
+    const names=remembered.names.filter(n=>n&&typeof n.name==='string').map((n,i)=>({name:n.name,join:i?(n.join==='and'?'and':'&'):null}));
+    if(names.length&&joinAuthorList(names)===s)return {names,lines:false};
+  }
+  if(s.includes('\n')&&!/\s(&|and)\s/i.test(s))return {names:s.split(/\n/).map(x=>x.trim()).filter(Boolean).map(n=>({name:n,join:null})),lines:true};
+  const parts=s.split(/\s+(&|and)\s+/i);
+  for(let k=parts.length-1;k>=2;k-=2)if(COMPANY.test(parts[k].trim())&&!/\s/.test(parts[k-2].trim()))parts.splice(k-2,3,parts[k-2]+' '+parts[k-1]+' '+parts[k]);
+  const names=[];
+  for(let i=0;i<parts.length;i+=2){const n=parts[i].trim();if(n)names.push({name:n,join:names.length?(/^and$/i.test(parts[i-1])?'and':'&'):null})}
+  return {names,lines:false};
+}
+// The list back into one Author line: "Paul Moore & Jane Roe and Kit Marlowe" (each name after the word chosen on its line),
+// or one name per line for lines. Empty names are left out.
+export function joinAuthorList(names,lines){
+  const n=(names||[]).map(x=>({name:String(x.name||'').trim(),join:x.join})).filter(x=>x.name);
+  if(lines)return n.map(x=>x.name).join('\n');
+  return n.map((x,i)=>i?' '+(x.join==='and'?'and':'&')+' '+x.name:x.name).join('');
+}
+// Whether the list has to be remembered to read back the same: a name with & or "and" in it that the line would split apart
+export const authorsNeedMemory=names=>{const line=joinAuthorList(names);return JSON.stringify(splitAuthorList(line).names.map(x=>x.name))!==JSON.stringify((names||[]).map(x=>String(x.name||'').trim()).filter(Boolean))};
 // ('Paul Moore', 'Jane Roe, Kit Marlowe', '&') -> "Paul Moore & Jane Roe & Kit Marlowe"; join 'lines': one name per line
 export function joinAuthors(main,coText,join){
   const co=String(coText||'').split(/\s*[,;]\s*/).map(s=>s.trim()).filter(Boolean);

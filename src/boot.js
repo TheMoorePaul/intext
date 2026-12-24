@@ -12,6 +12,19 @@ let pending=null;
 try{document.getElementById('spQuote').innerHTML=quoteHtml()}catch(e){}
 // The version under the splash text (set at build time by vite.config.js)
 try{document.getElementById('spVer').textContent='Version '+__APP_VERSION__}catch(e){}
+// SCREENTYPER's first and last letters flush with the wordmark's edges. The letters are spread across the wordmark's width
+// by their boxes, but a letter's ink sits a little inside its box (its side bearing: S and R each lose about a pixel), by an
+// amount that depends on the system font. Measure it in this font and pull the row out by that much on each side.
+try{
+  const row=document.querySelector('.sp-name'),sp=row&&row.querySelectorAll('span');
+  if(sp&&sp.length){
+    // measured 100 times larger and scaled back: canvas rounds ink bounds to whole pixels, too coarse at 12px
+    const c=document.createElement('canvas').getContext('2d'),f=getComputedStyle(row),k=100;c.font=f.fontWeight+' '+parseFloat(f.fontSize)*k+'px '+f.fontFamily;
+    const a=c.measureText(sp[0].textContent),z=c.measureText(sp[sp.length-1].textContent);
+    const l=Math.max(0,-a.actualBoundingBoxLeft/k),r=Math.max(0,(z.width-z.actualBoundingBoxRight)/k);   // ink inset from each box edge
+    if(l<3&&r<3)row.style.cssText='width:'+(192+l+r)+'px;transform:translateX('+((r-l)/2)+'px)';
+  }
+}catch(e){}
 
 if(native){
   const box=document.getElementById('spRecent');

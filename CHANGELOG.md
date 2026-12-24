@@ -9,6 +9,8 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+### Added
+- Outlines: New Note's Start from can make the note an outline of a story structure to fill in, a heading for every beat with a one-line prompt: Three-Act Structure, Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (12 or 17 stages), the Story Circle, the Seven-Point Structure and a 15-Beat Sheet. Each says where it comes from; the prompts are InText's own words. Named after the structure and the open screenplay unless a name is typed.
 
 ## [0.45.1] - 2026-12-23
 ### Fixed

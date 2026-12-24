@@ -16,6 +16,7 @@ import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSy
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors,authorsShown,canonKey,canonMeta} from './titlepage.js';
 import {esc} from './html.js';
+import {OUTLINES,outlineById,outlineText} from './outlines.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
@@ -1870,23 +1871,34 @@ function noteFile(name){
   var ext=/\.txt$/i.test(name||'')?'.txt':'.md';
   return {base:name?fileNameFrom(String(name).replace(/\.(md|markdown|txt)$/i,''),'').replace(/^Untitled$/,'Untitled note'):'Untitled note',ext:ext};
 }
-async function newNoteIn(dir,name){
+// text: what the note starts with (an outline from New Note's Start from), or nothing
+async function newNoteIn(dir,name,text){
   await flush();
   dir=noteDir(dir);if(dir===NOTES_DIR&&!loose)await ensureDir(absPath(dir));
   var n=noteFile(name),rel=await uniqueRel(dir,n.base,n.ext);
-  await writeText(absPath(rel),'');
+  await writeText(absPath(rel),text||'');
   if(dir)expanded[dir]=true;
-  tree=await scanTree();setScript(rel,'',false);store(LAST+binder,rel);renderDrawer();
+  tree=await scanTree();setScript(rel,text||'',false);store(LAST+binder,rel);renderDrawer();
   view.focus();
 }
 // New note, as the writer asks for it: its name first (cleaned the way a screenplay's is, shown under the box as it's typed;
 // one that's taken gets a number)
+// Start from: a blank note, or an outline of a story structure (outlines.js) to fill in. Picking one names the note after it
+// ("Night Shift - Story Circle", from the open screenplay's title) while the name box is empty or still holds the last such
+// name; a name typed by hand stays.
 async function newNoteAsk(dir){
   var where=loose?await looseWhere():whereIn(noteDir(dir));
-  var name=await ask({title:'New Note',message:'What should it be called?',input:true,value:'',ok:'Create',
-    hint:function(v,el){var t=v.trim(),n=noteFile(t);savedAs(el,where,t?n.base+n.ext:'')}});
-  if(name===null)return;
-  await newNoteIn(dir,name.trim()||null);
+  var title=!mdMode&&fileRel?(mget('Title')||'').split('\n')[0].replace(/\*/g,'').trim():'',auto='';
+  var r=await ask({title:'New Note',message:'What should it be called?',input:true,value:'',ok:'Create',
+    hint:function(v,el){var t=v.trim(),n=noteFile(t);savedAs(el,where,t?n.base+n.ext:'')},
+    select:{label:'Start from',value:'',options:[{value:'',label:'A blank note'}].concat(OUTLINES.map(function(o){return {value:o.id,label:'An outline: '+o.name}})),
+      change:function(id,box){
+        var o=outlineById(id),nm=o?(title?title+' - ':'')+o.name:'';
+        if(!box.value.trim()||box.value===auto){box.value=nm;auto=nm}
+      }}});
+  if(r===null)return;
+  var o=outlineById(r.choice);
+  await newNoteIn(dir,r.text.trim()||null,o?outlineText(o,title):'');
 }
 // "Make a screenplay copy": the note's text as a new .fountain script beside it. The note is left alone.
 async function toScreenplay(rel){

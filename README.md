@@ -214,6 +214,12 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   or subtitle later and the file follows, until you rename it yourself. The screenplays InText starts on its own (the first one
   in an empty Binder, a new one when the last is moved to the Trash) start as Untitled and then offer the same panel; Cancel
   keeps them Untitled. **+ Note** asks for the note's name, showing where it goes and the cleaned name as you type.
+- **Outlines.** New Note's **Start from** can make the note an outline of a story structure to fill in: Three-Act Structure,
+  Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (Vogler's 12 stages or Campbell's 17), Dan
+  Harmon's Story Circle, Dan Wells's Seven-Point Structure, or a 15-Beat Sheet after Blake Snyder's *Save the Cat!*. It's
+  named after the structure and the open screenplay ("Night Shift - Story Circle") unless you type a name, and goes in the
+  Binder's Notes folder. Inside: a line saying where the structure comes from, then a heading for every beat with a one-line
+  prompt and a bullet to write in. The prompts are InText's own words; rename, merge or skip beats as you like.
   Stuck for a title? **Give me a dumb idea**, beside the Title box (here, and in the title page panel of a screenplay with no
   title yet), puts two words picked at random from your spelling
   dictionaries there (English, any Global Dictionary languages you've added, and your own word lists), and can be asked again

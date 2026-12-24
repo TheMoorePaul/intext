@@ -1068,6 +1068,22 @@ for(const tz of ['America/Los_Angeles','America/New_York','America/Sao_Paulo','E
   ok(/- run: npm ci\n/.test(y)&&!/npm ci \|\| npm install/.test(y)&&/cargo fetch --locked/.test(y),'builds install exactly the locked library versions ('+wf+')');
   ok(lock.version===pkg.version&&cl.includes('name = "intext"\nversion = "'+pkg.version+'"')&&Object.keys(pkg.dependencies||{}).every(d=>lock.packages['node_modules/'+d]),'the lock files match package.json and the app version');
 }
+// --- Outlines: New Note › Start from (outlines.js) ---
+console.log('\nOutlines');
+{
+  const O=await import(pathToFileURL(path.join(root,'src/outlines.js')).href);
+  const ids=O.OUTLINES.map(o=>o.id).join(',');
+  ok(ids==='three-act,freytag,kishotenketsu,fichtean,heros-journey-12,heros-journey-17,story-circle,seven-point,fifteen-beat','nine structures to start an outline from');
+  ok(O.OUTLINES.every(o=>o.credit&&o.groups.every(g=>g.beats.length&&g.beats.every(b=>b[0]&&/[?.)]$/.test(b[1])))),'each credits where it comes from, and every beat has a heading and a prompt');
+  const counts=Object.fromEntries(O.OUTLINES.map(o=>[o.id,o.groups.reduce((n,g)=>n+g.beats.length,0)]));
+  ok(counts['heros-journey-12']===12&&counts['heros-journey-17']===17&&counts['story-circle']===8&&counts['seven-point']===7&&counts['fifteen-beat']===15&&counts.kishotenketsu===4,'the stage counts are what their names say: 12, 17, 8, 7, 15, 4 '+JSON.stringify(counts));
+  const fb=O.outlineById('fifteen-beat');
+  ok(!/save the cat/i.test(fb.name)&&/registered trademark of Blake Snyder Enterprises/.test(fb.credit)&&/isn’t theirs or endorsed/.test(fb.credit),'the 15-beat sheet goes by a descriptive name, credited, with the trademark noted and no endorsement claimed');
+  const t=O.outlineText(O.outlineById('story-circle'),'Night Shift');
+  ok(t.startsWith('# Story Circle: Night Shift\n\n> After Dan Harmon’s Story Circle')&&/\n## You\n\nWho is this character, comfortable where they are\?\n\n- \n/.test(t)&&(t.match(/^## /gm)||[]).length===8,'an outline note: a title (with the screenplay\'s), the credit, then a heading, a prompt and an empty bullet per beat');
+  const a=O.outlineText(O.outlineById('three-act'),'');
+  ok(/^# Three-Act Structure\n/.test(a)&&/\n## Act One: Setup\n\n### Opening\n/.test(a),'acts are headings with their beats under them');
+}
 // --- Reading a title page: what's hidden from the Writing Desk, and what a save writes back (meta.js, titlepage.js) ---
 console.log('\nReading title pages');
 {

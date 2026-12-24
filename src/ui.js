@@ -59,20 +59,30 @@ export function ask(o){
 }
 // hint(value, el): for a typed answer, fills a line under the box as it's typed (New Note shows the file name it'll get there)
 // cancel: the cancel button's label, when "Cancel" isn't the right word ("Not Now")
-function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false,hint=null,cancel='Cancel'}){
+// select: {label, options:[{value,label}], value, change(value, box)}: a choice above the typed answer (New Note's Start from);
+// with one, the answer is {text, choice}
+function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false,hint=null,cancel='Cancel',select=null}){
   return new Promise(resolve=>{
     const d=$('ask'),inp=$('askI'),list=$('askL'),okb=$('askOk');
     $('askT').textContent=title;$('askM').textContent=message;$('askM').hidden=!message;
     inp.hidden=!input;inp.value=value;
     const h=$('askH');h.hidden=!(input&&hint);h.textContent='';
     inp.oninput=input&&hint?()=>hint(inp.value,h):null;if(inp.oninput)inp.oninput();
+    const sl=$('askSL'),sel=$('askS');sl.hidden=!select;sel.onchange=null;
+    if(select){
+      $('askST').textContent=select.label;
+      sel.innerHTML=select.options.map(o=>'<option value="'+String(o.value).replace(/"/g,'&quot;')+'">'+String(o.label).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');
+      sel.value=select.value||'';
+      sel.onchange=()=>{if(select.change)select.change(sel.value,inp);if(inp.oninput)inp.oninput()};
+    }
+    const answer=()=>select?{text:inp.value,choice:sel.value}:inp.value;
     list.innerHTML='';list.hidden=!choices;
     okb.textContent=ok;okb.classList.toggle('danger',danger);okb.hidden=!!choices;     // with choices, tapping one IS the answer
     const done=v=>{d.hidden=true;document.removeEventListener('keydown',key);resolve(v)};
     // its keys count only while it's showing: it may be waiting its turn behind another panel (dialogs.js)
-    const key=e=>{if(d.hidden)return;if(e.key==='Escape')done(null);else if(e.key==='Enter'&&input)done(inp.value)};
+    const key=e=>{if(d.hidden)return;if(e.key==='Escape')done(null);else if(e.key==='Enter'&&input&&e.target!==sel)done(answer())};
     if(choices)choices.forEach(c=>{const b=document.createElement('button');b.textContent=c.label;b.onclick=()=>done(c.value);list.appendChild(b)});
-    okb.onclick=()=>done(input?inp.value:true);
+    okb.onclick=()=>done(input?answer():true);
     $('askX').textContent=cancel;$('askX').onclick=()=>done(null);
     d.onclick=e=>{if(e.target===d)done(null)};
     document.addEventListener('keydown',key);

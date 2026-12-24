@@ -32,6 +32,7 @@ html{height:100%}
 body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html.ptr [role=tab]:focus-visible{outline:none}   /* (a tab focused for a dialog opened by pointer: a11y.js) */
 
 header{flex:none;border-bottom:1px solid var(--line);position:relative;z-index:6}
 .bar{height:52px;display:flex;align-items:center;gap:8px;padding:0 10px}
@@ -259,8 +260,13 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .bsrow button{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r);font-size:12px}
 .bsrow button[hidden]{display:none}
 /* Empty Trash: red, because it is the one button in InText that deletes for good (it always asks first) */
-#bbar #bbTrash{background:#c0392b;border-color:#c0392b;color:#fff}
-@media (hover:hover){#bbar #bbTrash:hover{background:#a93226}}
+/* Empty Trash: red text and border (it's the one button that deletes for good), filled red only on hover or press; dimmed
+   when this Binder has nothing in the Trash (main.js trashLook) */
+#bbar #bbTrash{border-color:#c0392b;color:#c0392b;border-color:light-dark(#c0392b,#e5705f);color:light-dark(#c0392b,#e5705f)}   /* (lighter red on dark, where supported) */
+@media (hover:hover){#bbar #bbTrash:hover{background:#c0392b;color:#fff}}
+#bbar #bbTrash:active{background:#c0392b;color:#fff}
+#bbar #bbTrash.empty{border-color:var(--line);color:var(--mute);opacity:.6}
+@media (hover:hover){#bbar #bbTrash.empty:hover{background:none;color:var(--mute)}}
 /* Preview pages are drawn at real PDF size (612x792 pt) and scaled with --s, so what you see is the layout the PDF gets */
 .prev{flex:1;min-height:180px;overflow-y:auto;background:var(--line);padding:12px 8px;--s:.5}
 .pgw{width:calc(612px*var(--s));height:calc(792px*var(--s));margin:0 auto 12px}
@@ -613,7 +619,13 @@ html:not(.native) .sp-upd{display:none}
    window buttons. A message or question always appears over whatever opened it, even another dialog or the splash screen. */
 .modal{z-index:55}
 #ask{z-index:66}
-#toast{z-index:68}
+#toast{z-index:68;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}   /* (max-content: a box at left:50% would otherwise shrink to half the screen) */
+/* With a dialog open, messages show at the top of the screen: at the bottom they sat over the dialog's own buttons (New
+   Screenplay's Create on a phone). And the editor's suggestion list (INT., EXT., names) stays behind a dialog: it's drawn
+   on the page's body, above everything, so it showed through on top of Set Up. */
+body:has(.modal:not([hidden])) #toast{bottom:auto;top:calc(14px + env(safe-area-inset-top,0px));translate:0 -6px}
+body:has(.modal:not([hidden])) #toast.on{translate:0 0}
+body:has(.modal:not([hidden])) .cm-tooltip-autocomplete{display:none}
 
 /* Splash: the version number, under the binder explanation, as quiet as text gets */
 .sp-ver{margin:6px 0 0;font-size:11px;color:var(--mute);opacity:.8;text-align:center;font-variant-numeric:tabular-nums}
@@ -1023,6 +1035,7 @@ html.server .sp-note.sp-evict{display:none}
 #helpd .pbody{flex:1}
 #licd .dlg{height:min(80vh,720px)}#licd .pbody{flex:1}
 /* the notices are plain text with their own line breaks; small, so 78-column rules fit a phone */
+.licrule{display:block;border-top:1px solid var(--line);margin:6px 0}
 .lict{white-space:pre-wrap;word-break:break-word;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;margin:0 0 12px}
 .hp p{margin:6px 0 10px;font-size:14px;line-height:1.5}
 .hp .lbl{padding:14px 0 2px}
@@ -1392,7 +1405,7 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 
 /* ---------- New Screenplay (main.js askTitlePage): the title page's fields, laid out as in the title page panel (#tp, above:
    it shares those rules), with where the file goes and its name under them ---------- */
-.nsdlg{width:min(440px,calc(100vw - 24px))}
+.nsdlg{width:min(480px,calc(100vw - 24px))}   /* the small panels' width (Binder Settings, Export, Update): a form, not a question (420) */
 .nsf{padding:4px 18px 2px;max-height:min(56vh,480px);overflow-y:auto}
 .nsname{overflow-wrap:anywhere}
 .nsname b,.askh b{color:var(--fg);font-weight:600}

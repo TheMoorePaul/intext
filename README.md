@@ -516,10 +516,10 @@ text, to find it in the note.
 The Characters tab lists everyone who speaks, with the scenes they're in. The chip beside a name gives a character a role: Main,
 Supporting, Guest or Extra. Whoever speaks most gets a **Lead** tag by itself. Roles are kept with the screenplay (in its
 `.binder/styles` file, so they move with it), and Character Cards include them. Right-click a name for Find and replace: it opens with
-that name, whole words only, and "keep capitalization" on, so Replace all renames the character everywhere (ROY becomes DREW in
+that name, whole words only, and **Keep capitalization** on, so Replace all renames the character everywhere (ROY becomes DREW in
 cues, Roy becomes Drew in action); if the character has a Character Card, InText offers to rename it too (the file, its title
 and its link in the card list). Names spelled two ways can be merged into one character, and the merged spellings work the
-same way. The "keep capitalization" checkbox is in the Find and replace panel for any other search too.
+same way. The **Keep capitalization** checkbox is in the Find and replace panel for any other search too.
 
 The page has visible edges, and the space around it is a shade darker (or your background picture), so your eyes stay on the text. That space is where comments
 go: Fountain notes (`[[like this]]`) in screenplays and HTML comments (`<!-- like this -->`) in notes show up as small cards

@@ -572,11 +572,15 @@ export function reloadKeys(v){v.dispatch({effects:keysComp.reconfigure(writerKey
 
 // Everything that makes up an editor state. A fresh state per script means opening another script starts with a clean
 // undo history, so Undo can never reach back into a different script. mode: 'fountain' (screenplays) or 'md' (Markdown notes).
+// The Find and replace bar's words in sentence case, like the rest of InText (CodeMirror's own are all lowercase)
+const FIND_WORDS=EditorState.phrases.of({'Find':'Find','next':'Next','previous':'Previous','all':'All','match case':'Match case',
+  'regexp':'Regular expression','by word':'Whole words','Replace':'Replace with','replace':'Replace','replace all':'Replace all','close':'Close'});
 function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode='fountain'){
   const md=mode==='md';
   return EditorState.create({doc,extensions:[
     md?mdModel:model,history(),
     search({top:true}),findExtras(onRenamed),                // keep capitalization, finding a character (findcase.js)
+    FIND_WORDS,
     ...(md?[]:completion),
     ...(md?[]:[signTyped]),
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).

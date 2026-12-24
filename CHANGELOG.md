@@ -10,6 +10,20 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+### Changed
+- Start page covers say what each Binder is for (Feature, Series, Short), as the Binder tab's On Your Shelf does; "Binder" until it's known.
+- Empty Trash is outlined in red, filled only under the pointer, and dimmed while this Binder has nothing in the Trash.
+- The Find and replace bar's words are in sentence case (Next, Previous, Match case, Whole words, Replace all …).
+- New Screenplay is the same width as the other small panels.
+- The stats box shows "<1 min" for a script under half a page, which fits on one line.
+
+### Fixed
+- The INT. / EXT. / OVER BLACK suggestions no longer show on top of a dialog (Set Up, on a new Binder).
+- With a dialog open, messages show at the top of the screen instead of over the dialog's buttons; on a phone they use the screen's width.
+- A dialog opened with a click or tap no longer outlines its first tab (Help did).
+- The divider lines in Licenses and Notices no longer wrap on a phone.
+- The Android app's notices list its AndroidX and Kotlin libraries (the release build lists them after a first pass).
+
 ## [0.46.0] - 2026-12-23
 **Android users on 0.45.1 or earlier:** one-tap updating to this version won't work, because the project moved to github.com/TheMoorePaul/intext-screentyper. Use Copy the link when the download doesn't start, or get the APK from the release page.
 

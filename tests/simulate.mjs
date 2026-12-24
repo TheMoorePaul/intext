@@ -217,7 +217,7 @@ const ctx=vm.createContext(Object.assign({
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
   Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
   tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
-  navigator:{platform:'Linux',userAgent:''},guessLocation:sun.guessLocation,shelfHtml:shelfM.shelfHtml,loadPdf:async()=>pdf,updateStats(){},pageCount:parser.pageCount,
+  navigator:{platform:'Linux',userAgent:''},guessLocation:sun.guessLocation,shelfHtml:shelfM.shelfHtml,isScriptPath:shelfM.isScriptPath,rememberKind:shelfM.rememberKind,loadPdf:async()=>pdf,updateStats(){},pageCount:parser.pageCount,
 },nfs,fontStubs));
 Object.assign(ctx,{MAX_TEXT:limitsStub.MAX_TEXT,MAX_PICTURE:limitsStub.MAX_PICTURE,MAX_FONT:limitsStub.MAX_FONT,MAX_IMPORT:limitsStub.MAX_IMPORT,TREE_FILES:limitsStub.TREE_FILES,TREE_DIRS:limitsStub.TREE_DIRS,tooBig:limitsStub.tooBig});
 vm.runInContext('function sync(){items=__parse(view.state.doc.toString().split("\\n"));items.meta=lowerMeta()}',Object.assign(ctx,{__parse:parser.parse}));
@@ -1002,7 +1002,7 @@ section('Scenes tab: lengths in eighths, section times, moving a scene, name and
   ok(Math.abs(sum-r.pages)<r.scenes.length/16+1,'the scene lengths add up to the page count ('+sum+' vs '+r.pages.toFixed(2)+' pages)');
   ok(pdf.eighthsText(3)==='3/8'&&pdf.eighthsText(8)==='1'&&pdf.eighthsText(19)==='2 3/8','eighths read like a breakdown sheet: 3/8, 1, 2 3/8');
   ok(sc.runTime(42.4)==='42 min'&&sc.runTime(114.9)==='1:55','running time reads 42 min, or 1:55 from an hour up');
-  ok(sc.runTime(0.3)==='under 1 min'&&sc.runTime(0)==='0 min','a script under half a page runs "under 1 min", not "0 min" (an empty one is still 0)');
+  ok(sc.runTime(0.3)==='<1 min'&&sc.runTime(0)==='0 min','a script under half a page runs "<1 min", not "0 min" (an empty one is still 0)');
   ok(r.scenes.every(x=>typeof x.exact==='number'&&x.eighths===Math.max(1,Math.round(x.exact))),'each scene also carries its unrounded length, which its eighths are rounded from');
   {const many='# Act\n\n'+Array.from({length:40},(_,k)=>'INT. ROOM '+k+' - DAY\n\nA.\n').join('\n'),ML=many.split('\n'),mit=parser.parse(ML),mr=pdf.sceneLengths(mit,{});
    const ex={},rd={};mr.scenes.forEach(x=>{ex[x.i]=x.exact;rd[x.i]=x.eighths});
@@ -1095,6 +1095,24 @@ console.log('\nOutlines');
   const a=O.outlineText(O.outlineById('three-act'),'');
   ok(/^# Three-Act Structure\n/.test(a)&&/\n## Act One: Setup\n\n### Opening\n/.test(a),'acts are headings with their beats under them');
 }
+// --- UI audit, Dec 24: things that showed through, lined up badly or didn't match ---
+console.log('\nUI consistency');
+{
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),ed=fs.readFileSync(path.join(root,'src/editor.js'),'utf8'),mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/body:has\(\.modal:not\(\[hidden\]\)\) \.cm-tooltip-autocomplete\{display:none\}/.test(css)&&/body:has\(\.modal:not\(\[hidden\]\)\) #toast\{bottom:auto;top:/.test(css),
+    'with a dialog open, the suggestion list stays behind it and messages show at the top, off the dialog\'s buttons');
+  ok(/'next':'Next'/.test(ed)&&/'match case':'Match case'/.test(ed)&&/'replace all':'Replace all'/.test(ed),'the Find and replace bar\'s words are in sentence case');
+  ok(/#bbar #bbTrash\.empty\{/.test(css)&&!/#bbar #bbTrash\{background:#c0392b/.test(css)&&/function trashLook\(\)/.test(mj),'Empty Trash is outlined, not solid red, and dimmed when there\'s nothing to empty');
+  ok(/html\.ptr \[role=tab\]:focus-visible\{outline:none\}/.test(css),'a dialog opened by a click doesn\'t outline its first tab');
+  ok(/\.licrule\{/.test(css)&&/\[=-\]\{10,\}\$\/\.test\(l\)/.test(mj),'the notices\' divider lines are drawn as rules, which don\'t wrap on a phone');
+  const store={};globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)}};
+  const sh=await import(pathToFileURL(path.join(root,'src/shelf.js')).href+'?ui');
+  sh.rememberKind('/b/Night Shift','series');
+  const html=sh.shelfHtml(['/b/Night Shift','/b/Other','/b/x.fountain']);
+  ok(/Night Shift<\/b><em>Series<\/em>/.test(html)&&/Other<\/b><em>Binder<\/em>/.test(html)&&/<em>Screenplay<\/em>/.test(html),'start page covers say what a Binder is for (Series), "Binder" when it isn\'t known yet');
+  delete globalThis.localStorage;
+}
+
 // --- The notices shipped with the desktop and Android apps (scripts/licenses.mjs) ---
 console.log('\nLicense notices');
 {

@@ -422,7 +422,8 @@ try{
   await click('#bbSet');await until(`!document.getElementById('bsetd').hidden&&/in the InText Trash/.test(document.getElementById('bsTrash').textContent)`);
   ok(await js(`/^1 item removed from this Binder is in the InText Trash\./.test(document.getElementById('bsTrash').textContent)&&!document.getElementById('bsRestore').hidden`),'Binder Settings shows what of this Binder is in the Trash, with Restore…');
   await click('#bsetX');await sleep(200);
-  ok(await js(`getComputedStyle(document.getElementById('bbTrash')).backgroundColor==='rgb(192, 57, 43)'`),'Empty Trash is the red button in the middle of the bottom bar');
+  await seen(`!document.getElementById('bbTrash').classList.contains('empty')`,3000);
+  ok(await js(`(()=>{const b=document.getElementById('bbTrash'),s=getComputedStyle(b);return !b.classList.contains('empty')&&s.color==='rgb(192, 57, 43)'&&s.borderTopColor==='rgb(192, 57, 43)'&&s.backgroundColor!=='rgb(192, 57, 43)'})()`),'Empty Trash, in the middle of the bottom bar, is outlined in red (filled only under the pointer) while there\'s something to empty');
   await click('#bbTrash');await until(`!document.getElementById('ask').hidden`);
   ok(await js(`/can’t be undone/.test(document.getElementById('askM').textContent)&&document.getElementById('askOk').textContent==='Delete for good'`),'Empty Trash says it can\'t be undone and asks');
   await click('#askOk');await sleep(1500);

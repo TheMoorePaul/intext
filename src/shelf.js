@@ -12,6 +12,12 @@ const join=(d,n)=>{const sep=d.includes('\\')&&!d.includes('/')?'\\':'/';return 
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}};
 // Everything on the shelf: what was opened recently (newest first), then the other binders found on this computer (by name)
 export function shelf(){const r=read(RECENT);return r.concat(read(FOUND).filter(p=>!r.includes(p)))}
+// What each Binder is for (Feature, Series, Short), remembered here so the Shelf can label its covers before the app has loaded
+// (main.js kindOf keeps it up to date). A Binder with no kind, or one not looked at yet, is labeled "Binder".
+export const KINDS_KEY='fountain:kinds';
+const KIND_LABEL={feature:'Feature',series:'Series',short:'Short'};
+const readKinds=()=>{try{const o=JSON.parse(localStorage.getItem(KINDS_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}};
+export function rememberKind(p,k){const o=readKinds();if(o[p]===k)return false;o[p]=k;try{localStorage.setItem(KINDS_KEY,JSON.stringify(o))}catch(e){}return true}
 export function setFound(list){
   const sorted=[...new Set(list)].sort((a,b)=>base(a).localeCompare(base(b),undefined,{sensitivity:'base'}));
   try{localStorage.setItem(FOUND,JSON.stringify(sorted))}catch(e){}
@@ -28,9 +34,10 @@ export function shelfHtml(list,{heading='On Your Shelf',empty=DUSTY}={}){
   const h='<h3>'+heading+'</h3>';
   // An empty shelf still shows itself, with a nudge, so the splash screen doesn't look broken on a first launch
   if(!list.length)return h+'<div class="shelf empty"><p class="dusty">'+empty+'</p></div>';
+  const kinds=readKinds();
   return h+'<div class="shelf'+(list.length>SPINES_FROM?' spines':'')+'"><div class="srow">'+list.map(p=>{
-    const s=isScriptPath(p),kind=s?(/\.fountain$/i.test(p)?'script':'note'):'binder';
-    return '<button class="rc '+kind+(s?' loose':'')+'" data-p="'+esc(p)+'" title="'+esc(p)+'"><i class="spine"></i><b>'+esc(s?base(p).replace(SCRIPTX,''):base(p))+'</b><em>'+({binder:'Binder',script:'Screenplay',note:'Note'})[kind]+'</em></button>';
+    const s=isScriptPath(p),kind=s?(/\.fountain$/i.test(p)?'script':'note'):'binder',kl=kind==='binder'&&KIND_LABEL[kinds[p]];
+    return '<button class="rc '+kind+(s?' loose':'')+'" data-p="'+esc(p)+'" title="'+esc(p)+'"><i class="spine"></i><b>'+esc(s?base(p).replace(SCRIPTX,''):base(p))+'</b><em>'+(kl||({binder:'Binder',script:'Screenplay',note:'Note'})[kind])+'</em></button>';
   }).join('')+'</div></div>';
 }
 

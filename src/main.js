@@ -20,7 +20,7 @@ import {outlinesFor,outlineById,outlineText} from './outlines.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
-import {shelfHtml,wireShelf} from './shelf.js';
+import {shelfHtml,wireShelf,isScriptPath,rememberKind} from './shelf.js';
 import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
@@ -115,7 +115,7 @@ function renderDrawer(){
       if(it.type==='sec'){
         // a # section: its name and roughly how long it runs on screen (a page a minute)
         var lv=secLevelAt(i);
-        return '<button class="sb sec" data-i="'+i+'" style="padding-left:'+(10+(lv-1)*12)+'px"><span>'+esc(it.text||'(untitled section)')+'</span>'+(S8[i]?'<em class="len">≈ '+runTime(S8[i]/8)+'</em>':'')+'</button>';
+        return '<button class="sb sec" data-i="'+i+'" style="padding-left:'+(10+(lv-1)*12)+'px"><span>'+esc(it.text||'(untitled section)')+'</span>'+(S8[i]?'<em class="len">'+(function(t){return t[0]==='<'?t:'≈ '+t})(runTime(S8[i]/8))+'</em>':'')+'</button>';
       }
       if(it.type!=='scene')return '';
       n++;var e=L8[i];
@@ -152,7 +152,7 @@ function renderDrawer(){
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){b.classList.toggle('on',b.dataset.t===tab)});
   $('mbar').hidden=!(tab==='c'&&merging);
   $('stats').hidden=tab!=='s'||mdMode;$('stTime').textContent=fmtTime(Date.now()-t0);
-  $('bbar').hidden=!(tab==='f'&&treeView==='this'&&binder&&!loose);    // Backups and Binder Settings: the open Binder's
+  $('bbar').hidden=!(tab==='f'&&treeView==='this'&&binder&&!loose);if(!$('bbar').hidden)trashLook();    // Backups and Binder Settings: the open Binder's
   $('mtxt').textContent=sel.length>1?'Keep '+sel[0]+', merge '+(sel.length-1)+' more':'Pick two or more';
   $('mgo').disabled=sel.length<2;
 }
@@ -564,7 +564,11 @@ function openLicenses(){
   $('licd').hidden=false;$('licd').querySelector('.pbody').scrollTop=0;
   if($('licT').dataset.done)return;
   fetch('third-party-licenses.txt').then(function(r){if(!r.ok)throw 0;return r.text()})
-    .then(function(t){$('licT').textContent=t;$('licT').dataset.done='1'})
+    // divider lines (a row of = or -, 78 wide in the file) become a rule across the panel: as text they wrapped on a phone
+    .then(function(t){var el=$('licT');el.textContent='';
+      var buf=[],flush=function(){if(buf.length)el.appendChild(document.createTextNode(buf.join('\n')));buf=[]};
+      t.split('\n').forEach(function(l){if(/^[=-]{10,}$/.test(l)){flush();var r=document.createElement('span');r.className='licrule';el.appendChild(r)}else buf.push(l)});flush();
+      el.dataset.done='1'})
     .catch(function(){$('licT').textContent='The notices file couldn’t be read. It’s also in the source repository: THIRD_PARTY_NOTICES.md.'});
 }
 $('licX').onclick=function(){$('licd').hidden=true};
@@ -1651,6 +1655,7 @@ function showSplash(){
   var r=shelfAll();
   // The Shelf: binders and loose screenplays opened recently, newest first
   $('spRecent').innerHTML=shelfHtml(r);                   // the same drawing boot.js used before the app loaded
+  r.filter(function(p){return !isScriptPath(p)}).forEach(function(p){kindOf(p).catch(function(){})});
   $('splash').classList.remove('closed');
   navPush({splash:true});
 }
@@ -2189,7 +2194,10 @@ async function saveBinderInfo(b,more){
    label beside the Binder's name under On Your Shelf; later it can shape what InText offers for each kind of project. */
 // 'undefined' is a choice too ("not saying yet"), and what a Binder without a kind is shown as
 var KINDS={feature:'Feature',series:'Series',short:'Short',undefined:'Undefined'},binderKinds={};   // binder path -> kind
-async function kindOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);var k=info&&typeof info.kind==='string'&&Object.prototype.hasOwnProperty.call(KINDS,info.kind)?info.kind:'undefined';binderKinds[b]=k;return k}
+async function kindOf(b){var info=await readJson(join(join(b,'.binder'),'binder.json'),null);var k=info&&typeof info.kind==='string'&&Object.prototype.hasOwnProperty.call(KINDS,info.kind)?info.kind:'undefined';binderKinds[b]=k;if(rememberKind(b,k)&&!$('splash').classList.contains('closed'))spKindsLater();return k}
+// The start page's Binder covers say what each is for: the Binders on it are looked at once it shows, and it's redrawn if any
+// label changed (shelf.js remembers them, so the next start shows them straight away)
+var spKindsT=0;function spKindsLater(){clearTimeout(spKindsT);spKindsT=setTimeout(function(){if(!$('splash').classList.contains('closed'))$('spRecent').innerHTML=shelfHtml(shelfAll())},150)}
 // A row of choices: the one whose data-<attr> is val is chosen (filled, aria-checked), and the highlight slides to it. Every
 // .kinds row goes through this (what a Binder is for, the backup interval, the update schedule).
 function pickSeg(box,attr,val){Array.prototype.forEach.call(box.querySelectorAll('[data-'+attr+']'),function(x){var on=x.dataset[attr]===String(val);x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on))});segMark(box)}
@@ -2209,7 +2217,7 @@ $('bkKinds').addEventListener('click',function(e){var x=e.target.closest('[data-
 $('bsDrafts').addEventListener('change',function(){if(!binder||loose)return;store('fountain:keepdrafts:'+binder,this.checked?'':'*')});
 $('bsKinds').addEventListener('click',function(e){
   var x=e.target.closest('[data-kind]');if(!x||!binder||loose)return;var b=binder,k=x.dataset.kind;
-  showKinds('bsKinds',k);binderKinds[b]=k;
+  showKinds('bsKinds',k);binderKinds[b]=k;rememberKind(b,k);
   saveBinderInfo(b,{kind:k}).then(function(){renderDrawer()}).catch(failed);
 });
 // Right-click a Binder's label under On Your Shelf: choose what it's for, for any Binder on the Shelf (open or not). The same
@@ -2222,7 +2230,7 @@ function kindMenu(b){
 }
 async function setKind(b,k){
   if(!Object.prototype.hasOwnProperty.call(KINDS,k))return;
-  binderKinds[b]=k;
+  binderKinds[b]=k;rememberKind(b,k);
   await saveBinderInfo(b,{kind:k});
   if(b===binder&&!loose&&!$('bsetd').hidden)showKinds('bsKinds',k);     // Binder Settings open on it: follow
   renderDrawer();
@@ -2316,6 +2324,12 @@ $('bsImgs').addEventListener('click',function(e){
   ask({title:'Remove the picture “'+n+'”?',message:'Its file goes to the '+trashName+'.'+(u?' '+(u===1?'A screenplay uses it':u+' screenplays use it')+': the [[image: '+n+']] line'+(u===1?' stays and shows':'s stay and show')+' that the picture is missing.':''),ok:'Move to '+trashName,danger:true})
     .then(function(ok){if(!ok)return;return removePath(join(imgDir(),n)).then(function(){delete images[n];dropImgUrl(n);return saveImages()}).then(renderBinderSettings)}).catch(failed);
 });
+// Empty Trash is quiet until there's something to empty: dimmed with nothing of this Binder's in the Trash (still clickable,
+// to say so), outlined in red when there is, filled red only under the pointer. On a Mac, where the Finder's Trash can't be
+// counted, it stays ready. Looked up when the Binder tab's bar shows, which a removal redraws; a quick check, debounced.
+var trashLookT=0;
+function trashLook(){clearTimeout(trashLookT);trashLookT=setTimeout(function(){var b=binder;if(!b||loose)return;
+  binderTrash(b).then(function(t){if(b===binder)$('bbTrash').classList.toggle('empty',t.supported&&!t.count)}).catch(function(){})},250)}
 // Empty Trash (red, the middle of the Binder tab's bottom bar): the one thing in InText that deletes for good, so it always asks
 // first, saying how many items and that it can't be undone. Where the Trash can't be emptied item by item (a Mac), it says so.
 $('bbTrash').onclick=async function(){
@@ -2328,7 +2342,7 @@ $('bbTrash').onclick=async function(){
     if(!ok)return;
     var n=await emptyBinderTrash(b);
     toast('Deleted '+n+' item'+(n===1?'':'s')+' from the '+trashName+' for good.',4000);
-    await renderBinderSettings();
+    await renderBinderSettings();trashLook();
   }catch(e){failed(e)}
 };
 // typing in a number picks its option
@@ -2339,7 +2353,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkd').h
 $('bkd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
 $('bkGo').onclick=function(){
   var b=bkBinder;if(!b)return;$('bkd').hidden=true;
-  var k=pickedKind('bkKinds');binderKinds[b]=k;
+  var k=pickedKind('bkKinds');binderKinds[b]=k;rememberKind(b,k);
   saveBinderInfo(b,{kind:k}).then(function(){renderDrawer();return saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}))}).catch(failed);
 };
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the

@@ -45,7 +45,7 @@ const checkbox=ViewPlugin.fromClass(class{
       const label=document.createElement('label');box=document.createElement('input');
       box.type='checkbox';box.name='keepcase';box.className='cm-checkbox';
       box.onchange=()=>this.view.dispatch({effects:setFind.of({keepCase:box.checked})});
-      label.append(box,'keep capitalization');label.title='Replace writes the new text the way each match was written: ROY, Roy, roy';   // (no leading space: the label's own gap spaces it, like CodeMirror's own options)
+      label.append(box,'Keep capitalization');label.title='Replace writes the new text the way each match was written: ROY, Roy, roy';   // (no leading space: the label's own gap spaces it, like CodeMirror's own options)
       const close=panel.querySelector('button[name=close]');
       // after the "by word" option, before the line break that starts the replace row
       const br=panel.querySelector('br');panel.insertBefore(label,br||close);

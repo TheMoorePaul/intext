@@ -19,6 +19,11 @@ export function initA11y({editor}){
   // ---- dialogs ----
   // A dialog is "open" while its .modal isn't hidden. Remember what had focus, move focus in, and put it back when it closes.
   const back=new Map();
+  // Whether the writer is using a pointer or the keyboard: a dialog opened by a click or tap puts focus on its tab without
+  // the focus ring (Help used to open with its first tab outlined, Settings without); a key press brings rings back
+  const root=document.documentElement;
+  document.addEventListener('pointerdown',()=>root.classList.add('ptr'),true);
+  document.addEventListener('keydown',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey)root.classList.remove('ptr')},true);
   const dialogs=[...document.querySelectorAll('.modal')];
   dialogs.forEach(m=>{
     const d=m.querySelector('[role=dialog]')||m;

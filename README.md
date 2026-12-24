@@ -214,10 +214,16 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   or subtitle later and the file follows, until you rename it yourself. The screenplays InText starts on its own (the first one
   in an empty Binder, a new one when the last is moved to the Trash) start as Untitled and then offer the same panel; Cancel
   keeps them Untitled. **+ Note** asks for the note's name, showing where it goes and the cleaned name as you type.
-- **Outlines.** New Note's **Start from** can make the note an outline of a story structure to fill in: Three-Act Structure,
-  Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (Vogler's screenwriting version, or Campbell's
-  original), Dan Harmon's Story Circle, Dan Wells's Seven-Point Structure, or a Beat Sheet, after the one in Blake Snyder's
-  *Save the Cat!*. It's
+- **Outlines.** New Note's **Start from** can make the note an outline of a story structure to fill in, the ones that fit
+  what the Binder is for, with a line under the choice saying what it's good for:
+  - **Feature:** Three-Act Structure, Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (Vogler's
+    screenwriting version, or Campbell's original), Dan Harmon's Story Circle, Dan Wells's Seven-Point Structure, and a Beat
+    Sheet after the one in Blake Snyder's *Save the Cat!*.
+  - **Series:** Sitcom, One-Hour Drama, Pilot and Season Arc first, then the Story Circle and the Seven-Point Structure.
+  - **Short:** Short Film and Sketch first, then Three-Act Structure, Kishōtenketsu, the Fichtean Curve and the Story Circle.
+  - A Binder marked **Undefined**, or a loose screenplay, gets them all. (Sitcom, One-Hour Drama, Pilot, Season Arc, Short
+    Film and Sketch are common industry shapes; Sketch follows improv's "game of the scene".)
+ It's
   named after the structure and the open screenplay ("Night Shift - Story Circle") unless you type a name, and goes in the
   Binder's Notes folder. Inside: a line saying where the structure comes from, then a heading for every beat with a one-line
   prompt and a bullet to write in. The prompts are InText's own words; rename, merge or skip beats as you like.

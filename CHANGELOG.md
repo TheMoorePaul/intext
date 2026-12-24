@@ -10,7 +10,7 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 ### Added
-- Outlines: New Note's Start from can make the note an outline of a story structure to fill in, a heading for every beat with a one-line prompt: Three-Act Structure, Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (Vogler's or Campbell's), the Story Circle, the Seven-Point Structure and a Beat Sheet (after the one in Blake Snyder's Save the Cat!). Each says where it comes from; the prompts are InText's own words. Named after the structure and the open screenplay unless a name is typed.
+- Outlines: New Note's Start from can make the note an outline of a story structure to fill in, a heading for every beat with a one-line prompt. It offers the ones that fit what the Binder is for (Feature, Series, Short; all of them for Undefined), each with a line saying what it's good for: Three-Act Structure, Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (Vogler's or Campbell's), the Story Circle, the Seven-Point Structure, a Beat Sheet (after the one in Blake Snyder's Save the Cat!), and for series and shorts Sitcom, One-Hour Drama, Pilot, Season Arc, Short Film and Sketch. Each says where it comes from; the prompts are InText's own words. Named after the structure and the open screenplay unless a name is typed.
 
 ## [0.45.1] - 2026-12-23
 ### Fixed

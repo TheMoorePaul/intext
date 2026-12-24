@@ -1073,8 +1073,13 @@ console.log('\nOutlines');
 {
   const O=await import(pathToFileURL(path.join(root,'src/outlines.js')).href);
   const ids=O.OUTLINES.map(o=>o.id).join(',');
-  ok(ids==='three-act,freytag,kishotenketsu,fichtean,heros-journey-12,heros-journey-17,story-circle,seven-point,fifteen-beat','nine structures to start an outline from');
-  ok(O.OUTLINES.every(o=>o.credit&&o.groups.every(g=>g.beats.length&&g.beats.every(b=>b[0]&&/[?.)]$/.test(b[1])))),'each credits where it comes from, and every beat has a heading and a prompt');
+  ok(ids==='three-act,freytag,kishotenketsu,fichtean,heros-journey-12,heros-journey-17,story-circle,seven-point,fifteen-beat,sitcom,one-hour,pilot,season,short,sketch','fifteen structures to start an outline from, series and short forms among them');
+  ok(O.OUTLINES.every(o=>o.kinds.length&&o.kinds.every(k=>/^(feature|series|short)$/.test(k))&&o.good&&/^[a-zT]/.test(o.good)),'each says which kinds of Binder it fits, and what it\'s good for (written to follow "Good for")');
+  const names=k=>O.outlinesFor(k).map(o=>o.name);
+  ok(JSON.stringify(names('series').slice(0,4))==='["Sitcom","One-Hour Drama","Pilot","Season Arc"]'&&!names('series').includes('Beat Sheet')&&names('series').includes('Story Circle'),'a Series Binder offers the series forms first (Sitcom, One-Hour Drama, Pilot, Season Arc), then others that fit, and not feature-only ones');
+  ok(JSON.stringify(names('short').slice(0,2))==='["Short Film","Sketch"]'&&!names('short').includes('Hero’s Journey (Vogler)')&&names('feature').includes('Beat Sheet')&&!names('feature').includes('Sitcom'),'a Short Binder offers Short Film and Sketch first; a Feature Binder the feature forms');
+  ok(O.outlinesFor('undefined').length===O.OUTLINES.length&&O.outlinesFor('').length===O.OUTLINES.length,'an Undefined Binder, or none, offers them all');
+  ok(O.OUTLINES.every(o=>o.credit&&o.groups.every(g=>g.beats.length&&g.beats.every(b=>b[0]&&/[?.)]$/.test(b[1])))),'each says where it comes from, and every beat has a heading and a prompt');
   const counts=Object.fromEntries(O.OUTLINES.map(o=>[o.id,o.groups.reduce((n,g)=>n+g.beats.length,0)]));
   ok(counts['heros-journey-12']===12&&counts['heros-journey-17']===17&&counts['story-circle']===8&&counts['seven-point']===7&&counts['fifteen-beat']===15&&counts.kishotenketsu===4,'the stage counts are what their names say: 12, 17, 8, 7, 15, 4 '+JSON.stringify(counts));
   const fb=O.outlineById('fifteen-beat');

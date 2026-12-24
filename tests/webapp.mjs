@@ -207,11 +207,14 @@ try{
     // Start from: an outline of a story structure, named after it
     const opts=await js(`[...document.querySelectorAll('#askS option')].map(o=>o.textContent).length`);
     await js(`(()=>{document.getElementById('askI').value='';const s=document.getElementById('askS');s.value='seven-point';s.dispatchEvent(new Event('change'))})()`);await sleep(100);
-    const named=await js(`document.getElementById('askI').value`);
+    const named=await js(`document.getElementById('askI').value`),good=await js(`document.getElementById('askSN').hidden?'':document.getElementById('askSN').textContent`);
+    const offered=await js(`[...document.querySelectorAll('#askS option')].map(o=>o.textContent.replace('An outline: ',''))`),kind=await js(`(async()=>{try{const d=await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Pilot')).getDirectoryHandle('.binder');return JSON.parse(await (await (await d.getFileHandle('binder.json')).getFile()).text()).kind||''}catch(e){return ''}})()`);
+    ok(/^Good for a fast first plan/.test(good)&&(kind!=='series'||offered.slice(1,5).join('|')==='Sitcom|One-Hour Drama|Pilot|Season Arc'&&!offered.includes('Beat Sheet'))&&(kind!=='feature'||offered.includes('Beat Sheet')&&!offered.includes('Sitcom')),
+      'Start from offers the outlines that fit the Binder ('+(kind||'undefined')+'), and says what the chosen one is good for '+JSON.stringify([good.slice(0,30),offered.slice(0,6)]));
     await js(`(()=>{const i=document.getElementById('askI');i.value='Ideas: Act 2?';i.dispatchEvent(new Event('input'))})()`);
     await click('#askOk');await sleep(1500);
     const ol=await js(`(()=>{const c=document.querySelector('#ed .cm-content');const v=(c.cmView&&c.cmView.view)||(c.cmTile&&c.cmTile.view);return v.state.doc.toString()})()`);
-    ok(opts===10&&/Seven-Point Structure$/.test(named)&&/^# Seven-Point Structure/.test(ol)&&/\n## Hook\n/.test(ol)&&/\n## Resolution\n/.test(ol),'New Note can start from an outline (Seven-Point here): named after it until a name is typed, its beats as headings '+JSON.stringify([opts,named,ol.slice(0,40)]));
+    ok(opts>=2&&/Seven-Point Structure$/.test(named)&&/^# Seven-Point Structure/.test(ol)&&/\n## Hook\n/.test(ol)&&/\n## Resolution\n/.test(ol),'New Note can start from an outline (Seven-Point here): named after it until a name is typed, its beats as headings '+JSON.stringify([opts,named,ol.slice(0,40)]));
     const st=await stored();
     ok(t==='New Note'&&st.includes('Pilot/Notes/Ideas Act 2.md')&&await js(`document.getElementById('ttl')?true:true`),'+ Note asks for a name, cleaned for a file name (Notes/Ideas Act 2.md) '+JSON.stringify(st.filter(x=>/Notes\//.test(x))));
     // back to the screenplay the steps below work on

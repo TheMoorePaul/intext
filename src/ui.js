@@ -59,8 +59,8 @@ export function ask(o){
 }
 // hint(value, el): for a typed answer, fills a line under the box as it's typed (New Note shows the file name it'll get there)
 // cancel: the cancel button's label, when "Cancel" isn't the right word ("Not Now")
-// select: {label, options:[{value,label}], value, change(value, box)}: a choice above the typed answer (New Note's Start from);
-// with one, the answer is {text, choice}
+// select: {label, options:[{value,label,note}], value, change(value, box)}: a choice above the typed answer (New Note's Start
+// from), with the chosen option's note (if any) under it; with one, the answer is {text, choice}
 function askNow({title,message='',input=false,value='',choices=null,ok='OK',danger=false,hint=null,cancel='Cancel',select=null}){
   return new Promise(resolve=>{
     const d=$('ask'),inp=$('askI'),list=$('askL'),okb=$('askOk');
@@ -68,12 +68,13 @@ function askNow({title,message='',input=false,value='',choices=null,ok='OK',dang
     inp.hidden=!input;inp.value=value;
     const h=$('askH');h.hidden=!(input&&hint);h.textContent='';
     inp.oninput=input&&hint?()=>hint(inp.value,h):null;if(inp.oninput)inp.oninput();
-    const sl=$('askSL'),sel=$('askS');sl.hidden=!select;sel.onchange=null;
+    const sl=$('askSL'),sel=$('askS'),sn=$('askSN');sl.hidden=!select;sel.onchange=null;sn.hidden=true;
+    const note=()=>{const o=select&&select.options.find(x=>String(x.value)===sel.value);sn.textContent=o&&o.note||'';sn.hidden=!sn.textContent};
     if(select){
       $('askST').textContent=select.label;
       sel.innerHTML=select.options.map(o=>'<option value="'+String(o.value).replace(/"/g,'&quot;')+'">'+String(o.label).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');
-      sel.value=select.value||'';
-      sel.onchange=()=>{if(select.change)select.change(sel.value,inp);if(inp.oninput)inp.oninput()};
+      sel.value=select.value||'';note();
+      sel.onchange=()=>{note();if(select.change)select.change(sel.value,inp);if(inp.oninput)inp.oninput()};
     }
     const answer=()=>select?{text:inp.value,choice:sel.value}:inp.value;
     list.innerHTML='';list.hidden=!choices;

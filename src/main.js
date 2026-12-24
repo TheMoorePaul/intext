@@ -16,7 +16,7 @@ import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSy
 import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,joinAuthors,authorsShown,canonKey,canonMeta} from './titlepage.js';
 import {esc} from './html.js';
-import {OUTLINES,outlineById,outlineText} from './outlines.js';
+import {outlinesFor,outlineById,outlineText} from './outlines.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
@@ -1883,15 +1883,18 @@ async function newNoteIn(dir,name,text){
 }
 // New note, as the writer asks for it: its name first (cleaned the way a screenplay's is, shown under the box as it's typed;
 // one that's taken gets a number)
-// Start from: a blank note, or an outline of a story structure (outlines.js) to fill in. Picking one names the note after it
+// Start from: a blank note, or an outline of a story structure (outlines.js) to fill in, the ones that fit what the Binder is
+// for (Feature, Series, Short; all of them when it's Undefined or there's no Binder), each with a line on what it's good for
+// under the choice. Picking one names the note after it
 // ("Night Shift - Story Circle", from the open screenplay's title) while the name box is empty or still holds the last such
 // name; a name typed by hand stays.
 async function newNoteAsk(dir){
   var where=loose?await looseWhere():whereIn(noteDir(dir));
   var title=!mdMode&&fileRel?(mget('Title')||'').split('\n')[0].replace(/\*/g,'').trim():'',auto='';
+  var list=outlinesFor(!loose&&binder?await kindOf(binder):'');
   var r=await ask({title:'New Note',message:'What should it be called?',input:true,value:'',ok:'Create',
     hint:function(v,el){var t=v.trim(),n=noteFile(t);savedAs(el,where,t?n.base+n.ext:'')},
-    select:{label:'Start from',value:'',options:[{value:'',label:'A blank note'}].concat(OUTLINES.map(function(o){return {value:o.id,label:'An outline: '+o.name}})),
+    select:{label:'Start from',value:'',options:[{value:'',label:'A blank note'}].concat(list.map(function(o){return {value:o.id,label:'An outline: '+o.name,note:'Good for '+o.good}})),
       change:function(id,box){
         var o=outlineById(id),nm=o?(title?title+' - ':'')+o.name:'';
         if(!box.value.trim()||box.value===auto){box.value=nm;auto=nm}

@@ -1389,7 +1389,9 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 .nsname{overflow-wrap:anywhere}
 .nsname b,.askh b{color:var(--fg);font-weight:600}
 .askh{margin-top:-4px;overflow-wrap:anywhere}
-/* a choice above the typed answer (New Note's Start from) */
+/* a choice above the typed answer (New Note's Start from), and what the chosen one is good for */
+.asksn{margin:-4px 18px 10px;font-size:12px}
+.asksn[hidden]{display:none}
 .asksel{display:flex;align-items:center;gap:8px;margin:0 18px 10px;font-size:13px;color:var(--mute)}
 .asksel[hidden]{display:none}
 .asksel select{flex:1;min-width:0;padding:5px 6px;font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r)}

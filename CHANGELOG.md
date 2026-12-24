@@ -10,6 +10,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+## [0.46.1] - 2026-12-24
+
 ### Changed
 - Start page covers say what each Binder is for (Feature, Series, Short), as the Binder tab's On Your Shelf does; "Binder" until it's known.
 - Empty Trash is outlined in red, filled only under the pointer, and dimmed while this Binder has nothing in the Trash.

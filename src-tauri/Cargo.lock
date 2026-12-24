@@ -1494,7 +1494,7 @@ dependencies = [
 
 [[package]]
 name = "intext"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "objc",
  "serde",

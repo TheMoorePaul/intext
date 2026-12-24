@@ -10,6 +10,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+## [0.46.3] - 2026-12-24
+
 ### Fixed
 - A screenplay, note or folder named with a leading dot (".hidden") no longer becomes a hidden file that vanishes from the Binder (and whose backups the Binder check then took for leftovers): leading dots are left out of the file name.
 - A screenplay with only a title page no longer gains a blank line every time it's saved.

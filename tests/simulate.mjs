@@ -589,6 +589,19 @@ section('Shelf, loose screenplays and the central .binder');
   ok(fs.existsSync(path.join(b2,'.binder/binder.md'))&&C('binder')===tmp,'the destination gets its .binder; moving a script that is not open leaves you where you were');
   let thr='';try{await call('moveToBinder("Loose Ends.fountain",'+JSON.stringify(tmp)+')')}catch(e){thr=e.message}
   ok(/already in this Binder/.test(thr),'moving into the same binder is refused');
+  // Move to Binder › New Binder…: a folder chosen, Set Up asked, the file moved in, and the new Binder opened on it
+  {
+    const nb=fs.mkdtempSync(path.join(os.tmpdir(),'intext-nb-')),pf=ctx.pickFolder;ctx.pickFolder=async()=>nb;
+    fs.writeFileSync(path.join(tmp,'Spare.fountain'),'INT. SPARE ROOM - DAY\n\nDust.\n');await call('scanTree().then(function(t){tree=t})');
+    answers.length=0;answers.push('+');
+    const pr=call("moveToBinderAsk('Spare.fountain')");await sleep(80);
+    const setupShown=!el('bkd').hidden&&/^Set Up /.test(el('bkH').textContent)&&fs.existsSync(path.join(tmp,'Spare.fountain'));
+    await call("$('bkGo').onclick()");await pr;await sleep(80);
+    const info=JSON.parse(fs.readFileSync(path.join(nb,'.binder/binder.json'),'utf8'));
+    ok(setupShown&&'kind' in info&&info.backups&&fs.existsSync(path.join(nb,'Spare.fountain'))&&!fs.existsSync(path.join(tmp,'Spare.fountain'))&&C('binder')===nb&&C('fileRel')==='Spare.fountain',
+      'New Binder…: Set Up is asked before anything moves, then the file is moved into the new Binder, which opens on it '+JSON.stringify([setupShown,info.kind,C('binder')===nb,C('fileRel')]));
+    ctx.pickFolder=pf;await call('openBinder('+JSON.stringify(tmp)+')');await sleep(60);
+  }
   await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
 }
 
@@ -623,7 +636,7 @@ section('On Your Shelf: entries that no longer exist are removed at start-up');
   ok(/On Your Shelf/.test(shelfM.shelfHtml(left)),'the shelf is drawn by the small module the splash loads first');
   {const mv=shelfM.shelfHtml([],{empty:'No other Binders on your Shelf yet.'}),mvs=fs.readFileSync(new URL('../src/movepanel.js',import.meta.url),'utf8'),html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
    ok(/<h3>On Your Shelf<\/h3><div class="shelf empty"><p class="dusty">No other Binders/.test(mv)&&/class="srow"/.test(shelfM.shelfHtml(left)),'the Move to Binder panel draws the same shelf, with its own empty message');
-   ok(/wireShelf\(\$\('movShelf'\),pick,\{select:true\}\)/.test(mvs)&&/id="movGo" class="pri" disabled/.test(html)&&/id="movF">Choose a folder…/.test(html),'in the panel a click only chooses a Binder; Move (off until one is chosen) does the moving, and any folder can still be chosen');
+   ok(/wireShelf\(\$\('movShelf'\),pick,\{select:true\}\)/.test(mvs)&&/id="movGo" class="pri" disabled/.test(html)&&/id="movF"[^>]*>Choose a folder…/.test(html)&&/id="movN"[^>]*>New Binder…/.test(html),'in the panel a click only chooses a Binder; Move (off until one is chosen) does the moving, and any folder can still be chosen');
    ok(typeof shelfM.wireShelf==='function'&&!/shelfDragged/.test(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8')),'both shelves scroll, drag and open spines the same way (one function in shelf.js)');}
   const five=['/a','/b','/c','/d','/e'],six=five.concat('/f');
   ok(!/class="shelf spines"/.test(shelfM.shelfHtml(five))&&/class="shelf spines"/.test(shelfM.shelfHtml(six)),'up to five things stand as covers; from six on they stand spine-out');

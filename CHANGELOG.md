@@ -10,6 +10,14 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+## [0.46.2] - 2026-12-24
+
+### Added
+- Move to Binder has **New Binder…**: choose or make a folder, answer Set Up (what it's for, its backups), and the screenplay or note moves in, with the new Binder opened on it.
+
+### Fixed
+- The INT. / EXT. / OVER BLACK suggestions no longer show over the open Infodrawer.
+
 ## [0.46.1] - 2026-12-24
 
 ### Changed

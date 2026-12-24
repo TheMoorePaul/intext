@@ -2348,13 +2348,18 @@ $('bbTrash').onclick=async function(){
 // typing in a number picks its option
 $('bkDays').addEventListener('input',function(){$('bkAge').checked=true});
 $('bkKeep').addEventListener('input',function(){$('bkCount').checked=true});
-$('bkX').onclick=function(){$('bkd').hidden=true};
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkd').hidden)$('bkd').hidden=true;else if(e.key==='Enter'&&!$('bkd').hidden&&e.target.classList.contains('bkn'))$('bkGo').click()});
-$('bkd').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
+// Set Up closes here, whichever way (Later, Escape, outside it, Use these settings): someone waiting on it (New Binder… in
+// Move to Binder) carries on
+var setupWait=null;
+function closeSetup(){$('bkd').hidden=true;if(setupWait){var f=setupWait;setupWait=null;f()}}
+$('bkX').onclick=closeSetup;
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkd').hidden)closeSetup();else if(e.key==='Enter'&&!$('bkd').hidden&&e.target.classList.contains('bkn'))$('bkGo').click()});
+$('bkd').addEventListener('click',function(e){if(e.target===this)closeSetup()});
 $('bkGo').onclick=function(){
-  var b=bkBinder;if(!b)return;$('bkd').hidden=true;
+  var b=bkBinder;if(!b)return closeSetup();$('bkd').hidden=true;
   var k=pickedKind('bkKinds');binderKinds[b]=k;rememberKind(b,k);
-  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer();return saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}))}).catch(failed);
+  // saved before anyone waiting carries on (New Binder… moves a file in next)
+  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer();return saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}))}).catch(failed).then(closeSetup);
 };
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
 // folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
@@ -2759,6 +2764,7 @@ async function moveAcross(srcB,rel,isDir,dest,destDir){
   if(follow!==null){store(LAST+dest,follow);fileRel=filePath=null;await openBinder(dest)}   // the open script moved: go with it
   else{if(srcB===binder||dest===binder)tree=await scanTree();renderDrawer()}
   toast('Moved “'+name+'”'+(isDir?' ('+count+' file'+(count===1?'':'s')+')':'')+' to '+baseName(dest),4000);
+  return isDir?null:n;                                            // where a file went in dest (New Binder… opens it there)
 }
 async function moveToBinder(rel,dest){
   if(!loose&&dest===binder)throw new Error('It is already in this Binder');
@@ -2770,8 +2776,24 @@ async function moveToBinderAsk(rel){
   var others=shelfBinders().filter(function(p){return loose||p!==binder});
   var dest=await chooseBinder(baseName(rel),others);
   if(dest===null||dest===undefined)return;
+  if(dest==='+')return moveToNewBinder(rel);
   if(dest==='?'){dest=await pickFolder();if(!dest)return}
   return moveToBinder(rel,dest);
+}
+// Move to Binder › New Binder…: a folder chosen (or made) the way Create Binder does it, set up as a new Binder (what it's for,
+// its backups: Set Up, with "Later" too), then the screenplay or note moved in, and the new Binder opened on it. A folder
+// that's already a Binder skips Set Up (its decisions are made).
+async function moveToNewBinder(rel){
+  var dest=await pickFolder();if(!dest)return;
+  if(!loose&&dest===binder)throw new Error('It is already in this Binder');
+  if(!(await exists(join(dest,'.binder')))){
+    await initBinderDir(dest);
+    // Set Up is a panel of its own (openSetup); the move waits for it to close, however it closes (closeSetup)
+    await new Promise(function(done){setupWait=done;openSetup(dest).catch(function(){closeSetup()})});
+    rememberKind(dest,await kindOf(dest));
+  }
+  var moved=await moveAcross(binder,rel,false,dest,'');
+  if(binder!==dest&&moved){store(LAST+dest,moved);fileRel=filePath=null;await openBinder(dest)}   // (already open if the script moved was the open one)
 }
 
 /* --- Binder tab: a small file manager --- */

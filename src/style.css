@@ -625,6 +625,7 @@ html:not(.native) .sp-upd{display:none}
 body:has(.modal:not([hidden])) #toast{bottom:auto;top:calc(14px + env(safe-area-inset-top,0px));translate:0 -6px}
 body:has(.modal:not([hidden])) #toast.on{translate:0 0}
 body:has(.modal:not([hidden])) .cm-tooltip-autocomplete{display:none}
+body.open .cm-tooltip-autocomplete{display:none}   /* nor over the open Infodrawer, which covers the desk the same way */
 
 /* Splash: the version number, under the binder explanation, as quiet as text gets */
 .sp-ver{margin:6px 0 0;font-size:11px;color:var(--mute);opacity:.8;text-align:center;font-variant-numeric:tabular-nums}

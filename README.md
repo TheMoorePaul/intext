@@ -408,6 +408,8 @@ A screenplay or note that isn't in any Binder keeps its InText extras (backups, 
 into a Binder, or from one Binder to another, bringing its styling, pictures, picture sizes and whatever fonts its styling uses. It
 copies first, and only removes the original after the copy is safely written. It never overwrites a file with the same name; the new
 one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
+**New Binder…** in the same panel makes the destination: choose or make a folder (as Create Binder does), answer Set Up (what it's
+for, its backups), and the screenplay or note moves in, with the new Binder opened on it.
 
 ## Start-up and Binder health
 

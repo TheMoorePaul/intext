@@ -1106,7 +1106,10 @@ var dictBase={binder:new Set(),central:new Set()},dictGone={binder:new Set(),cen
 function failed(e){toast((e&&e.message)||String(e),6000)}
 // Local date and time safe for file names (no colons, which Windows forbids): 2026-12-07 14-30-05
 function stamp(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'-'+p(d.getMinutes())+'-'+p(d.getSeconds())}
-function cleanName(s){return s.replace(/[<>:"\/\\|?*\x00-\x1f]+/g,'').trim()}   // characters no OS accepts in a file name
+// Characters no OS accepts in a file name taken out, and any dots or spaces it starts with: a name like ".hidden" makes a
+// hidden file, which the Binder (like the Finder) doesn't list, so the screenplay would vanish and the Binder check would
+// then take its backups for leftovers
+function cleanName(s){return s.replace(/[<>:"\/\\|?*\x00-\x1f]+/g,'').trim().replace(/^[.\s]+/,'')}
 // A screenplay's file name from its title page: "Title - Subtitle" (as the header shows it), each as one line of plain text
 // (emphasis markers off). Only the name is cleaned, never the title page itself: the characters no system accepts in a name
 // (< > : " / \ | ? * and control characters) are taken out, spaces closed up, and a name may not end in a dot or a space or be

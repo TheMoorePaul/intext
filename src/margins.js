@@ -124,7 +124,9 @@ export function marginNotes(md){
       p.style.top=(fr.bottom-hr.top+this.host.scrollTop+6)+'px';
       p.focus();if(selectAll){selectAfterSig(p);return}const r=document.createRange();r.selectNodeContents(p);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
     }
-    get list(){return this.view.state.field(field).list}
+    // Switching screenplays swaps the editor's state, and with it this plugin and its field (each state has its own): drawing
+    // already queued for the old one can still run against the new state, so the field is looked up without insisting
+    get list(){const f=this.view.state.field(field,false);return f?f.list:[]}
     // tells the stylesheet there are comments, so the page makes room for their cards
     mark(){this.host.classList.toggle('has-notes',this.list.length>0)}
     note(c){return this.list[+c.dataset.k]}
@@ -152,7 +154,7 @@ export function marginNotes(md){
       this.layer.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));
       if(card){card.classList.add('on');this.svg.querySelectorAll('[data-k="'+card.dataset.k+'"]').forEach(l=>l.classList.add('on'))}
     }
-    schedule(){this.view.requestMeasure({key:this,read:()=>this.measure(),write:m=>this.draw(m)})}
+    schedule(){this.view.requestMeasure({key:this,read:()=>this.dead?null:this.measure(),write:m=>{if(!this.dead&&m)this.draw(m)}})}   // (dead: retired, see destroy)
     // Read phase: where the page is, how much room each margin has, and where each comment sits (in the scroller's coordinates).
     measure(){
       const v=this.view,host=this.host,hr=host.getBoundingClientRect(),page=v.dom.closest('#ed')||v.dom,pr=page.getBoundingClientRect();
@@ -196,12 +198,12 @@ export function marginNotes(md){
         c.style.left=(n.side==='l'?m.left.edge-PAD-m.w:m.right.edge+PAD)+'px';
       });
       // heights are known only after the text is laid out, so the tops and lines are set in a measure right after this one
-      this.view.requestMeasure({key:this.layer,read:()=>this.cards.map(c=>c.offsetHeight),write:hs=>this.place(m,hs)});
+      this.view.requestMeasure({key:this.layer,read:()=>this.cards.map(c=>c.offsetHeight),write:hs=>{if(!this.dead)this.place(m,hs)}});
     }
     // Cards in the margins <-> flags in the text. Changed from outside the update cycle, since a plugin may not dispatch during one.
     setMode(mode){
-      if(this.view.state.field(field).mode===mode)return;
-      setTimeout(()=>{if(this.view.state.field(field).mode!==mode)this.view.dispatch({effects:setMode.of(mode)})},0);
+      const f=this.view.state.field(field,false);if(!f||f.mode===mode)return;
+      setTimeout(()=>{const g=this.view.state.field(field,false);if(!this.dead&&g&&g.mode!==mode)this.view.dispatch({effects:setMode.of(mode)})},0);
     }
     place(m,hs){
       const lines=[];
@@ -225,7 +227,7 @@ export function marginNotes(md){
         if(c){c.focus();selectAfterSig(c)}
       }
     }
-    destroy(){window.removeEventListener('resize',this.onResize);this.view.dom.removeEventListener('mousedown',this.onFlag);this.pop.remove();if(this.ro)this.ro.disconnect();this.mo.disconnect();this.host.classList.remove('has-notes');this.layer.remove()}
+    destroy(){this.dead=true;window.removeEventListener('resize',this.onResize);this.view.dom.removeEventListener('mousedown',this.onFlag);this.pop.remove();if(this.ro)this.ro.disconnect();this.mo.disconnect();this.host.classList.remove('has-notes');this.layer.remove()}
   });
   return [field,plugin];
 }

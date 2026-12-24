@@ -73,7 +73,11 @@ function titlePage(metas){
 }
 
 // text: the whole .fountain file (title page and script). Returns the .fdx file as a string.
+// Characters XML doesn't allow at all, even escaped: control characters other than tab and line breaks, and half of a broken
+// emoji (a lone surrogate). They only come from damaged or pasted text, but one would make Final Draft reject the whole file.
+const NOT_XML=/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 export function fountainToFdx(text){
+  text=String(text).replace(NOT_XML,'');
   const {meta,body}=splitMeta(text),items=parse(body.split('\n')),out=[],more=items.filter(it=>it.tpMeta).map(it=>it.tpMeta);
   let newPage=false;
   for(let i=0;i<items.length;i++){

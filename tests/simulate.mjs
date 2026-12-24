@@ -1108,6 +1108,23 @@ console.log('\nOutlines');
   const a=O.outlineText(O.outlineById('three-act'),'');
   ok(/^# Three-Act Structure\n/.test(a)&&/\n## Act One: Setup\n\n### Opening\n/.test(a),'acts are headings with their beats under them');
 }
+// --- Bug hunt, Dec 24: found by fuzzing and long sessions ---
+console.log('\nBug hunt fixes');
+{
+  const save=t=>{const s=meta.splitMeta(t);return meta.joinMeta(s.meta,s.body,s.blocks,s.orig)};
+  const seq=t=>{const out=[];for(let i=0;i<3;i++){t=save(t);out.push(t)}return out};
+  ok(seq('Title: X').every(x=>x==='Title: X\n\n')&&seq('Title: X\n\n\n').every(x=>x==='Title: X\n\n'),'a screenplay with only a title page saves the same every time (it gained a blank line on each save)');
+  ok(save('Title: X\n\nINT. A - DAY\n')==='Title: X\n\nINT. A - DAY\n','with a script below it, the title page and its blank line are untouched');
+  const mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),cn=mj.match(/function cleanName\(s\)\{[^\n]*\}/)[0];
+  const cleanName=new Function('s',cn.replace(/^function cleanName\(s\)\{/,'').replace(/\}$/,''));
+  ok(cleanName('.hidden')==='hidden'&&cleanName(' ..Draft')==='Draft'&&cleanName('Act 1.5')==='Act 1.5'&&cleanName('A/B: Test?')==='AB Test','a name can\'t start with a dot (a hidden file the Binder wouldn\'t list): ".hidden" is saved as "hidden"');
+  const {fountainToFdx}=await import(pathToFileURL(path.join(root,'src/fdx.js')).href);
+  const x=fountainToFdx('INT. A - DAY\n\nBro\u0000ken \uD83D text\u0007 here.\n');
+  ok(!/[\u0000-\u0008\u000B\u000C\u000E-\u001F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(x)&&/Broken\s+text here\./.test(x),'Final Draft export leaves out characters XML forbids (control characters, half an emoji), so the file always opens');
+  const mg=fs.readFileSync(path.join(root,'src/margins.js'),'utf8');
+  ok(/state\.field\(field,false\)/.test(mg)&&!/state\.field\(field\)[^,]/.test(mg)&&/destroy\(\)\{this\.dead=true/.test(mg),'comment cards look their field up without insisting, and stop once retired (switching screenplays raised "Field is not present")');
+}
+
 // --- UI audit, Dec 24: things that showed through, lined up badly or didn't match ---
 console.log('\nUI consistency');
 {

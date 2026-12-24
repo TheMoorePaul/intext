@@ -29,8 +29,10 @@ export function splitMeta(text){
     else if(key){meta[key]=(meta[key]?meta[key]+'\n':'')+lines[i].trim();parts[key].push(lines[i])}
   }
   let i=end;while(i<lines.length&&lines[i].trim()==='')i++;
-  // (no blank line before the script: one is added, so other apps read the script as script)
-  const raw=lines.slice(0,i).join('\n')+(i>end?'\n':'\n\n');
+  // (no blank line before the script: one is added, so other apps read the script as script). Nothing after the title page
+  // yet: the title page and one blank line, however many the file ends with. Counting them (the last "line" of a file ending
+  // in a newline is empty) added one more blank line on every save.
+  const raw=i===lines.length?lines.slice(0,end).join('\n')+'\n\n':lines.slice(0,i).join('\n')+(i>end?'\n':'\n\n');
   return {meta,blocks,body:lines.slice(i).join('\n'),raw,orig:{raw,meta:Object.assign({},meta),parts}};
 }
 

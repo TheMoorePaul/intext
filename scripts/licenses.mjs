@@ -101,20 +101,13 @@ export function rustNotices(triple,meta){
   return s;
 }
 
-// The Java/Kotlin libraries Gradle puts into the APK (AndroidX, Kotlin, Google's), read from the generated Android project's
+// The Java/Kotlin libraries Gradle puts into the APK (AndroidX, Kotlin, Google's), from the Gradle listing of the release build's
 // release dependencies. These come from Google and JetBrains under Apache-2.0, whose text follows the list.
 export function androidNotices(listing){
   // the release workflow lists them in a step of its own before the build, where Gradle's errors show in the log
   if(listing==null&&process.env.ANDROID_DEPS_FILE&&fs.existsSync(process.env.ANDROID_DEPS_FILE))listing=fs.readFileSync(process.env.ANDROID_DEPS_FILE,'utf8');
-  if(listing==null){
-    const dir=path.join(root,'src-tauri','gen','android'),gw=path.join(dir,process.platform==='win32'?'gradlew.bat':'gradlew');
-    if(!fs.existsSync(gw))throw new Error('no generated Android project');
-    // the flavor names depend on the Tauri template; the first that Gradle knows wins
-    for(const conf of ['arm64ReleaseRuntimeClasspath','universalReleaseRuntimeClasspath','releaseRuntimeClasspath']){
-      try{listing=execFileSync(gw,['-q',':app:dependencies','--configuration',conf],{cwd:dir,maxBuffer:1<<26,stdio:['ignore','pipe','pipe'],timeout:300000}).toString();break}catch(e){}
-    }
-    if(listing==null)throw new Error('Gradle could not list the release dependencies');
-  }
+  // (none during the workflow's first build, which only sets up the Gradle project: see release.yml)
+  if(listing==null)throw new Error('no list of the release build\'s libraries (ANDROID_DEPS_FILE)');
   const libs=new Map();
   for(const m of listing.matchAll(/[+\\]--- ([\w.\-]+):([\w.\-]+):([\w.\-]+)(?: -> ([\w.\-]+))?/g))libs.set(m[1]+':'+m[2],m[4]||m[3]);
   const apache=/^(androidx\.|org\.jetbrains|com\.google\.|org\.jspecify|com\.squareup)/;

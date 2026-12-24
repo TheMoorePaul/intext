@@ -144,18 +144,21 @@ jobs:
           KEYPASS="${KEYPASS//\\/\\\\}"                  # a backslash in the password must be doubled in a .properties file
           { echo "storeFile=$RUNNER_TEMP/intext-release.jks"; echo "password=$KEYPASS"; echo "keyAlias=${KEYALIAS:-intext}"; } > src-tauri/gen/android/keystore.properties
           node scripts/android-patch.mjs
-      # The Java/Kotlin libraries that go into the APK, for its license notices (scripts/licenses.mjs reads the list while the
-      # build runs npm run build). A step of its own so Gradle's errors show here; a failure leaves the notices without them.
+      # Built twice: Gradle can only list the libraries that go into the APK (for its license notices) once Tauri's build has
+      # written the project's settings (tauri.settings.gradle), so the first build sets it up, the list is made, and the second
+      # build (Rust and Gradle mostly cached, so quick) puts it into the app: scripts/licenses.mjs reads it during npm run build.
+      - name: Build the APK once, to set up the Gradle project
+        if: env.HAS_KEY == 'true'
+        run: npx tauri android build --apk --target aarch64 --ci
       - name: List the Android libraries for the notices
         if: env.HAS_KEY == 'true'
         continue-on-error: true
         working-directory: src-tauri/gen/android
         run: |
-          chmod +x gradlew
           ./gradlew -q :app:dependencies --configuration universalReleaseRuntimeClasspath > "$RUNNER_TEMP/android-deps.txt" \
             || ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/android-deps.txt"
           grep -c -- '--- ' "$RUNNER_TEMP/android-deps.txt"
-      - name: Build the signed APK
+      - name: Build the signed APK, with the notices
         if: env.HAS_KEY == 'true'
         env: { ANDROID_DEPS_FILE: '${{ runner.temp }}/android-deps.txt' }
         run: npx tauri android build --apk --target aarch64 --ci

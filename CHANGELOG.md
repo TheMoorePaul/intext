@@ -9,6 +9,10 @@ delivered. Dates are local (Pacific time). Separate from the app version, two fi
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
 ## [Unreleased]
+
+## [0.46.0] - 2026-12-23
+**Android users on 0.45.1 or earlier:** one-tap updating to this version won't work, because the project moved to github.com/TheMoorePaul/intext-screentyper. Use Copy the link when the download doesn't start, or get the APK from the release page.
+
 ### Added
 - Outlines: New Note's Start from can make the note an outline of a story structure to fill in, a heading for every beat with a one-line prompt. It offers the ones that fit what the Binder is for (Feature, Series, Short; all of them for Undefined), each with a line saying what it's good for: Three-Act Structure, Freytag's Pyramid, Kishōtenketsu, the Fichtean Curve, the Hero's Journey (Vogler's or Campbell's), the Story Circle, the Seven-Point Structure, a Beat Sheet (after the one in Blake Snyder's Save the Cat!), and for series and shorts Sitcom, One-Hour Drama, Pilot, Season Arc, Short Film and Sketch. Each says where it comes from; the prompts are InText's own words. Named after the structure and the open screenplay unless a name is typed.
 - The full name is now InText Screentyper: SCREENTYPER sits under the wordmark on the start page, and the project lives at github.com/TheMoorePaul/intext-screentyper (the old address still redirects there; links in the app use the new one). The app is still called InText everywhere else, and its settings and files stay where they are.

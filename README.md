@@ -2,6 +2,12 @@
 
 > **macOS, Windows, Linux and Android**, plus a web app you can host yourself. Grab the installer (or the Android APK) from
 > [Releases](../../releases). iPhone and iPad are on hold for now: the web app works there in the meantime.
+>
+> **Android users on 0.45.1 or earlier:** this project moved from `TheMoorePaul/intext` to `TheMoorePaul/intext-screentyper`.
+> GitHub redirects the old address, so desktop updates carry on as usual. On Android, though, older versions only accept downloads
+> from the old address, so their one-tap update to 0.46.0 is refused. When it says the download couldn’t start, choose **Copy the link** and paste it into
+> your browser, or download the APK from [Releases](../../releases). Obtainium users: if updates stop, change the app's source to
+> `https://github.com/TheMoorePaul/intext-screentyper`. From 0.46.0 on, both addresses work.
 
 Writing software designed by humans for humans, written by robots.
 

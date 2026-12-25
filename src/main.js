@@ -4707,6 +4707,7 @@ async function releasesWith(has,n){
 // Settings › Updates can offer it again; Check for updates… always shows it. The same on desktop and Android. (The key's name
 // is from when only Android did this.)
 var SKIP_V='fountain:apkskip';
+var APK_GOT='fountain:apkgot';                           // the version whose APK was last downloaded (getApk)
 async function checkAndroid(manual){
   if(updBusy)return;updBusy=true;
   try{
@@ -4715,6 +4716,15 @@ async function checkAndroid(manual){
     if(!rel||semverCmp(v,__APP_VERSION__)<=0){if(manual)toast('You have the newest version of InText ('+__APP_VERSION__+').',3500);return}
     if(!manual&&store(SKIP_V)===v)return;
     var apk=rel.assets.filter(function(a){return APK.test(a.name)})[0];
+    // Already downloaded (APK_GOT): the quiet check doesn't offer it again (it did, when the start-up check came seconds after
+    // a Download from the start page). Checking by hand says where it is, and can fetch it again.
+    if(store(APK_GOT)===v){
+      if(!manual)return;
+      var again=await ask({title:'InText '+v+' is downloaded',message:'It’s in your phone’s Downloads ('+apk.name+'). Tap Android’s “download complete” notification, or open the file from Downloads (the Files app), to install it over this one. Your Binders stay as they are.',
+        choices:[{label:'Download it again',value:'again'}],ok:'OK'});
+      if(again==='again')await getApk(v,apk,rel.html_url);
+      return;
+    }
     if(!manual&&updMode()==='auto'){apkPending={v:v,apk:apk,page:rel.html_url};return}   // downloaded once the phone's been idle 30 minutes (apkAutoGet)
     var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads to your phone’s Downloads; Android says when it’s done, and tapping that installs it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
     if(!go){if(!manual)store(SKIP_V,v);return}
@@ -4729,8 +4739,8 @@ async function checkAndroid(manual){
 //   3. Neither works: say why, and offer the link to copy (and the release page), rather than a message that leads nowhere.
 async function getApk(v,apk,page){
   var how='';try{how=window.InTextLinks&&window.InTextLinks.download?String(window.InTextLinks.download(apk.browser_download_url,apk.name)):''}catch(e){how='error: '+((e&&e.message)||e)}
-  if(how==='ok'){toast('Downloading InText '+v+'. When Android says it’s done, tap the notification to install it.',8000);return}
-  if(!how&&openLink(apk.browser_download_url)){toast('The download opened in your browser. When it’s done, open it to install.',6000);return}
+  if(how==='ok'){store(APK_GOT,v);toast('Downloading InText '+v+'. When Android says it’s done, tap the notification to install it.',8000);return}
+  if(!how&&openLink(apk.browser_download_url)){store(APK_GOT,v);toast('The download opened in your browser. When it’s done, open it to install.',6000);return}
   var why=how&&how!=='refused'?how.replace(/^error:\s*/,''):'the download couldn’t start';
   toast('Couldn’t download InText '+v+': '+why+'.',6000);         // (kept for Report a problem too)
   var c=await ask({title:'Download InText '+v+' yourself',message:'The download couldn’t start here ('+why+'). The file is '+apk.name+', at:\n\n'+apk.browser_download_url,

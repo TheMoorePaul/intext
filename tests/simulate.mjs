@@ -1638,7 +1638,7 @@ section('Android updates: the download goes through Android\'s download manager,
   // the page: download manager first, then the browser (an app from before), then the link to copy or the release page
   const g=mjs.slice(mjs.indexOf('async function getApk('),mjs.indexOf('function openLink('));
   ok(g.indexOf('InTextLinks.download')>-1&&g.indexOf('InTextLinks.download')<g.indexOf('openLink(apk.browser_download_url)')&&/Copy the link/.test(g)&&/Open the release page/.test(g),'Download tries Android\'s download manager, then the browser, then offers the link to copy or the release page');
-  const shim={};vm.runInNewContext(g+';this.getApk=getApk',Object.assign(shim,{window:{InTextLinks:{download:(u,n)=>(shim.got=[u,n],'ok')}},toast:t=>shim.t=t,openLink:()=>false,ask:async()=>null,navigator:{}}));
+  const shim={};vm.runInNewContext(g+';this.getApk=getApk',Object.assign(shim,{window:{InTextLinks:{download:(u,n)=>(shim.got=[u,n],'ok')}},toast:t=>shim.t=t,openLink:()=>false,ask:async()=>null,navigator:{},store:()=>null,APK_GOT:'k'}));
   await shim.getApk('0.39.0',{browser_download_url:'https://github.com/TheMoorePaul/intext-screentyper/releases/download/v0.39.0/InText_0.39.0_droid_aarch64.apk',name:'InText_0.39.0_droid_aarch64.apk'},'');
   ok(shim.got&&shim.got[1]==='InText_0.39.0_droid_aarch64.apk'&&/tap the notification to install/.test(shim.t),'(it hands over the APK\'s address and name, and says to tap the notification)');
   const sh2={asked:null};vm.runInNewContext(g+';this.getApk=getApk',Object.assign(sh2,{window:{InTextLinks:{download:()=>'error: Download manager is disabled'}},toast:t=>sh2.t=t,openLink:()=>false,ask:async o=>{sh2.asked=o;return null},navigator:{}}));
@@ -2004,6 +2004,27 @@ section('Title pages: any capitalization, repairs, title pages further down, tex
   ok(/var run=\+\+cardsRun,b=cards\.binder/.test(mjs)&&(mjs.match(/if\(run!==cardsRun\)return;/g)||[]).length===2,'Create Cards: only the latest screenplay chosen fills the list (a slower read that finishes later is ignored)');
   ok(/if\(forEmail&&!loose&&binder&&p\.indexOf\(binder\+'\/'\)!==0&&p\.indexOf\(binder\+'\\\\'\)!==0\)p=pdfDefault\(\)/.test(mjs)&&/var p=await writePdf\(bytes,true\)/.test(mjs),'Email PDF saves next to the screenplay when the export folder is outside the Binder (the email app is only handed files inside it)');
   ok(/var orig=diskText;setScript\(fileRel,r\.text,autoNamed\);diskText=orig;dirty=true;queueSave\(\)/.test(mjs),'fixing a title page saves the fix the usual way (the file as it was is in Backups)');
+}
+
+// --- Android update offers (the real checkAndroid/getApk code, with GitHub and the download stubbed) ---
+console.log('\nAndroid update offer');
+{
+  const src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  const code=src.slice(src.indexOf('var APK=/_droid_'),src.indexOf('/* --- The web app\'s Trash --- */'))+'\n'+src.match(/function semverCmp\(a,b\)\{[^\n]*\}/)[0];
+  const st=new Map(),asks=[],answers2=[];
+  const sb={__APP_VERSION__:'0.46.4',updBusy:false,apkPending:null,toast(){},failed(e){throw e},updMode:()=>'scan',notesText:s=>s,
+    store:(k,v)=>v===undefined?(st.has(k)?st.get(k):null):void st.set(k,v),
+    ask:async o=>{asks.push(o.title);return answers2.length?answers2.shift():null},
+    fetch:async()=>({ok:true,json:async()=>[{tag_name:'v0.46.5',draft:false,prerelease:false,html_url:'u',body:'',assets:[{name:'InText_0.46.5_droid_aarch64.apk',browser_download_url:'https://github.com/TheMoorePaul/intext-screentyper/releases/download/v0.46.5/InText_0.46.5_droid_aarch64.apk'}]}]}),
+    window:{InTextLinks:{download:()=>'ok',open:()=>true}},navigator:{clipboard:{writeText:async()=>{}}},Error,JSON,Promise,String,console};
+  vm.createContext(sb);vm.runInContext(code,sb);
+  answers2.push(true);await vm.runInContext('checkAndroid(true)',sb);          // the start page's button: Download
+  const offered=asks.slice();asks.length=0;
+  await vm.runInContext('checkAndroid(false)',sb);                             // the start-up check, seconds later
+  const quiet=asks.slice();asks.length=0;
+  await vm.runInContext('checkAndroid(true)',sb);                              // checking by hand again
+  ok(offered.length===1&&/0\.46\.5 is out/.test(offered[0])&&st.get('fountain:apkgot')==='0.46.5'&&quiet.length===0&&/0\.46\.5 is downloaded/.test(asks[0]||''),
+    'after Download, the quiet check doesn\'t offer the same version again (it did, seconds later, from the start page); checking by hand says it\'s downloaded '+JSON.stringify([offered,quiet,asks]));
 }
 
 // --- Navigation audit, Dec 25 ---

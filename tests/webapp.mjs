@@ -858,6 +858,12 @@ try{
     await click('#lookX');await sleep(300);
   }
 
+  // Navigation audit: the closed Infodrawer is out of the Tab order; the browser's Back is InText's own Back
+  await js(`document.body.classList.remove('open')`);await sleep(200);
+  ok(await js(`document.getElementById('panel').inert===true`),'the closed Infodrawer is inert: out of the Tab order and away from screen readers');
+  await js(`document.body.classList.add('open')`);await sleep(100);const openInert=await js(`document.getElementById('panel').inert`);await js(`document.body.classList.remove('open')`);
+  ok(openInert===false,'opened, the Infodrawer is reachable again');
+  ok(await js(`!!(history.state&&/^(page|back)$/.test(history.state.intext))`),'the web app marks its place in the browser history (armed for Back after a click or key), so the browser\'s Back can be InText\'s Back');
   ok(await js(`window.__csp.length===0`),'still nothing blocked after using it (Binders, the Trash, the service worker)'+(await js(`window.__csp.join(', ')`).then(x=>x?': '+x:'')));
   // anything marked hidden really is hidden (a display rule in the stylesheet can override the hidden attribute; modals fade out instead)
   const shown=await js(`[...document.querySelectorAll('[hidden]')].filter(e=>!e.classList.contains('modal')&&!e.closest('.modal[hidden]')&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden').map(e=>e.id||e.className)`);

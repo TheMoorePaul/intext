@@ -214,7 +214,7 @@ const ctx=vm.createContext(Object.assign({
   importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
   pictureSize:async()=>[300,200],toJpeg:async b=>b,mimeOf:n=>/\.png$/i.test(n)?'image/png':'image/jpeg',
   optimizeImage:async(b,n)=>(ctx.__opt?ctx.__opt(b,n):{bytes:b,name:n,changed:false,before:b.length,after:b.length}),
-  resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
+  resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},EditorView:{scrollIntoView:()=>({})},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
   Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
   tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
   navigator:{platform:'Linux',userAgent:''},guessLocation:sun.guessLocation,shelfHtml:shelfM.shelfHtml,isScriptPath:shelfM.isScriptPath,rememberKind:shelfM.rememberKind,loadPdf:async()=>pdf,updateStats(){},pageCount:parser.pageCount,
@@ -2004,6 +2004,17 @@ section('Title pages: any capitalization, repairs, title pages further down, tex
   ok(/var run=\+\+cardsRun,b=cards\.binder/.test(mjs)&&(mjs.match(/if\(run!==cardsRun\)return;/g)||[]).length===2,'Create Cards: only the latest screenplay chosen fills the list (a slower read that finishes later is ignored)');
   ok(/if\(forEmail&&!loose&&binder&&p\.indexOf\(binder\+'\/'\)!==0&&p\.indexOf\(binder\+'\\\\'\)!==0\)p=pdfDefault\(\)/.test(mjs)&&/var p=await writePdf\(bytes,true\)/.test(mjs),'Email PDF saves next to the screenplay when the export folder is outside the Binder (the email app is only handed files inside it)');
   ok(/var orig=diskText;setScript\(fileRel,r\.text,autoNamed\);diskText=orig;dirty=true;queueSave\(\)/.test(mjs),'fixing a title page saves the fix the usual way (the file as it was is in Backups)');
+}
+
+// --- Navigation audit, Dec 25 ---
+console.log('\nNavigation');
+{
+  const mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/restoreFolds\(\);restorePos\(\);/.test(mj)&&/if\(filePath\)savePos\(\);/.test(mj)&&/scrollIntoView\(t,\{y:'start'\}\)/.test(mj),'each screenplay opens where you left it (caret and the line at the top), and one never opened starts at the top');
+  ok(/posKeyOf\(join2\(fromB,fromRel\)\)/.test(mj),'where you were follows a rename or move');
+  ok(/function goto\(i\)\{\n  const p=view\.state\.doc\.line\(i\+1\)\.from;\n  navJump\(p\);/.test(mj)&&/if\(h\.at!=null&&same/.test(mj),'a jump to a scene is a step in Back and Forward: Back returns to the spot you left');
+  ok(/pn\.inert=!open/.test(mj),'the closed Infodrawer is taken out of the Tab order');
+  ok(/if\(!androidBack\(\)\)\{backLeaving=true;history\.back\(\)\}/.test(mj)&&/document\.addEventListener\('pointerdown',armBack,true\)/.test(mj),'in a browser, Back closes the top panel or goes back, and leaves InText only with nothing left; re-armed at the next click or key');
 }
 
 // --- File management audit, Dec 24: run against real files in a Binder ---

@@ -1693,6 +1693,7 @@ async function rescueBrowserScript(){
 }
 // Back to the start page with the Shelf (the last screenplay was closed, or none could be opened)
 function showSplash(){
+  savePos();                                                // where you were in what's open, before the start page covers it
   pruneStore();
   var r=shelfAll();
   // The Shelf: binders and loose screenplays opened recently, newest first
@@ -1836,7 +1837,29 @@ async function repairBinder(d,scripts){
 
 // Show a script in the editor. A fresh editor state means a clean Undo history. The title page goes to the header, a backup of the
 // text as opened is taken straight away (autosave is about to start overwriting it), and its font marks are re-applied.
+// Where you were in each screenplay or note, on this device: the caret, and the line at the top of the screen. Kept as you
+// move around and when you leave it, and put back when it opens again (after a restart too). One never opened here starts at
+// the top (it used to open wherever the last one had been scrolled, with the caret on line 1).
+function posKeyOf(p){return 'fountain:pos:'+p}
+function topPos(){
+  try{var r=$('sc').getBoundingClientRect(),c=view.contentDOM.getBoundingClientRect();
+    var p=view.posAtCoords({x:c.left+8,y:Math.max(r.top,c.top)+8});return p==null?view.state.selection.main.head:view.state.doc.lineAt(p).from}catch(e){return 0}
+}
+function savePos(){
+  if(!filePath||!view||!$('splash').classList.contains('closed'))return;
+  try{store(posKeyOf(filePath),JSON.stringify({a:view.state.selection.main.head,t:topPos()}))}catch(e){}
+}
+function restorePos(){
+  var ps=null;try{ps=JSON.parse(store(posKeyOf(filePath))||'null')}catch(e){}
+  try{var n=view.state.doc.length,a=ps&&ps.a>=0?Math.min(ps.a,n):0,t=ps&&ps.t>=0?Math.min(ps.t,n):0;
+    view.dispatch({selection:{anchor:a},effects:EditorView.scrollIntoView(t,{y:'start'})})}catch(e){}
+}
+var posT=0;function savePosSoon(){clearTimeout(posT);posT=setTimeout(savePos,600)}
+$('sc').addEventListener('scroll',savePosSoon,{passive:true});
+document.addEventListener('visibilitychange',function(){if(document.hidden)savePos()});
+window.addEventListener('pagehide',savePos);
 function setScript(rel,text,auto){
+  if(filePath)savePos();                                    // the one being left
   fileRel=rel;filePath=absPath(rel);autoNamed=auto;dirty=false;lastBackup=null;diskText=text;fileEol=/\r\n/.test(text)?'\r\n':'\n';
   var note=isNoteName(rel);closeTitlePanel();
   if(cardp&&(cardp.b!==binder||cardp.rel===rel))closeCardPanel().catch(failed);   // one file is never open twice
@@ -1845,7 +1868,7 @@ function setScript(rel,text,auto){
   resetDoc(view,s.body,note?'md':'fountain');caretMoved=false;applyMode(note);sync(view.state);setMetaInputs();if(!note)showDraft();loadAl();
   loadImages().then(refreshImagesUi).catch(function(){});
   loadStyles().catch(function(){});backup(text).catch(function(){});
-  restoreFolds();
+  restoreFolds();restorePos();
   boardText=false;refreshBoard();                           // a list of cards opens as its grid
   if(native)checkUnsaved(filePath,text).catch(function(){});
   navPush(loose?{path:filePath}:{b:binder,rel:rel});         // a screen of its own, for Back and Forward
@@ -2478,6 +2501,8 @@ async function auditBinder(){
   }
   var fp='fountain:folds:',sep=binder.indexOf('\\')>-1?'\\':'/',fk=[];
   try{for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key&&key.indexOf(fp+binder+sep)===0){var fr=key.slice((fp+binder+sep).length).split(sep).join('/');if(!have.has(fr))fk.push(key)}}}catch(e){}
+  // where you were in files no longer in the Binder: only a convenience, so forgotten without asking
+  try{var pp='fountain:pos:'+binder+sep,pk=[];for(var j=0;j<localStorage.length;j++){var pkey=localStorage.key(j);if(pkey&&pkey.indexOf(pp)===0&&!have.has(pkey.slice(pp.length).split(sep).join('/')))pk.push(pkey)}pk.forEach(function(k){localStorage.removeItem(k)})}catch(e){}
   if(fk.length)add('Leftovers','folds:'+fk.length,'Folded scenes remembered for '+(fk.length===1?'a file':fk.length+' files')+' no longer in the Binder. Forget them.',async function(){fk.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})});
   var inames=Object.keys(images||{}),idir=bpath('images'),missingImg=[],used={},texts={};
   for(var n of inames)if(!await exists(join(idir,n)))missingImg.push(n);
@@ -3219,11 +3244,12 @@ async function movePath(from,to,isDir,later){              // later: the caller 
   navHist.forEach(function(h){if(h.b===binder&&h.rel&&(h.rel===from||h.rel.indexOf(from+'/')===0))h.rel=to+h.rel.slice(from.length)});   // Back finds it at its new name
   if(!later)await refreshScripts();
 }
-// What InText remembers about a file by its path, in this device's storage: its folded scenes, and where its PDF was last saved.
+// What InText remembers about a file by its path, in this device's storage: its folded scenes, where you were in it, and where
+// its PDF was last saved.
 // A rename or move takes them along (they were left behind, and the Binder check then offered the folds as leftovers); a
 // duplicate gets a copy (copy: true). From and to are a Binder and a path inside it.
 function keepPerFile(fromB,fromRel,toB,toRel,copy){
-  var keys=[[foldKeyOf(join2(fromB,fromRel)),foldKeyOf(join2(toB,toRel))],['fountain:pdfpath:'+fromB+':'+fromRel,'fountain:pdfpath:'+toB+':'+toRel]];
+  var keys=[[foldKeyOf(join2(fromB,fromRel)),foldKeyOf(join2(toB,toRel))],[posKeyOf(join2(fromB,fromRel)),posKeyOf(join2(toB,toRel))],['fountain:pdfpath:'+fromB+':'+fromRel,'fountain:pdfpath:'+toB+':'+toRel]];
   keys.forEach(function(k){var v=store(k[0]);if(v==null||k[0]===k[1])return;store(k[1],v);if(!copy)try{localStorage.removeItem(k[0])}catch(e){}});
 }
 function join2(b,rel){return rel.split('/').reduce(join,b)}
@@ -4190,7 +4216,16 @@ $('cmpRestore').onclick=async function(){
    back drops what was ahead, as a browser does. A file that's gone since is skipped. Reload saves what's typed, then reads the
    document (and the Binder's tree) from disk again, for changes made outside InText. On Your Shelf opens the Infodrawer there. */
 var navHist=[],navAt=-1,navBusy=false;
-function navKey(h){return h.splash?'splash':h.path?'p:'+h.path:'b:'+h.b+'|'+h.rel}
+function navKey(h){return (h.splash?'splash':h.path?'p:'+h.path:'b:'+h.b+'|'+h.rel)+(h.at!=null?'@'+h.at:'')}
+// A jump within the open file (a scene from the Infodrawer): the step you're on is given the spot you're leaving, and the spot
+// you're going to is the next step. Moving back to a step with a spot puts the caret and the screen back there (navShow).
+function navJump(to){
+  if(navBusy||!filePath)return;
+  var here=loose?{path:filePath}:{b:binder,rel:fileRel},cur=navHist[navAt];
+  if(cur&&navKey(Object.assign({},cur,{at:null,top:null}))===navKey(here)){cur.at=view.state.selection.main.head;cur.top=topPos()}
+  else navPush(Object.assign(here,{at:view.state.selection.main.head,top:topPos()}));
+  navPush(Object.assign(loose?{path:filePath}:{b:binder,rel:fileRel},{at:to,top:to}));
+}
 function navPush(h){
   if(navBusy)return;                                        // moving through the history doesn't add to it
   if(navHist[navAt]&&navKey(navHist[navAt])===navKey(h))return;
@@ -4200,12 +4235,18 @@ function navPush(h){
 }
 async function navShow(h){
   if(h.splash){await flush();showSplash();return}
-  if(h.path){await openPath(h.path);return}
-  if(!(await exists(h.rel.split('/').reduce(join,h.b))))throw new Error('gone');
-  if(h.b!==binder||loose){store(LAST+h.b,h.rel);quietOpen=true;try{await openBinder(h.b)}finally{quietOpen=false}if(binder!==h.b)throw new Error('gone');if(fileRel!==h.rel)await openScript(h.rel)}
-  else await openScript(h.rel);
+  var same=h.path?filePath===h.path:(!loose&&binder===h.b&&fileRel===h.rel);
+  if(h.at!=null&&same&&$('splash').classList.contains('closed')){navSpot(h);return}   // a spot in the file that's open: no reopening
+  if(h.path)await openPath(h.path);
+  else{
+    if(!(await exists(h.rel.split('/').reduce(join,h.b))))throw new Error('gone');
+    if(h.b!==binder||loose){store(LAST+h.b,h.rel);quietOpen=true;try{await openBinder(h.b)}finally{quietOpen=false}if(binder!==h.b)throw new Error('gone');if(fileRel!==h.rel)await openScript(h.rel)}
+    else if(fileRel!==h.rel||!$('splash').classList.contains('closed'))await openScript(h.rel);
+  }
   $('splash').classList.add('closed');
+  if(h.at!=null)navSpot(h);
 }
+function navSpot(h){var n=view.state.doc.length;view.dispatch({selection:{anchor:Math.min(h.at,n)},effects:EditorView.scrollIntoView(Math.min(h.top!=null?h.top:h.at,n),{y:'start',yMargin:16})});view.focus()}
 async function navGo(d){
   for(var i=navAt+d;i>=0&&i<navHist.length;i+=d){
     navBusy=true;
@@ -4243,6 +4284,33 @@ function androidBack(){
   return false;
 }
 window.intextBack=androidBack;
+
+/* --- The closed Infodrawer is out of reach of the keyboard ---
+   It's off-screen when closed, but its tabs and every scene in its list stayed in the Tab order, so focus vanished there for as
+   many presses as the screenplay has scenes. inert takes it out (and away from screen readers) until it opens; kept in step with
+   the body's "open" class, whichever way that changes. */
+(function(){var pn=$('panel'),sync=function(){var open=body.classList.contains('open');if(pn.inert===open)pn.inert=!open};
+  if(typeof MutationObserver==='function')new MutationObserver(sync).observe(body,{attributes:true,attributeFilter:['class']});sync()})();
+
+/* --- The browser's Back button (the web app) ---
+   The desktop and Android apps have their own Back; in a browser, Back (the button, a mouse's back button, Android's back gesture
+   for the installed web app) left InText for whatever page came before it. Now it does what Android's Back does (androidBack):
+   the top menu or panel closes, or the previous screen or spot comes back. Only with nothing left to go back to does the
+   browser go back for real. One extra history entry stands in front of the page for this; Chrome skips entries a page adds
+   without a click or key, so it's put back at the next click or key press after each Back. */
+if(!tauri&&window.history&&history.pushState){
+  var backArmed=false,backLeaving=false;
+  try{history.replaceState({intext:'page'},'')}catch(e){}
+  var armBack=function(){if(backArmed||backLeaving)return;try{history.pushState({intext:'back'},'');backArmed=true}catch(e){}};
+  document.addEventListener('pointerdown',armBack,true);document.addEventListener('keydown',armBack,true);
+  window.addEventListener('popstate',function(e){
+    if(backLeaving)return;
+    if(e.state&&e.state.intext==='back'){backArmed=true;return}       // Forward onto it again: nothing to do
+    if(!(e.state&&e.state.intext==='page'))return;
+    backArmed=false;
+    if(!androidBack()){backLeaving=true;history.back()}              // nothing left to close or go back to: leave
+  });
+}
 
 async function reloadDoc(){
   if(!$('splash').classList.contains('closed')){showSplash();return}
@@ -4865,9 +4933,11 @@ $('updGo').onclick=async function(){
   finally{updBusy=false}
 };
 
-// Jump to a scene: move the caret to the start of line i and scroll it to the top with a little headroom.
+// Jump to a scene: move the caret to the start of line i and scroll it to the top with a little headroom. The jump is a step in
+// Back and Forward, like a link in a browser: Back returns to the spot you jumped from, in this screenplay (navJump).
 function goto(i){
   const p=view.state.doc.line(i+1).from;
+  navJump(p);
   view.dispatch({selection:{anchor:p},effects:EditorView.scrollIntoView(p,{y:'start',yMargin:16})});
   view.focus();
 }
@@ -5249,7 +5319,7 @@ view=createEditor(ed,{
     sync(state);queueSave();
     if(native){clearTimeout(renameT);renameT=setTimeout(function(){maybeRename().catch(function(){})},20000)}
   },
-  onCaret:function(){caretMoved=true;centerCaret(false)},
+  onCaret:function(){caretMoved=true;centerCaret(false);savePosSoon()},
   onRenamed:function(a,b){charRenamed(a,b)},
   onFold:function(){saveFolds()},
   onFocus:function(){body.classList.add('typing')},

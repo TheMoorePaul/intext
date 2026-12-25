@@ -203,7 +203,10 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
   the start page), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word).
-  On Android, the phone's Back button does the same, after first closing whatever menu or panel is open.
+  Jumping to a scene from the Infodrawer is a step too, so Back returns to the spot you jumped from. On Android, the phone's
+  Back button does the same, after first closing whatever menu or panel is open; in the web app, so does the browser's Back
+  button (it leaves InText only when there's nothing left to go back to). Each screenplay and note opens where you left it:
+  the cursor and the part you were looking at, remembered on this device.
   In a screenplay, **Alt+↑** collapses every scene to its heading and **Alt+↓** expands them all again (in notes, which have no
   scenes, they still move a line up or down). In a text box (Find, the title page, a comment) the keys do what they normally do
   there. **Reload** (read the document you're on again from disk, and rescan the Binder's files; if nothing changed, nothing is

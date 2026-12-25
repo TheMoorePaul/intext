@@ -10,6 +10,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+## [0.46.6] - 2026-12-25
+
 ### Fixed
 - On Android, after tapping Download on an update, the same update is no longer offered again a few seconds later (the start-up check could ask right after a Download from the start page) or at the daily check. Checking for updates by hand says the version is already in Downloads, and can download it again.
 

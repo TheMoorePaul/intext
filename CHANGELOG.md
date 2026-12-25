@@ -10,15 +10,13 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
-### Added
-- Jumping to a scene from the Infodrawer is a step in Back and Forward: Back returns to the spot you jumped from.
-- In the web app, the browser's Back button (and a mouse's back button, and the back gesture for the installed web app) is InText's own Back: it closes the open menu or panel, or goes back to the previous screen or spot, and leaves InText only when there's nothing left.
+## [0.46.5] - 2026-12-25
 
 ### Fixed
+- Back (Alt+←, ⌘[ on a Mac, Android's Back button) returns to the spot you jumped from after jumping to a scene from the Infodrawer, instead of skipping to the previous screenplay.
+- In the web app, the browser's Back button (and a mouse's back button, and the back gesture for the installed web app) no longer leaves InText: it closes the open menu or panel, or goes back to the previous screen or spot, and leaves only when there's nothing left.
 - Each screenplay and note opens where you left it (the cursor and the part on screen), after switching or restarting. Before, the cursor went to the top while the page stayed scrolled wherever the previous file had been.
 - The closed Infodrawer is no longer in the keyboard's Tab order: its tabs and every scene in its list took invisible stops.
-
-### Fixed
 - A screenplay or note deleted, renamed or moved outside InText while open (in the Finder, Explorer or by a sync service) is no longer quietly written back at its old place on the next save. InText asks: save it again where it was, or close it (its text is kept in Backups first).
 - Duplicate copies a screenplay's styling too (custom fonts and sizes, remembered co-authors), and its folded scenes.
 - Renaming or moving a file, including the automatic rename from its title, keeps its folded scenes and where its PDF was last saved. Moving to another Binder now carries custom sizes and remembered co-authors even without custom fonts.

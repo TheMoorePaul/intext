@@ -10,6 +10,12 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+### Fixed
+- A screenplay or note deleted, renamed or moved outside InText while open (in the Finder, Explorer or by a sync service) is no longer quietly written back at its old place on the next save. InText asks: save it again where it was, or close it (its text is kept in Backups first).
+- Duplicate copies a screenplay's styling too (custom fonts and sizes, remembered co-authors), and its folded scenes.
+- Renaming or moving a file, including the automatic rename from its title, keeps its folded scenes and where its PDF was last saved. Moving to another Binder now carries custom sizes and remembered co-authors even without custom fonts.
+- The Binder check finds a save that was cut off and left its newest text in a hidden file, and offers it back: as the file if that's gone, otherwise beside it as "(recovered)".
+
 ## [0.46.4] - 2026-12-24
 
 ### Fixed

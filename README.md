@@ -458,6 +458,8 @@ No accounts, no servers, no "collaboration seats":
 
 - If a screenplay or note changes on disk while you have unsaved edits, InText asks: keep mine, use theirs, or keep both (yours is saved as
   `Name (my version <date time>).fountain`). With nothing unsaved, it quietly reloads and lets you know.
+- If the open screenplay or note is deleted, renamed or moved on disk (someone else, the Finder, a sync service), InText never
+  writes it back on its own: it asks whether to save it again where it was, or close it (its text is kept in Backups first).
 - That check runs when the window gets focus back, and every 15 seconds.
 - The Binder dictionary is merged on save, so two people adding words don't wipe each other out. Your own dictionary, recent
   Binders, theme, accent color and the rest of Settings are per user and live outside the Binder.

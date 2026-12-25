@@ -2006,6 +2006,46 @@ section('Title pages: any capitalization, repairs, title pages further down, tex
   ok(/var orig=diskText;setScript\(fileRel,r\.text,autoNamed\);diskText=orig;dirty=true;queueSave\(\)/.test(mjs),'fixing a title page saves the fix the usual way (the file as it was is in Backups)');
 }
 
+// --- File management audit, Dec 24: run against real files in a Binder ---
+console.log('\nFile management');
+{
+  await call('openBinder('+JSON.stringify(tmp)+')');await sleep(80);
+  const W=(r,t)=>fs.writeFileSync(path.join(tmp,r),t),E=r=>fs.existsSync(path.join(tmp,r));
+  W('Dup Me.fountain','INT. A - DAY\n\nX.\n');W('Fold Me.fountain','INT. B - DAY\n\nY.\n');W('Gone Me.fountain','INT. C - DAY\n\nZ.\n');W('Close Me.fountain','INT. G - DAY\n\nQ.\n');W('Away Me.fountain','INT. D\n');
+  await call('scanTree().then(function(t){tree=t})');
+  // duplicate: its styling (sizes and remembered co-authors, no fonts) comes along
+  const sf=C("styleFile('Dup Me.fountain')");fs.mkdirSync(path.dirname(sf),{recursive:true});fs.writeFileSync(sf,JSON.stringify({fonts:[],sizes:[{from:0,to:5,size:14}],authors:{line:'A and B',names:[{name:'A and B'}]}}));
+  await call("duplicateItem('Dup Me.fountain')");await sleep(50);
+  const cs=C("styleFile('Dup Me copy.fountain')");
+  ok(E('Dup Me copy.fountain')&&fs.existsSync(cs)&&JSON.parse(fs.readFileSync(cs,'utf8')).authors.line==='A and B','Duplicate copies the screenplay\'s styling too (fonts, sizes, remembered co-authors)');
+  // rename: folded scenes follow
+  await call("openScript('Fold Me.fountain')");await sleep(60);await call("store(foldKey(),JSON.stringify([0]))");
+  await call("movePath('Fold Me.fountain','Folded.fountain',false)");await sleep(60);
+  ok(/Folded\.fountain$/.test(C("foldKey()"))&&C("store(foldKey())")==='[0]','a rename takes the folded scenes along (they used to stay at the old name)');
+  // deleted outside InText while open: asked; "Save it again" puts it back
+  await call("openScript('Gone Me.fountain')");await sleep(60);fs.unlinkSync(path.join(tmp,'Gone Me.fountain'));
+  answers.length=0;answers.push('save');await call("dirty=true;flush()");await sleep(60);
+  ok(E('Gone Me.fountain')&&!answers.length,'a screenplay deleted outside InText is only written back when asked to ("Save it again where it was")');
+  // …and "Close it" keeps its text in Backups and opens another file, without writing it back
+  await call("openScript('Close Me.fountain')");await sleep(60);fs.unlinkSync(path.join(tmp,'Close Me.fountain'));
+  answers.length=0;answers.push('close');await call("dirty=true;flush()");await sleep(80);
+  const bk=fs.readdirSync(path.join(tmp,'.binder','backups')).filter(n=>/^Close Me /.test(n));
+  ok(!E('Close Me.fountain')&&bk.length>0&&C('fileRel')!=='Close Me.fountain','"Close it" leaves it gone, keeps its text in Backups, and opens another file');
+  // renamed outside: no copy appears under the old name until asked; cancelling keeps it unsaved
+  await call("openScript('Away Me.fountain')");await sleep(60);fs.renameSync(path.join(tmp,'Away Me.fountain'),path.join(tmp,'Moved Away.fountain'));
+  answers.length=0;answers.push(null);await call("dirty=true;flush()");await sleep(60);
+  ok(!E('Away Me.fountain')&&E('Moved Away.fountain')&&C('dirty')===true,'renamed outside InText: no second copy under the old name; cancelling the question keeps the text unsaved');
+  answers.length=0;await call("dirty=false");
+  // an unfinished save left behind is offered back by the Binder check
+  W('.Lost One.fountain.saving','INT. NEWEST\n');W('.Folded.fountain.saving','INT. NEWER\n');
+  const found=await call("auditBinder().then(F=>F.filter(f=>/^saving:/.test(f.id)))");
+  ok(found.length===2,'the Binder check finds unfinished saves left behind ('+found.length+')');
+  for(const f of found)await f.fix();await sleep(30);
+  ok(E('Lost One.fountain')&&fs.readFileSync(path.join(tmp,'Lost One.fountain'),'utf8')==='INT. NEWEST\n'&&E('Folded (recovered).fountain')&&fs.readFileSync(path.join(tmp,'Folded.fountain'),'utf8').indexOf('INT. B')===0&&!E('.Lost One.fountain.saving'),
+    'recovering one puts it back as the file when that\'s gone, or beside it as "(recovered)", never over anything');
+  await call("scanTree().then(function(t){tree=t})");
+}
+
 console.log('\n'+passes+' passed, '+fails+' failed');
 console.log('(temp folders: '+tmp+')');
 process.exit(fails?1:0);

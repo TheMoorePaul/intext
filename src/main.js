@@ -1095,6 +1095,7 @@ var meta={};            // the title page (Title, Credit, Author, Draft date ...
 var saveT,renameT;
 var diskText='';        // the text of the script file as we last read or wrote it: if the file differs later, someone else changed it
 var fileEol='\n';       // line endings of the file as opened, so saving doesn't silently convert a Windows file
+var moving=false;       // true while a rename or move is under way: the open file is briefly at neither name (see flush)
 var ioBusy=false;       // true while we are writing, so the "changed outside InText" check never mistakes our own save for someone else's
 var metaBlocks=[];      // title page keys whose value sits on the lines below the key, kept that way when saving
 // The title page as it was read (splitMeta's orig): fields that haven't changed are written back exactly as they were (joinMeta)
@@ -1433,6 +1434,7 @@ async function flush(){
   await flushCard().catch(failed);                          // a card open beside the screenplay saves with it
   clearTimeout(saveT);
   if(!native||!filePath||!dirty)return;
+  if(moving){saveT=setTimeout(function(){flush().catch(failed)},500);return}   // mid-rename: saved once it has its new name
   dirty=false;                                              // cleared first: anything typed during the write marks it dirty again
   ioBusy=true;
   try{
@@ -1442,6 +1444,10 @@ async function flush(){
       var disk=await readText(filePath);
       if(disk!==diskText&&!(await resolveConflict(disk)))return;
     }
+    // Gone: deleted, renamed or moved outside InText (the Finder, Explorer, a sync service). Writing it now would quietly bring
+    // a deleted file back, or leave a second copy under the old name. Asked first (resolveMissing).
+    else if(!missingOk&&!(await resolveMissing()))return;
+    missingOk=false;                                        // (an answer covers this one save; gone again later, asked again)
     if(!mdMode)stampDraft();
     var text=composeText();
     if(fileEol!=='\n')text=text.replace(/\n/g,fileEol);
@@ -1451,6 +1457,30 @@ async function flush(){
     savedOk();
   }catch(e){dirty=true;journal();throw e}finally{ioBusy=false}
   if(!mdMode)showDraft();
+}
+// The open file is no longer where InText opened it: deleted, renamed or moved outside InText. Asked once, with the text still
+// on the Writing Desk: put it back where it was, or close it (its text is kept in Backups first, so closing loses nothing).
+// Cancelling keeps it open and unsaved, and asks again at the next save. Returns true when the save may go ahead.
+var missingAsking=false,missingOk=false;                     // missingOk: "Save it again" was chosen, for the save that follows
+async function resolveMissing(){
+  if(missingAsking)return false;missingAsking=true;
+  try{
+    var kind=mdMode?'note':'screenplay',name=baseName(fileRel||filePath||'');
+    var choice=await ask({title:'This '+kind+' was moved or deleted',message:'“'+name+'” isn’t where InText opened it any more: it was deleted, renamed or moved outside InText. The text is still here.',choices:[
+      {label:'Save it again where it was',value:'save'},
+      {label:'Close it (a copy goes to Backups)',value:'close'}]});
+    if(choice==='save'){dirty=true;missingOk=true;return true}
+    if(choice==='close'){await closeGone();return false}
+    dirty=true;return false;                                   // (cancelled: still unsaved, asked again next time)
+  }finally{missingAsking=false}
+}
+// Closes a file that's gone, after keeping its text in Backups, and opens another one (or the Shelf for a loose screenplay)
+async function closeGone(){
+  try{await ensureDir(bpath('backups'));await writeText(join(bpath('backups'),backupName(fileRel)),composeText())}catch(e){}
+  clearTimeout(saveT);clearTimeout(renameT);dirty=false;clearJournal();fileRel=filePath=null;
+  tree=await scanTree();
+  if(loose){showSplash();return}
+  var all=flatRels(tree);if(all.length)await openScript(all[0]);else{await newScriptIn('');offerTitlePage(fileRel)}
 }
 // The file changed on disk while we hold unsaved edits. Three ways out; cancelling keeps the edits and asks again at the next save.
 async function resolveConflict(disk){
@@ -1479,8 +1509,8 @@ function reloadFrom(disk){
 // Run when the window regains focus and every few seconds: pick up changes made outside InText (a collaborator's sync, another editor).
 // With unsaved edits nothing happens here; flush() notices the difference at the next save and asks.
 async function checkExternal(){
-  if(!native||!filePath||dirty||ioBusy)return;
-  if(!(await exists(filePath)))return;
+  if(!native||!filePath||dirty||ioBusy||moving)return;
+  if(!(await exists(filePath))){if(await resolveMissing())await flush();return}     // gone while InText was in the background (saved at once if asked)
   var disk=await readText(filePath);
   if(disk!==diskText&&!dirty&&!ioBusy){reloadFrom(disk);toast('Updated: this '+(mdMode?'note':'screenplay')+' was changed outside InText',4000)}
 }
@@ -2430,6 +2460,22 @@ async function auditBinder(){
       thin.length+' older backups of '+(tk.length===1?tk[0]:tk.length+' files ('+list(tk)+')')+' can go: '+ruleText(rule)+' Move the rest to the Trash, together in one folder. (Choose a schedule with Backups, at the bottom of the Binder tab, and InText does this by itself.)',
       async function(){await trashTogether(bdir,thin,'Older backups')});
   }
+  // A save cut off at the wrong moment leaves its newest text in a hidden ".Name.fountain.saving" next to the file (native.js
+  // writeText). Offered back: as the file itself when that's gone, otherwise as a recovered copy beside it; never over anything.
+  for(var sd of ['' ].concat(dirRels(tree))){
+    var sents=await listDir(absPath(sd)).catch(function(){return []});
+    for(var se of sents){var sm=!se.dir&&/^\.(.+)\.saving$/.exec(se.name);if(!sm)continue;
+      (function(dir,leftover,real){
+        var lrel=(dir?dir+'/':'')+real,ext=extOf(real),stem=real.slice(0,real.length-ext.length);
+        add('Leftovers','saving:'+lrel,'An unfinished save of “'+real+'” was left behind'+(have.has(lrel)?' (newer than the file, perhaps). Keep it as “'+stem+' (recovered)'+ext+'”':'. Put it back as “'+real+'”')+'.',
+          async function(){
+            var from=join(absPath(dir),leftover);
+            if(!(await exists(absPath(lrel)))){await renameFile(from,absPath(lrel));return}
+            var to=await uniqueRel(dir,stem+' (recovered)',ext);await renameFile(from,absPath(to));
+          });
+      })(sd,se.name,sm[1]);
+    }
+  }
   var fp='fountain:folds:',sep=binder.indexOf('\\')>-1?'\\':'/',fk=[];
   try{for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key&&key.indexOf(fp+binder+sep)===0){var fr=key.slice((fp+binder+sep).length).split(sep).join('/');if(!have.has(fr))fk.push(key)}}}catch(e){}
   if(fk.length)add('Leftovers','folds:'+fk.length,'Folded scenes remembered for '+(fk.length===1?'a file':fk.length+' files')+' no longer in the Binder. Forget them.',async function(){fk.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})});
@@ -2683,9 +2729,12 @@ async function moveFileAcross(srcB,rel,dest,destDir){
     if(used.length)await writeJson(join(db,'images.json'),di);
     text=renameImageLines(text,ren);
     // styling, and the fonts it uses (unless the destination binder already has a font of that name)
+    // (any of it: sizes or remembered co-authors without custom fonts used to stay behind)
     var sty=await readJson(c.styleOf(rel),null);
-    if(sty&&sty.fonts&&sty.fonts.length){
+    if(sty&&((sty.fonts&&sty.fonts.length)||(sty.sizes&&sty.sizes.length)||sty.authors)){
       await ensureDir(join(db,'styles'));await writeJson(join(join(db,'styles'),nrel.replace(/\//g,'__')+'.json'),sty);
+    }
+    if(sty&&sty.fonts&&sty.fonts.length){
       var df=await readJson(join(db,'fonts.json'),[]),need={};sty.fonts.forEach(function(m){need[m.font]=1});
       for(var fam of Object.keys(need)){
         if(df.some(function(x){return x.family===fam}))continue;
@@ -2696,6 +2745,7 @@ async function moveFileAcross(srcB,rel,dest,destDir){
     }
   }
   await writeText(join(ddir,nm),text);
+  keepPerFile(srcB,rel,dest,nrel);                                  // its folds and PDF place go with it
   // its backups are copied along (copied, not moved: the binders can be on different drives, and the originals stay with the
   // original, which goes to the Trash; the source binder's structure audit offers them to the Trash later)
   try{
@@ -3154,7 +3204,9 @@ async function renameItem(rel,isDir){
 async function movePath(from,to,isDir,later){              // later: the caller refreshes the Binder tab once it's done
   await flush();
   var moved=isDir?flatRels(tree).filter(function(r){return r.indexOf(from+'/')===0}):[from];
-  await renameFile(absPath(from),absPath(to));
+  moving=true;
+  try{await renameFile(absPath(from),absPath(to))}catch(e){moving=false;throw e}
+  moved.forEach(function(r){keepPerFile(binder,r,binder,to+r.slice(from.length))});   // folded scenes, the PDF's place
   for(var i=0;i<moved.length;i++){
     var nw=to+moved[i].slice(from.length);
     try{if(await exists(styleFile(moved[i])))await moveStyle(styleFile(moved[i]),styleFile(nw))}catch(e){}
@@ -3163,9 +3215,18 @@ async function movePath(from,to,isDir,later){              // later: the caller 
   // A loose screenplay is on the Shelf by its full path, so the Shelf follows the rename
   if(loose)store(RECENT,JSON.stringify(recents().map(function(p){return p===absPath(from)?absPath(to):p})));
   if(fileRel&&(fileRel===from||fileRel.indexOf(from+'/')===0)){fileRel=to+fileRel.slice(from.length);filePath=absPath(fileRel);store(LAST+binder,fileRel)}
+  moving=false;
   navHist.forEach(function(h){if(h.b===binder&&h.rel&&(h.rel===from||h.rel.indexOf(from+'/')===0))h.rel=to+h.rel.slice(from.length)});   // Back finds it at its new name
   if(!later)await refreshScripts();
 }
+// What InText remembers about a file by its path, in this device's storage: its folded scenes, and where its PDF was last saved.
+// A rename or move takes them along (they were left behind, and the Binder check then offered the folds as leftovers); a
+// duplicate gets a copy (copy: true). From and to are a Binder and a path inside it.
+function keepPerFile(fromB,fromRel,toB,toRel,copy){
+  var keys=[[foldKeyOf(join2(fromB,fromRel)),foldKeyOf(join2(toB,toRel))],['fountain:pdfpath:'+fromB+':'+fromRel,'fountain:pdfpath:'+toB+':'+toRel]];
+  keys.forEach(function(k){var v=store(k[0]);if(v==null||k[0]===k[1])return;store(k[1],v);if(!copy)try{localStorage.removeItem(k[0])}catch(e){}});
+}
+function join2(b,rel){return rel.split('/').reduce(join,b)}
 // Styling is kept per path, so a styling file already at the new path belongs to a file that is gone: it goes to the Trash (renames
 // never replace a file, see native.js renameFile) and this script's styling takes its place.
 async function moveStyle(from,to){
@@ -3192,7 +3253,11 @@ async function moveBackups(dir,pairs){
 // A copy next to the original, named "<name> copy" (or "copy 2"...), never over an existing file
 async function duplicateItem(rel){
   var base=baseName(rel).replace(SCRIPTX,'')+' copy',nrel=await uniqueRel(dirOf(rel),base,extOf(rel));
+  if(rel===fileRel)await flush();                                // the copy has what's on the Writing Desk
   await copyFile(absPath(rel),absPath(nrel));
+  // its styling (fonts, sizes, remembered co-authors) and folds come too: a copy that looks the same
+  try{if(await exists(styleFile(rel))&&!(await exists(styleFile(nrel)))){await ensureDir(bpath('styles'));await copyFile(styleFile(rel),styleFile(nrel))}}catch(e){}
+  keepPerFile(binder,rel,binder,nrel,true);
   await refreshScripts();
 }
 // "Move to…" lists every folder; dragging a row onto a folder does the same thing.
@@ -3993,6 +4058,7 @@ async function pdfImages(){
 // Which scenes are collapsed is kept per screenplay on this device (by heading, see folding.js), so a screenplay opens the way it
 // was left. It's a view setting, like the window size, so it isn't written into the Binder.
 function foldKey(){return 'fountain:folds:'+(filePath||'browser')}
+function foldKeyOf(p){return 'fountain:folds:'+p}
 var foldSaveT;
 function saveFolds(){clearTimeout(foldSaveT);foldSaveT=setTimeout(function(){try{var l=getCollapsed(view);if(l.length)store(foldKey(),JSON.stringify(l));else localStorage.removeItem(foldKey())}catch(e){}},400)}
 function restoreFolds(){

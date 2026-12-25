@@ -279,7 +279,10 @@ function closeLook(){recording=null;$('lookd').hidden=true}
 function showLookTab(t){
   Array.prototype.forEach.call(document.querySelectorAll('#lookd [data-pt]'),function(b){var on=b.dataset.pt===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
     // on a phone the seven tabs scroll sideways: keep the chosen one in view
-    if(on){var bar=b.parentNode,l=b.offsetLeft-bar.offsetLeft;if(l<bar.scrollLeft)bar.scrollLeft=l-8;else if(l+b.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=l+b.offsetWidth-bar.clientWidth+8}});
+    if(on){var bar=b.parentNode,l=b.offsetLeft-bar.offsetLeft,vis=[].filter.call(bar.children,function(x){return !x.hidden});
+      if(b===vis[vis.length-1])bar.scrollLeft=bar.scrollWidth;else if(b===vis[0])bar.scrollLeft=0;      // (the ends go all the way: see fadeTabs)
+      else if(l<bar.scrollLeft)bar.scrollLeft=l-8;else if(l+b.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=l+b.offsetWidth-bar.clientWidth+8;
+      fadeTabs(bar)}});
   Array.prototype.forEach.call(document.querySelectorAll('#lookd section[role=tabpanel]'),function(s){s.hidden=s.id!=='pt-'+t});
   // the keyboard focus follows the chosen tab (if it was on the tabs), so the focus ring never stays on a tab that isn't chosen
   var fb=document.querySelector('#lookd [data-pt="'+t+'"]');if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#lookd .ptabs')&&fb)fb.focus();   // (the tabs' own panels; the dictionaries' inside Spelling have theirs: dictTab)
@@ -304,7 +307,13 @@ $('lookd').addEventListener('click',function(e){
 function fadeTabs(el){var l=el.scrollLeft>2,r=el.scrollLeft+el.clientWidth<el.scrollWidth-2;el.classList.toggle('mL',l);el.classList.toggle('mR',r)}
 [].forEach.call(document.querySelectorAll('.ptabs'),function(el){
   el.addEventListener('scroll',function(){fadeTabs(el)},{passive:true});
-  el.addEventListener('click',function(e){var b=e.target.closest('button');if(b)b.scrollIntoView({block:'nearest',inline:'nearest'});setTimeout(function(){fadeTabs(el)},350)});
+  el.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+    // the first and last tabs take the row all the way to its start or end (scrolled only to "nearest", the row's own
+    // padding stayed hidden, so the last tab was still under the fade); the others just come into view
+    var tabs=[].filter.call(el.querySelectorAll('button'),function(x){return !x.hidden});
+    if(b===tabs[0])el.scrollTo({left:0,behavior:'smooth'});else if(b===tabs[tabs.length-1])el.scrollTo({left:el.scrollWidth,behavior:'smooth'});
+    else b.scrollIntoView({block:'nearest',inline:'nearest'});
+    setTimeout(function(){fadeTabs(el)},350)});
   new ResizeObserver(function(){fadeTabs(el)}).observe(el);
 });
 document.querySelector('#lookd .ptabs').addEventListener('keydown',function(e){

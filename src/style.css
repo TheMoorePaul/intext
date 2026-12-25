@@ -107,7 +107,7 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .open #sh{opacity:1;pointer-events:auto}
 .open #panel{transform:none}
 #panel h2{margin:0;padding:16px 18px 8px;font-size:15px}
-#list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 24px}
+#list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 24px;scrollbar-gutter:stable}   /* room for the scrollbar kept on every tab, so Scenes (long) and Characters (short) line up instead of jumping sideways */
 #list .sb{display:flex;gap:10px;width:100%;text-align:left;padding:10px;border-radius:var(--r);font:14px/1.3 var(--mono)}
 #list .sb:active{background:var(--line)}@media (hover:hover){#list .sb:hover{background:var(--line)}}
 #list .sb i{font-style:normal;color:var(--mute);min-width:2ch;text-align:right}
@@ -322,7 +322,7 @@ button.ttl[aria-expanded="true"]{border-color:var(--line)}@media (hover:hover){b
 .dlg.sm{width:min(420px,100%)}
 .askm{margin:0;padding:2px 18px 8px;font-size:13px;color:var(--mute);line-height:1.45;overflow-wrap:anywhere}   /* a long link breaks instead of running out of the box */
 .askm[hidden]{display:none}
-.ain{display:block;width:calc(100% - 36px);margin:4px 18px 8px;padding:8px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:16px system-ui,sans-serif}
+.ain{display:block;width:calc(100% - 64px);margin:4px 18px 8px;padding:8px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r);font:16px system-ui,sans-serif}
 .ain[hidden]{display:none}
 .ain:focus{outline:2px solid var(--accent);outline-offset:1px}
 .alist{padding:0 18px 8px;max-height:46vh;overflow-y:auto;display:grid;gap:4px}
@@ -872,7 +872,7 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .dlg.panel{width:min(480px,100%)}
 /* Appearance keeps one height whichever tab is showing (the tallest, Theme, scrolls on short screens), so it doesn't jump */
 #lookd .dlg{height:min(640px,100%);width:min(760px,100%)}   /* room for all nine tabs */
-#lookd .pbody{flex:1}
+#lookd .pbody{flex:1;scrollbar-gutter:stable}   /* (the same for Settings' tabs, some long, some short) */
 .locf[hidden]{display:none}
 .panel .pbody{overflow-y:auto;padding:0 18px 4px;min-height:0}
 .panel .lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
@@ -898,8 +898,11 @@ body:not(.focus) #sc.has-notes{--pg:max(14px,min(24px,calc((100vw - 340px)/51)))
 .panel .prow{display:flex;justify-content:flex-start;padding:2px 0 10px}
 .panel .prow button{padding:8px 14px;border-radius:var(--r);background:var(--line);font-weight:600}
 /* tabs: a row of plain labels with a line under the chosen one */
-.ptabs{display:flex;gap:4px;padding:4px 18px 0;border-bottom:1px solid var(--line)}
-.ptabs button{padding:8px 12px;margin-bottom:-1px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);font-weight:600}
+.ptabs{display:flex;gap:4px;padding:4px 18px 0}
+/* the line under the tabs belongs to the panel body, so the tabs' fade (below) doesn't fade the line with them at the edges */
+.ptabs+.pbody{border-top:1px solid var(--line);margin-top:-1px}   /* tucked 1px under the tabs, whose chosen one's line covers it */
+.ptabs{position:relative;z-index:1}
+.ptabs button{padding:8px 12px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);font-weight:600}
 .ptabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
 @media (hover:hover){.ptabs button:hover{background:none;color:var(--fg)}}
 /* rows: a title, a line saying what it does, and the On/Off state on the right for switches */
@@ -1032,7 +1035,7 @@ html.server .sp-note.sp-evict{display:none}
 
 /* ---- Help ---- */
 #helpd .dlg{width:min(560px,100%);height:min(640px,100%)}          /* one height for every tab, like Appearance */
-#helpd .pbody{flex:1}
+#helpd .pbody{flex:1;scrollbar-gutter:stable}
 #licd .dlg{height:min(80vh,720px)}#licd .pbody{flex:1}
 /* the notices are plain text with their own line breaks; small, so 78-column rules fit a phone */
 .licrule{display:block;border-top:1px solid var(--line);margin:6px 0}
@@ -1218,10 +1221,10 @@ button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}@
 /* Tabs stay on one line each; on a phone they tighten up (and scroll sideways if they ever don't fit) */
 .ptabs{overflow-x:auto;scrollbar-width:none}
 /* When the tabs run past the panel's edge (phones), the cut-off side fades out, so it's plain there's more to scroll to
-   (main.js fadeTabs sets .mL / .mR) */
-.ptabs.mR{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
-.ptabs.mL{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
-.ptabs.mL.mR{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+   (main.js fadeTabs sets .mL / .mR). 64px wide: a narrower fade read as a hard cut on a phone. */
+.ptabs.mR{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent)}
+.ptabs.mL{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 64px),transparent)}
+.ptabs.mL.mR{-webkit-mask-image:linear-gradient(to right,transparent,#000 64px,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(to right,transparent,#000 64px,#000 calc(100% - 64px),transparent)}
 .ptabs button{white-space:nowrap;flex:none}
 @media (max-width:520px){.ptabs{padding:4px 10px 0;gap:0}.ptabs button{padding:8px 9px}}
 /* Compare with a backup on a phone: Restore on its own row, ‹ All backups and Done below, none of them broken over two lines */
@@ -1406,7 +1409,7 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 /* ---------- New Screenplay (main.js askTitlePage): the title page's fields, laid out as in the title page panel (#tp, above:
    it shares those rules), with where the file goes and its name under them ---------- */
 .nsdlg{width:min(480px,calc(100vw - 24px))}   /* the small panels' width (Binder Settings, Export, Update): a form, not a question (420) */
-.nsf{padding:4px 18px 2px;max-height:min(56vh,480px);overflow-y:auto}
+.nsf{padding:4px 18px 2px;flex:1 1 auto;min-height:0;overflow-y:auto}   /* grows with the dialog to the window's height: it scrolls only on a short screen (it used to stop at 56% and hide Notes) */
 .nsname{overflow-wrap:anywhere}
 .nsname b,.askh b{color:var(--fg);font-weight:600}
 .askh{margin-top:-4px;overflow-wrap:anywhere}

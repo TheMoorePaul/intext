@@ -1108,6 +1108,17 @@ console.log('\nOutlines');
   const a=O.outlineText(O.outlineById('three-act'),'');
   ok(/^# Three-Act Structure\n/.test(a)&&/\n## Act One: Setup\n\n### Opening\n/.test(a),'acts are headings with their beats under them');
 }
+// --- Scrollbar audit, Dec 24 ---
+console.log('\nScrollbars');
+{
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/#list\{[^}]*scrollbar-gutter:stable/.test(css)&&/#lookd \.pbody\{[^}]*scrollbar-gutter:stable/.test(css)&&/#helpd \.pbody\{[^}]*scrollbar-gutter:stable/.test(css),
+    'the Infodrawer, Settings and Help keep room for a scrollbar on every tab, so switching tabs doesn\'t shift the content sideways');
+  ok(/\.nsf\{[^}]*flex:1 1 auto/.test(css)&&!/\.nsf\{[^}]*max-height:min\(56vh/.test(css),'New Screenplay grows with the window and scrolls only on a short screen');
+  ok(/\.ptabs\.mR\{[^}]*100% - 64px/.test(css)&&/\.ptabs\+\.pbody\{border-top/.test(css)&&/b===tabs\[tabs\.length-1\]\)el\.scrollTo\(\{left:el\.scrollWidth/.test(mj),
+    'tabs that run past the panel fade clearly on the cut-off side (not the line under them), and the last tab scrolls fully into view');
+}
+
 // --- Bug hunt, Dec 24: found by fuzzing and long sessions ---
 console.log('\nBug hunt fixes');
 {

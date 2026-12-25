@@ -10,6 +10,11 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+### Fixed
+- Switching tabs in Settings, Help or the Infodrawer no longer shifts the content sideways where scrollbars always show (Windows, Linux, Macs set to show them): the room for a scrollbar is kept on every tab.
+- New Screenplay no longer scrolls inside itself (hiding Notes) when the window has room: it grows to the window's height.
+- On a phone, the Settings and Help tabs fade out clearly on the side where more tabs are, the line under them stays straight to the edges, and choosing the last tab shows it fully.
+
 ## [0.46.3] - 2026-12-24
 
 ### Fixed

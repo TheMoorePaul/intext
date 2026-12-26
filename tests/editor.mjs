@@ -177,6 +177,9 @@ try{
   for(const keep of [false,true]){
     await click('.cm-content');await key('End',['Control']);
     await send('Input.insertText',{text:'\n\nEXT. ALLEY - NIGHT [[color: grey]]\n\nGREY\nIt was grey out.\n'});await sleep(700);
+    // Several lines inserted at once just after a dual-dialogue pair (a block widget) keep the blank line before them
+    if(!keep)ok(/The sign says open\.\n\nShe flips the sign\.\n\nEXT\. ALLEY/.test(await js(`document.querySelector('.cm-content').cmTile.view.state.doc.toString()`)),
+      'several lines inserted at once after a dual-dialogue pair leave the blank lines above them alone');
     await key('f',['Control']);await sleep(200);
     await js(`(()=>{const p=document.querySelector('.cm-search'),s=p.querySelector('input[name=search]'),r=p.querySelector('input[name=replace]'),k=p.querySelector('input[name=keepcase]');
       const set=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};set(s,'grey');set(r,'silver');

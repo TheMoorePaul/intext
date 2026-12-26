@@ -507,6 +507,24 @@ const signTyped=EditorView.inputHandler.of((v,from,to,text)=>{
   return true;
 });
 
+// ---------- Blank lines after a block widget, kept ----------
+// Several lines arriving at once as typed input (dictation, a keyboard that commits more than one line, Chrome's insertText)
+// are read back from the page by CodeMirror. Since its rewrite (@codemirror/view 6.44), that reading can miss an empty line
+// that sits right after a block widget (a dual-dialogue pair, a picture, a title page marker): the change comes back as
+// "replace the empty line and the line after it with that line plus the new text", which deletes the blank line. In a
+// screenplay a blank line decides what a line is (a scene heading needs one above it), so losing it changes the script.
+// When the caret is at the end of such a change, and what it replaces is only empty lines plus text the insert starts with
+// again, the writer meant to insert at the caret: do just that. Backspace and other deletions (nothing new inserted) and
+// one-line typing (no line break, which CodeMirror doesn't misread) are left alone.
+const keepBlankLines=EditorView.inputHandler.of((v,from,to,text)=>{
+  const sel=v.state.selection.main;if(from>=to||!sel.empty||sel.head!==to)return false;
+  const was=v.state.sliceDoc(from,to),lost=/^\n+/.exec(was);if(!lost)return false;
+  const kept=was.slice(lost[0].length),added=text.slice(kept.length);
+  if(!text.startsWith(kept)||!added.includes('\n'))return false;
+  v.dispatch({changes:{from:to,insert:added},selection:{anchor:to+added.length},userEvent:'input.type',scrollIntoView:true});
+  return true;
+});
+
 // ---------- How to start a blank screenplay ----------
 // A screenplay with nothing in it yet (a title page at most) offers its usual first lines on the empty line the caret is on:
 // INT. and EXT. start a scene heading; OVER BLACK opens on a black screen (sound or a voice before the first picture), then
@@ -637,7 +655,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode=
     search({top:true}),findExtras(onRenamed),                // keep capitalization, finding a character (findcase.js)
     FIND_WORDS,
     ...(md?[]:completion),
-    ...(md?[]:[signTyped]),
+    keepBlankLines,...(md?[]:[signTyped]),
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),

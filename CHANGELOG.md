@@ -26,6 +26,7 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 ### Changed
 - The folded corner on the scene-number sticky notes in the Characters tab is quieter: a softer gray crease, drawn inside the note so its outline stays whole over it.
 ### Fixed
+- Several lines arriving at once as typing (dictation, or a keyboard that commits more than one line) just after a dual-dialogue pair, a picture or a title page marker no longer delete the blank line before them, which could turn a scene heading into an ordinary line.
 - The dialog that says an update is already downloaded now shows its OK button.
 - Escape closes the folder browser, as it does every other dialog.
 - When a desktop update can't be installed, InText now says why in a dialog with Try Again and Open the Release Page (to download the installer yourself), instead of a message that faded away.

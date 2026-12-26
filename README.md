@@ -378,7 +378,8 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   the 2am idea turns out to be good.
 - **Scene colors**: right-click anywhere in a scene (or its row in the Infodrawer's Scenes tab, long-press on a phone) ›
   **Scene color**: red, yellow, blue, green, orange, purple, grey or brown, or No color. The scene gets a bar beside it at the
-  page's edge, its row in the Scenes tab a bar in the same color, and its bar in the pacing strip takes the color too. Use it for
+  page's edge, its row in the Scenes tab a bar in the same color, its bar in the pacing strip takes the color too, and so do its
+  sticky notes in the Characters tab (their fill and outline). Use it for
   whatever helps (storylines, timelines, scenes that still need work); InText reads nothing into it. It's kept in the screenplay
   as a note on the heading, `INT. DINER - NIGHT [[color: blue]]`, so it goes wherever the file goes and survives rewrites and
   reordering; InText hides the note, other Fountain apps show it as a note, and PDF and Final Draft exports leave it out.

@@ -149,7 +149,8 @@ function renderDrawer(){
       // right-click the name (or a merged alternate) to find and replace it in the screenplay
       h+='<div class="ch'+(merging?' pick':'')+(k>-1?' on':'')+'" data-n="'+esc(c.name)+'"><div class="chh"><b class="rn" data-rn="'+esc(c.name)+'" title="Right-click to find and replace '+esc(c.name)+'">'+esc(c.name)+'</b>'+tags+(k>-1?'<i class="ord">'+(k+1)+'</i>':'')+'<span>'+ns+(ns===1?' scene':' scenes')+'</span></div>'
         +(c.alts.length?'<div class="alts">Also: '+c.alts.map(function(a){return '<span class="rn alt" data-rn="'+esc(a)+'" title="Right-click to find and replace '+esc(a)+'">'+esc(a)+'</span>'}).join(', ')+'<button data-split="'+esc(c.name)+'">Split</button></div>':'')
-        +'<div class="chips">'+(c.sc.map(function(s){return '<button data-i="'+a.idx[s]+'">'+s+'</button>'}).join('')||'<em>Not in a scene yet</em>')+'</div></div>';
+        // (a colored scene's note takes its color: colors.js, style.css .chips)
+        +'<div class="chips">'+(c.sc.map(function(s){var it=items[a.idx[s]],col=it&&it.color;return '<button data-i="'+a.idx[s]+'"'+(col?' data-color="'+col+'"':'')+'>'+s+'</button>'}).join('')||'<em>Not in a scene yet</em>')+'</div></div>';
     });
   }
   L.innerHTML=h;L.scrollTop=st;

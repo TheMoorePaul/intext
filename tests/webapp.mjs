@@ -906,6 +906,9 @@ try{
     ok(await js(`!/color/.test(document.querySelector('.cm-content').innerText)&&/INT\. DINER - NIGHT/.test(document.querySelector('.cm-content').innerText)`),'the color note on the heading is hidden on the page');
     await infobar('s');
     ok(await js(`[...document.querySelectorAll('#list .sb[data-sc]')].map(b=>b.dataset.color||'-').join()`)==='blue,orange,-,blue','the Scenes tab marks each colored scene in its color');
+    await infobar('c');
+    const maya=await js(`(()=>{const c=[...document.querySelectorAll('#list .ch')].find(x=>/MAYA/.test(x.querySelector('.rn').textContent));const b=c&&c.querySelector('.chips button');return b?[b.textContent,b.dataset.color||'-',getComputedStyle(b).backgroundColor!=='rgba(0, 0, 0, 0)']:null})()`);
+    ok(maya&&maya[0]==='1'&&maya[1]==='blue'&&maya[2],'in the Characters tab, the sticky note for a colored scene is tinted in its color '+JSON.stringify(maya));
     // right-click the third scene's heading › Scene color › Green
     await js(`document.body.classList.remove('open')`);await sleep(400);
     await js(`(()=>{const l=[...document.querySelectorAll('.cm-line')].find(x=>/INT\. TRUCK/.test(x.textContent));const r=l.getBoundingClientRect();l.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+30,clientY:r.top+r.height/2}))})()`);await sleep(500);

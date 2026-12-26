@@ -190,6 +190,10 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 .chips button:active{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}@media (hover:hover){.chips button:hover{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}}
 .chips button::after{content:"";position:absolute;right:0;bottom:0;width:8px;height:8px;
   background:linear-gradient(135deg,transparent calc(50% - .5px),var(--crease) calc(50% - .5px),var(--crease) calc(50% + .5px),transparent calc(50% + .5px))}
+/* A colored scene's note (right-click › Scene color) is tinted in its color, as a colored card is: the card color as its fill
+   and the color's ink as its outline, which stays the same when pointed at; its crease is softened between the two */
+.chips button[data-color],.chips button[data-color]:active{background:var(--cc);border-color:var(--cd);--crease:color-mix(in srgb,var(--cd) 45%,var(--cc))}
+@media (hover:hover){.chips button[data-color]:hover{background:var(--cc);border-color:var(--cd)}}
 
 /* Stats box at the bottom of the Scenes tab: pages, scenes, estimated running time and how long the app has been open */
 #stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 12px 12px;padding:10px 6px;border:1px solid var(--line);border-radius:var(--r);text-align:center}

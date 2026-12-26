@@ -20,7 +20,7 @@ export const onServer=()=>typeof document!=='undefined'&&!!document.querySelecto
 const SRV=onServer();
 
 export const WEB_ROOT=SRV?S.ROOT:'/web';
-export const DISK_ROOT='/disk';
+const DISK_ROOT='/disk';
 // Real folders on the computer (File System Access): Chrome and Edge on a desktop only; phones, Safari and Firefox keep
 // Binders in the browser's own storage
 export const hasDiskFolders=()=>!SRV&&typeof window!=='undefined'&&'showDirectoryPicker' in window&&!/Android|iPhone|iPad/.test(navigator.userAgent||'');

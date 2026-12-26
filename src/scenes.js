@@ -27,7 +27,7 @@ export function sectionEighths(items,lens,lineAt){
 
 // A scene's block: its heading line up to (not including) the next scene heading or section, or the end of the script.
 // Synopses and notes right after the heading travel with it; a section belongs to what follows it, so it stays put.
-export function sceneBlock(items,i){
+function sceneBlock(items,i){
   let j=i+1;while(j<items.length&&items[j].type!=='scene'&&items[j].type!=='sec')j++;
   return [i,j];
 }

@@ -40,7 +40,7 @@ export function mdBlocks(lines){
 // A #tag: a # straight before a word (no space, which is what makes "# Heading" a heading instead), at the start of a line or
 // after a space or an opening bracket. It needs a letter somewhere, so "#1" or "#2024" stay plain text. Tags are searchable: they
 // are listed in the Outline tab, and Ctrl/Cmd+click on one finds it in the note.
-export const TAG=/(^|[\s(\[])(#[\p{L}\p{N}_][\p{L}\p{N}_\-\/]*)/gu;
+const TAG=/(^|[\s(\[])(#[\p{L}\p{N}_][\p{L}\p{N}_\-\/]*)/gu;
 const hasLetter=t=>/\p{L}/u.test(t);
 // Every tag in a note, with how often it's used: [{tag, n}], most used first (then alphabetical)
 export function mdTags(lines,items){

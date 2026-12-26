@@ -33,7 +33,7 @@ export const backupBaseOf=rel=>String(rel).replace(/\.[^./]+$/,'').replace(/\//g
 // (a file left alone for months keeps its last sessions in full). Only the files in wanted ("<base><ext>" keys) are thinned:
 // backups of files that are gone are a separate finding. Returns the names to take away; main.js sends them to the Trash, after
 // asking, through the structure audit.
-export const KEEP_NEWEST=10,THIN_DAY=864e5;
+const KEEP_NEWEST=10,THIN_DAY=864e5;
 function backupWhen(file){
   const m=String(file).match(/ (\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)\.[^.]+$/);
   return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):null;
@@ -42,7 +42,7 @@ function backupWhen(file){
 function weekKey(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7));return x.toDateString()}
 // rule: how the writer chose to thin (the Binder's Backups panel, kept in .binder/binder.json): {mode:'age', days} keeps by the
 // schedule above with `days` of daily backups (30 unless set), {mode:'count', keep} keeps each file's newest `keep`.
-export const BACKUP_RULE={mode:'age',days:30,keep:50};
+const BACKUP_RULE={mode:'age',days:30,keep:50};
 export function backupRule(v){
   const r=v&&typeof v==='object'?v:{},num=(x,lo,hi,d)=>Number.isFinite(+x)&&+x>0?Math.min(hi,Math.max(lo,Math.round(+x))):d;
   return {mode:r.mode==='count'?'count':'age',days:num(r.days,2,365,BACKUP_RULE.days),keep:num(r.keep,5,1000,BACKUP_RULE.keep)};

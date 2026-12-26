@@ -74,7 +74,7 @@ export const setImageHost=h=>{imageHost=h};
 // Dispatch this when a picture finished loading or its width changed, so the widgets are rebuilt.
 export const refreshImages=StateEffect.define();
 // Title page flags and the folded text above a title page (main.js sets them; see the model below)
-export const titleFlags=StateEffect.define();
+const titleFlags=StateEffect.define();
 export function setTitleFlags(v,o){v.dispatch({effects:titleFlags.of(o)})}
 export function getPreamble(v){const m=v.state.field(model,false);return m&&m.tf.pre!=null?m.tf.pre:null}
 // The marker that stands in for a title page further down the script. A click shows its lines (the caret goes into them).
@@ -214,7 +214,7 @@ const hide=Decoration.replace({}),gray=Decoration.mark({class:'fm'});
 // Settings › View › Show Force Flags: the markers show in gray on every line, not just the one being edited (emphasis * and _
 // still hide). setShowFlags redraws the page.
 let showFlags=false;
-export const flagsChanged=StateEffect.define();
+const flagsChanged=StateEffect.define();
 export function setShowFlags(v,on){showFlags=!!on;if(v)v.dispatch({effects:flagsChanged.of(null)})}
 
 // One class per line from its Fountain type. Force-flag markers are hidden unless the line is being edited.

@@ -9,7 +9,7 @@
 // original publisher and no font licence is stretched by passing files around.
 import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate';
 
-export const PACK_VERSION=1;
+const PACK_VERSION=1;
 
 // fonts: [{family,source,file,bytes?}]  styles: [{from,to,font,text}]  sizes: [{from,to,size,text}]  dictionary: [word]
 // images: [{name,bytes,width,px}] pictures the script uses; they always travel with it (a script with holes where pictures were is useless)

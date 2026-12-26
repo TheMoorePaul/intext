@@ -7,7 +7,7 @@ const kids=n=>Array.from(n.children);
 
 // paras: [{type:'scene'|'action'|'char'|'par'|'dia'|'tr'|'center', text, dual:0|1|2}]
 // Every format is first reduced to a list of typed paragraphs, then written as Fountain here. That keeps all the Fountain quirks in one place.
-export function parasToFountain(paras,meta={}){
+function parasToFountain(paras,meta={}){
   // Fountain needs a blank line between elements, but never two in a row.
   const out=[],gap=()=>{if(out.length&&out[out.length-1]!=='')out.push('')};
   Object.keys(meta).forEach(k=>{if(meta[k])out.push(k+': '+meta[k])});

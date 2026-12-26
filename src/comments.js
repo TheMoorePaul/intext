@@ -37,7 +37,7 @@ export function stack(cards){
 
 // Text typed into a card, made safe to put between the delimiters: a "]]" (or "-->") would end the comment early, so it gets a
 // space in the middle (and a Fountain note ending in "]" gets a space before the closing "]]").
-export function cleanComment(t,md){return md?t.replace(/--+>/g,m=>m.slice(0,-1)+' >'):t.replace(/\]\]/g,'] ]').replace(/\]$/,'] ')}
+function cleanComment(t,md){return md?t.replace(/--+>/g,m=>m.slice(0,-1)+' >'):t.replace(/\]\]/g,'] ]').replace(/\]$/,'] ')}
 
 // The edit that puts new text into a comment: {from,to,insert} for the part between the delimiters.
 export function commentEdit(n,text,md){

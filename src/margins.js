@@ -45,7 +45,7 @@ const MIN_W=120,MAX_W=230,PAD=14;   // card width limits, space from the window 
 // 'cards' (cards in the margins) or 'flags' (no room for cards: flags in the text). Set by the plugin below after each layout.
 const setMode=StateEffect.define();
 // Ask the plugin to put the caret in the card of the comment that starts at this position (used by "Add comment").
-export const focusComment=StateEffect.define();
+const focusComment=StateEffect.define();
 
 // A zero-width stand-in where a hidden comment sits: it keeps the spot addressable, and the card's line ends there.
 class Spot extends WidgetType{

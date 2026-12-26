@@ -14,7 +14,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){ret
 export function shelf(){const r=read(RECENT);return r.concat(read(FOUND).filter(p=>!r.includes(p)))}
 // What each Binder is for (Feature, Series, Short), remembered here so the Shelf can label its covers before the app has loaded
 // (main.js kindOf keeps it up to date). A Binder with no kind, or one not looked at yet, is labeled "Binder".
-export const KINDS_KEY='fountain:kinds';
+const KINDS_KEY='fountain:kinds';
 const KIND_LABEL={feature:'Feature',series:'Series',short:'Short'};
 const readKinds=()=>{try{const o=JSON.parse(localStorage.getItem(KINDS_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}};
 export function rememberKind(p,k){const o=readKinds();if(o[p]===k)return false;o[p]=k;try{localStorage.setItem(KINDS_KEY,JSON.stringify(o))}catch(e){}return true}
@@ -27,7 +27,7 @@ export function setFound(list){
 // Binders look like binders (a colored spine with rings), loose screenplays like a script with brass brads, notes like a page
 // with a folded corner. The full path is the tooltip. With more than five things on the Shelf they stand spine-out instead (the
 // name running up the spine, as on a real shelf), and a spine opens out into its cover when pointed at or tapped.
-export const SPINES_FROM=5;         // more than this many: spines
+const SPINES_FROM=5;         // more than this many: spines
 const DUSTY='Looking a little dusty...<br>Start writing to add some Binders to your Shelf!';
 // heading and empty are for the Move to Binder panel, which draws the same shelf with only the other Binders on it
 export function shelfHtml(list,{heading='On Your Shelf',empty=DUSTY}={}){

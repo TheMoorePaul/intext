@@ -12,7 +12,7 @@ const tag=(b,o)=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]);
 const CP1252={128:0x20AC,130:0x201A,131:0x0192,132:0x201E,133:0x2026,134:0x2020,135:0x2021,136:0x02C6,137:0x2030,138:0x0160,139:0x2039,
   140:0x0152,142:0x017D,145:0x2018,146:0x2019,147:0x201C,148:0x201D,149:0x2022,150:0x2013,151:0x2014,152:0x02DC,153:0x2122,154:0x0161,
   155:0x203A,156:0x0153,158:0x017E,159:0x0178};
-export const codeToUnicode=c=>c<128||c>159?c:(CP1252[c]||0);
+const codeToUnicode=c=>c<128||c>159?c:(CP1252[c]||0);
 
 // WOFF 1.0 -> a plain sfnt (TTF/OTF): the same tables, uncompressed, with a fresh table directory
 function unwoff(b){

@@ -54,7 +54,7 @@ export function keyLine(line){
 // A key line whose key is a title page key (Title, TITLE, Writer, Tittle ...)
 // (Every key line has a colon: a line without one is answered at once. The parser asks this of every line on every keystroke,
 // so skipping the pattern there makes typing in a long screenplay noticeably lighter on a phone, with the same answers.)
-export function knownKeyLine(line){if(line.indexOf(':')<0)return null;const k=keyLine(line);if(!k)return null;const c=canonKey(k.key);return c?Object.assign(k,{canon:c}):null}
+function knownKeyLine(line){if(line.indexOf(':')<0)return null;const k=keyLine(line);if(!k)return null;const c=canonKey(k.key);return c?Object.assign(k,{canon:c}):null}
 
 // Lines that are clearly screenplay, not title page: a scene heading, a transition, a forced element, a section, a page break
 const SCRIPTY=/^\s*((INT|EXT|EST|INT\.?\/EXT|I\/E)[. ]|\.[^.]|FADE (IN|OUT)|[A-Z ]+TO:\s*$|>|!|@|~|=|#|\[\[|\/\*|===)/;
@@ -283,12 +283,6 @@ export function joinAuthorList(names,lines){
 }
 // Whether the list has to be remembered to read back the same: a name with & or "and" in it that the line would split apart
 export const authorsNeedMemory=names=>{const line=joinAuthorList(names);return JSON.stringify(splitAuthorList(line).names.map(x=>x.name))!==JSON.stringify((names||[]).map(x=>String(x.name||'').trim()).filter(Boolean))};
-// ('Paul Moore', 'Jane Roe, Kit Marlowe', '&') -> "Paul Moore & Jane Roe & Kit Marlowe"; join 'lines': one name per line
-export function joinAuthors(main,coText,join){
-  const co=String(coText||'').split(/\s*[,;]\s*/).map(s=>s.trim()).filter(Boolean);
-  const n=[String(main||'').trim()].concat(co).filter(Boolean);
-  return join==='lines'?n.join('\n'):n.join(' '+(join==='and'?'and':'&')+' ');
-}
 // An author line as the header shows it: names on lines of their own (Authors:) joined with & ("Paul Moore & Jane Roe")
 export function authorsShown(line){
   const s=splitAuthors(line);return s.join==='lines'?[s.main].concat(s.co).join(' & '):String(line||'').replace(/\s*\n\s*/g,' ').trim();

@@ -449,7 +449,7 @@ html.waiting .sp-actions,html.waiting #spRecent{opacity:.5;pointer-events:none}
 #list .newbinder:focus-visible{color:var(--fg);border-color:var(--accent)}@media (hover:hover){#list .newbinder:hover{color:var(--fg);border-color:var(--accent)}}
 .md-code{font-family:var(--mono);font-size:.92em;background:color-mix(in srgb,var(--fg) 5%,transparent)}
 .md-hr{color:var(--mute)}
-.md-m,.md-hmark{color:var(--mute)}
+.md-m{color:var(--mute)}
 .md-b{font-weight:700}.md-i{font-style:italic}
 .md-c{font-family:var(--mono);font-size:.92em;background:color-mix(in srgb,var(--fg) 8%,transparent);border-radius:2px}
 .md-a{color:var(--accent)}.md-u{color:var(--mute);text-decoration:underline}
@@ -1067,7 +1067,6 @@ html.web .hl-app,html:not(.web) .hl-web,html.server .hl-web:not(.hl-srv),html:no
 html.web .hl-desk,html.android .hl-desk,html:not(.android) .hl-droid{display:none}   /* deleting: desktop (system Trash) or Android (.binder/trash) */
 html:not(.mobile) .hl-touch{display:none}
 html.mobile .hl-nav{display:none}   /* Back, Forward, Reload, On Your Shelf keys: desktop and web only (main.js nav keys) */
-html.android .hl-nodroid{display:none}
 /* The start page's quote: a quiet line under the Shelf, not a banner */
 .sp-quote{margin:26px auto 0;max-width:440px;text-align:center;color:var(--mute)}
 .sp-quote blockquote{margin:0;font:italic 15px/1.5 var(--mono);color:var(--fg)}

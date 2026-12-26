@@ -34,7 +34,7 @@ export function flag(k){return function(t,col){
 }}
 
 // Apply an action to the line holding the caret as ONE transaction, so it is a single undo step.
-export function editLine(view,fn){
+function editLine(view,fn){
   const s=view.state,h=s.selection.main.head,l=s.doc.lineAt(h),r=fn(l.text,h-l.from);
   view.dispatch({changes:{from:l.from,to:l.to,insert:r.t},selection:{anchor:l.from+r.col},scrollIntoView:true,userEvent:'input'});
   view.focus();
@@ -81,7 +81,7 @@ export function retype(text,to){
 // Heading, Dialogue. An empty line starts at Scene Heading (Tab) or Parenthetical (Shift+Tab).
 // A line that reads INT./EXT. on its own skips Dialogue: without a flag it's a scene heading again, so that step would change
 // nothing on the page (Tab would seem to do nothing).
-export function nextStep(text,type,dir,remembered){
+function nextStep(text,type,dir,remembered){
   let i=remembered!==undefined?ORDER.indexOf(remembered):stepOf(text,type);
   if(i<0)i=dir>0?-1:ORDER.length;
   let to=ORDER[(i+dir+ORDER.length)%ORDER.length];

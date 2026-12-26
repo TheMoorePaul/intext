@@ -63,7 +63,7 @@ export function charactersOf(items,aliases={}){
   return [...by.values()].sort((a,b)=>b.scenes.length-a.scenes.length||b.speeches-a.speeches||(a.name<b.name?-1:1));
 }
 // "1ˢ, 2, 4Aˢ": the scenes a character is in, with a small S (U+02E2, so it reads the same in any app) where they speak
-export const SPEAKS='ˢ';
+const SPEAKS='ˢ';
 export const sceneMarks=c=>(c.appears||c.scenes).map(n=>n+(!c.talks||c.talks.has(n)?SPEAKS:'')).join(', ');
 
 // Is this character's name a proper name (MAYA, DETECTIVE HARRIS), or a description (WAITRESS, OLD MAN, COP #2)?
@@ -111,7 +111,7 @@ export const sceneFile=(s,title)=>(safe(title)||'Screenplay')+' Scene '+safe(s.n
 // lets the Outline tab of any note list and find the cards.
 // The questions on a Character Card. The first four are on every new card, and show with their answers on the board; the
 // rest are added from the open card (More questions), for when the writer wants to dig deeper.
-export const CORE_QUESTIONS=['Who are they?','What do they want?','What’s keeping them from getting it?','What must they do to get what they want (or do they)?'];
+const CORE_QUESTIONS=['Who are they?','What do they want?','What’s keeping them from getting it?','What must they do to get what they want (or do they)?'];
 export const MORE_QUESTIONS=['How do they see themselves?','How do they see the world?','How do they think the world sees them?','What do they like?',
   'What do they dislike?','Who is their best friend?','Who is their worst enemy?','What is their happy place?','What is their biggest fear?'];
 // Headings compared loosely: the writer may retype a question with a straight apostrophe, other capitals or no question mark
@@ -176,7 +176,7 @@ export function screenplayTitle(meta,fileName){
    Create Character Cards / Create Scene Cards also keep a list note in the folder ("<Binder>-charcards.md", "<Title>-scncards
    Cards.md"): a heading, one Markdown link per card, and the #cards tag. Any Markdown app shows it as a list of links; InText
    sees the tag and shows the cards as a grid (main.js, the board). Reordering or removing lines changes the grid. */
-export const CARDS_TAG='#cards';
+const CARDS_TAG='#cards';
 export const isCardList=text=>/^#cards[ \t]*$/m.test(String(text||''));
 // Named after the Binder (Pilot-charcards.md) or the screenplay (Night Shift-scncards.md), so lists from different Binders
 // can't be mistaken for each other once they're open, searched for or copied somewhere else.
@@ -217,9 +217,8 @@ export function resolveRel(dir,href){
 // HTML comment after the link ("- [Maya](<...>) <!-- color: blue -->"): other Markdown apps don't show it, and it moves with
 // the line when the list is reordered, and goes when the line is removed. The primary and secondary colors, grey and brown;
 // style.css draws each as a pastel in the light theme and a dark shade in the dark one.
-export const CARD_COLORS=COLORS;                            // (the app's one palette, colors.js)
 const COLOR_NOTE=/[ \t]*<!--\s*color:\s*([a-z]+)\s*-->/i;
-const colorOn=line=>{const m=String(line).match(COLOR_NOTE),c=m&&m[1].toLowerCase();return CARD_COLORS.includes(c)?c:null};
+const colorOn=line=>{const m=String(line).match(COLOR_NOTE),c=m&&m[1].toLowerCase();return COLORS.includes(c)?c:null};
 
 // The links in a list note, in order: [label](<file.md>) or [label](file.md), with the color noted on their line (or null)
 export function listLinks(text){
@@ -231,9 +230,9 @@ export function listLinks(text){
   }
   return out;
 }
-// The list with the card that links to href given a color (one of CARD_COLORS), or none (null): only that line changes.
+// The list with the card that links to href given a color (one of COLORS), or none (null): only that line changes.
 export function setCardColor(text,href,color){
-  const c=CARD_COLORS.includes(color)?color:null,lines=String(text).split('\n');
+  const c=COLORS.includes(color)?color:null,lines=String(text).split('\n');
   const at=lines.findIndex(l=>listLinks(l).some(x=>x.href===href));
   if(at<0)return text;
   lines[at]=lines[at].replace(new RegExp(COLOR_NOTE.source,'gi'),'')+(c?' <!-- color: '+c+' -->':'');

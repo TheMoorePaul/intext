@@ -47,6 +47,10 @@ listed here first.
   (`12/13/2026` stays in that style, `December 13, 2026` in that one). A screenplay without a title page doesn't get one.
 - A title page can be custom fields only (`Episode: 3`, `Production: Night Owl`). InText reads two or more such lines at the
   top as a title page when their keys are in ordinary case and a blank line follows; `MAYA: Hello.` on top stays script.
+- In a Series Binder, an episode's number and title are two title page fields, `Episode: 102` and `Episode Title: Pilot`, written
+  after `Title:` (and any `Subtitle:`). InText prints them under the title ("Pilot", then Episode 102); other apps keep them as
+  fields of their own. When a Binder stops being a Series, InText can move each `Episode Title:` into `Subtitle:` (or drop it) and
+  drops `Episode:`; when it becomes one, each `Subtitle:` can become `Episode Title:`. A copy of each file goes to Backups first.
 - InText-only things are written as standard Fountain, so other apps simply show them as notes:
   - pictures: `[[image: name]]`, where `name` is a file in `.binder/images`;
   - scene colors: `[[color: blue]]` at the end of a scene heading (`INT. DINER - NIGHT [[color: blue]]`, after any `#12#`

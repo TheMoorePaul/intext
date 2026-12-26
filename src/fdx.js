@@ -7,6 +7,7 @@
 // pictures, and InText's custom fonts and text sizes (Final Draft uses its own Courier layout).
 import {parse} from './parser.js';
 import {splitMeta,liftSubtitle} from './meta.js';
+import {episodeLines} from './episode.js';
 import {canonMeta} from './titlepage.js';
 
 const TYPE={scene:'Scene Heading',action:'Action',center:'Action',char:'Character',par:'Parenthetical',dia:'Dialogue',lyric:'Dialogue',tr:'Transition'};
@@ -49,7 +50,7 @@ function titleParas(meta){
   const cm=canonMeta(meta),get=k=>String(cm[k]||'').trim();      // (other names for a field count as it: Writer, E-mail …)
   const lines=v=>v?v.split('\n').map(l=>l.trim()).filter(Boolean):[];
   const author=get('author')||get('authors');
-  const mid=[...lines(get('title')).map(t=>t.toUpperCase()),...lines(get('subtitle'))];
+  const mid=[...lines(get('title')).map(t=>t.toUpperCase()),...lines(get('subtitle')),...episodeLines(meta)];   // (a Series episode: "Pilot", Episode 102)
   if(!mid.length&&!author)return [];
   const P=[],blank=()=>P.push('    <Paragraph Alignment="Center"><Text></Text></Paragraph>'),c=t=>P.push('    <Paragraph Alignment="Center">'+runs(t).map(x=>'<Text'+(x.style?' Style="'+x.style+'"':'')+'>'+esc(x.text)+'</Text>').join('')+'</Paragraph>');
   for(let i=0;i<17;i++)blank();

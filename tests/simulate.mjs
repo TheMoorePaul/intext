@@ -41,7 +41,7 @@ export function unzipSync(b){const buf=Buffer.from(b),out={};let p=buf.length-22
     const lnl=buf.readUInt16LE(lo+26),lel=buf.readUInt16LE(lo+28);out[name]=new Uint8Array(buf.subarray(lo+30+lnl+lel,lo+30+lnl+lel+sz));q+=46+nl+el+cl}return out}
 `);
 const M=n=>import(pathToFileURL(path.join(work,'src',n+'.js')).href);
-const [meta,parser,pdf,pack,tools,spell,sun,imp,mdm,em,shelfM,keysM,diffM]=await Promise.all(['meta','parser','pdf','pack','tools','spell','sun','import','markdown','emphasis','shelf','keys','diff'].map(M));
+const [meta,parser,pdf,pack,tools,spell,sun,imp,mdm,em,shelfM,keysM,diffM,epM]=await Promise.all(['meta','parser','pdf','pack','tools','spell','sun','import','markdown','emphasis','shelf','keys','diff','episode'].map(M));
 
 // ---- tiny test runner ----
 let fails=0,passes=0;
@@ -216,7 +216,7 @@ const ctx=vm.createContext(Object.assign({
   isNative:()=>true,isTauri:()=>true,isWeb:()=>false,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
-  importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
+  ...epM,importFile:imp.importFile,splitMeta:meta.splitMeta,liftSubtitle:meta.liftSubtitle,joinMeta:meta.joinMeta,draftDate:meta.draftDate,draftDateLike:meta.draftDateLike,plain:meta.plain,buildPack:pack.buildPack,
   pictureSize:async()=>[300,200],toJpeg:async b=>b,mimeOf:n=>/\.png$/i.test(n)?'image/png':'image/jpeg',
   optimizeImage:async(b,n)=>(ctx.__opt?ctx.__opt(b,n):{bytes:b,name:n,changed:false,before:b.length,after:b.length}),
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},EditorView:{scrollIntoView:()=>({})},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
@@ -2126,6 +2126,33 @@ console.log('\nAndroid update offer');
   ok(/\.put\("id", packageName\)/.test(pm)&&/android:scheme="obtainium"/.test(pm)&&/"obtainium:\/\/refresh\?id=" \+ Uri\.encode\(packageName\)/.test(pm),
     'Obtainium tracks InText by its package name (so it sees the installed version), and InText may see it (manifest queries)');
   ok(/if\(updMode\(\)!=='auto'\|\|obtainiumOn\(\)\)\{apkPending=null;return\}/.test(src),'Automatic updates don\'t download a version once Obtainium has the updates');
+}
+
+// --- Series episodes on the title page (episode.js), Dec 26 ---
+console.log('\nSeries episodes on the title page');
+{
+  const E=await import(pathToFileURL(path.join(root,'src/episode.js')).href),pdf=await import(pathToFileURL(path.join(root,'src/pdf.js')).href),P=await import(pathToFileURL(path.join(root,'src/parser.js')).href);
+  const fdx=await import(pathToFileURL(path.join(root,'src/fdx.js')).href);
+  const t='Title: Night Owl\nEpisode: 102\nEpisode Title: Pilot\nCredit: Written by\nAuthor: Paul\n\nINT. DINER - NIGHT\n\nShe waits.\n';
+  ok(E.episodeLines({'episode title':'Pilot',episode:'102'}).join('|')==='"Pilot"|Episode 102'&&E.episodeLine('S1 E3')==='S1 E3'&&E.episodeLine('Episode 4')==='Episode 4',
+    'an episode prints as "Pilot" (in quotes), then the number as Episode 102 (a number written another way is printed as written)');
+  ok(E.retitle(t,m=>E.episodeToSubtitle(m,true))==='Title: Night Owl\nSubtitle: Pilot\nCredit: Written by\nAuthor: Paul\n\nINT. DINER - NIGHT\n\nShe waits.\n'&&
+     E.retitle(t,m=>E.episodeToSubtitle(m,false))==='Title: Night Owl\nCredit: Written by\nAuthor: Paul\n\nINT. DINER - NIGHT\n\nShe waits.\n',
+    'out of a Series: the episode title becomes the Subtitle in its place, or goes; the number goes either way; the rest is untouched');
+  ok(E.retitle('Title: X\nSubtitle: Old\nEpisode Title: New\n\nBody\n',m=>E.episodeToSubtitle(m,true))==='Title: X\nSubtitle:\n    Old\n    New\n\nBody\n',
+    'a screenplay that already has a Subtitle keeps it, with the episode title on the line after it');
+  ok(E.retitle('Title: X\nSubtitle: The Long Way\nAuthor: P\n\nBody\n',E.subtitleToEpisode)==='Title: X\nEpisode Title: The Long Way\nAuthor: P\n\nBody\n'&&
+     E.retitle('Title: X\nSubtitle: A\nEpisode Title: B\n\nBody\n',E.subtitleToEpisode)===null&&E.retitle('INT. HOUSE\n\nNo title page.\n',E.subtitleToEpisode)===null,
+    'into a Series: a Subtitle becomes the episode title, in its place; not when there\'s an episode title already, or no title page');
+  const items=P.parse(['','INT. DINER - NIGHT','','She waits.','']);items.meta={title:'Night Owl','episode title':'Pilot',episode:'102',credit:'Written by',author:'Paul'};
+  const tp=pdf.renderPages(items,{})[0].filter(o=>o.t).sort((a,b)=>a.ln-b.ln),at=x=>tp.find(o=>o.t===x);
+  ok(at('NIGHT OWL')&&at('"Pilot"')&&at('Episode 102')&&at('"Pilot"').ln===at('NIGHT OWL').ln+2&&at('Episode 102').ln===at('"Pilot"').ln+1&&at('Written by').ln>at('Episode 102').ln,
+    'the PDF title page prints "Pilot" a line under the title, Episode 102 on the next line, then the credit');
+  ok(/(&quot;|")Pilot(&quot;|")/.test(fdx.fountainToFdx(t))&&/Episode 102/.test(fdx.fountainToFdx(t)),'the Final Draft export\'s title page has the episode too');
+  const M=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
+  ok(/function tpFields\(series\)/.test(M)&&/tpFields\(isSeries\(\)\)/.test(M)&&/askTitlePage\(whereIn\(dir\),isSeries\)/.test(M)&&!/askTitlePage\(await looseWhere\(\),/.test(M),
+    'the title page panel and New Screenplay ask for the episode in a Series Binder (a screenplay outside any Binder isn\'t an episode)');
+  ok((M.match(/episodesForKind\(b,was,k\)/g)||[]).length===3,'every way of changing a Binder\'s label (Set Up, Binder Settings, the Shelf) asks about the episode titles');
 }
 
 // --- Text colors, color-blind mode and Colors off, Dec 26 ---

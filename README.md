@@ -220,7 +220,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   given the same keys. (In notes, Tab and Shift+Tab indent and outdent, so ⌘[ and ⌘] are only Back and Forward.)
 - The Binder tab in the Infodrawer is a file manager: folders, new screenplay/note/folder, rename, duplicate, move (dragging works too), delete.
 - **A new screenplay starts with its title page.** New screenplay (the ⋯ menu, + Screenplay, the start page) asks for the title
-  page first: Title (required), Subtitle, Credit, Author, Source, Contact, Copyright, Notes. Author starts as your default pen name
+  page first: Title (required), Subtitle (Episode and Episode Title in a Series Binder), Credit, Author, Source, Contact, Copyright, Notes. Author starts as your default pen name
   (Settings › Profile › Pen Names; your other pen names are offered as you click or type in the box), Credit and Contact as
   they were for your last new screenplay, and Copyright fills itself in from Author ("© 2026 Paul Moore") until you type one
   of your own. Under the fields: where the file goes and its name. The file is named "Title - Subtitle.fountain", with the
@@ -338,6 +338,13 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   Source, Contact, Copyright and Notes (plus any other fields the file already has). Empty fields are left out; multi-line values keep
   Fountain's indented form. The title page is written back to the top of the file on every save, with `Draft date` set to today,
   exactly where Fountain expects it. (A screenplay with no title page is left without one.) Keys can be in any capitals: `TITLE:`, `title:` and `Title:` are the same.
+- **Episodes, in a Series Binder.** In a Binder labeled Series, each screenplay is an episode: the title page panel and New
+  Screenplay ask for its **Episode** number and **Episode Title** in place of a Subtitle. They're saved as `Episode: 102` and
+  `Episode Title: Pilot` on the title page, and print under the title the way TV scripts have them: "Pilot", then Episode 102 on
+  the line below (a number written another way, like `S1 E3`, prints as written). The header and the file name use the episode
+  title where a subtitle would go ("Night Owl - Pilot"). Changing the Binder's label from Series asks once about all its
+  screenplays: keep each episode title as the Subtitle, or remove it (the episode number goes either way). Changing it to Series
+  offers to make each Subtitle the episode title. Each screenplay is backed up before it's changed; Cancel leaves them as they are.
 - **Title pages that need a hand.** If a screenplay opens with a title page InText can't sort into the header (spaces before the
   first line, `Tittle:` or `Email:`, "Written by" and a name typed under the title, blank lines in the middle, the script starting
   with no blank line after it), a panel shows it as it is and as it would be, and asks before fixing it. A `Title:` on its own in

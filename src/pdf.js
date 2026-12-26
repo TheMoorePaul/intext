@@ -9,6 +9,7 @@
 // and only convert to points when drawing.
 
 import {rich,scan,U} from './emphasis.js';
+import {episodeLines} from './episode.js';
 
 const W=612,H=792;        // US Letter. Hollywood standard is Letter, so A4 is deliberately not offered.
 const CW=7.2,LH=12;       // character width and line height, in points
@@ -284,6 +285,8 @@ function titleOps(m){
   let ln=16;
   rows(m.title,COLS,true).forEach(l=>mid(ln++,l));
   if(m.subtitle){ln+=1;rows(m.subtitle,COLS).forEach(l=>mid(ln++,l))}                 // directly under the title, after one blank line
+  const ep=episodeLines(m);                                    // a Series episode: "Pilot", then Episode 102 (episode.js)
+  if(ep.length){ln+=1;ep.forEach(t=>rows(t,COLS).forEach(l=>mid(ln++,l)))}
   if(m.credit){ln+=2;rows(m.credit,COLS).forEach(l=>mid(ln++,l))}
   const au=m.author||m.authors;
   if(au){ln+=1;rows(au,COLS).forEach(l=>mid(ln++,l))}

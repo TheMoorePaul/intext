@@ -139,6 +139,8 @@ try{
   // Cancel keeps it Untitled, and the title page panel in the header then has Give me a dumb idea
   ok(await seen(`!document.getElementById('nsd').hidden`)&&await js(`document.getElementById('nsName').textContent==='Saved in Pilot once it has a name'&&!!document.querySelector('#nsF label>span:first-child')`),
     'a new Binder\'s first screenplay offers its title page once Set Up is answered');
+  ok(await js(`(()=>{const v=k=>{const i=document.querySelector('#nsF [data-k="'+k+'"]');return !!i&&!i.closest('label').hidden};return v('Episode')&&v('Episode Title')&&!v('Subtitle')})()`),
+    'in a Series Binder, New Screenplay asks for Episode and Episode Title instead of a Subtitle');
   await click('#nsX');await sleep(400);
   ok((await stored()).includes('Pilot/Untitled.fountain')&&await js(`document.getElementById('nsd').hidden`),'Cancel keeps it Untitled');
   await click('#ttlBox');await sleep(300);
@@ -148,6 +150,8 @@ try{
     const t=await js(`document.querySelector('#tpF [data-k="Title"]').value`),hd=await js(`document.getElementById('tTitle')?document.getElementById('tTitle').textContent:''`);
     const off=await js(`document.getElementById('tpDumb').disabled===false`);
     ok(has&&/^\p{Lu}\p{L}+ \p{Lu}\p{L}+$/u.test(t)&&off,'the title page panel of an Untitled screenplay has Give me a dumb idea, and its idea goes in as the title '+JSON.stringify([t,hd]));
+    ok(await js(`!!document.querySelector('#tpF [data-k="Episode"]')&&!!document.querySelector('#tpF [data-k="Episode Title"]')&&!document.querySelector('#tpF [data-k="Subtitle"]')`),
+      'in a Series Binder, the title page panel has Episode and Episode Title in place of Subtitle');
     // Clearing the Author to retype it keeps the Copyright, which then follows the new name (it used to be emptied for good)
     {const set=(k,v)=>js(`(()=>{const i=document.querySelector('#tpF [data-k="${k}"]');if(!i)return false;i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
      const cpv=()=>js(`(document.querySelector('#tpF [data-k="Copyright"]')||{}).value`);
@@ -168,6 +172,36 @@ try{
   await click('.cm-content');await js(`document.querySelector('.cm-content').focus()`);
   await send('Input.insertText',{text:'INT. DINER - NIGHT'});await sleep(3500);
   ok(/INT\. DINER - NIGHT/.test(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle('Untitled.fountain')).then(f=>f.getFile()).then(f=>f.text())`)),'what is typed is saved to Pilot/Untitled.fountain in the browser\'s storage');
+  // -- a Series episode: Episode and Episode Title saved as title page fields, printed under the title; the Binder's label changed
+  {
+    const file=()=>js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle('Untitled.fountain')).then(f=>f.getFile()).then(f=>f.text())`);
+    const panel=async()=>{if(await js(`document.getElementById('tp').hidden`)){await click('#ttlBox');await sleep(300)}};
+    const set=(k,v)=>js(`(()=>{const i=document.querySelector('#tpF [data-k="${k}"]');if(!i)return false;i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+    await panel();await set('Title','Night Owl');await set('Episode','102');await set('Episode Title','Pilot');await sleep(3500);
+    let t=await file();
+    ok(/^Title: Night Owl\nEpisode: 102\nEpisode Title: Pilot\n/.test(t),'Episode and Episode Title are saved as title page fields, right after the title '+JSON.stringify(t.slice(0,80)));
+    ok(await js(`document.getElementById('tTitle').textContent==='Night Owl - Pilot'&&document.getElementById('tpage').innerText.includes('"Pilot"\\nEpisode 102')`),
+      'the header shows "Night Owl - Pilot", and the title page above the script "Pilot" with Episode 102 under it');
+    await js(`document.getElementById('ttlBox').click()`);await sleep(300);
+    // out of a Series: keep the episode title as the Subtitle (the number goes)
+    await infobar('f');await click('#bbSet');await until(`!document.getElementById('bsetd').hidden`);await sleep(300);
+    await click('#bsKinds [data-kind="feature"]');
+    ok(await seen(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Keep the episode titles?'`),'Series to Feature asks whether to keep the episode titles');
+    await js(`[...document.querySelectorAll('#askL button')].find(b=>b.textContent==='Keep as subtitles').click()`);await sleep(2500);
+    t=await file();
+    ok(/^Title: Night Owl\nSubtitle: Pilot\n/.test(t)&&!/Episode/.test(t),'Keep as subtitles makes the episode title the Subtitle and removes the number '+JSON.stringify(t.slice(0,60)));
+    // into a Series: the Subtitle becomes the episode title
+    await click('#bsKinds [data-kind="series"]');
+    ok(await seen(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Make the subtitles episode titles?'`),'Feature to Series offers to make the subtitles episode titles');
+    await js(`[...document.querySelectorAll('#askL button')].find(b=>b.textContent==='Make them episode titles').click()`);await sleep(2500);
+    t=await file();
+    ok(/^Title: Night Owl\nEpisode Title: Pilot\n/.test(t)&&!/Subtitle/.test(t),'Make them episode titles turns the Subtitle into the episode title '+JSON.stringify(t.slice(0,60)));
+    ok(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('backups')).then(async d=>{for await(const k of d.keys())if(/Untitled/.test(k))return true;return false}).catch(()=>false)`),
+      'a backup of the screenplay is kept before it\'s rewritten');
+    await click('#bsetX');await sleep(300);await js(`document.getElementById('sh').click()`);await sleep(400);
+    // back the way it was, so the steps below find Untitled.fountain with no title page
+    await panel();await set('Episode Title','');await set('Title','');await sleep(300);await js(`document.getElementById('ttlBox').click()`);await sleep(3500);
+  }
   // settings left behind by files and Binders InText no longer knows are let go when the start page shows (pruneStore)
   await js(`localStorage.setItem('fountain:folds:/web/Gone/A.fountain','[1]');localStorage.setItem('fountain:last:/web/Gone','A.fountain');localStorage.setItem('fountain:folds:/web/Pilot/Untitled.fountain','[2]')`);
   await load();
@@ -201,13 +235,14 @@ try{
     await js(`(()=>{const i=document.getElementById('nsTitle');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()})()`);await sleep(100);
   }
   await send('Input.insertText',{text:'Night/Shift: Pilot?'});
-  await js(`document.getElementById('nsSubtitle').focus()`);await send('Input.insertText',{text:'Part *One*'});await sleep(200);
+  // (this Binder is a Series: Episode Title takes Subtitle's place, and names the file the same way)
+  await js(`document.getElementById('nsEpisodeTitle').focus()`);await send('Input.insertText',{text:'Part *One*'});await sleep(200);
   const nsName=await js(`document.getElementById('nsName').textContent`);
   await click('#nsOk');await sleep(1500);
   const made=(await files()).find(f=>/NightShift/.test(f))||'';
   const madeText=made?await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle(${JSON.stringify(made.replace(/^Pilot\//,''))})).then(f=>f.getFile()).then(f=>f.text()).catch(e=>String(e))`):'';
-  ok(nsName==='Saved in Pilot as NightShift Pilot - Part One.fountain'&&/NightShift Pilot - Part One\.fountain$/.test(made)&&/^Title: Night\/Shift: Pilot\?\nSubtitle: Part \*One\*\nCredit: Written by\n/.test(madeText),
-    'the file is named “Title - Subtitle” with the characters a file name can’t have taken out (only there: the title page keeps them) '+JSON.stringify([nsName,made,madeText.slice(0,60)]));
+  ok(nsName==='Saved in Pilot as NightShift Pilot - Part One.fountain'&&/NightShift Pilot - Part One\.fountain$/.test(made)&&/^Title: Night\/Shift: Pilot\?\nEpisode Title: Part \*One\*\nCredit: Written by\n/.test(madeText),
+    'the file is named “Title - Episode Title” (as “Title - Subtitle” outside a Series) with the characters a file name can’t have taken out (only there: the title page keeps them) '+JSON.stringify([nsName,made,madeText.slice(0,60)]));
   // (renamed Untitled 2, which the steps below expect; renaming it yourself also stops InText renaming it from the title)
   await click('#list .fr[data-rel="NightShift Pilot - Part One.fountain"] .mo');await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Rename/.test(b.textContent)).click()`);await until(`!document.getElementById('ask').hidden`);
@@ -407,6 +442,11 @@ try{
   const undef=await js(`(()=>{const e=document.querySelector('.bh[data-bh="/web/Pilot"] .bkind');return e.textContent+'|'+e.classList.contains('undef')+'|'+getComputedStyle(e).color})()`);
   const kj=JSON.parse(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getFileHandle('binder.json')).then(f=>f.getFile()).then(f=>f.text())`));
   ok(/Feature\|Series✓\|Short\|Undefined/.test(km)&&/^Undefined\|true\|/.test(undef)&&kj.kind==='undefined','right-clicking the label under On Your Shelf changes what the Binder is for ('+km+'); Undefined is tinted ('+undef.split('|')[2]+')');
+  // a screenplay made above has an episode title: leaving Series asks about it (here from the Shelf); Remove them takes it out
+  ok(await seen(`!document.getElementById('ask').hidden&&document.getElementById('askT').textContent==='Keep the episode titles?'`),'leaving Series from the Shelf asks about the episode titles too');
+  await js(`[...document.querySelectorAll('#askL button')].find(b=>b.textContent==='Remove them').click()`);await sleep(2000);
+  ok(await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(async d=>{let n=0,bad=0;for await(const [k,h] of d.entries())if(/\\.fountain$/.test(k)){n++;if(/^Episode/m.test(await (await h.getFile()).text()))bad++}return n>0&&!bad})`),
+    'Remove them takes the episode fields out of the screenplays');
   await js(`(()=>{const e=document.querySelector('.bh[data-bh="/web/Pilot"] .bkind'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+3,clientY:r.top+3}))})()`);await sleep(200);
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>/^Series/.test(b.textContent)).click()`);await sleep(500);
   await js(`[...document.querySelectorAll('.tv button')].find(b=>b.dataset.tv==='this').click()`);await sleep(300);

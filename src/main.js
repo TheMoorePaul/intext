@@ -19,6 +19,7 @@ import {esc} from './html.js';
 import {outlinesFor,outlineById,outlineText} from './outlines.js';
 import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as cleanProfName,newId,makeProfileFile,readProfileFile,sigText,cleanPenNames,readPenNames,defaultPen,followCopyright} from './profile.js';
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
+import {EP,EPT,episodeLines,episodeToSubtitle,subtitleToEpisode,retitle,hasEpisode} from './episode.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf,isScriptPath,rememberKind} from './shelf.js';
 import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,setCardColor,removeCardLine,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
@@ -1236,7 +1237,7 @@ function synKeys(k){
 }
 function mget(k){var key=mkey(k);return key in meta&&synKeys(k).length<2?meta[key]||'':canonMeta(meta)[k.toLowerCase()]||''}   // ("Written by" as the Credit, from "Written by: Paul")
 // The usual order of a title page. A field added later is slotted into this order, so the file reads naturally.
-var ORDER=['title','subtitle','credit','author','authors','source','draft date','contact','copyright','notes'];
+var ORDER=['title','subtitle','episode','episode title','credit','author','authors','source','draft date','contact','copyright','notes'];
 function mset(k,v){
   var key=mkey(k),syn=synKeys(k);
   // a field written under several other names (E-mail, Phone): edited as one, it's kept under the first, the rest emptied
@@ -1269,6 +1270,12 @@ function oneLine(v){return String(v||'').split('\n').map(function(l){return plai
 // anything more goes in the subtitle (see liftSubtitle), which may run to several lines.
 var TPF=[['Title',false,'Untitled'],['Subtitle',true,''],['Credit',false,'Written by'],['Author',false,'Your name'],['Source',false,'Based on the novel by …'],
   ['Contact',true,'Email, phone, agent'],['Copyright',false,'© '+new Date().getFullYear()+' …'],['Notes',true,'']];
+// In a Series Binder a screenplay is an episode: Episode (its number) and Episode Title take Subtitle's place (episode.js).
+var EPF=[[EP,false,'101'],[EPT,false,'Pilot']];
+function isSeries(){return !!binder&&!loose&&binderKinds[binder]==='series'}
+function tpFields(series){var i=TPF.findIndex(function(f){return f[0]==='Subtitle'});return series?TPF.slice(0,i).concat(EPF,TPF.slice(i+1)):TPF}
+// What the header and file names put after the title: the Subtitle, or in a Series the episode title
+function subOf(get){return get('Subtitle')||get(EPT)}
 /* --- the title page, drawn above the script --- */
 // The title page as it will print, laid out like the PDF's (title, subtitle, credit, author and source in the upper middle;
 // contact and copyright bottom left; notes and the draft date bottom right), on a page of its own above the script. Clicking it
@@ -1289,6 +1296,7 @@ function renderTitlePage(){
   var t=mget('Title'),au=mget(tpKey('Author')),dd=mget('Draft date')?draftDateLike(mget('Draft date'),new Date()):'';
   var mid=(t?'<div class="tp-title">'+tpLine(t,true)+'</div>':'<div class="tp-title tp-ph">UNTITLED</div>')
     +(mget('Subtitle')?'<div class="tp-gap1">'+tpLine(mget('Subtitle'))+'</div>':'')
+    +(episodeLines(meta).length?'<div class="tp-gap1">'+episodeLines(meta).map(function(l){return tpLine(l)}).join('')+'</div>':'')   // "Pilot", then Episode 102
     +(mget('Credit')?'<div class="tp-gap2">'+tpLine(mget('Credit'))+'</div>':'')
     +(au?'<div class="tp-gap1">'+tpLine(au)+'</div>':'')
     +(mget('Source')?'<div class="tp-gap2">'+tpLine(mget('Source'))+'</div>':'')
@@ -1316,7 +1324,7 @@ function setShowTp(on){
   window.dispatchEvent(new Event('resize'));               // the script moved: the margin comments re-measure
 }
 function setMetaInputs(){
-  var t=oneLine(mget('Title')),sub=oneLine(mget('Subtitle')),by=[oneLine(mget('Credit')),authorsShown(mget(tpKey('Author')))].filter(Boolean).join(' ');   // (names on lines of their own: Paul Moore & Jane Roe)
+  var t=oneLine(mget('Title')),sub=oneLine(subOf(mget)),by=[oneLine(mget('Credit')),authorsShown(mget(tpKey('Author')))].filter(Boolean).join(' ');   // (names on lines of their own: Paul Moore & Jane Roe)
   $('tTitle').textContent=(t||'Untitled')+(sub?' - '+sub:'');$('tTitle').classList.toggle('ph',!t);   // "Title - Subtitle"
   $('tBy').textContent=by||'Add title page…';
   showDraft();                                                     // a title page added or emptied shows or hides the draft box
@@ -1327,10 +1335,10 @@ function setMetaInputs(){
 // the file is hidden from the writer
 function fillTitlePanel(){
   wraps={};
-  var known=TPF.map(function(f){return f[0].toLowerCase()}).concat(['authors','draft date']);
+  var fields=tpFields(isSeries()),known=fields.map(function(f){return f[0].toLowerCase()}).concat(['authors','draft date']);
   // any other fields the file already has stay editable too
   var extra=Object.keys(meta).filter(function(x){var c=canonKey(x);return known.indexOf(x.toLowerCase())<0&&!(c&&c.how!=='same')}).map(function(x){return [x,/\n/.test(meta[x]),'']});
-  $('tpF').innerHTML=TPF.concat(extra).map(function(f){
+  $('tpF').innerHTML=fields.concat(extra).map(function(f){
     var k=f[0],v=mget(tpKey(k)),p=v.indexOf('\n')>-1?{text:v,wrap:''}:plain(v);wraps[k]=p.wrap;
     var a=' data-k="'+esc(k)+'" placeholder="'+esc(f[2])+'" autocomplete="off"';
     var box=f[1]?'<textarea rows="'+Math.max(1,p.text.split('\n').length)+'"'+a+'>'+esc(p.text)+'</textarea>':'<input'+a+' value="'+esc(p.text)+'">';
@@ -1613,7 +1621,7 @@ async function checkExternal(){
 async function maybeRename(){
   if(!native||!autoNamed||!filePath||mdMode||!mget('Title'))return;
   await flush();
-  var want=fileNameFrom(mget('Title'),mget('Subtitle'));     // (the same name New Screenplay gives it)
+  var want=fileNameFrom(mget('Title'),subOf(mget));     // (the same name New Screenplay gives it)
   if(!want||want===scriptBase())return;
   var nrel=(dirOf(fileRel)?dirOf(fileRel)+'/':'')+want+'.fountain';
   if(!caseOnly(fileRel,nrel)&&await exists(absPath(nrel)))return;
@@ -1988,7 +1996,7 @@ async function openScript(rel){
 // screenplay) it starts empty as Untitled, and is renamed from its title once one is written (maybeRename).
 async function newScriptIn(dir,tp){
   await flush();
-  var text=tp?joinMeta(tp,''):'',rel=await uniqueRel(dir,tp?fileNameFrom(tp.Title,tp.Subtitle):'Untitled');
+  var text=tp?joinMeta(tp,''):'',rel=await uniqueRel(dir,tp?fileNameFrom(tp.Title,tp.Subtitle||tp[EPT]):'Untitled');
   await writeText(absPath(rel),text);
   if(dir)expanded[dir]=true;
   // a co-author list that needs remembering goes into its styles file first, where opening it (loadStyles) finds it
@@ -1997,7 +2005,7 @@ async function newScriptIn(dir,tp){
   view.dispatch({selection:{anchor:view.state.doc.length},scrollIntoView:true});view.focus();
 }
 // New screenplay, as the writer asks for it (the menu, right-click › New screenplay here): the title page first
-async function newScriptAsk(dir){var tp=await askTitlePage(whereIn(dir));if(tp)await newScriptIn(dir,tp)}
+async function newScriptAsk(dir){var tp=await askTitlePage(whereIn(dir),isSeries);if(tp)await newScriptIn(dir,tp)}
 // Where a new file in this Binder will go, as the panels that ask for its name say it: "Night Shift › Drafts"
 function whereIn(dir){return [baseName(binder)].concat(dir?dir.split('/'):[]).join(' › ')}
 // The screenplays InText makes on its own (an empty Binder opened, the last screenplay moved to the Trash) start as Untitled at
@@ -2006,7 +2014,7 @@ function whereIn(dir){return [baseName(binder)].concat(dir?dir.split('/'):[]).jo
 // typing, or moved on); the file then takes its name from the title (maybeRename). Cancel keeps it Untitled.
 // The panel waits its turn behind any other (dialogs.js), so a new Binder's Set Up comes first.
 function offerTitlePage(rel){
-  askTitlePage(whereIn(dirOf(rel))).then(function(tp){
+  askTitlePage(whereIn(dirOf(rel)),isSeries).then(function(tp){
     if(!tp||fileRel!==rel||view.state.doc.length||mget('Title'))return;
     // (the title page isn't in the editor's text: it's kept beside it, as the header's title page panel keeps it)
     Object.keys(tp).forEach(function(k){mset(k,tp[k])});setMetaInputs();queueSave();view.focus();
@@ -2018,7 +2026,9 @@ function offerTitlePage(rel){
 // it's typed: penPicker), Credit and Contact as they were for the last new screenplay (a writer is usually the same person). Where the file goes and the name it will get are shown as it's typed.
 // where: that folder, as whereIn says it. Answers {Title, Subtitle, Credit, Author, …} (empty fields left out) or null.
 var NS_KEEP='fountain:newtitlepage';
-function askTitlePage(where){
+// series: whether it's for a Series Binder, asked when the panel shows (a new Binder's label is chosen in Set Up, which comes
+// first): Episode and Episode Title then show in place of Subtitle. Both sets are in the panel; the hidden one isn't answered.
+function askTitlePage(where,series){
   return new Promise(function(resolve){
     var kept={};try{kept=JSON.parse(store(NS_KEEP)||'{}')||{}}catch(e){}
     var dp=defaultPen(pens());                                 // (Author: the default pen name, Settings › Profile)
@@ -2027,24 +2037,29 @@ function askTitlePage(where){
     // that's otherwise typed the same way every time
     var cpFor=function(a){return a.trim()?'© '+new Date().getFullYear()+' '+oneLine(a):''},cpAuto=cpFor(start.Author);
     start.Copyright=cpAuto;
-    $('nsF').innerHTML=TPF.map(function(f){
-      var id='ns'+f[0],v=esc(start[f[0]]||''),ph=esc(f[0]==='Title'?'Required':f[2]);
+    $('nsF').innerHTML=tpFields(false).concat(EPF).map(function(f){
+      var id='ns'+f[0].replace(/\W/g,''),v=esc(start[f[0]]||''),ph=esc(f[0]==='Title'?'Required':f[2]);
       // one-line boxes that grow with the text, as in the title page panel
       var box=f[1]?'<textarea id="'+id+'" data-k="'+f[0]+'" rows="1" placeholder="'+ph+'">'+v+'</textarea>':'<input id="'+id+'" data-k="'+f[0]+'" placeholder="'+ph+'" value="'+v+'" autocomplete="off">';
       if(f[0]==='Title')box='<span class="nstitle">'+box+'<button type="button" id="nsDumb" title="Two words at random from your spelling dictionaries">Give me a dumb idea</button></span>';
-      return '<label for="'+id+'"><span>'+f[0]+'</span>'+box+'</label>';
+      return '<label for="'+id+'"'+(f[0]==='Subtitle'?' data-row="sub"':EPF.some(function(e){return e[0]===f[0]})?' data-row="ep"':'')+'><span>'+f[0]+'</span>'+box+'</label>';
     }).join('');
+    // Episode and Episode Title go where Subtitle is, shown instead of it in a Series
+    var epRows=[].slice.call($('nsF').querySelectorAll('[data-row="ep"]')),subRow=$('nsF').querySelector('[data-row="sub"]');
+    epRows.slice().reverse().forEach(function(r){subRow.after(r)});
+    var showSeries=function(){var on=!!(series&&series());subRow.hidden=on;epRows.forEach(function(r){r.hidden=!on})};showSeries();
+    var whenShown=new MutationObserver(function(){if(!$('nsd').hidden){showSeries();if(typeof sync==='function')sync()}});whenShown.observe($('nsd'),{attributes:true,attributeFilter:['hidden']});
     var title=$('nsTitle');
     var nsCo=null;
-    var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});
+    var get=function(){var m={};[].forEach.call($('nsF').querySelectorAll('[data-k]'),function(el){if(el.closest('label').hidden)return;var v=el.value.replace(/\s+$/g,'').replace(/^\s*\n/,'');if(v.trim())m[el.dataset.k]=v});
       if(nsCo){var a=nsCo.value();if(a)m.Author=a;else delete m.Author}                     // (everyone, with co-authors)
       // the names as typed, for the new screenplay to remember (not a field: non-enumerable, so joinMeta never writes it)
       if(nsCo&&m.Author&&authorsNeedMemory(nsCo.names()))Object.defineProperty(m,'authorList',{value:nsCo.names()});
       return m};
     var sync=function(){var m=get();$('nsOk').disabled=!m.Title;
-      savedAs($('nsName'),where,m.Title?fileNameFrom(m.Title,m.Subtitle)+'.fountain':'')};
+      savedAs($('nsName'),where,m.Title?fileNameFrom(m.Title,m.Subtitle||m[EPT])+'.fountain':'')};
     var dumb=dumbIdea(title,$('nsDumb'),sync);
-    var done=function(v){$('nsd').hidden=true;$('nsF').oninput=null;document.removeEventListener('keydown',key,true);resolve(v)};
+    var done=function(v){whenShown.disconnect();$('nsd').hidden=true;$('nsF').oninput=null;document.removeEventListener('keydown',key,true);resolve(v)};
     var key=function(e){if($('nsd').hidden||penOpen)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!$('nsOk').disabled){e.preventDefault();$('nsOk').click()}};
     penPicker($('nsAuthor'));var nsAdd=penAddBox($('nsAuthor'));
     $('nsF').oninput=function(e){
@@ -2381,9 +2396,9 @@ function pickedKind(box){var x=$(box).querySelector('[data-kind].on');return x?x
 $('bkKinds').addEventListener('click',function(e){var x=e.target.closest('[data-kind]');if(x)showKinds('bkKinds',x.dataset.kind)});
 $('bsDrafts').addEventListener('change',function(){if(!binder||loose)return;store('fountain:keepdrafts:'+binder,this.checked?'':'*')});
 $('bsKinds').addEventListener('click',function(e){
-  var x=e.target.closest('[data-kind]');if(!x||!binder||loose)return;var b=binder,k=x.dataset.kind;
+  var x=e.target.closest('[data-kind]');if(!x||!binder||loose)return;var b=binder,k=x.dataset.kind,was=binderKinds[b]||'undefined';
   showKinds('bsKinds',k);binderKinds[b]=k;rememberKind(b,k);
-  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer()}).catch(failed);
+  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer();return episodesForKind(b,was,k)}).catch(failed);
 });
 // Right-click a Binder's label under On Your Shelf: choose what it's for, for any Binder on the Shelf (open or not). The same
 // choice as Binder Settings › What it's for, kept in that Binder's binder.json.
@@ -2395,10 +2410,52 @@ function kindMenu(b){
 }
 async function setKind(b,k){
   if(!Object.prototype.hasOwnProperty.call(KINDS,k))return;
+  var was=binderKinds[b]||await kindOf(b);
   binderKinds[b]=k;rememberKind(b,k);
   await saveBinderInfo(b,{kind:k});
   if(b===binder&&!loose&&!$('bsetd').hidden)showKinds('bsKinds',k);     // Binder Settings open on it: follow
   renderDrawer();
+  await episodesForKind(b,was,k);
+}
+// A Binder's label changed to or from Series: its screenplays' episode fields (episode.js), asked about once for the whole
+// Binder (open or not). Out of a Series: keep each episode title as the screenplay's Subtitle, or remove it (the episode number
+// goes either way). Into one: make each Subtitle the episode title, or leave them. Cancel leaves the files as they are (the
+// fields then show in the title page panel with its other fields). Each screenplay is backed up before it's rewritten; the
+// open one changes in place, through the usual save.
+async function episodesForKind(b,was,now){
+  if((was==='series')===(now==='series'))return;
+  var out=was==='series',here=b===binder&&!loose;
+  if(here)closeTitlePanel();                                  // (its fields are the other kind's now)
+  var rels=flatRels(here?tree:await readTree(b)).filter(function(r){return /\.fountain$/i.test(r)}),hits=[];
+  for(var r of rels){
+    var open=here&&r===fileRel&&!mdMode,m=null;
+    if(open)m=meta;else{try{m=splitMeta(await readText(join(b,r))).meta}catch(e){continue}}
+    if(out?hasEpisode(m):!!subtitleToEpisode(m))hits.push(r);
+  }
+  if(!hits.length)return;
+  var nm='“'+baseName(b)+'”',one=hits.length===1;
+  var v=out?await ask({title:'Keep the episode titles?',message:nm+' isn’t a Series anymore, and '+(one?'1 screenplay has':hits.length+' screenplays have')+
+      ' an episode title or number. Keep each episode title as the screenplay’s Subtitle, or remove it? Episode numbers are removed either way. A backup of each screenplay is kept first.',
+      choices:[{label:'Keep as subtitles',value:'keep'},{label:'Remove them',value:'remove'}],cancel:'Leave as they are'})
+    :await ask({title:'Make the subtitles episode titles?',message:nm+' is a Series now, and '+(one?'1 screenplay has':hits.length+' screenplays have')+
+      ' a Subtitle. Make each one the screenplay’s episode title? A backup of each screenplay is kept first.',
+      choices:[{label:'Make them episode titles',value:'ep'}],cancel:'Leave them'});
+  if(!v)return;
+  var fn=out?function(m){return episodeToSubtitle(m,v==='keep')}:subtitleToEpisode,done=0;
+  for(var h of hits){
+    try{
+      if(b===binder&&!loose&&h===fileRel&&!mdMode){
+        await backup();var nmeta=fn(meta);if(!nmeta)continue;
+        meta=nmeta;setMetaInputs();queueSave();await flush();done++;continue;
+      }
+      var p=join(b,h),t=await readText(p),nt=retitle(t,fn);if(nt==null)continue;
+      var bd=join(join(b,'.binder'),'backups');await ensureDir(bd);await writeText(join(bd,backupName(h)),t);
+      await writeText(p,nt);done++;
+    }catch(e){console.warn('episode titles',h,e)}
+  }
+  if(!done)return;
+  var n=done===1?'1 screenplay':done+' screenplays';
+  toast(out?(v==='keep'?'Episode titles are subtitles now in '+n+'.':'Removed the episodes from '+n+'.'):'Subtitles are episode titles now in '+n+'.',4500);
 }
 /* --- The bottom of the Binder tab, and Binder Settings ---
    Backups (bottom left) opens the Backups panel above; the gear (bottom right) opens Binder Settings, for the Binder that's
@@ -2522,9 +2579,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('bkd').h
 $('bkd').addEventListener('click',function(e){if(e.target===this)closeSetup()});
 $('bkGo').onclick=function(){
   var b=bkBinder;if(!b)return closeSetup();$('bkd').hidden=true;
-  var k=pickedKind('bkKinds');binderKinds[b]=k;rememberKind(b,k);
+  var k=pickedKind('bkKinds'),was=binderKinds[b]||'undefined';binderKinds[b]=k;rememberKind(b,k);
   // saved before anyone waiting carries on (New Binder… moves a file in next)
-  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer();return saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}))}).catch(failed).then(closeSetup);
+  saveBinderInfo(b,{kind:k}).then(function(){renderDrawer();episodesForKind(b,was,k).catch(failed);return saveBackupRule(b,backupRule({mode:$('bkCount').checked?'count':'age',days:$('bkDays').value,keep:$('bkKeep').value}))}).catch(failed).then(closeSetup);
 };
 // Many files to the Trash as one item: moved into a folder named for what they are ("Older backups 2026-12-14 20-30-00") and the
 // folder sent to the Trash, so restoring them is one step, not hundreds, and the Trash isn't flooded. If the Trash refuses the
@@ -2784,7 +2841,7 @@ async function openPath(path,auto){
 // (askTitlePage), which names it "Title - Subtitle"; without one it's Untitled, named from its title once one is written.
 async function newLooseScreenplay(tp){
   await flush();
-  var dir=await looseHome(),rel=await uniqueIn(dir,tp?fileNameFrom(tp.Title,tp.Subtitle):'Untitled','.fountain');
+  var dir=await looseHome(),rel=await uniqueIn(dir,tp?fileNameFrom(tp.Title,tp.Subtitle||tp[EPT]):'Untitled','.fountain');
   await writeText(join(dir,rel),tp?joinMeta(tp,''):'');
   await openPath(join(dir,rel),true);
   view.dispatch({selection:{anchor:view.state.doc.length},scrollIntoView:true});view.focus();

@@ -8,10 +8,11 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
-## [Unreleased]
+## [0.47.1] - 2026-12-26
 
-### Added
+### Changed
 - Settings… on the start page, under the Shelf: Settings without opening a screenplay first.
+- In a Series Binder, the title page panel and New Screenplay ask for the Episode number and Episode Title instead of a Subtitle. They're saved as `Episode:` and `Episode Title:` title page fields, print under the title ("Pilot", then Episode 102) in the PDF and the Final Draft export, and name the file and the header the way a subtitle does. Changing a Binder's label from Series asks once whether to keep its screenplays' episode titles as subtitles or remove them (the numbers go either way); changing it to Series offers to make their subtitles episode titles. Each screenplay is backed up first.
 
 ## [0.47.0] - 2026-12-26
 > **The Kinemacolor Update:** text in color, a Color-Blind Mode, and a switch for every color but the accent.

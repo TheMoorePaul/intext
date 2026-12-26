@@ -8,7 +8,8 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
-## [Unreleased]
+## [0.47.0] - 2026-12-26
+> **The Kinemacolor Update:** text in color, a Color-Blind Mode, and a switch for every color but the accent.
 
 ### Added
 - Text color: right-click a word, a selection or a line › Text color, in screenplays and notes: the same eight colors, drawn in a tone that reads on the page in either theme. Kept in the Binder's styles file like fonts and text sizes, so the file stays plain Fountain or Markdown, and carried along by backups, Move or Copy to Binder, Duplicate and Yeet Binder. It prints in the PDF only with the new Print Text Colors option (Export to PDF, or Settings › Export), off unless you turn it on.
@@ -90,6 +91,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - The Android app's notices list its AndroidX and Kotlin libraries (the release build lists them after a first pass).
 
 ## [0.46.0] - 2026-12-23
+> **The Treatment Update**
+
 **Android users on 0.45.1 or earlier:** one-tap updating to this version won't work, because the project moved to github.com/TheMoorePaul/intext-screentyper. Use Copy the link when the download doesn't start, or get the APK from the release page.
 
 ### Added
@@ -122,6 +125,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Web app: a screenplay that an InText before 0.36 kept in the browser (and that nothing has shown since) becomes a screenplay, "Kept in this browser", on the Shelf the first time the web app opens. The stored text is left where it was.
 
 ## [0.45.0] - 2026-12-22
+> **The Fade In Update**
+
 ### Fixed
 - A screenplay that starts with "FADE IN:" (or "COLD OPEN:", "TEASER:" …) no longer loses that line: it was read as an empty title page field, hidden, and left out when saving. A first line like "SUPER: LOS ANGELES, 1947" or "MAYA: Hello." is no longer hidden from the Writing Desk (and left off the PDF) either. The lines at the top count as a title page only when they include a real title page key (Title, Author, Credit …, by any of their usual names).
 - The backup made when a screenplay opens is the file exactly as it was read, so anything InText misread can be brought back from Backups.
@@ -134,6 +139,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - I'm Collaborating, under the Author box (New Screenplay and the title page panel): ticked, a Co-Authors line (names with commas) and a choice of & or "and". The Author line names everyone with that word between each, "Paul Moore & Jane Roe", and Copyright follows it. Co-authors are never offered as pen names; the & or "and" last chosen is remembered.
 
 ## [0.44.0] - 2026-12-22
+> **The Alan Smithee Update**
+
 ### Fixed
 - On a Mac, keyboard shortcuts with Option and a letter (⌘⌥M, or any you set) work: Option changes the letter a key types (⌥M types µ), so those are now read by the key's place. Elsewhere they're still read by the letter typed, so AltGr+M on a German keyboard keeps typing µ.
 ### Added
@@ -145,6 +152,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Add Comment has a shortcut, Ctrl+Alt+M (⌘⌥M on a Mac), and typing [[ in a screenplay starts a comment the same way (with initials set): its card opens with "Comment" selected.
 
 ## [0.43.0] - 2026-12-22
+> **The Pitch Meeting Update**
+
 ### Added
 - New Screenplay has a shortcut: ⌘N on a Mac, Ctrl+N elsewhere, in the desktop and Android apps. The web app has none by default (browsers keep Ctrl+N for a new window); Settings › Shortcuts lists it everywhere, so one can be set there.
 - A blank screenplay (a title page at most) offers INT., EXT. and OVER BLACK on the line the caret is on. ↑ ↓ choose, Space (or Tab) takes one, a click or a tap does too; Escape or typing anything else puts it away, and Escape keeps it away until the text changes. INT. and EXT. start a scene heading; OVER BLACK writes "OVER BLACK" and a blank line (no colon: at the top of a script that reads as a title page field), with the caret on the line after, so what's heard there reads as action, not dialogue.
@@ -166,6 +175,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - On Your Shelf: the sideways scrollbar runs along the top of the shelf instead of under the covers, and its room is always kept, so the shelf no longer grows taller when enough covers arrive to scroll (on systems with scrollbars that take space: Windows, Linux). It's InText's own slim scrollbar, without the ◂ ▸ arrows.
 
 ## [0.42.0] - 2026-12-20
+> **The Matte Painting Update**
+
 ### Added
 - Settings › Theme › Background: a picture behind the page in place of the gray around it. Find a CC0 Picture… searches Openverse for wide pictures marked CC0 (no account; previews and the picture both through api.openverse.org); Upload a Picture… uses your own. Kept on this device as a screen-sized JPEG (backgrounds/ in the configuration folder), with where it came from shown under the preview. Blur from Off to 40 px; Use Gray goes back.
 ### Changed
@@ -182,6 +193,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - The card panel moves back inside the window when the window gets smaller.
 
 ## [0.41.0] - 2026-12-20
+> **The Handheld Update**
+
 ### Changed (UI audit)
 - Phones and tablets: a tapped button, row or tab no longer keeps its hover highlight; hover looks are for a mouse or trackpad only.
 - On a touch screen, the title page's empty-state hint says Tap (not Click), and Settings › Spelling says Long-press (not Right-click).
@@ -304,6 +317,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   rather than by decoding it.
 
 ## [0.40.0] - 2026-12-15
+> **The Restoration Update**
+
 ### Added
 - Backups keep a screenplay's look as well as its words: fonts, text sizes and picture widths, in a small styling file beside
   each backup, plus one copy of every picture and installed font it uses (stored once, however many backups share it).
@@ -350,6 +365,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Settings › Shortcuts marks two actions given the same keys (a shortcut set before 0.39 could match a new default).
 
 ## [0.39.0] - 2026-12-15
+> **The Feature Presentation Update**
+
 ### Added
 - Settings (⋯ › Settings…), one panel in place of Appearance and Keyboard shortcuts, with seven tabs: Theme, Page, View,
   Shortcuts, and three new ones:
@@ -387,6 +404,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   - Reduce motion (system setting) still turns all of it off, and now also stops the Shelf's smooth scrolling.
 
 ## [0.38.0] - 2026-12-15
+> **The Spec Script Update**
+
 ### Added
 - Structure audit every time a Binder opens: card lists (cards gone, listed twice, or on no list), leftovers (backups and folds
   of files that are gone, pictures missing or unused), folders and names (empty folders, names Windows can't hold, sync
@@ -461,6 +480,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   grouped under each screenplay's name.
 
 ## [0.37.0] - 2026-12-14
+> **The Screener Update**
+
 ### Added
 - PDF watermark (Export to PDF › Watermark): custom text repeated across every page at 50°, over the script, at 10-15% opacity
   (12% to start). The preview shows it exactly as it prints.
@@ -489,7 +510,7 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   corrected where they no longer matched), and an obsolete iPhone-only style setting removed.
 
 ## [0.36.0] - 2026-12-13
-> **Beta 1: the first feature-filled beta.** Everything planned for InText's first public version is in: Binders and the
+> **The Sneak Preview Update:** Beta 1, the first feature-filled beta. Everything planned for InText's first public version is in: Binders and the
 > Shelf, the desktop apps, Android, the web app and the self-hosted server, title pages that fix themselves, Character Cards
 > and Scene Cards, and Help. From here until 1.0 the work is testing, fixes and polish. Please report anything that goes
 > wrong (⋯ › Help… › Report a problem).
@@ -539,6 +560,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Android: the start screen's Check for updates button did nothing. It now looks for a new version (above).
 
 ## [0.35.0] - 2026-12-13
+> **The Nickelodeon Update**
+
 ### Added
 - InText as a web app you can host yourself (docs/SELF-HOSTING.md): the same editor with Binders, the Shelf, backups, pictures,
   fonts and every export, in the browser. It installs to the dock or home screen and works offline. Binders are kept in the
@@ -572,6 +595,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Publishing a release no longer starts a second build of the same version (which left an extra, empty draft behind).
 
 ## [0.34.0] - 2026-12-13
+> **The Super 8 Update**
+
 ### Added
 - Check for updates… lists every published version, newest first and chosen by default. Pick any of them, older ones too (to go
   back if a new version misbehaves). Each one is still checked against InText's signing key before it installs.
@@ -584,6 +609,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Behind the scenes: the app's permissions are split into a desktop part and a phone part (desktop permissions are unchanged).
 
 ## [0.33.0] - 2026-12-13
+> **The Multiplex Update**
+
 ### Changed
 - Appearance and Export are panels now, instead of submenus inside ⋯. **Appearance** has three tabs: Theme (theme, accent color,
   and Location, which moves here from its own dialog), Page (fonts, title page, scene numbers) and View (Focus mode, full screen,
@@ -597,6 +624,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   two builds finishing at the same moment could each make one, splitting the files between two drafts of the same name.
 
 ## [0.32.0] - 2026-12-13
+> **The Safety Film Update**
+
 ### Added
 - Your work survives a crash: unsaved changes are kept until the file is saved, and if InText closes before it can save, the next
   time you open that file it offers them back (or keeps them in Backups).
@@ -644,6 +673,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   its place. The first launch of this version still opens in the default spot; from then on it's remembered.
 
 ## [0.31.0] - 2026-12-12
+> **The Academy Ratio Update**
+
 ### Added
 - Export > Export to Final Draft (FDX)…: the screenplay as a `.fdx` file for Final Draft and the apps that read it (Fade In,
   Highland, WriterDuet ...). Every screenplay element carries over, with scene numbers, dual dialogue, forced page breaks, bold /
@@ -654,6 +685,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   forced page breaks are kept.
 
 ## [0.30.0] - 2026-12-12
+> **The Director's Cut Update**
+
 ### Added
 - Compare with a backup… (menu): what changed between the open screenplay or note and any of its backups. Removed lines in red,
   added lines in green, the changed words marked inside an edited line, unchanged stretches folded away, and a count of lines
@@ -669,6 +702,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   exact commits; this also clears the "Node.js 20 is deprecated" warning.
 
 ## [0.29.0] - 2026-12-12
+> **The Jump Cut Update**
+
 ### Added
 - Scene numbers in the editor: Appearance > Scene numbers shows each scene heading's number in both margins, as the PDF prints
   them (a number fixed with #12A# at the end of a heading is used as is). Remembered on this device.
@@ -698,6 +733,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - README: Paul's rewritten introduction is back (the 0.28.0 commit had put the old one back by mistake).
 
 ## [0.28.0] - 2026-12-12
+> **The Close-Up Update**
+
 ### Added
 - Text size for selected text: right-click > Text size (Smaller 75%, Small 90%, Default, Large 125%, Larger 150%, Largest 200%),
   for the selection or, with nothing selected, the line. Sizes are relative to the page, so they scale with it, and they are
@@ -706,6 +743,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   Shared packs carry the sizes too, and the Binder health check validates them.
 
 ## [0.27.0] - 2026-12-12
+> **The Recasting Update**
+
 ### Added
 - Right-click a character's name in the Characters tab (or one of its merged spellings) for Find and replace: the search panel
   opens with the name, whole words only and any capitalization, with the replace box ready to type in. Replace all renames the
@@ -724,6 +763,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   emphasis markers.
 
 ## [0.26.0] - 2026-12-12
+> **The One-Sheet Update**
+
 ### Added
 - The title page, formatted as it prints, on a page of its own above the script: title, subtitle, credit, author and source in
   the upper middle, contact and copyright bottom left, notes and the draft date bottom right. Click it to edit the title page.
@@ -739,6 +780,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   parenthetical, and when it splits a line in two. Everywhere else it still leaves a blank line between elements.
 
 ## [0.25.0] - 2026-12-12
+> **The Cue Sheet Update**
+
 ### Added
 - Keyboard shortcuts… in the menu: every shortcut in one list (save, open, undo, redo, find, find next/previous, full screen,
   Focus mode, next/previous element, Enter and Shift+Enter), each one changeable. Click a shortcut and press the new keys;
@@ -804,6 +847,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - In the title page panel, Title is now one line and Subtitle can hold several.
 
 ## [0.24.0] - 2026-12-12
+> **The Script Supervisor Update**
+
 ### Added
 - Scene lengths in eighths of a page in the Scenes tab ("2 3/8"), measured with the same page layout as the PDF, so they match
   the exported script. A pacing strip above the list shows every scene as a bar as tall as the scene is long; hovering a bar
@@ -870,6 +915,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   published release to read.
 
 ## [0.23.0] - 2026-12-12
+> **The Dailies Update**
+
 ### Added
 - Export › Email PDF…: the Export to PDF dialog with the same options and preview, then a new message in the default email app
   with the PDF attached, the title as the subject and a one-line note. macOS uses the system's compose-email service, Windows
@@ -878,6 +925,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   email to attach it to.
 
 ## [0.22.0] - 2026-12-12
+> **The Edge Code Update**
+
 ### Added
 - A small Check for Updates button on the splash screen, under the shelf.
 - An empty shelf says "Looking a little dusty... Start writing to add some binders to your shelf!" instead of showing nothing.
@@ -891,6 +940,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - The test screenplay is no longer part of the repository; `npm test` skips the simulation (and says so) where it isn't present.
 
 ## [0.21.0] - 2026-12-12
+> **The Moviola Update**
+
 ### Added
 - Drag and drop in both Binder tab views. In This binder, drag scripts and folders onto a folder or onto the binder's name (top
   level). In All binders, drag them onto any binder or any folder of any binder: between binders, scripts travel with their
@@ -901,6 +952,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   from outside (`dragDropEnabled` is now off).
 
 ## [0.20.0] - 2026-12-12
+> **The Location Scout Update**
+
 ### Added
 - At every launch InText looks for binders on this computer (every folder with a `.binder`, or an older `.intext`, in the home folder
   and iCloud Drive) in the background, and puts them on the shelf after the recently opened ones. Binders it finds become accessible
@@ -916,6 +969,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - README: a section on how InText is made and what it is for — built with human writers in mind, for focused, undistracted writing.
 
 ## [0.19.0] - 2026-12-11
+> **The Release Print Update**
+
 ### Added
 - Updates for compiled versions: a GitHub Actions release pipeline (`.github/workflows/release.yml`) that tests, builds macOS
   (Apple silicon and Intel), Windows and Linux, signs the update bundles and publishes them as a draft release with an update feed;
@@ -925,6 +980,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   and public key).
 
 ## [0.18.0] - 2026-12-11
+> **The Studio Logo Update**
+
 ### Added
 - The app icon follows the accent colour while InText runs: in the browser tab, as the window icon on Windows and Linux (taskbar
   and title bar), and in the macOS Dock (a small native command, `set_dock_icon`). The accent is darkened or lightened where needed
@@ -944,6 +1001,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   title page panel opens centred under it.
 
 ## [0.17.0] - 2026-12-11
+> **The Invisible Cut Update**
+
 ### Changed
 - The header toolbar (INT/EXT, NAME, ( ), TO:, Force, Undo) is gone. The title box now sits next to the wordmark; the menu stays on
   the right.
@@ -953,6 +1012,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Undo and Redo in the editor's right-click menu, with their shortcuts shown.
 
 ## [0.16.0] - 2026-12-11
+> **The CinemaScope Update**
+
 ### Added
 - Full screen (Appearance > Full screen, F11, or Ctrl+Cmd+F on macOS; Escape leaves it). Real operating-system full screen in the
   desktop app, the Fullscreen API in a browser.
@@ -988,6 +1049,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   it changes the highlighted selection, or the whole line when nothing is highlighted.
 
 ## [0.15.0] - 2026-12-11
+> **The Overture Update**
+
 ### Added
 - The splash screen loads first (`src/boot.js`) and the rest of the app loads behind it. A splash button pressed early runs once the
   app is ready, showing "Starting…" meanwhile.
@@ -1002,6 +1065,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   JavaScript package with each build.
 
 ## [0.14.0] - 2026-12-11
+> **The Saul Bass Update**
+
 ### Changed
 - The header title is now a box that opens a title page panel: Title, Subtitle, Credit, Author, Source, Contact, Copyright, Notes,
   plus any other fields the file has. The Draft date stays automatic.
@@ -1025,6 +1090,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Splash buttons form a 2×2 grid aligned with the shelf list. "Shelf" renamed "On Your Shelf".
 
 ## [0.13.0] - 2026-12-11
+> **The Film Can Update**
+
 ### Added
 - "On Your Shelf" (formerly "Recent binders") lists binders and single screenplays.
 - New Screenplay (in `Documents/InText`) and Open Screenplay… on the splash screen, for screenplays outside any binder. Their InText
@@ -1032,11 +1099,15 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Move to binder…: moves a script into or between binders with its styling, pictures and fonts.
 
 ## [0.12.0] - 2026-12-11
+> **The Title Card Update**
+
 ### Added
 - `**bold**`, `*italic*`, `***bold italic***` and `_underline_` print in the PDF (Courier Bold / Oblique / Bold Oblique, drawn
   underline) and its preview, and are styled in the editor with the markers hidden like force flags.
 
 ## [0.11.0] - 2026-12-11
+> **The Storyboard Update**
+
 ### Added
 - Enter inserts two line breaks in screenplays, Shift+Enter one (keyboard and mouse devices).
 - Markdown notes: `.md` and `.txt` files open in a Markdown-only variant of the editor, with a heading outline.
@@ -1053,6 +1124,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   wordmark letter spacing.
 
 ## [0.10.0] - 2026-12-08
+> **The Film Exchange Update**
+
 ### Added
 - InText Pack (`.intextpack`) for sharing a script with its fonts, styling and dictionary words.
 - Shared binders: conflict detection (keep mine / theirs / both), dictionary merging, pick-up of outside changes.
@@ -1065,6 +1138,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   slugline stranded at a page bottom, Daylight in southern time zones.
 
 ## [0.9.0] - 2026-12-08
+> **The Film Library Update**
+
 ### Added
 - Binders (formerly notebooks) with an `.intext` folder for InText's own files.
 - Scripts tab as a file manager: folders, rename, duplicate, move (drag too), delete.
@@ -1076,6 +1151,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Wordmark rebalanced so the slash covers the T and E evenly.
 
 ## [0.8.0] - 2026-12-07
+> **The Paper Print Update**
+
 ### Added
 - Splash screen and folder-based notebooks, autosave, timecoded backups every 15 minutes.
 - Export submenu: Carbon Copy, Export to PDF dialog with live preview and options ((CONT'D), scene numbers, breaking lines across
@@ -1085,6 +1162,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
   in the menu.
 
 ## [0.7.0] - 2026-12-07
+> **The Pathé Baby Update**
+
 ### Added
 - Desktop app (Tauri) with native open and save.
 - Credit under the title in the header; stats box (pages, scenes, writing time); Focus mode.
@@ -1092,6 +1171,8 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Toolbar moved from the bottom of the screen into the header; outline-only sticky notes.
 
 ## [0.6.0] - 2026-12-07
+> **The Continuity Script Update**
+
 ### Added
 - PDF export to standard screenplay format (US Letter, Courier 12, 1.5 in / 1 in margins, 54 lines per page); (CONT'D) toggle, off
   by default.
@@ -1099,16 +1180,22 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Squarer UI; scene chips styled as sticky notes; code annotated with comments.
 
 ## [0.5.0] - 2026-12-06
+> **The Split Screen Update**
+
 ### Added
 - Dual dialogue in two aligned columns, several pairs in a row.
 - Open Final Draft, Fade In, Highland, Celtx and text files; export Fountain and PDF.
 - Wordmark drawn as SVG.
 
 ## [0.4.0] - 2026-12-06
+> **The Hollywoodland Update**
+
 ### Changed
 - Moved to its own build (Vite) on CodeMirror 6, using only open-source libraries whose licenses permit use by AI.
 
 ## [0.3.0] - 2026-12-06
+> **The Biograph Girl Update**
+
 ### Added
 - Characters tab: the scenes each character appears in, and merging of differently named characters.
 - Accent color with swatches and a custom hex value.
@@ -1116,11 +1203,15 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 - Renamed InText, with the INT/EXT wordmark and an I/E browser icon.
 
 ## [0.2.0] - 2026-12-06
+> **The Cinématographe Update**
+
 ### Changed
 - One live editor instead of separate edit and preview views, with every Fountain force flag. Force flags are hidden away from the
   current line and grey on it; no border around the page.
 
 ## [0.1.0] - 2026-12-06
+> **The Roundhay Garden Update**
+
 ### Added
 - First editor: Fountain screenplay editing in the browser, with a scene list, themes and minimal menus.
 

@@ -14,7 +14,7 @@
 // The writer's own dictionary words and the background picture are files, carried in the profile file beside these.
 export const PROFILE_KEYS=[
   'fountain:theme','fountain:tint','fountain:bg','fountain:bgblur',
-  'fountain:titlepage','fountain:scenenums','fountain:showflags',
+  'fountain:titlepage','fountain:scenenums','fountain:showflags','fountain:colors','fountain:cbmode',
   'fountain:pdf','fountain:imgopt','fountain:keys','fountain:spelloff','fountain:backupmin',
   'fountain:newtitlepage','fountain:pennames','fountain:cojoin',
 ];

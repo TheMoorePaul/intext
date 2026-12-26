@@ -186,7 +186,7 @@ const nfs={
     return out.sort((a,b)=>(b.dir-a.dir)||a.name.localeCompare(b.name))},
 };
 const answers=[],asked=[],toasts=[],saved=[];
-let docText='',marks=[],sizeMarks=[],fontsInstalled=[];
+let docText='',marks=[],sizeMarks=[],colorMarks=[],fontsInstalled=[];
 let edMode='fountain';
 const lineAtP=pos=>{let from=0;for(const t of docText.split('\n')){if(pos<=from+t.length)return {from,to:from+t.length,text:t};from+=t.length+1}return {from,to:docText.length,text:''}};
 const view={state:{doc:{toString:()=>docText,get length(){return docText.length},lineAt:lineAtP},selection:{main:{head:0}}},focus(){},posAtDOM:()=>0,
@@ -220,7 +220,7 @@ const ctx=vm.createContext(Object.assign({
   pictureSize:async()=>[300,200],toJpeg:async b=>b,mimeOf:n=>/\.png$/i.test(n)?'image/png':'image/jpeg',
   optimizeImage:async(b,n)=>(ctx.__opt?ctx.__opt(b,n):{bytes:b,name:n,changed:false,before:b.length,after:b.length}),
   resetDoc:(v,t,m)=>{docText=t;edMode=m||'fountain'},EditorView:{scrollIntoView:()=>({})},setImageHost(){},refreshImages:{of:()=>({})},jpegInfo:pdf.jpegInfo,URL,Blob,TextDecoder,TextEncoder,
-  Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
+  Image:class{set src(v){setTimeout(()=>this.onload&&this.onload(),0)}get naturalWidth(){return 300}get naturalHeight(){return 200}},getFontMarks:()=>marks.map(m=>({...m})),setFontMarks:(v,m)=>{marks=(m||[]).map(x=>({...x}))},getSizeMarks:()=>sizeMarks.map(m=>({...m})),setSizeMarks:(v,m)=>{sizeMarks=(m||[]).map(x=>({...x}))},getColorMarks:()=>colorMarks.map(m=>({...m})),setColorMarks:(v,m)=>{colorMarks=(m||[]).filter(x=>x&&colorsStub.COLORS.includes(x.color)).map(x=>({...x}))},applyColor:(v,from,to,color)=>{colorMarks=colorMarks.filter(m=>m.to<=from||m.from>=to);if(color)colorMarks.push({from,to,color,text:docText.slice(from,to)})},applySize:(v,from,to,size)=>{sizeMarks=sizeMarks.filter(m=>m.to<=from||m.from>=to);if(size)sizeMarks.push({from,to,size,text:docText.slice(from,to)})},applyFont:(v,from,to,font)=>{marks.push({from,to,font,text:docText.slice(from,to)})},refreshSpell:{of:()=>({})},
   tokens:spell.tokens,isMisspelled:spell.isMisspelled,suggest:spell.suggest,setDict:spell.setDict,getDict:spell.getDict,addWord:spell.addWord,removeWord:spell.removeWord,inDict:spell.inDict,ignoreWord:spell.ignoreWord,ensureEngine:async()=>{},requestIdleCallback:undefined,
   navigator:{platform:'Linux',userAgent:''},guessLocation:sun.guessLocation,shelfHtml:shelfM.shelfHtml,isScriptPath:shelfM.isScriptPath,rememberKind:shelfM.rememberKind,loadPdf:async()=>pdf,updateStats(){},pageCount:parser.pageCount,
 },nfs,fontStubs));
@@ -356,14 +356,14 @@ ok(fs.existsSync(path.join(root,'docs/FILE-FORMAT.md'))&&/"version": 1/.test(fs.
   fs.writeFileSync(path.join(nb,'A.fountain'),'INT. ROOM - DAY\n\nHello.\n');
   fs.writeFileSync(path.join(nb,'.binder/binder.json'),JSON.stringify({app:'InText',version:2,created:'2027-01-01'}));
   fs.writeFileSync(path.join(nb,'.binder/dictionary.json'),'{"future":"shape"}');               // valid for a newer InText, odd for this one
-  fs.writeFileSync(path.join(nb,'.binder/styles/A.fountain.json'),JSON.stringify({fonts:[],sizes:[],colors:[{from:0,to:3,c:'red'}]}));
+  fs.writeFileSync(path.join(nb,'.binder/styles/A.fountain.json'),JSON.stringify({fonts:[],sizes:[],highlights:[{from:0,to:3,c:'red'}]})   /* (a field this version doesn't know) */);
   answers.push(null);await call('openBinder('+JSON.stringify(nb)+')');await sleep(30);
   ok(asked.includes('This Binder is from a newer InText')&&C('binder')===tmp,'a Binder from a newer InText asks first; saying no leaves the open Binder as it was');
   answers.push(true);await call('openBinder('+JSON.stringify(nb)+')');await sleep(60);
   ok(C('binder')===nb&&fs.readFileSync(path.join(nb,'.binder/dictionary.json'),'utf8')==='{"future":"shape"}'&&!fs.existsSync(path.join(nb,'.binder/repaired')),'opening it anyway leaves its .binder alone (nothing "repaired")');
   await call("applyFont(view,0,3,'Special Elite')");await call('queueSave()');await call('flush()');
   const st=JSON.parse(fs.readFileSync(path.join(nb,'.binder/styles/A.fountain.json'),'utf8'));
-  ok(st.fonts.length===1&&Array.isArray(st.colors)&&st.colors[0].c==='red','saving styling keeps fields a newer InText wrote');
+  ok(st.fonts.length===1&&Array.isArray(st.highlights)&&st.highlights[0].c==='red','saving styling keeps fields a newer InText wrote');
   ok(JSON.parse(fs.readFileSync(path.join(nb,'.binder/binder.json'),'utf8')).version===2,'and the Binder keeps its newer format number');
   // the upgrade path: pretend this InText knows format 3, with a migration from 2 to 3
   await call("BINDER_FORMAT=3;MIGRATIONS[2]=async function(d){await writeJson(join(d,'upgraded.json'),{ok:true})}");
@@ -1469,7 +1469,7 @@ Hey.
   ok(C.leadCharacter(cs)===by('MAYA')&&C.leadCharacter([])===null,'the Lead is whoever speaks most');
   ok(/- \*\*Role:\*\* Lead, Main\n/.test(C.characterCard(by('MAYA'),{title:t,role:'Main',lead:true}))&&!/Role/.test(C.characterCard(by('WAITRESS'),{title:t})),'a character card says the role (and Lead), when there is one');
   {const m=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
-   ok(/styleExtra\.roles=Object\.assign\(\{\},roles\)/.test(m)&&/if\(k!=='fonts'&&k!=='sizes'\)styleExtra\[k\]=d\[k\]/.test(m),'roles are kept in the screenplay\'s styles file in .binder (kept when fonts and sizes are saved)');
+   ok(/styleExtra\.roles=Object\.assign\(\{\},roles\)/.test(m)&&/if\(k!=='fonts'&&k!=='sizes'&&k!=='colors'\)styleExtra\[k\]=d\[k\]/.test(m),'roles are kept in the screenplay\'s styles file in .binder (kept when fonts, sizes and colors are saved)');
    ok(/if\(!roles\[t\]\)rest\.some/.test(m)&&/roles\[NEW\]=roles\[NEW\]\|\|roles\[old\]/.test(m),'merging characters keeps a role; renaming one (Replace all) moves its role to the new name');}
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(await exists\(p\)\)\{kept\+\+;todo\[i\]\.have=true;continue\}/.test(mjs)&&/c\.have=x;if\(x\)c\.on=false/.test(mjs),'a card that already exists is never written over');
@@ -1938,7 +1938,7 @@ section('Backups keep a screenplay\'s fonts, text sizes and pictures');
   ok(marks.length===1&&marks[0].font==='Special Elite'&&sizeMarks[0].size===1.5,'restoring brings back its fonts and text sizes');
   ok(fs.readFileSync(B('.binder/images/wave.png'),'utf8')==='PNGBYTES-1'&&JSON.parse(fs.readFileSync(B('.binder/images.json'),'utf8'))['wave.png'].width===6,'the picture removed since is put back, at its width then (Full width stays 6 in)');
   ok(fs.readFileSync(B('.binder/fonts/Special-Elite.woff2'),'utf8')==='FONTBYTES'&&JSON.parse(fs.readFileSync(B('.binder/fonts.json'),'utf8')).some(f=>f.family==='Special Elite'),'and so is the font');
-  ok(toasts.some(t=>/with its fonts, text sizes and pictures \(wave\.png, Special Elite put back in the Binder\)/.test(t)),'InText says what came back');
+  ok(toasts.some(t=>/with its fonts, text sizes, colors and pictures \(wave\.png, Special Elite put back in the Binder\)/.test(t)),'InText says what came back');
   // a renamed screenplay takes its backups' styling along
   await call("movePath('Pic.fountain','Wave.fountain',false)");
   const ren=fs.readdirSync(B('.binder/backups/styles'));
@@ -2126,6 +2126,37 @@ console.log('\nAndroid update offer');
   ok(/\.put\("id", packageName\)/.test(pm)&&/android:scheme="obtainium"/.test(pm)&&/"obtainium:\/\/refresh\?id=" \+ Uri\.encode\(packageName\)/.test(pm),
     'Obtainium tracks InText by its package name (so it sees the installed version), and InText may see it (manifest queries)');
   ok(/if\(updMode\(\)!=='auto'\|\|obtainiumOn\(\)\)\{apkPending=null;return\}/.test(src),'Automatic updates don\'t download a version once Obtainium has the updates');
+}
+
+// --- Text colors, color-blind mode and Colors off, Dec 26 ---
+console.log('\nText colors, color-blind mode, Colors off');
+{
+  const pdf=await import(pathToFileURL(path.join(root,'src/pdf.js')).href),P=await import(pathToFileURL(path.join(root,'src/parser.js')).href);
+  const items=P.parse(['','INT. DINER - NIGHT','','Maya wipes the **counter** slowly.','','MAYA','We are closed.','']);
+  const t=items[3].text,a=t.indexOf('**counter**');
+  const ops=pdf.renderPages(items,{colors:{3:[{a,b:a+11,c:3}]},colorRGB:{3:[.1,.2,.3]}})[0].filter(o=>o.t);
+  const ctr=ops.find(o=>o.t==='counter'),rest=ops.find(o=>o.t===' slowly.');
+  ok(ctr&&ctr.f==='F3'&&ctr.c===3&&JSON.stringify(ctr.rgb)==='[0.1,0.2,0.3]'&&rest&&!rest.c,'Print Text Colors: a colored word prints in its color, keeping its bold; the rest of the line stays black');
+  const plain=pdf.renderPages(items,{})[0].filter(o=>o.t);
+  ok(plain.every(o=>!o.c&&!o.rgb),'with Print Text Colors off, nothing is colored');
+  const str=new TextDecoder('latin1').decode(pdf.buildPdf(items,{colors:{3:[{a,b:a+11,c:3}]},colorRGB:{3:[.1,.2,.3]}}));
+  ok(/0\.100 0\.200 0\.300 rg 0\.100 0\.200 0\.300 RG\n[\s\S]*?0 g 0 G/.test(str),'the PDF sets the color for the run (letters and underline) and goes back to black after it');
+  // a colored run across a wrapped line: the color stays with its words, and spaces never take a color from two different ones
+  const long='Maya '+'wipes the counter and the stools and the booths and the floor '.repeat(2)+'end.';
+  const it2=P.parse(['','INT. A - DAY','',long,'']);
+  const w=pdf.renderPages(it2,{colors:{3:[{a:5,b:30,c:2},{a:30,b:long.length,c:5}]},colorRGB:{2:[1,0,0],5:[0,0,1]}})[0].filter(o=>o.t&&o.t.trim());
+  ok(w.length>2&&w.every(o=>!o.c||o.c===2||o.c===5),'a colored stretch that wraps keeps its colors (no color made up from two neighbours)');
+  const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8'),mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),pr=fs.readFileSync(path.join(root,'src/profile.js'),'utf8');
+  ok(/:root\.cb\{--cc-red:#edbb93/.test(css)&&/\.cb \.cm-scstripes \.scs::before\{content:var\(--sym\)/.test(css)&&/\[data-color="red"\],\.scs-red\{--sym:"●"\}/.test(css)&&/\.cb \.csw\[data-color\]::after\{content:var\(--sym\)\}/.test(css),
+    'color-blind mode: a palette of its own and a symbol for each color (bars, swatches and the rest)');
+  ok(/\.nocolors \.cm-scstripes\{display:none\}/.test(css)&&/\.nocolors \.tc\{color:inherit\}/.test(css)&&/\.nocolors \.fc\[data-color\]\{background:var\(--paper\)/.test(css),'Colors off: scene bars, text colors and card colors set aside, the accent kept');
+  ok(/'fountain:colors','fountain:cbmode'/.test(pr)&&/LOOK_STAYS=\{[^}]*colors:1,cbmode:1\}/.test(mj)&&/header:'Colors are off \(Settings › Theme\)'/.test(mj),'both switches belong to the profile, keep Settings open, and color menus say when colors are off');
+  // the palettes meet their contrast promises: inks on the page, text on the card colors
+  const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),ln=c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4,lum=h=>{const [r,g,b]=hx(h).map(ln);return .2126*r+.7152*g+.0722*b},cr=(x,y)=>{const [a,b]=[lum(x),lum(y)].sort((p,q)=>q-p);return (a+.05)/(b+.05)};
+  const grab=(sel,pfx)=>{const blk=css.slice(css.indexOf(sel));const m=[...blk.slice(0,blk.indexOf('}')).matchAll(new RegExp('--'+pfx+'-([a-z]+):(#[0-9a-f]{6})','g'))];return Object.fromEntries(m.map(x=>[x[1],x[2]]))};
+  const cbInk=grab(':root.cb{','cd'),cbFill=grab(':root.cb{','cc'),dInk=grab(':root.cb[data-theme="dark"]{','cd'),dFill=grab(':root.cb[data-theme="dark"]{','cc');
+  ok(Object.keys(cbInk).length===8&&Object.values(cbInk).every(c=>cr(c,'#ffffff')>=4.5)&&Object.values(dInk).every(c=>cr(c,'#171b22')>=4.5),'color-blind inks are 4.5:1 or better on the page, light and dark');
+  ok(Object.values(cbFill).every(c=>cr('#1b1f2a',c)>=9)&&Object.values(dFill).every(c=>cr('#e6e8ee',c)>=9),'and text stays 9:1 or better on every color-blind card color');
 }
 
 // --- Dead ends audit, Dec 25 ---

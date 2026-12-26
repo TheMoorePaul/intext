@@ -921,10 +921,33 @@ try{
     const cardC=await js(`[...document.querySelectorAll('.mnote:not(.pop)')].map(c=>(c.textContent.match(/^([A-Z]+):/)||['','-'])[1]+'='+(c.dataset.color||'none')).join()`);
     const want='PM='+colorsMod.initialsColor('PM')+',JR='+colorsMod.initialsColor('JR')+',-=none';
     ok(cardC===want&&await js(`document.querySelectorAll('.mlines circle[data-color]').length===2&&!document.querySelector('.mnote:not(.pop) .cm-line')`),'comment cards take their signer\'s color from the initials (unsigned ones stay plain), and so do their lines: '+cardC);
-    // light and dark, for a look
-    for(const th of ['light','dark']){await js(`document.documentElement.setAttribute('data-theme','${th}')`);await sleep(500);
-      const shot=await send('Page.captureScreenshot',{format:'png'});try{fs.writeFileSync('/tmp/imgt/colors-'+th+'.png',Buffer.from(shot.data,'base64'))}catch(e){}}
-    await js(`document.documentElement.removeAttribute('data-theme')`);
+    // Text color: select a word, right-click › Text color › Blue; it's drawn in blue and saved in the styles file, not the screenplay
+    await js(`(()=>{const l=[...document.querySelectorAll('.cm-line')].find(x=>/Maya wipes/.test(x.textContent));const w=document.createTreeWalker(l,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))if(n.data.includes('counter')){const r=document.createRange(),i=n.data.indexOf('counter');r.setStart(n,i);r.setEnd(n,i+7);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);return}})()`);await sleep(300);
+    await js(`(()=>{const r=getSelection().getRangeAt(0).getBoundingClientRect();document.querySelector('.cm-content').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+5,clientY:r.top+r.height/2}))})()`);await sleep(500);
+    const hasTc=await js(`[...document.querySelectorAll('#ctx button')].some(b=>b.textContent.startsWith('Text color'))`);
+    await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent.startsWith('Text color')).click()`);await sleep(200);
+    await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Blue').click()`);await sleep(2000);
+    const tcSaved=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('styles')).then(d=>d.getFileHandle('Colors.fountain.json')).then(f=>f.getFile()).then(f=>f.text())`).catch(()=>'');
+    const tcFile=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle('Colors.fountain')).then(f=>f.getFile()).then(f=>f.text())`);
+    ok(hasTc&&await js(`!!document.querySelector('.cm-content .tc-blue')&&document.querySelector('.cm-content .tc-blue').textContent==='counter'`)&&/"color":\s*"blue"/.test(tcSaved)&&/"text":\s*"counter"/.test(tcSaved)&&!/tc-|"color"/.test(tcFile),
+      'right-click › Text color › Blue colors the word, saved in the Binder\'s styles file (the screenplay stays plain Fountain) '+JSON.stringify([hasTc,await js(`(document.querySelector('.cm-content .tc-blue')||{}).textContent`),tcSaved.slice(0,200)]));
+    // light and dark, and color-blind mode and Colors off, for a look
+    const snap=async n=>{try{const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/imgt/colors-'+n+'.png',Buffer.from(shot.data,'base64'))}catch(e){}};
+    for(const th of ['light','dark']){await js(`document.documentElement.setAttribute('data-theme','${th}')`);await sleep(500);await snap(th)}
+    await js(`document.documentElement.classList.add('cb')`);for(const th of ['light','dark']){await js(`document.documentElement.setAttribute('data-theme','${th}')`);await sleep(500);await snap('cb-'+th)}
+    await infobar('s');await sleep(300);await snap('cb-scenes');await infobar('c');await sleep(300);await snap('cb-chars');await js(`document.body.classList.remove('open')`);
+    await js(`document.documentElement.classList.remove('cb');document.documentElement.classList.add('nocolors');document.documentElement.setAttribute('data-theme','light')`);await sleep(500);await snap('nocolors');
+    ok(await js(`getComputedStyle(document.querySelector('.cm-scstripes')).display==='none'&&getComputedStyle(document.querySelector('.cm-content .tc-blue')).color===getComputedStyle(document.querySelector('.cm-line')).color`),'Colors off hides the scene bars and draws colored text in the ordinary text color');
+    await js(`document.documentElement.classList.remove('nocolors');document.documentElement.removeAttribute('data-theme')`);
+    // the switches themselves: Settings › Theme › Colors, and Settings stays open while they're flipped
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-theme');await sleep(200);
+    await js(`document.querySelector('#lookd [data-m="cbmode"]').click()`);await sleep(200);
+    const cbOn=await js(`document.documentElement.classList.contains('cb')&&localStorage.getItem('fountain:cbmode')==='on'&&!document.getElementById('lookd').hidden&&document.querySelector('#lookd [data-m="cbmode"]').getAttribute('aria-checked')==='true'`);
+    await js(`document.querySelector('#lookd [data-m="colors"]').click()`);await sleep(200);
+    const offOn=await js(`document.documentElement.classList.contains('nocolors')&&localStorage.getItem('fountain:colors')==='off'&&!document.getElementById('lookd').hidden`);
+    await js(`document.querySelector('#lookd [data-m="cbmode"]').click();document.querySelector('#lookd [data-m="colors"]').click()`);await sleep(200);
+    ok(cbOn&&offOn&&await js(`!document.documentElement.classList.contains('cb')&&!document.documentElement.classList.contains('nocolors')`),'Settings › Theme: Color-Blind Mode and Show Colors switch on and off, are kept, and leave Settings open');
+    await click('#lookX');await sleep(300);
     // Settings › Profile › Comment Colors: JR gets purple; the card follows at once
     await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
     const rows=await js(`[...document.querySelectorAll('#ccList [data-ini]')].map(r=>r.dataset.ini).join()`);

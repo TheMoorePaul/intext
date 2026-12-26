@@ -4,9 +4,9 @@ import {readFont} from './pdffont.js';                       // Courier Prime fo
 import {safeName,backupOwner,backupBaseOf,backupsToThin,backupRule,listProblems,pruneList,imageRefs,midTitlePageRepairs,applyMidRepairs} from './audit.js';
 import {EditorView} from '@codemirror/view';
 import {undo,redo} from '@codemirror/commands';
-import {pageCount,parse} from './parser.js';
+import {pageCount,parse,marks} from './parser.js';
 import {flag} from './tools.js';
-import {setSigner,closeOverlays,setShowFlags,createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
+import {setSigner,closeOverlays,setShowFlags,createEditor,getItems,resetDoc,setTitleFlags,getPreamble,applyFont,getFontMarks,setFontMarks,applySize,getSizeMarks,setSizeMarks,applyColor,getColorMarks,setColorMarks,refreshSpell,setImageHost,refreshImages,openFind,addComment,reloadKeys,findCharacter,toggleScene,collapseAll,expandAll,getCollapsed,setCollapsed,findTag} from './editor.js';
 import {mdTags} from './markdown.js';
 import {ACTIONS,getKey,setKey,resetKey,resetAll,isCustom,onKeysChange,fromEvent,matches,defKey,clashes,isMac,display as keyText} from './keys.js';
 import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
@@ -247,6 +247,8 @@ function runAction(a){
   else if(a==='tpage')setShowTp(!showTp);
   else if(a==='snums')setSceneNums(!sceneNums);
   else if(a==='flags')setFlagsShown(!flagsShown);
+  else if(a==='colors')setColorsOn(!colorsOn);
+  else if(a==='cbmode')setCbMode(!cbMode);
   else if(a==='foldall'){if(!mdMode){collapseAll(view);view.focus()}}
   else if(a==='unfoldall'){if(!mdMode){expandAll(view);view.focus()}}
   else if(a==='keys')openLook('keys');                       // Settings › Shortcuts (from Help, or its own shortcut)
@@ -274,7 +276,7 @@ function runAction(a){
 // shortcuts a panel of its own). Its switches and choices take effect at once and the panel stays open, so you see the result;
 // Fonts… and the collapse/expand commands close it first. Settings for one Binder are elsewhere: Binder Settings, the gear at the
 // bottom of the Binder tab. Export: choosing one closes the panel and starts it.
-var LOOK_STAYS={tpage:1,snums:1,full:1,spell:1,flags:1};
+var LOOK_STAYS={tpage:1,snums:1,full:1,spell:1,flags:1,colors:1,cbmode:1};
 var LOOK_TABS=['theme','page','view','keys','saving','spell','export','profile','updates'];
 function openLook(tab){
   recording=null;renderKeys();fillSaving();fillSpelling();fillExportDefaults();fillUpdates();renderProfiles();
@@ -491,15 +493,15 @@ setSpellOn(spellOn());                                      // as it was left
    Kept on this device. Export to PDF (and Email PDF) start from these; a change in the PDF panel is for that PDF only. */
 function fillExportDefaults(){
   var d=pdfDefaults();
-  $('xContd').checked=d.contd;$('xNums').checked=d.sceneNums;$('xSplit').checked=d.split;$('xWm').checked=!!d.wm;
+  $('xContd').checked=d.contd;$('xNums').checked=d.sceneNums;$('xSplit').checked=d.split;$('xColors').checked=!!d.textColors;$('xWm').checked=!!d.wm;
   $('xWmText').value=d.wmText||'';$('xWmOp').value=d.wmOp;$('xWmOpV').textContent=d.wmOp+'%';$('xWmOpts').hidden=!d.wm;
 }
 function saveExportDefaults(){
-  store('fountain:pdf',JSON.stringify({contd:$('xContd').checked,sceneNums:$('xNums').checked,split:$('xSplit').checked,wm:$('xWm').checked,
+  store('fountain:pdf',JSON.stringify({contd:$('xContd').checked,sceneNums:$('xNums').checked,split:$('xSplit').checked,textColors:$('xColors').checked,wm:$('xWm').checked,
     wmText:$('xWmText').value,wmOp:Math.min(15,Math.max(10,+$('xWmOp').value||12))}));
   fillExportDefaults();
 }
-['xContd','xNums','xSplit','xWm'].forEach(function(id){$(id).addEventListener('change',saveExportDefaults)});
+['xContd','xNums','xSplit','xColors','xWm'].forEach(function(id){$(id).addEventListener('change',saveExportDefaults)});
 $('xWmText').addEventListener('input',function(){var d=pdfDefaults();d.wmText=this.value;store('fountain:pdf',JSON.stringify(d))});
 $('xWmOp').addEventListener('input',saveExportDefaults);
 
@@ -1300,6 +1302,12 @@ function renderTitlePage(){
 // are always on the scene heading lines (editor.js); this class shows them. Remembered on this device.
 var sceneNums=store('fountain:scenenums')==='on';
 // Settings › View › Show Force Flags (editor.js setShowFlags): kept on this device; off unless chosen
+// Settings › Theme › Colors (style.css .nocolors and .cb, colors.js). Show Colors off sets aside every color given to cards,
+// scenes, comment signers and text, leaving the accent (the choices stay, for when it's on again); Color-Blind Mode gives each
+// color a symbol and a palette made to stay apart with color blindness. Both belong to the profile, like the theme.
+var colorsOn=store('fountain:colors')!=='off',cbMode=store('fountain:cbmode')==='on';
+function setColorsOn(on){colorsOn=on;store('fountain:colors',on?'on':'off');root.classList.toggle('nocolors',!on);$('colS').textContent=on?'On':'Off';syncSwitches()}
+function setCbMode(on){cbMode=on;store('fountain:cbmode',on?'on':'off');root.classList.toggle('cb',on);$('cbS').textContent=on?'On':'Off';syncSwitches()}
 var flagsShown=store('fountain:showflags')==='on';
 function setFlagsShown(on){flagsShown=on;store('fountain:showflags',on?'on':'off');$('flgS').textContent=on?'On':'Off';if(view)setShowFlags(view,on);syncSwitches()}
 function setSceneNums(on){sceneNums=on;store('fountain:scenenums',on?'on':'off');body.classList.toggle('sn-on',on);$('snS').textContent=on?'On':'Off'}
@@ -1538,7 +1546,7 @@ async function flush(){
     var text=composeText();
     if(fileEol!=='\n')text=text.replace(/\n/g,fileEol);
     await writeText(filePath,text);diskText=text;
-    if(!mdMode)await saveStyles();
+    await saveStyles();                                     // (notes too: their text colors)
     if(!dirty)clearJournal();                               // saved, and nothing new typed during the write
     savedOk();
   }catch(e){dirty=true;journal();throw e}finally{ioBusy=false}
@@ -1629,7 +1637,7 @@ async function backup(orig){
   var t=orig!=null?orig:composeText(),st=styleNow();
   if(orig!=null?!orig.trim():!view.state.doc.length&&(mdMode||!mget('Title')))return;         // nothing written yet
   // a change of font, text size or picture width alone is worth a backup too (the text is then the same as the last one)
-  var sig=t+(st?'\u0000'+JSON.stringify([st.fonts,st.sizes,st.images]):'');
+  var sig=t+(st?'\u0000'+JSON.stringify([st.fonts,st.sizes,st.images,st.colors]):'');
   if(sig===lastBackup)return;
   var dir=bpath('backups'),name=backupName(fileRel);await ensureDir(dir);
   await writeText(join(dir,name),t);
@@ -1673,15 +1681,16 @@ async function keepFile(dir,src,name){
 }
 // the open screenplay's styling as it is now (null for a note)
 function styleNow(){
-  if(mdMode)return null;
+  // a note has no fonts, sizes or pictures, only text colors: a styling file for its backup only when it has some
+  if(mdMode){var nc=getColorMarks(view);return nc.length?{fonts:[],sizes:[],colors:nc,images:{},fontFiles:{}}:null}
   var im={},fam={};
   imageRefs(composeText()).forEach(function(m){if(images[m.name])im[m.name]={width:imageWidth(m.name),px:images[m.name].px||[0,0]}});
   var fm=getFontMarks(view);
   fm.forEach(function(m){var e=fonts.filter(function(f){return f.family===m.font})[0];if(e)fam[m.font]=e});   // installed fonts only (the built-in ones are always there)
-  return {fonts:fm,sizes:getSizeMarks(view),images:im,fontFiles:fam};
+  return {fonts:fm,sizes:getSizeMarks(view),colors:getColorMarks(view),images:im,fontFiles:fam};
 }
 async function writeSide(dir,name,st){
-  var side={version:1,fonts:st.fonts,sizes:st.sizes,images:{},fontFiles:{}},fdir=join(fontDir(),'fonts');
+  var side={version:1,fonts:st.fonts,sizes:st.sizes,colors:st.colors||[],images:{},fontFiles:{}},fdir=join(fontDir(),'fonts');
   for(var n in st.images){
     side.images[n]=Object.assign({},st.images[n]);
     try{side.images[n].file=await keepFile(dir,join(imgDir(),n),n)}catch(e){}       // (a picture that's missing: its width is still kept)
@@ -1739,20 +1748,22 @@ async function backupExtras(dir,names){
 }
 
 /* --- font and text size marks: saved next to the script, not in it --- */
-// One small file per screenplay in the Binder's .binder/styles folder: {fonts:[{from,to,font,text}], sizes:[{from,to,size,text}]}.
-// The .fountain file never holds any of it, so it reads the same in any other Fountain app.
+// One small file per screenplay or note in the Binder's .binder/styles folder: {fonts:[{from,to,font,text}],
+// sizes:[{from,to,size,text}], colors:[{from,to,color,text}]}. The file itself never holds any of it, so a screenplay reads the
+// same in any other Fountain app and a note in any Markdown app. (A note has only text colors: no fonts or sizes.)
 async function saveStyles(){
-  if(!native||!filePath||mdMode)return;
-  var marks=getFontMarks(view),sz=getSizeMarks(view),p=styleFile(fileRel);
+  if(!native||!filePath)return;
+  var marks=getFontMarks(view),sz=getSizeMarks(view),tc=getColorMarks(view),p=styleFile(fileRel);
   // anything else in the file (written by a newer InText) is written back untouched
-  if(marks.length||sz.length||styleExtra.authors){await ensureDir(bpath('styles'));await writeJson(p,Object.assign({},styleExtra,{fonts:marks,sizes:sz}))}
-  else if(await exists(p))await writeJson(p,Object.assign({},styleExtra,{fonts:[],sizes:[]}));     // emptied, not removed: nothing is deleted behind the writer's back
+  if(marks.length||sz.length||tc.length||styleExtra.authors){await ensureDir(bpath('styles'));await writeJson(p,Object.assign({},styleExtra,{fonts:marks,sizes:sz,colors:tc}))}
+  else if(await exists(p))await writeJson(p,Object.assign({},styleExtra,{fonts:[],sizes:[],colors:[]}));     // emptied, not removed: nothing is deleted behind the writer's back
 }
 var styleExtra={};       // fields in the open file's styles that this version doesn't use (kept as they are)
 async function loadStyles(){
-  var d=native&&filePath&&!mdMode?await readJson(styleFile(fileRel),null):null;
-  styleExtra={};if(d&&typeof d==='object'&&!Array.isArray(d))Object.keys(d).forEach(function(k){if(k!=='fonts'&&k!=='sizes')styleExtra[k]=d[k]});
-  setFontMarks(view,d&&d.fonts);setSizeMarks(view,d&&d.sizes);
+  var d=native&&filePath?await readJson(styleFile(fileRel),null):null;
+  styleExtra={};if(d&&typeof d==='object'&&!Array.isArray(d))Object.keys(d).forEach(function(k){if(k!=='fonts'&&k!=='sizes'&&k!=='colors')styleExtra[k]=d[k]});
+  if(!mdMode){setFontMarks(view,d&&d.fonts);setSizeMarks(view,d&&d.sizes)}
+  setColorMarks(view,d&&d.colors);
   loadRoles();
   titleChecks();
 }
@@ -1913,9 +1924,11 @@ async function repairBinder(d,scripts){
     var marks=(isObj(v)&&Array.isArray(v.fonts)?v.fonts:[]).filter(function(m){return span(m)&&typeof m.font==='string'&&m.font});
     // sizes are optional (files from before text sizes have none); a size is a multiple of the page's text size, 0.25 to 4
     var sizes=(isObj(v)&&Array.isArray(v.sizes)?v.sizes:[]).filter(function(m){return span(m)&&typeof m.size==='number'&&isFinite(m.size)&&m.size>=.25&&m.size<=4});
-    if(!isObj(v)||!Array.isArray(v.fonts)||marks.length!==v.fonts.length||(v.sizes!==undefined&&(!Array.isArray(v.sizes)||sizes.length!==v.sizes.length))){
+    // text colors are optional too, and only the eight colors (colors.js)
+    var tcs=(isObj(v)&&Array.isArray(v.colors)?v.colors:[]).filter(function(m){return span(m)&&COLORS.indexOf(m.color)>-1});
+    if(!isObj(v)||!Array.isArray(v.fonts)||marks.length!==v.fonts.length||(v.sizes!==undefined&&(!Array.isArray(v.sizes)||sizes.length!==v.sizes.length))||(v.colors!==undefined&&(!Array.isArray(v.colors)||tcs.length!==v.colors.length))){
       // only the bad entries go: the rest of the file (roles, title page answers, anything a newer InText added) stays
-      await writeJson(p,Object.assign(isObj(v)?v:{},{fonts:marks,sizes:sizes}));fixed.push('invalid styling entries ('+e.name+')');
+      await writeJson(p,Object.assign(isObj(v)?v:{},{fonts:marks,sizes:sizes},v&&v.colors!==undefined?{colors:tcs}:{}));fixed.push('invalid styling entries ('+e.name+')');
     }
   }
   return fixed;
@@ -2845,7 +2858,7 @@ async function moveFileAcross(srcB,rel,dest,destDir,copy){
     // styling, and the fonts it uses (unless the destination binder already has a font of that name)
     // (any of it: sizes or remembered co-authors without custom fonts used to stay behind)
     var sty=await readJson(c.styleOf(rel),null);
-    if(sty&&((sty.fonts&&sty.fonts.length)||(sty.sizes&&sty.sizes.length)||sty.authors)){
+    if(sty&&((sty.fonts&&sty.fonts.length)||(sty.sizes&&sty.sizes.length)||(sty.colors&&sty.colors.length)||sty.authors)){
       await ensureDir(join(db,'styles'));await writeJson(join(join(db,'styles'),nrel.replace(/\//g,'__')+'.json'),sty);
     }
     if(sty&&sty.fonts&&sty.fonts.length){
@@ -2857,6 +2870,10 @@ async function moveFileAcross(srcB,rel,dest,destDir,copy){
       }
       await writeJson(join(db,'fonts.json'),df);
     }
+  }else{
+    // a note: no pictures or fonts, but its text colors go with it
+    var nsty=await readJson(c.styleOf(rel),null);
+    if(nsty&&nsty.colors&&nsty.colors.length){await ensureDir(join(db,'styles'));await writeJson(join(join(db,'styles'),nrel.replace(/\//g,'__')+'.json'),nsty)}
   }
   await writeText(join(ddir,nm),text);
   keepPerFile(srcB,rel,dest,nrel,copy);                             // its folds and PDF place go with it (a copy gets them too)
@@ -3243,8 +3260,9 @@ $('boardGrid').addEventListener('click',function(e){
 // The eight colors as menu items (colors.js), each with its swatch, a check on the one in use (now), and No color. One menu for
 // card colors, scene colors and comment colors, so choosing a color works the same everywhere.
 function colorItems(now,pick){
-  return COLORS.map(function(c){return {label:COLOR_NAMES[c],swatch:c,hint:now===c?'✓':'',run:function(){pick(c)}}})
-    .concat([{sep:1},{label:'No color',disabled:!now,run:function(){pick(null)}}]);
+  var off=colorsOn?[]:[{header:'Colors are off (Settings › Theme)'}];   // a choice still counts; it shows when colors are on
+  return off.concat(COLORS.map(function(c){return {label:COLOR_NAMES[c],swatch:c,hint:now===c?'✓':'',run:function(){pick(c)}}})
+    .concat([{sep:1},{label:'No color',disabled:!now,run:function(){pick(null)}}]));
 }
 function colorCard(href,color){
   var t=view.state.doc.toString(),n=setCardColor(t,href,color);if(n===t)return;
@@ -3660,7 +3678,7 @@ async function sharePack(){
   }
   stampDraft();
   var pics=await packImages();
-  var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,sizes:native&&filePath?getSizeMarks(view):[],dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.yeetbin';
+  var bytes=await buildPack({name:scriptBase()+'.fountain',text:composeText(),fonts:list,styles:marks,sizes:native&&filePath?getSizeMarks(view):[],colors:native&&filePath?getColorMarks(view):[],dictionary:getDict('binder'),includeFiles:includeFiles,images:pics}),name=scriptBase()+'.yeetbin';
   if(!tauri){save(name,bytes,'application/zip');return true}
   var p=await saveAs({name:name,label:'Yeet Binder',ext:'yeetbin'},bytes);
   if(p)toast('Yeeted: '+baseName(p));
@@ -3696,7 +3714,8 @@ async function applyPack(p,rel){
   }
   if((man.images||[]).length)await saveImages();
   var marks=(man.styles&&man.styles.fonts)||[],szs=(man.styles&&Array.isArray(man.styles.sizes)&&man.styles.sizes)||[];
-  if(marks.length||szs.length){await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:marks,sizes:szs})}
+  var tcs=(man.styles&&Array.isArray(man.styles.colors)?man.styles.colors:[]).filter(function(m){return m&&COLORS.indexOf(m.color)>-1});   // (only the eight)
+  if(marks.length||szs.length||tcs.length){await ensureDir(bpath('styles'));await writeJson(styleFile(rel),{fonts:marks,sizes:szs,colors:tcs})}
   // The dictionary is the recipient's own setting, so ask before changing it.
   var theirs=(man.dictionary||[]).filter(function(w){return !inDict('binder',w)});
   if(theirs.length&&await ask({title:'Add '+theirs.length+' dictionary '+(theirs.length===1?'word':'words')+'?',message:'The sender’s Binder dictionary has words yours doesn’t. Add them to this Binder’s dictionary so they aren’t underlined?',ok:'Add words'})){
@@ -3764,6 +3783,11 @@ async function applySizeTo(from,to,size){
   }
   applySize(view,from,to,size===1?null:size);queueSave();
 }
+// Right-click › Text color: the eight colors (colors.js) for the selection or the line, with the one there now ticked, and No
+// color. Kept like fonts and sizes, in the Binder's styles file, never in the screenplay or note; drawn in each color's ink
+// (style.css .tc-*), so it reads on the page in either theme. Prints in the PDF only with Print Text Colors on.
+function colorAt(pos){var m=getColorMarks(view).find(function(x){return x.from<=pos&&x.to>pos});return m?m.color:null}
+function textColorItems(r){return colorItems(colorAt(r.from),function(c){applyColor(view,r.from,r.to,c);queueSave()})}
 // Right-click › Text size: the sizes to choose from, the current one ticked
 function sizeItems(r){
   var now=sizeAt(r.from);
@@ -3837,10 +3861,13 @@ function editorMenu(pos,more,card){
   // scroll, and this is the one way to make a comment there without typing the [[ ]] or <!-- --> yourself. It makes a Fountain
   // note ([[ ]]) or, in notes, an HTML comment: a card in the margin when there's room, otherwise a flag that opens it.
   items.push({label:'Add comment',run:function(){addComment(view,pos,mdMode)}},{sep:1});
-  if(native&&binder&&!mdMode){
-    // One entry: the highlighted selection if there is one, otherwise the whole line
+  if(native&&binder){
+    // One entry: the highlighted selection if there is one, otherwise the whole line. Fonts and sizes are for screenplays;
+    // text color is for notes too.
     var tgt=!sel.empty?{from:sel.from,to:sel.to}:{from:line.from,to:line.to};
-    items.push({label:'Change font…',sub:fontItems(tgt)},{label:'Text size',sub:sizeItems(tgt)},{sep:1});
+    if(!mdMode)items.push({label:'Change font…',sub:fontItems(tgt)},{label:'Text size',sub:sizeItems(tgt)});
+    if(tgt.to>tgt.from)items.push({label:'Text color',sub:textColorItems(tgt)});
+    items.push({sep:1});
   }
   if(!mdMode){
     // collapse or expand the scene this line belongs to (the ▾/▸ beside its heading does the same). Not on phones and tablets:
@@ -4356,18 +4383,18 @@ $('cmpRestore').onclick=async function(){
   if(!await ask({title:'Restore the backup from '+whenText(b.time)+'?',message:'The '+(mdMode?'note':'screenplay')+' goes back to that version. What’s there now is saved as a backup first, so you can come back to it here.',ok:'Restore'}))return;
   try{
     lastBackup=null;await backup();                              // what's there now, kept
-    var text=await readText(join(bpath('backups'),b.name)),side=mdMode?null:await readJson(sidePath(bpath('backups'),b.name),null);
+    var text=await readText(join(bpath('backups'),b.name)),side=await readJson(sidePath(bpath('backups'),b.name),null);   // (a note's has only its text colors)
     // fonts and text sizes: replacing the whole text would drop them all (and the next save would write that), so they're put
     // back afterwards wherever their words are found again, as after a sync (editor.js markSet put)
-    var keepF=getFontMarks(view),keepS=getSizeMarks(view);
+    var keepF=getFontMarks(view),keepS=getSizeMarks(view),keepC=getColorMarks(view);
     if(mdMode)view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text.replace(/\r\n/g,'\n')}});
     else{var s=splitMeta(text.replace(/\r\n/g,'\n'));takeMeta(s);setMetaInputs();view.dispatch({changes:{from:0,to:view.state.doc.length,insert:s.body}})}
     // a backup with its styling (0.40 on) brings back its fonts, text sizes and pictures; an older one keeps today's
     var back=[];
-    if(side&&typeof side==='object'){back=await restoreSide(bpath('backups'),side);setFontMarks(view,side.fonts||[]);setSizeMarks(view,side.sizes||[])}
-    else{setFontMarks(view,keepF);setSizeMarks(view,keepS)}
+    if(side&&typeof side==='object'){back=await restoreSide(bpath('backups'),side);setFontMarks(view,side.fonts||[]);setSizeMarks(view,side.sizes||[]);setColorMarks(view,side.colors||[])}
+    else{setFontMarks(view,keepF);setSizeMarks(view,keepS);setColorMarks(view,keepC)}
     queueSave();closeCompare();
-    toast('Restored the backup from '+whenText(b.time)+(side?', with its fonts, text sizes and pictures':'')+(back.length?' ('+back.join(', ')+' put back in the Binder)':'')+'. Undo, or Compare With a Backup, brings the newer text back.',6000);
+    toast('Restored the backup from '+whenText(b.time)+(side?(mdMode?', with its text colors':', with its fonts, text sizes, colors and pictures'):'')+(back.length?' ('+back.join(', ')+' put back in the Binder)':'')+'. Undo, or Compare With a Backup, brings the newer text back.',6000);
   }catch(err){failed(err)}
 };
 
@@ -4492,7 +4519,7 @@ function showShelfTab(){
 // watermark: off until ticked; its text and opacity (10-15%) are remembered for the next export
 // What every PDF starts with (Settings › Export), and the options of the PDF being made (the PDF panel starts from the defaults;
 // its changes are for that PDF only)
-function pdfDefaults(){var d={contd:false,sceneNums:false,split:true,wm:false,wmText:'',wmOp:12};try{Object.assign(d,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}return d}
+function pdfDefaults(){var d={contd:false,sceneNums:false,split:true,textColors:false,wm:false,wmText:'',wmOp:12};try{Object.assign(d,JSON.parse(store('fountain:pdf')||'{}'))}catch(e){}return d}
 var pdfOpts=pdfDefaults();
 // The preview is built from the same drawing instructions the PDF uses, drawn at real page size (612x792) and scaled to fit.
 function renderPrev(){
@@ -4509,12 +4536,41 @@ function renderPrev(){
       var q=pdfMod.opPos(o);
       if(o.img){var inf=pdfImgInfo[o.img.name];return '<img src="'+esc(inf&&inf.url||'')+'" style="left:'+o.x.toFixed(1)+'px;top:'+q.top+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px">'}
       // Bold, italic and underline exactly as the PDF prints them
-      return '<span style="left:'+q.x.toFixed(1)+'px;top:'+q.top+'px'+(q.z!==1?';font-size:'+(12*q.z).toFixed(1)+'px':'')+(q.ff?";font-family:'"+q.ff.replace(/['\"\\\\]/g,'')+"',var(--mono)":'')+(q.it?';font-style:italic':'')+(q.b?';font-weight:700':'')+(q.u?';text-decoration:underline':'')+'">'+esc(q.t)+'</span>';
+      return '<span style="left:'+q.x.toFixed(1)+'px;top:'+q.top+'px'+(q.z!==1?';font-size:'+(12*q.z).toFixed(1)+'px':'')+(q.ff?";font-family:'"+q.ff.replace(/['\"\\\\]/g,'')+"',var(--mono)":'')+(q.it?';font-style:italic':'')+(q.b?';font-weight:700':'')+(q.u?';text-decoration:underline':'')+(q.rgb?';color:rgb('+q.rgb.map(function(v){return Math.round(v*255)}).join(',')+')':'')+'">'+esc(q.t)+'</span>';
     }).join('')+wmPreview()+'</div></div>';
   }).join('');
 }
 // The page options plus the picture data prepared for this export
-function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo,sizes:lineSizes(),fonts:pdfFontInfo.fonts,fontData:pdfFontInfo.data,watermark:wmChosen(),baseFont:pdfBase||null})}
+function runOpts(){return Object.assign({},pdfOpts,{images:pdfImgInfo,sizes:lineSizes(),fonts:pdfFontInfo.fonts,fontData:pdfFontInfo.data,watermark:wmChosen(),baseFont:pdfBase||null},
+  pdfOpts.textColors?{colors:lineColors(),colorRGB:printColors()}:{})}
+// Print Text Colors: each text color as ranges of its line's own text, as the parser gives it (the PDF prints that text: leading
+// spaces and a force flag are not part of it), {item index: [{a, b, c}]}, c being the color's number (1-8, colors.js order).
+function lineColors(){
+  var out={},doc=view.state.doc,its=getItems(view.state);
+  getColorMarks(view).forEach(function(m){
+    var c=COLORS.indexOf(m.color)+1;if(!c)return;
+    var a=doc.lineAt(m.from).number,b=doc.lineAt(Math.max(m.from,m.to-1)).number;
+    for(var n=a;n<=b;n++){
+      var L=doc.line(n),it=its[n-1];if(!it||!it.text)continue;
+      var lead=L.text.length-L.text.replace(/^\s+/,'').length,off=lead+marks(it,L.text.trim())[0];   // where the item's text starts in the line
+      var s=Math.max(m.from,L.from)-L.from-off,e=Math.min(m.to,L.to)-L.from-off;
+      if(e>0&&s<it.text.length)(out[n-1]=out[n-1]||[]).push({a:Math.max(0,s),b:Math.min(it.text.length,e),c:c});
+    }
+  });
+  return out;
+}
+// The color each text color prints in: its ink as the light theme draws it on the white page (color-blind mode's when that's on),
+// read from the stylesheet so the PDF and the page always agree. [[r,g,b] 0-1], by color number.
+function printColors(){
+  var probe=document.createElement('span'),out={};probe.style.display='none';
+  // the light theme's values, whatever theme is on screen: paper is white
+  probe.setAttribute('data-print','');document.body.appendChild(probe);
+  COLORS.forEach(function(c,i){
+    probe.style.color='var(--pd-'+c+')';var m=getComputedStyle(probe).color.match(/[\d.]+/g)||[0,0,0];
+    out[i+1]=[+m[0]/255,+m[1]/255,+m[2]/255];
+  });
+  probe.remove();return out;
+}
 // The watermark to print, or null (not ticked, or no text yet)
 function wmChosen(){return pdfOpts.wm&&String(pdfOpts.wmText||'').trim()?{text:pdfOpts.wmText,opacity:pdfOpts.wmOp/100}:null}
 // The preview's watermark: the same tiles as the PDF (pdf.js watermarkTiles). A span's top-left sits on the text's baseline,
@@ -4568,7 +4624,7 @@ async function openPdfDialog(mode){
   showPdfTarget();
   await loadPdf();await pdfBaseFont();pdfImgInfo=await pdfImages();pdfFontInfo=await pdfFonts();fontNote();
   pdfOpts=pdfDefaults();                                    // each PDF starts from Settings › Export
-  $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;
+  $('oContd').checked=pdfOpts.contd;$('oNums').checked=pdfOpts.sceneNums;$('oSplit').checked=pdfOpts.split;$('oColors').checked=!!pdfOpts.textColors;
   $('oWm').checked=!!pdfOpts.wm;$('oWmText').value=pdfOpts.wmText||'';$('oWmOp').value=pdfOpts.wmOp;$('oWmOpV').textContent=pdfOpts.wmOp+'%';$('wmOpts').hidden=!pdfOpts.wm;
   $('pdfd').hidden=false;renderPrev();
 }
@@ -4578,7 +4634,7 @@ function fontNote(){
   n.textContent=pdfFontInfo.missing.length?'Printed in Courier: '+pdfFontInfo.missing.join('; ')+'.':'';n.hidden=!pdfFontInfo.missing.length;
 }
 function closePdfDialog(){$('pdfd').hidden=true;$('pdfPrev').innerHTML=''}
-[['oContd','contd'],['oNums','sceneNums'],['oSplit','split']].forEach(function(p){
+[['oContd','contd'],['oNums','sceneNums'],['oSplit','split'],['oColors','textColors']].forEach(function(p){
   $(p[0]).addEventListener('change',function(){pdfOpts[p[1]]=this.checked;renderPrev()});   // this PDF only
 });
 // The watermark: ticking it shows its text and opacity (and puts the caret in the text); the preview follows as they change
@@ -5262,7 +5318,7 @@ async function saveTitleAnswers(ex){
   if(!rolesHere()){store('fountain:titleans',JSON.stringify(ex));return}
   Object.assign(styleExtra,ex);
   await ensureDir(bpath('styles'));
-  await writeJson(styleFile(fileRel),Object.assign({},styleExtra,{roles:roles,fonts:getFontMarks(view),sizes:getSizeMarks(view)}));
+  await writeJson(styleFile(fileRel),Object.assign({},styleExtra,{roles:roles,fonts:getFontMarks(view),sizes:getSizeMarks(view),colors:getColorMarks(view)}));
 }
 // The repair panel
 function showRepair(r){
@@ -5352,7 +5408,7 @@ async function saveRoles(){
   if(!rolesHere()){store('fountain:roles',JSON.stringify(roles));return}
   styleExtra.roles=Object.assign({},roles);
   await ensureDir(bpath('styles'));
-  await writeJson(styleFile(fileRel),Object.assign({},styleExtra,{fonts:getFontMarks(view),sizes:getSizeMarks(view)}));
+  await writeJson(styleFile(fileRel),Object.assign({},styleExtra,{fonts:getFontMarks(view),sizes:getSizeMarks(view),colors:getColorMarks(view)}));
 }
 // Gives a character a role (or none); their card's Role line follows (syncCardRole)
 function setRole(name,role){
@@ -5528,7 +5584,7 @@ view=createEditor(ed,{
 });
 applyMode(bootMode);sync(view.state);updateStats();setMetaInputs();showDraft();
 if(!native)setTimeout(function(){titleChecks()},0);     // without files: the title page checks (with files they run as a screenplay opens)
-$('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);setFlagsShown(flagsShown);
+$('tpgS').textContent=showTp?'On':'Off';setSceneNums(sceneNums);setFlagsShown(flagsShown);setColorsOn(colorsOn);setCbMode(cbMode);
 initUi();
 initDialogQueue();                                          // before initA11y: see dialogs.js
 initA11y({editor:function(){return view}});                  // keyboard and screen-reader support for menus, dialogs and the Infodrawer

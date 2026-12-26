@@ -8,7 +8,7 @@
 // set at 6 lines per inch (12 pt per line). The industry standard is defined on that grid, so we think in columns/lines
 // and only convert to points when drawing.
 
-import {rich,U} from './emphasis.js';
+import {rich,scan,U} from './emphasis.js';
 
 const W=612,H=792;        // US Letter. Hollywood standard is Letter, so A4 is deliberately not offered.
 const CW=7.2,LH=12;       // character width and line height, in points
@@ -50,6 +50,24 @@ const R=(t,st=0)=>({t,s:new Array(t.length).fill(st)});                         
 const cut=(r,a,b)=>({t:r.t.slice(a,b),s:r.s.slice(a,b)});
 const trimR=r=>{const a=r.t.length-r.t.replace(/^\s+/,'').length,b=r.t.replace(/\s+$/,'').length;return cut(r,a,Math.max(a,b))};
 const rclean=t=>trimR(rich(strip(t)));
+// The same, with text colors (Print Text Colors): ranges of the source text {a, b, c} (c: 1-8, the color's number) become the
+// color bits of each printed character (bits 3 and up: 1, 2 and 4 are bold, italic and underline). Each step of rclean is done
+// keeping track of which source character every printed one came from, so the color follows the text through it.
+const CB=3;
+function rcleanC(t,ranges){
+  if(!ranges||!ranges.length)return rclean(t);
+  const col=new Array(t.length).fill(0);
+  for(const r of ranges)for(let k=Math.max(0,r.a);k<Math.min(t.length,r.b);k++)col[k]=r.c;
+  // strip, as above: boneyard and [[notes]] out, and a leading ~
+  const keep=new Array(t.length).fill(true);
+  for(const re of [/\/\*[\s\S]*?\*\//g,/\[\[.*?\]\]/g]){re.lastIndex=0;let m;while((m=re.exec(t)))for(let k=m.index;k<m.index+m[0].length;k++)keep[k]=false}
+  if(t[0]==='~')keep[0]=false;
+  let s2='';const src=[];for(let k=0;k<t.length;k++)if(keep[k]){s2+=t[k];src.push(k)}
+  // rich, as emphasis.js does it, with the color carried along
+  const {st,mark,esc}=scan(s2);let out='';const s=[];
+  for(let k=0;k<s2.length;k++){if(mark[k]||esc[k])continue;out+=s2[k];s.push((st[k]||0)|(col[src[k]]<<CB))}
+  return trimR({t:out,s});
+}
 const clean=t=>rclean(t).t;                                                      // printable text without any styling
 // Upper case keeps the styles lined up as long as no character changes length (ß -> SS); in that rare case it is left as typed.
 const upR=r=>{const u=r.t.toUpperCase();return u.length===r.t.length?{t:u,s:r.s}:r};
@@ -79,7 +97,8 @@ function wrapR(r,w){
       while(p<r.t.length&&/\s/.test(r.t[p]))p++;
       s.push(r.s[p++]||0);
     }
-    for(let k=0;k<s.length;k++)if(s[k]===null)s[k]=(s[k-1]||0)&(s.slice(k+1).find(x=>x!==null)||0);
+    // (a space keeps the emphasis both neighbours share, and a color only if both have the same one: the color is a number, not bits to AND)
+    for(let k=0;k<s.length;k++)if(s[k]===null){const a=s[k-1]||0,b=s.slice(k+1).find(x=>x!==null)||0;s[k]=(a&b&7)|((a>>3)===(b>>3)?a&~7:0)}
     return {t:l,s};
   });
 }
@@ -173,7 +192,7 @@ export function layout(items,opts={}){
       speaker=null;acted=true;continue;
     }
 
-    const r=rclean(it.text),t=r.t;if(!t)continue;
+    const r=rcleanC(it.text,(opts.colors||{})[i]),t=r.t;if(!t)continue;
     const z=+sizes[i]||1;
     if(ty==='scene'){
       gap(2);                                       // 2 blank lines before a slugline
@@ -278,7 +297,7 @@ function titleOps(m){
 }
 // Which of the four standard Courier faces a style uses: F1 regular, F2 italic (Oblique), F3 bold, F4 bold italic.
 const FACE=['F1','F3','F2','F4'];
-const op=(g,x,ln)=>({f:FACE[(g.st||0)&3],x,ln,t:g.t,u:!!((g.st||0)&U),z:g.z||1,ff:g.ff||null});
+const op=(g,x,ln)=>({f:FACE[(g.st||0)&3],x,ln,t:g.t,u:!!((g.st||0)&U),z:g.z||1,ff:g.ff||null,c:(g.st||0)>>CB});
 
 // Drawing instructions for every page ({f:font,x,ln|y,t}). The PDF writer and the on-screen preview both use this, so the preview is the layout.
 export function renderPages(items,opts={}){
@@ -291,7 +310,7 @@ export function renderPages(items,opts={}){
     const i=n++,ops=[];
     p.forEach(({r,ln})=>{
       if(r.img)ops.push({img:r.img,x:X0+(COLS*CW-r.img.w)/2,ln,w:r.img.w,h:r.img.h});         // centered between the margins
-      else r.segs.forEach(g=>ops.push(op(g,X0+g.col*CW,ln)));
+      else r.segs.forEach(g=>{const o=op(g,X0+g.col*CW,ln);if(o.c&&opts.colorRGB&&opts.colorRGB[o.c])o.rgb=opts.colorRGB[o.c];ops.push(o)});
     });
     // Script page 1 is unnumbered; later pages get "N." flush with the right margin (so the period ends at 7.5 in).
     if(i>0){const num=(i+1)+'.';ops.push({f:'F1',x:X0+COLS*CW-num.length*CW,y:HEADER_Y,t:num})}
@@ -341,7 +360,7 @@ export function jpegInfo(b){
   return null;
 }
 // Where a PDF text operation sits on a page in screen pixels (the Export panel's preview draws the pages from the same ops)
-export const opPos=o=>({x:o.x,top:o.y!==undefined?H-o.y-9:TOP+o.ln*LH,t:o.t,it:o.f==='F2'||o.f==='F4',b:o.f==='F3'||o.f==='F4',u:!!o.u,z:o.z||1,ff:o.ff||null});
+export const opPos=o=>({x:o.x,top:o.y!==undefined?H-o.y-9:TOP+o.ln*LH,t:o.t,it:o.f==='F2'||o.f==='F4',b:o.f==='F3'||o.f==='F4',u:!!o.u,z:o.z||1,ff:o.ff||null,rgb:o.rgb||null});
 
 // opts: contd (add (CONT'D), default off), sceneNums (print scene numbers), split (break lines across pages, default on),
 // images (picture data from main.js: {name:{bytes,w,h,comp,widthIn}} with JPEG bytes).
@@ -353,6 +372,8 @@ const codeOf=ch=>{const c=ch.codePointAt(0);return SPECIAL[ch]||(c<256?c:63)};
 function text(o,cf){
   const z=o.z||1,x=o.x,y=o.y??(H-TOP-o.ln*LH-9*z);             // a bigger line's baseline sits lower in its taller row
   const pt=(12*z).toFixed(2).replace(/\.?0+$/,''),c=o.ff&&cf&&cf[o.ff];
+  // a colored run (Print Text Colors) sets the fill for its letters and the stroke for its underline, then goes back to black
+  const rgb=o.rgb&&o.rgb.length===3?o.rgb.map(v=>Math.max(0,Math.min(1,+v||0)).toFixed(3)).join(' '):null;
   let s;
   if(c){
     let w=0;for(const ch of o.t){const k=codeOf(ch);w+=k>=32?c.font.widths[k-32]:0}
@@ -361,7 +382,7 @@ function text(o,cf){
   }
   else s='BT /'+o.f+' '+pt+' Tf '+x.toFixed(2)+' '+y.toFixed(2)+' Td ('+enc(o.t)+') Tj ET\n';
   if(o.u&&o.t.trim())s+='0.6 w '+x.toFixed(2)+' '+(y-1.5).toFixed(2)+' m '+(x+[...o.t].length*CW*z).toFixed(2)+' '+(y-1.5).toFixed(2)+' l S\n';
-  return s;
+  return rgb?rgb+' rg '+rgb+' RG\n'+s+'0 g 0 G\n':s;
 }
 // The PDF file itself, written by hand (see the top of this file): the pages from renderPages, any of the Binder's fonts the
 // text uses (embedded, so it prints the same everywhere) and the pictures, each stored once however often it's used

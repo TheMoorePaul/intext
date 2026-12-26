@@ -8,7 +8,7 @@ import {search,searchKeymap,openSearchPanel,closeSearchPanel,searchPanelOpen,fin
 import {getKey} from './keys.js';
 import {autocompletion,completionKeymap,acceptCompletion,completionStatus,closeCompletion,startCompletion,selectedCompletion} from '@codemirror/autocomplete';
 import {parse,marks,enterBreaksFor} from './parser.js';
-import {SCENE_COLOR,sceneColorIn,withSceneColor} from './colors.js';
+import {SCENE_COLOR,sceneColorIn,withSceneColor,COLORS} from './colors.js';
 import {cycleElement} from './tools.js';
 import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
 import {mdBlocks,mdInline,mdSkip} from './markdown.js';
@@ -415,14 +415,15 @@ const spellFor=(checked,skip)=>ViewPlugin.fromClass(class{
 },{decorations:v=>v.deco});
 const spellPlugin=spellFor(t=>CHECKED.test(t),null),mdSpell=spellFor(t=>/^(p|q|li|h)$/.test(t),mdSkip);
 
-// ---------- Custom fonts and text sizes on words and lines ----------
-// Sets of marks that move with the text as you edit: one for fonts, one for text sizes. They are saved outside the .fountain file
-// (the Binder's .binder/styles folder, see main.js), so the screenplay itself stays plain Fountain.
-// Both work the same way, so one factory makes each: `key` is the mark's value (a font family, or a size as a multiple of the page's
-// text size, e.g. 1.5), `style` turns it into CSS.
+// ---------- Custom fonts, text sizes and text colors on words and lines ----------
+// Sets of marks that move with the text as you edit: one for fonts, one for text sizes, one for text colors. They are saved outside
+// the file (the Binder's .binder/styles folder, see main.js), so a screenplay stays plain Fountain and a note plain Markdown.
+// They all work the same way, so one factory makes each: `key` is the mark's value (a font family, a size as a multiple of the page's
+// text size, e.g. 1.5, or one of the eight colors), `style` turns it into CSS, or into the attributes to give it (an object: a
+// color is a class, so the stylesheet can follow the theme, color-blind mode and Colors off).
 function markSet(key,style){
   const set=StateEffect.define();                 // {from,to,[key]} (value null = clear) or {all:[...]} to replace everything
-  const mark=val=>Decoration.mark({attributes:{style:style(val)},[key]:val});
+  const mark=val=>{const a=style(val);return Decoration.mark({attributes:typeof a==='object'?a:{style:a},[key]:val})};
   const list=deco=>{const r=[];deco.between(0,1e9,(from,to,d)=>{r.push({from,to,[key]:d.spec[key]})});return r};
   const toSet=ms=>Decoration.set(ms.filter(m=>m.to>m.from).map(m=>mark(m[key]).range(m.from,m.to)),true);
   const field=StateField.define({
@@ -466,9 +467,15 @@ function markSet(key,style){
 const fonts=markSet('font',f=>"font-family:'"+String(f).replace(/['"\\]/g,'')+"',var(--mono)");
 // Sizes are relative (em), so they scale with the page as the window or the zoom changes; the line grows to fit.
 const sizes=markSet('size',z=>'font-size:'+Math.min(4,Math.max(.25,+z||1))+'em');
-const fontField=fonts.field,sizeField=sizes.field;
+// Text colors (right-click › Text color): the eight colors (colors.js), drawn in each color's ink, the tone that reads on the page
+// in either theme (style.css .tc-*). An unknown color is dropped as the marks are read, so a hand-edited styles file can't
+// inject anything into the page.
+const tcolors=markSet('color',c=>({class:'tc tc-'+(COLORS.includes(c)?c:'none')}));
+const fontField=fonts.field,sizeField=sizes.field,colorField=tcolors.field;
 export const applyFont=fonts.apply,getFontMarks=fonts.get,setFontMarks=fonts.put;
 export const applySize=sizes.apply,getSizeMarks=sizes.get,setSizeMarks=sizes.put;
+export const applyColor=tcolors.apply,getColorMarks=tcolors.get;
+export const setColorMarks=(v,saved)=>tcolors.put(v,(saved||[]).filter(m=>m&&COLORS.includes(m.color)));
 
 // ---------- Find and replace ----------
 // CodeMirror's own search panel (Ctrl/Cmd+F, and Ctrl/Cmd+Alt+F or the menu for replace), shown at the top of the page.
@@ -634,7 +641,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode=
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),
-    EditorView.lineWrapping,...(md?[mdFormat,mdSpell,tagClick]:[format,sceneStripes,keepSceneColors,fontField,sizeField,spellPlugin,sceneFolding(getItems,onFold)]),
+    EditorView.lineWrapping,...(md?[mdFormat,mdSpell,tagClick,colorField]:[format,sceneStripes,keepSceneColors,fontField,sizeField,colorField,spellPlugin,sceneFolding(getItems,onFold)]),
     marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.

@@ -195,13 +195,13 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
-- **Settings** (⋯ › Settings…) is one panel with nine tabs: **Theme** (theme, accent color, background picture, location for Daylight), **Page**
+- **Settings** (⋯ › Settings…) is one panel with nine tabs: **Theme** (theme, accent color, the Colors switches below, background picture, location for Daylight), **Page**
   (fonts, title page, scene numbers), **View** (Show Force Flags, full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
   you choose; your writing itself is always saved a second after you stop typing; and Optimize Pictures as They’re Added, on
   unless you turn it off), **Spelling** (checking on or off, and three
   tabs: **Your Dictionary**, which counts in every Binder; **This Binder’s Dictionary**; and the **Global Dictionary**, for other languages), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
-  a watermark; Export to PDF can change them for one PDF), **Profile** (who's writing: your name and initials, pen names, comment
+  printing text colors, a watermark; Export to PDF can change them for one PDF), **Profile** (who's writing: your name and initials, pen names, comment
   colors, and the profiles on this device; see Profiles below) and **Updates** (the installed app: the update schedule, Update Manually,
   Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…; on Android, handing
   updates to Obtainium, see [ANDROID.md](ANDROID.md)). Settings that belong to one Binder are in Binder Settings (below). Help (⋯ ›
@@ -521,8 +521,11 @@ takes one, or click or tap it. Escape, or typing anything else, puts the list aw
 no key for it by default, since browsers keep that one for a new window; Settings › Shortcuts can give it one. (A key you've
 already given to something else in Settings › Shortcuts stays yours: a new default never takes it.)
 
-Right-click a word, a selection or a line for **Change font…** and **Text size** (75% to 200%). Both are saved in the Binder's
-`.binder/styles` folder, not in the screenplay, so the `.fountain` file stays plain Fountain and reads normally anywhere else.
+Right-click a word, a selection or a line for **Change font…**, **Text size** (75% to 200%) and **Text color** (the same
+eight colors as cards and scenes, or No color; in notes too, where it's the only one of the three). Text color is drawn in
+each color's ink, the tone made to read on the page in either theme, and prints in the PDF only with **Print Text Colors** on
+(Export to PDF, or Settings › Export for every PDF; off unless you turn it on, since scripts usually print in black). All three are saved in the Binder's
+`.binder/styles` folder, not in the screenplay or note, so the file stays plain Fountain or Markdown and reads normally anywhere else.
 Both print in the PDF: custom fonts are embedded (fitted to the Courier layout, so the format's margins and indents hold), and
 text sizes print at their size. The first time you change a size, InText warns that the PDF's page count won't be standard; the
 Infodrawer's page count, scene lengths and running time keep counting standard pages, and show the PDF's own page count beside them. Larger Text and Smaller Text can also be given
@@ -593,7 +596,18 @@ every push (the Tests workflow) and again before every release.
 
 ## Accessibility
 
-Everything works from the keyboard: ⋯ and the right-click menu (the Menu key or Shift+F10 opens it at the caret) move with the arrow
+**Colors.** Settings › Theme › **Colors** has two switches:
+- **Color-Blind Mode** gives each of the eight colors a symbol of its own (● ▲ ■ ◆ ★ ▼ ○ ✚), shown wherever a color marks
+  something: beside a scene's bar, on its row in the Scenes tab and its sticky notes in the Characters tab, on cards, on signed
+  comments, and in the color menus and Settings. It also moves the colors to a palette built from Okabe and Ito's, the one
+  designed for color blindness, tuned for InText by simulating protanopia, deuteranopia and tritanopia: the closest pair of
+  colors in bars, outlines and text went from almost indistinguishable to clearly apart, while staying 4.5:1 or better on the
+  page. Card colors can only differ so much as pale tints, which is why the symbols are there. (Text colors keep the palette,
+  but have no symbol.)
+- **Show Colors** off sets aside every color you've given cards, scenes, comment signers and text, leaving only the accent
+  color. Nothing is forgotten: switch it back on and they're all there. Color menus say colors are off while they are.
+
+Both belong to your profile. Everything works from the keyboard: ⋯ and the right-click menu (the Menu key or Shift+F10 opens it at the caret) move with the arrow
 keys, dialogs keep the focus inside until they close and then hand it back, and every scene, character and file in the Infodrawer can
 be reached with Tab and opened with Enter (←/→ switch the Infodrawer's tabs). Screen readers get names for every button, real tabs and
 menus, and messages read out as they appear. The light theme's text colors meet WCAG AA contrast, and "Reduce motion" in your
@@ -643,8 +657,8 @@ computer, or a pen name.
   the flags are in it, the same in every screenplay and on every device, so in a shared Binder you can tell whose notes are whose
   at a glance. Unsigned comments stay plain. **Comment Colors** (Settings › Profile) lists you and everyone who signs a comment
   in the open screenplay; choose a different color for anyone, or Auto. Your choices are kept on this device.
-- **What a profile carries:** the theme, accent color and background picture (with its blur); the title page, scene numbers
-  and force flags switches; export and picture options; keyboard shortcuts; spelling on or off; how often backups are made;
+- **What a profile carries:** the theme, accent color and background picture (with its blur); the title page, scene numbers,
+  force flags, Show Colors and Color-Blind Mode switches; export and picture options; keyboard shortcuts; spelling on or off; how often backups are made;
   the words in Your Dictionary; your pen names; and the Credit and Contact New Screenplay fills in. Not carried: things that belong to
   the device or to what's open (the Shelf, recent files, window and panel positions, updates, Location, folds), and anything
   kept in a Binder, which travels with the Binder.

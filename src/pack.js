@@ -11,15 +11,16 @@ import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate';
 
 const PACK_VERSION=1;
 
-// fonts: [{family,source,file,bytes?}]  styles: [{from,to,font,text}]  sizes: [{from,to,size,text}]  dictionary: [word]
+// fonts: [{family,source,file,bytes?}]  styles: [{from,to,font,text}]  sizes: [{from,to,size,text}]  colors: [{from,to,color,text}]
+// dictionary: [word]
 // images: [{name,bytes,width,px}] pictures the script uses; they always travel with it (a script with holes where pictures were is useless)
-export function buildPack({name,text,fonts=[],styles=[],sizes=[],dictionary=[],includeFiles=false,images=[]}){
+export function buildPack({name,text,fonts=[],styles=[],sizes=[],colors=[],dictionary=[],includeFiles=false,images=[]}){
   const files={};
   files[name]=strToU8(text);
   const manifest={
     format:'intext-pack',version:PACK_VERSION,app:'InText',script:name,created:new Date().toISOString(),
     fonts:fonts.map(f=>({family:f.family,source:f.source||{type:'file'},file:includeFiles&&f.bytes?'fonts/'+f.file:undefined})),
-    styles:{fonts:styles,sizes},
+    styles:{fonts:styles,sizes,colors},          // (colors: text colors; an older InText ignores them)
     dictionary,
     images:images.map(i=>({name:i.name,width:i.width,px:i.px}))
   };

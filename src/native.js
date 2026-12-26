@@ -187,6 +187,14 @@ export async function removePath(path){
   const {invoke}=await import('@tauri-apps/api/core');
   await invoke('move_to_trash',{path});
 }
+// Move or Copy to Binder › Move, for a loose file outside InText's folders: after its copy is in a Binder, the original goes to
+// the system Trash as well (lib.rs trash_moved_loose, which checks that you opened it yourself and that the copy is there).
+// Throws where it can't (phones, the web app: their loose files are in InText's own folders anyway).
+export async function trashMovedLoose(path,copy){
+  if(!isTauri())throw new Error('InText only moves its own files to the Trash.');
+  const {invoke}=await import('@tauri-apps/api/core');
+  await invoke('trash_moved_loose',{path,copy});
+}
 // A Binder's Trash, for Binder Settings: what InText has removed from inside that Binder. {supported, count, items?}: on a Mac the
 // Finder's Trash can't be read item by item (supported false); in the browser or on a server it's InText's own Trash (items
 // listed, so they can be restored too). emptyBinderTrash deletes them for good: the one permanent deletion in InText, and only

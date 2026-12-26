@@ -282,6 +282,43 @@ fn ours(app: &tauri::AppHandle, path: &str) -> Option<std::path::PathBuf> {
 #[tauri::command]
 async fn move_to_trash(app: tauri::AppHandle, path: String) -> Result<(), String> {
     let p = ours(&app, &path).ok_or_else(|| "InText only moves its own files to the Trash.".to_string())?;
+    to_system_trash(p).await
+}
+
+// Move or Copy to Binder › Move, for a loose screenplay or note that lives outside InText's folders (on the Desktop, say): once
+// its copy is safely written into a Binder, the original goes to the Trash / Recycle Bin too, so a move is a move. The one
+// exception to "only InText's own files", and a narrow one. All three must hold, whatever the page asks for:
+// - it's a file you opened in InText yourself: the Open dialog added it to InText's file scope (kept between sessions by the
+//   persisted-scope plugin), so the page can't name some other file
+// - it's a screenplay or note by its extension (.fountain, .md, .markdown, .txt), not a folder or anything else
+// - its copy exists inside a Binder (ours), and isn't the same file
+// Even then it goes to the Trash, never deleted, so it can be put back.
+#[cfg(desktop)]
+#[tauri::command]
+async fn trash_moved_loose(app: tauri::AppHandle, path: String, copy: String) -> Result<(), String> {
+    use tauri_plugin_fs::FsExt;
+    let refused = || "InText only moves its own files to the Trash.".to_string();
+    let p = std::fs::canonicalize(&path).map_err(|_| refused())?;
+    let script = p.is_file()
+        && p.extension().and_then(|e| e.to_str()).map_or(false, |e| matches!(e.to_ascii_lowercase().as_str(), "fountain" | "md" | "markdown" | "txt"));
+    let opened = app.try_fs_scope().map_or(false, |s| s.is_allowed(&p));
+    let copied = ours(&app, &copy).map_or(false, |c| c.is_file() && c != p);
+    if !(script && opened && copied) {
+        return Err(refused());
+    }
+    to_system_trash(p).await
+}
+
+// Phones keep loose screenplays in Documents/InText, which move_to_trash already accepts; anything else stays where it is
+#[cfg(not(desktop))]
+#[tauri::command]
+async fn trash_moved_loose(_path: String, _copy: String) -> Result<(), String> {
+    Err("InText only moves its own files to the Trash.".into())
+}
+
+// The system's Trash (macOS, Linux) or Recycle Bin (Windows), for a path already checked by the command that asks
+#[cfg(desktop)]
+async fn to_system_trash(p: std::path::PathBuf) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         #[allow(unused_mut)]
         let mut ctx = trash::TrashContext::default();
@@ -624,7 +661,7 @@ pub fn run() {
             refresh_icon_after_update(_app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, binder_trash, empty_binder_trash, report_problem, open_guide, install_version])
+        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, trash_moved_loose, binder_trash, empty_binder_trash, report_problem, open_guide, install_version])
         .run(tauri::generate_context!())
         .expect("error while running InText");
 }

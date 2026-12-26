@@ -1286,6 +1286,8 @@ button,.fr,.bh,.sb,.krow{transition:background-color var(--t-fast) var(--ease),b
 /* Settings › Shortcuts: two actions on the same keys are marked until one gets others */
 .krow.clash .kkey{border-color:#c0392b;color:#c0392b}
 .kinds3{grid-template-columns:repeat(3,1fr)}
+.kinds2{grid-template-columns:repeat(2,1fr)}
+#movd .kinds{margin:0 0 10px}   /* Move or Copy, above the words they change */
 #lookd .dadd[hidden],#lookd .hint[hidden]{display:none}
 
 /* Global dictionary: a word under a language that's heavy for the spellchecker (main.js LANG_COST), quiet; the heaviest in the danger red, softened */

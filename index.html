@@ -58,7 +58,7 @@
   <!-- Focus mode: here, one click away while writing (it was in Settings › View for a while); its state on the right -->
   <button data-m="focus" role="menuitemcheckbox" aria-checked="false" id="mFocus">Focus mode<em id="fS">Off</em></button>
   <button data-m="compare">Compare with a backup…</button>
-  <button data-m="tobinder" id="mMove" hidden>Move to Binder…</button>
+  <button data-m="tobinder" id="mMove" hidden>Move or Copy to Binder…</button>
   <button data-m="export">Export…</button>
   <!-- Settings: Theme, Page, View, Shortcuts, Spelling, Export and Updates, in one panel (the lookd panel below) -->
   <button data-m="look">Settings…</button>
@@ -451,10 +451,12 @@
   </div>
   <div class="dbtns"><button id="updX">Cancel</button><button id="updGo" class="pri">Install</button></div>
 </div></div>
-<!-- Move to Binder: the other Binders on your Shelf, drawn as on the start page (movepanel.js). Choose one, then Move. -->
+<!-- Move or Copy to Binder: Move or Copy first (Move unless chosen), then one of the other Binders on your Shelf, drawn as on the
+     start page (movepanel.js). The title, the words and every button follow the choice. -->
 <div id="movd" class="modal" hidden><div class="dlg panel mvp" role="dialog" aria-labelledby="movH" tabindex="-1">
   <h2 id="movH">Move to Binder</h2>
   <div class="pbody">
+    <div class="kinds kinds2" id="movHow" role="radiogroup" aria-label="Move or copy"><button data-how="move" role="radio">Move</button><button data-how="copy" role="radio">Copy</button></div>
     <p id="movM" class="hint"></p>
     <div id="movShelf"></div>
   </div>

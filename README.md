@@ -408,12 +408,20 @@ Binder, it offers:
   into a new `.fountain` in `Documents/InText`. If the file lives inside a Binder that's on your Shelf, it opens in that Binder instead.
 
 A screenplay or note that isn't in any Binder keeps its InText extras (backups, styling, pictures, fonts, dictionary) in a **central
-`.binder`** in the app's configuration folder. **Move to Binder…** (main menu, or a file's ⋯ menu in the Binder tab) moves a screenplay or note
-into a Binder, or from one Binder to another, bringing its styling, pictures, picture sizes and whatever fonts its styling uses. It
-copies first, and only removes the original after the copy is safely written. It never overwrites a file with the same name; the new
-one becomes "Name 2". The capability file allows `$DOCUMENT/InText` for this.
-**New Binder…** in the same panel makes the destination: choose or make a folder (as Create Binder does), answer Set Up (what it's
-for, its backups), and the screenplay or note moves in, with the new Binder opened on it.
+`.binder`** in the app's configuration folder. **Move or Copy to Binder…** (main menu, or a file's ⋯ menu in the Binder tab) puts a
+screenplay or note into a Binder, or from one Binder into another. Choose **Move** or **Copy** at the top of the panel (it starts
+on Move); its title, its words and every button follow the choice, so it's always clear which one happens:
+- **Move**: the screenplay or note goes with its styling, pictures, picture sizes, the fonts its styling uses, and its backups.
+  It copies first, and only sends the original to the Trash after the copy is safely written. A loose screenplay that lives
+  outside InText's folders (on the Desktop, say) moves too, on the desktop app: InText makes a narrow exception for a file you
+  opened in InText yourself, once its copy is in the Binder. If the original can't go to the Trash, InText says it was copied,
+  and where the original still is.
+- **Copy**: a copy goes with the same styling, pictures and fonts; the original stays where it is, with its backups, and stays open.
+
+Neither ever overwrites a file with the same name; the new one becomes "Name 2". The capability file allows `$DOCUMENT/InText`
+for this. **New Binder…** in the same panel makes the destination: choose or make a folder (as Create Binder does), answer Set
+Up (what it's for, its backups), and the screenplay or note moves in, with the new Binder opened on it (or is copied in, and you
+stay where you are).
 
 ## Start-up and Binder health
 

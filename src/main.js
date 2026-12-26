@@ -13,7 +13,7 @@ import {runTime,sectionEighths,secLevel,moveScene} from './scenes.js';
 import {diffLines,wordDiff,hunks,stats as diffStats,backupTime} from './diff.js';
 import {isNight} from './sun.js';
 import {locSetting,saveLocSetting,currentLocation,describe as describeLoc,fromSystem,lookUp,MODES as LOC_MODES} from './location.js';
-import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
+import {isNative,fileSize,caseOnly,binderTrash,emptyBinderTrash,fileTime,isTauri,isWeb,pickFile,pickFolder,saveAs,writeText,readText,exists,ensureDir,renameFile,readTree as readTreeRaw,removePath,trashMovedLoose,trashName,copyFile,readBytes,writeBytes,appConfigPath,documentPath,pickSavePath,pathKind,listDir,appWindow,readJson,writeJson,join,baseName,isAndroid,ANDROID_STORAGE,setFolderBrowser} from './native.js';
 import {repairTop,textAbove,scriptLike,blockMeta,splitAuthors,splitAuthorList,joinAuthorList,authorsNeedMemory,authorsShown,canonKey,canonMeta} from './titlepage.js';
 import {esc} from './html.js';
 import {outlinesFor,outlineById,outlineText} from './outlines.js';
@@ -129,7 +129,7 @@ function renderDrawer(){
     }).join('')+'</div>'+h;
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
-    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>'+(mdMode?'Loose note':'Loose screenplay')+'</b><span class="lh">Not in a Binder. Use Move to Binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel="" data-bin="'+esc(binder||'')+'"><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Screenplay</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button>'+binderMo(binder)+'</div>'+(treeHtml(tree,0)||'<div class="empty">No screenplays or notes yet.</div>')
+    h=viewSwitch()+(treeView==='all'?allBindersHtml():loose?'<div class="hint"><b>'+(mdMode?'Loose note':'Loose screenplay')+'</b><span class="lh">Not in a Binder. Use Move or Copy to Binder… to file it.</span></div>'+treeHtml(tree,0):'<div class="hint" data-rel="" data-bin="'+esc(binder||'')+'"><b>'+esc(binder?baseName(binder):'')+'</b><button class="mi" data-act="newscript" data-rel="">+ Screenplay</button><button class="mi" data-act="newnote" data-rel="">+ Note</button><button class="mi" data-act="newfolder" data-rel="">+ Folder</button>'+binderMo(binder)+'</div>'+(treeHtml(tree,0)||'<div class="empty">No screenplays or notes yet.</div>')
       // shown only while something is being dragged: a plain target for "move to the top level of the binder"
       +'<div class="rootdrop" data-rel="">Drop here to move to the top level of '+esc(binder?baseName(binder):'the Binder')+'</div>');
   }else{
@@ -2783,7 +2783,10 @@ function srcCtx(b){
 // Copy one script into another binder (into folder destDir there), with its pictures, picture sizes, styling and the fonts that
 // styling uses, then remove the original. Returns the script's path in the destination. Never overwrites: a name that is taken
 // gets a number. Copy first, delete last, because the two binders can be on different drives.
-async function moveFileAcross(srcB,rel,dest,destDir){
+// copy (Move or Copy to Binder › Copy): the same copy, and nothing more: the original stays, with its backups (the copy starts
+// its own, as Duplicate's does). leftAt says, after a move, where an original that couldn't go to the Trash still is.
+var leftAt=null;
+async function moveFileAcross(srcB,rel,dest,destDir,copy){
   var c=srcCtx(srcB),src=join(srcB,rel),name=baseName(rel),ext=extOf(name),stem=name.slice(0,name.length-ext.length);
   var db=join(dest,'.binder'),ddir=destDir?destDir.split('/').reduce(join,dest):dest,nm=name,k=1;
   if(destDir)await ensureDir(ddir);
@@ -2820,7 +2823,8 @@ async function moveFileAcross(srcB,rel,dest,destDir){
     }
   }
   await writeText(join(ddir,nm),text);
-  keepPerFile(srcB,rel,dest,nrel);                                  // its folds and PDF place go with it
+  keepPerFile(srcB,rel,dest,nrel,copy);                             // its folds and PDF place go with it (a copy gets them too)
+  if(copy)return nrel;
   // its backups are copied along (copied, not moved: the binders can be on different drives, and the originals stay with the
   // original, which goes to the Trash; the source binder's structure audit offers them to the Trash later)
   try{
@@ -2842,10 +2846,15 @@ async function moveFileAcross(srcB,rel,dest,destDir){
   // the original goes to the Trash / Recycle Bin (not deleted): if anything went wrong with the copy, it can be restored
   if(srcB===binder&&rel===fileRel){clearTimeout(saveT);clearTimeout(renameT);dirty=false}   // autosave mustn't recreate the original
   try{if(await exists(c.styleOf(rel)))await removePath(c.styleOf(rel))}catch(err){}
-  // A loose screenplay can live anywhere (the Desktop, say), and InText only sends its own folders' files to the Trash. Then the
-  // original simply stays where it was: the copy in the binder is the one InText uses from now on.
+  // A loose screenplay can live anywhere (the Desktop, say), and InText only sends its own folders' files to the Trash. For one you
+  // opened yourself, the desktop app makes a narrow exception once the copy is written (lib.rs trash_moved_loose), so a move is a
+  // move. Where even that can't (a phone, or a file InText didn't open), the original stays where it was and moveAcross says so,
+  // rather than "Moved": the copy in the Binder is the one InText uses from now on.
   try{await removePath(src)}
-  catch(err){if(!(loose&&srcB===binder))throw err;toast('Copied into the Binder. The original is still at '+src+'; remove it yourself if you like.',8000)}
+  catch(err){
+    if(!(loose&&srcB===binder))throw err;
+    try{await trashMovedLoose(src,join(ddir,nm))}catch(e2){leftAt=src}
+  }
   return nrel;
 }
 // Inside a binder that isn't open: a plain rename, carrying the styling files along
@@ -2871,8 +2880,8 @@ async function listFiles(b,dir){
 }
 // The one entry point for every move, by menu or by dragging: a file or folder (rel, in binder srcB) into folder destDir of
 // binder dest. Inside the open binder it is the ordinary move; anything else goes through the copy-then-delete path above.
-async function moveAcross(srcB,rel,isDir,dest,destDir){
-  destDir=destDir||'';
+async function moveAcross(srcB,rel,isDir,dest,destDir,copy){
+  destDir=destDir||'';copy=!!copy&&!isDir;leftAt=null;             // (a folder only ever moves: dragging between Binders)
   if(isDir&&srcB===dest&&(destDir===rel||destDir.indexOf(rel+'/')===0))throw new Error('A folder can’t be moved into itself');
   if(srcB===dest&&dirOf(rel)===destDir)return;                    // dropped where it already is
   await flush();
@@ -2883,7 +2892,7 @@ async function moveAcross(srcB,rel,isDir,dest,destDir){
   }
   await initBinderDir(dest);
   var follow=null,name=baseName(rel),count=1;
-  if(!isDir){var n=await moveFileAcross(srcB,rel,dest,destDir);if(srcB===binder&&rel===fileRel)follow=n}
+  if(!isDir){var n=await moveFileAcross(srcB,rel,dest,destDir,copy);if(!copy&&srcB===binder&&rel===fileRel)follow=n}
   else{
     // a folder: a new folder of the same name (numbered if taken) in the destination, then every file in it, keeping the layout
     var fname=name,k=1,droot=destDir?destDir.split('/').reduce(join,dest):dest;
@@ -2900,27 +2909,31 @@ async function moveAcross(srcB,rel,isDir,dest,destDir){
   addRecent(dest);delete otherTrees[srcB];delete otherTrees[dest];
   if(follow!==null){store(LAST+dest,follow);fileRel=filePath=null;await openBinder(dest)}   // the open script moved: go with it
   else{if(srcB===binder||dest===binder)tree=await scanTree();renderDrawer()}
-  toast('Moved “'+name+'”'+(isDir?' ('+count+' file'+(count===1?'':'s')+')':'')+' to '+baseName(dest),4000);
+  // what happened, in the words of what was asked: Copied, Moved, or (an original that had to stay) copied, and where it still is
+  if(leftAt)toast('Copied “'+name+'” to '+baseName(dest)+'. The original couldn’t go to the Trash, so it’s still at '+leftAt+'; remove it yourself if you like.',9000);
+  else toast((copy?'Copied “':'Moved “')+name+'”'+(isDir?' ('+count+' file'+(count===1?'':'s')+')':'')+' to '+baseName(dest),4000);
   return isDir?null:n;                                            // where a file went in dest (New Binder… opens it there)
 }
-async function moveToBinder(rel,dest){
+async function moveToBinder(rel,dest,copy){
   if(!loose&&dest===binder)throw new Error('It is already in this Binder');
-  return moveAcross(binder,rel,false,dest,'');
+  return moveAcross(binder,rel,false,dest,'',copy);
 }
 // Pick the destination in the Move to Binder panel (movepanel.js): the other Binders on the Shelf, drawn as on the splash screen,
 // or any folder (which becomes a Binder).
 async function moveToBinderAsk(rel){
   var others=shelfBinders().filter(function(p){return loose||p!==binder});
-  var dest=await chooseBinder(baseName(rel),others);
-  if(dest===null||dest===undefined)return;
-  if(dest==='+')return moveToNewBinder(rel);
+  var r=await chooseBinder(baseName(rel),others);              // {to, copy}: the panel's Move or Copy choice goes with every way out
+  if(!r)return;
+  var dest=r.to;
+  if(dest==='+')return moveToNewBinder(rel,r.copy);
   if(dest==='?'){dest=await pickFolder();if(!dest)return}
-  return moveToBinder(rel,dest);
+  return moveToBinder(rel,dest,r.copy);
 }
 // Move to Binder › New Binder…: a folder chosen (or made) the way Create Binder does it, set up as a new Binder (what it's for,
 // its backups: Set Up, with "Later" too), then the screenplay or note moved in, and the new Binder opened on it. A folder
-// that's already a Binder skips Set Up (its decisions are made).
-async function moveToNewBinder(rel){
+// that's already a Binder skips Set Up (its decisions are made). A copy goes in the same way, but you stay where you are: the
+// original is still the one open, and the new Binder is on the Shelf.
+async function moveToNewBinder(rel,copy){
   var dest=await pickFolder();if(!dest)return;
   if(!loose&&dest===binder)throw new Error('It is already in this Binder');
   if(!(await exists(join(dest,'.binder')))){
@@ -2929,8 +2942,8 @@ async function moveToNewBinder(rel){
     await new Promise(function(done){setupWait=done;openSetup(dest).catch(function(){closeSetup()})});
     rememberKind(dest,await kindOf(dest));
   }
-  var moved=await moveAcross(binder,rel,false,dest,'');
-  if(binder!==dest&&moved){store(LAST+dest,moved);fileRel=filePath=null;await openBinder(dest)}   // (already open if the script moved was the open one)
+  var moved=await moveAcross(binder,rel,false,dest,'',copy);
+  if(!copy&&binder!==dest&&moved){store(LAST+dest,moved);fileRel=filePath=null;await openBinder(dest)}   // (already open if the script moved was the open one)
 }
 
 /* --- Binder tab: a small file manager --- */
@@ -3204,8 +3217,8 @@ function rowMenu(rel,isDir){
     {label:expanded[rel]?'Hide cards':'Show cards',run:function(){var r=document.querySelector('#list .fr[data-cards][data-rel="'+rel+'"]');if(r)toggleCardFolder(r).catch(failed)}},{sep:1}]:[];
   return isDir
     ?cardsOpen.concat([{label:'New screenplay here',run:go('newscript')},{label:'New note here',run:go('newnote')},{label:'New folder here',run:go('newfolder')},{sep:1},{label:'Rename…',run:go('rename')},{label:'Move to…',run:go('move')},{sep:1},{label:'Delete…',run:go('delete')}])
-    :loose?[{label:'Rename…',run:go('rename')},{label:'Move to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
-    :[{label:'Open',run:go('open')},{label:'Rename…',run:go('rename')},{label:'Duplicate',run:go('duplicate')}].concat(isNoteName(rel)?[{label:'Make a screenplay copy',run:go('toscreenplay')}]:[],[{label:'Move to…',run:go('move')},{label:'Move to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]);
+    :loose?[{label:'Rename…',run:go('rename')},{label:'Move or Copy to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]
+    :[{label:'Open',run:go('open')},{label:'Rename…',run:go('rename')},{label:'Duplicate',run:go('duplicate')}].concat(isNoteName(rel)?[{label:'Make a screenplay copy',run:go('toscreenplay')}]:[],[{label:'Move to…',run:go('move')},{label:'Move or Copy to Binder…',run:go('tobinder')},{sep:1},{label:'Delete…',run:go('delete')}]);
 }
 // Clicks inside the Binder tab. Returns true when the click was one of ours.
 function treeClick(e){

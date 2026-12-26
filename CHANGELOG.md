@@ -13,8 +13,11 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 ### Added
 - On Android, InText can hand its updates to [Obtainium](https://github.com/ImranR98/Obtainium) when it's on the phone: Settings › Updates › Update With Obtainium…, or Update with Obtainium when a new version is offered. Obtainium opens with InText already set up (this repository, only the phone's file, no pre-releases), and asks before adding it. From then on InText stops looking for updates itself, so you aren't asked twice, and Check for Updates asks Obtainium to look instead. Stop Using Obtainium gives the updates back to InText; if Obtainium is removed from the phone, InText looks for its own updates again.
 
+- Move or Copy to Binder (was Move to Binder) can copy as well as move: choose Move or Copy at the top of the panel. Its title, its words and every button say which one will happen. A copy takes the screenplay's styling, pictures and fonts along; the original stays where it is, with its backups, and stays open.
+
 ### Fixed
 - The dialog that says an update is already downloaded now shows its OK button.
+- Moving a loose screenplay that lives outside InText's folders (on the Desktop, say) into a Binder now really moves it on the desktop app: once the copy is in the Binder, the original goes to the Trash. Before, it was only copied, while the message said "Moved". Where the original still can't go to the Trash, the message now says it was copied, and where the original still is.
 
 ## [0.46.6] - 2026-12-25
 

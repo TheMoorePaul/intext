@@ -154,7 +154,7 @@ const first=Buffer.from(bytes).toString('latin1');ok(/SUNSET NIGHTS/.test(first)
 section('Binder: autosave, backups, file manager, conflicts (real main.js code, temporary folder)');
 const docs=fs.mkdtempSync(path.join(os.tmpdir(),'intext-docs-'));
 // the stand-in Trash: removePath moves things here, like the real move_to_trash command
-const trashDir=fs.mkdtempSync(path.join(os.tmpdir(),'intext-trash-')),trashed=[];
+const trashDir=fs.mkdtempSync(path.join(os.tmpdir(),'intext-trash-')),trashed=[];let looseTrashOk=true;   // trashMovedLoose: whether the desktop app would let the original of a loose move go
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'intext-binder-')),cfg=fs.mkdtempSync(path.join(os.tmpdir(),'intext-cfg-'));
 fs.writeFileSync(path.join(tmp,'SunsetNights.fountain'),fixture);
 const src=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
@@ -174,6 +174,7 @@ const nfs={
   binderTrash:async b=>({supported:true,count:trashed.filter((t,i)=>t&&t.startsWith(b+path.sep)&&fs.existsSync(path.join(trashDir,i+1+' '+path.basename(t)))).length}),
   emptyBinderTrash:async b=>{let n=0;trashed.forEach((t,i)=>{const f=path.join(trashDir,i+1+' '+path.basename(t));if(t&&t.startsWith(b+path.sep)&&fs.existsSync(f)){fs.rmSync(f,{recursive:true});n++}});return n},
   renameFile:async(a,b)=>{if(a!==b&&a.toLowerCase()!==b.toLowerCase()&&fs.existsSync(b))throw new Error('“'+path.basename(b)+'” already exists there');fs.renameSync(a,b)},   // like native.js: never over another file
+  trashMovedLoose:async(p,c)=>{if(!looseTrashOk)throw new Error('refused');trashed.push(p);fs.unlinkSync(p)},
   removePath:async p=>{trashed.push(p);fs.mkdirSync(trashDir,{recursive:true});fs.renameSync(p,path.join(trashDir,trashed.length+' '+path.basename(p)))},trashName:'Trash',copyFile:async(a,b)=>fs.copyFileSync(a,b),
   readJson:async(p,fb)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return fb}},writeJson:async(p,o)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(o,null,2))},
   readBytes:async p=>{readCount[p]=(readCount[p]||0)+1;return new Uint8Array(fs.readFileSync(p))},writeBytes:async(p,b)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,b)},
@@ -207,7 +208,7 @@ const ctx=vm.createContext(Object.assign({
   KEY:'k',TKEY:'t',mobile:false,items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
-  ...cardsStub,...tpStub,...auditStub,getPreamble:()=>null,setTitleFlags(){},setShowFlags(){},wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);return answers.length?answers.shift():null},
+  ...cardsStub,...tpStub,...auditStub,getPreamble:()=>null,setTitleFlags(){},setShowFlags(){},wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);const a=answers.length?answers.shift():null;return a===null||a===undefined?null:typeof a==='object'?a:{to:a,copy:false}},   // (the panel answers {to, copy})
   isNative:()=>true,isTauri:()=>true,isWeb:()=>false,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
@@ -602,6 +603,44 @@ section('Shelf, loose screenplays and the central .binder');
       'New Binder…: Set Up is asked before anything moves, then the file is moved into the new Binder, which opens on it '+JSON.stringify([setupShown,info.kind,C('binder')===nb,C('fileRel')]));
     ctx.pickFolder=pf;await call('openBinder('+JSON.stringify(tmp)+')');await sleep(60);
   }
+  // Move or Copy to Binder › Copy: the copy goes with its styling; the original stays, open, where it was, with its backups
+  {
+    fs.writeFileSync(path.join(tmp,'Copy Me.fountain'),'INT. COPY - DAY\n\nTwice.\n');await call('scanTree().then(function(t){tree=t})');
+    const sf=C("styleFile('Copy Me.fountain')");fs.mkdirSync(path.dirname(sf),{recursive:true});fs.writeFileSync(sf,JSON.stringify({fonts:[],sizes:[{from:0,to:3,size:14}]}));
+    fs.mkdirSync(path.join(tmp,'.binder','backups'),{recursive:true});
+    await call("openScript('Copy Me.fountain')");await sleep(40);
+    answers.length=0;toasts.length=0;answers.push({to:b2,copy:true});await call("moveToBinderAsk('Copy Me.fountain')");await sleep(60);
+    ok(fs.existsSync(path.join(b2,'Copy Me.fountain'))&&has('Copy Me.fountain')&&fs.existsSync(sf)&&fs.existsSync(path.join(b2,'.binder/styles/Copy Me.fountain.json')),
+      'Copy: the copy goes with its styling, and the original and its styling stay');
+    ok(C('binder')===tmp&&C('fileRel')==='Copy Me.fountain'&&toasts.some(t=>/^Copied “Copy Me\.fountain” to /.test(t))&&!toasts.some(t=>/^Moved/.test(t)),
+      'Copy: you stay on the original, and the message says Copied, not Moved '+JSON.stringify(toasts));
+    ok(!fs.readdirSync(path.join(b2,'.binder')).includes('backups')||!fs.readdirSync(path.join(b2,'.binder','backups')).some(n=>/^Copy Me/.test(n)),'Copy: the original keeps its backups; the copy starts its own (as Duplicate does)');
+    // and a move says Moved
+    answers.push(b2);toasts.length=0;await call("moveToBinderAsk('Copy Me.fountain')");await sleep(60);
+    ok(!has('Copy Me.fountain')&&fs.existsSync(path.join(b2,'Copy Me 2.fountain'))&&toasts.some(t=>/^Moved “Copy Me\.fountain”/.test(t)),'Move: the original goes to the Trash, and the message says Moved');
+    await call('openBinder('+JSON.stringify(tmp)+')');await sleep(60);
+  }
+  // A loose screenplay outside InText's folders (the Desktop, say): Move really moves it (the desktop app's narrow exception),
+  // and where it can't, says it was copied and where the original still is, never "Moved"
+  {
+    const desk=fs.mkdtempSync(path.join(os.tmpdir(),'intext-desk-')),rp=ctx.removePath;
+    ctx.removePath=async p=>{if(p.indexOf(desk)===0)throw new Error('InText only moves its own files to the Trash.');return rp(p)};
+    for(const [okTrash,name] of [[true,'Desk One.fountain'],[false,'Desk Two.fountain']]){
+      const lp=path.join(desk,name);fs.writeFileSync(lp,'INT. DESK - DAY\n\nHere.\n');
+      await call('openPath('+JSON.stringify(lp)+')');await sleep(40);
+      looseTrashOk=okTrash;answers.length=0;toasts.length=0;answers.push(tmp);await call("moveToBinderAsk("+JSON.stringify(name)+")");await sleep(60);
+      if(okTrash)ok(has(name)&&!fs.existsSync(lp)&&toasts.some(t=>/^Moved /.test(t)),'a loose screenplay on the Desktop really moves: the original goes to the Trash once the copy is in the Binder');
+      else ok(has(name)&&fs.existsSync(lp)&&toasts.some(t=>/^Copied “Desk Two\.fountain”.*still at /.test(t))&&!toasts.some(t=>/^Moved/.test(t)),'where the original can\'t go to the Trash, the message says it was copied and where the original still is '+JSON.stringify(toasts));
+    }
+    looseTrashOk=true;ctx.removePath=rp;await call('openBinder('+JSON.stringify(tmp)+')');await sleep(60);
+  }
+  {
+    const lr=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
+    ok(/async fn trash_moved_loose\(app: tauri::AppHandle, path: String, copy: String\)/.test(lr)&&/let opened = app\.try_fs_scope\(\)\.map_or\(false, \|s\| s\.is_allowed\(&p\)\);/.test(lr)&&/if !\(script && opened && copied\)/.test(lr)&&/"fountain" \| "md" \| "markdown" \| "txt"/.test(lr),
+      'the desktop app trashes a loose original only if you opened it yourself, it\'s a screenplay or note, and its copy is in a Binder');
+    const mp=fs.readFileSync(path.join(root,'src/movepanel.js'),'utf8');
+    ok(/\$\('movH'\)\.textContent=c\?'Copy to Binder':'Move to Binder'/.test(mp)&&/go\.textContent=\(copy\?'Copy':'Move'\)/.test(mp)&&/chosen=null;setHow\(false\)/.test(mp),'the panel\'s title, words and buttons follow Move or Copy, and it starts on Move each time');
+  }
   await call("openScript('Archive/SunsetNights.fountain')");await sleep(20);
 }
 
@@ -654,7 +693,7 @@ section('Binders found on this computer, and the All binders view');
   const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
   ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
   const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, binder_trash, empty_binder_trash)?(, report_problem)?(, open_guide)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, trash_moved_loose)?(, binder_trash, empty_binder_trash)?(, report_problem)?(, open_guide)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
   // the app's view of the shelf and the All binders view
   const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
   fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');

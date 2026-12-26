@@ -124,12 +124,14 @@ Where things live (each file starts with a comment saying what it's for, and why
 - `src/import.js`, `src/convert.js`  opens Fountain, FDX, Fade In, Highland, Celtx and plain text, because your old screenplays deserve to come with you
 - `src/pdf.js`, `src/pdffont.js`  screenplay PDF export, no library, just math and stubbornness (and embedded fonts); `src/fdx.js` Final Draft export
 - `src/audit.js`  the structure audit's rules, and backup thinning; `src/cards.js` Character and Scene Cards; `src/titlepage.js` title pages
+- `src/colors.js`  the eight colors offered everywhere (cards, scenes, comment signers), and how scene and comment colors are kept
 - `src/keys.js`  every keyboard shortcut and its default; `src/spell.js` spelling (other languages each in a `src/spellworker.js` worker); `src/fonts.js` custom fonts; `src/imgopt.js` the picture optimizer; `src/diff.js` Compare With a Backup
 - `src/pack.js`  Yeet Binders; `src/limits.js` the safety limits (files and folders too big to open)
 - `src/native.js`  files on disk in the installed app (`src/webfs.js` in the browser's storage, `src/serverfs.js` on an InText server)
 - `src/style.css`  all the styles, with the corner radius and the motion timings at the top
-- `src-tauri/src/lib.rs`  the native side: moving files to the Trash, emptying a Binder's Trash, finding Binders, Email PDF,
-  installing an update
+- `src-tauri/src/lib.rs`  the native side: moving files to the Trash (and, for Move to Binder, a loose screenplay you opened
+  yourself), emptying a Binder's Trash, finding Binders, Email PDF, installing an update, and opening InText's own pages
+  (the guide, a problem report, the release page)
 - `src-tauri/tauri.conf.json`  app name/id, window size, which dev server to load, bundle icons, the content security policy.
   It also sets `requireLiteralLeadingDot: false` for the fs plugin; without it, macOS and Linux refuse to touch `.binder`. Ask me
   how I found out.
@@ -139,7 +141,7 @@ Where things live (each file starts with a comment saying what it's for, and why
   `npx tauri icon <1024px png>` if you change it. While the app runs, the browser tab, window and Dock icons follow your accent color,
   which is a small thing that makes me unreasonably happy
 - `scripts/android-patch.mjs`  what the Android project needs on top of Tauri's own (storage access, system bars, links,
-  update downloads and the Back button)
+  update downloads, handing updates to Obtainium, and the Back button)
 
 The Android app uses the same wrapper (`npx tauri android init`, then `node scripts/android-patch.mjs`); building and signing it
 is in [ANDROID.md](ANDROID.md). iOS is on hold.
@@ -193,14 +195,16 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
-- **Settings** (⋯ › Settings…) is one panel with eight tabs: **Theme** (theme, accent color, background picture, location for Daylight), **Page**
+- **Settings** (⋯ › Settings…) is one panel with nine tabs: **Theme** (theme, accent color, background picture, location for Daylight), **Page**
   (fonts, title page, scene numbers), **View** (Show Force Flags, full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
   you choose; your writing itself is always saved a second after you stop typing; and Optimize Pictures as They’re Added, on
   unless you turn it off), **Spelling** (checking on or off, and three
   tabs: **Your Dictionary**, which counts in every Binder; **This Binder’s Dictionary**; and the **Global Dictionary**, for other languages), **Export** (what every PDF starts with: CONT'D, scene numbers, breaking lines across pages,
-  a watermark; Export to PDF can change them for one PDF) and **Updates** (the installed app: the update schedule, Update Manually,
-  Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…). Settings that belong to one Binder are in Binder Settings (below). Help (⋯ ›
+  a watermark; Export to PDF can change them for one PDF), **Profile** (who's writing: your name and initials, pen names, comment
+  colors, and the profiles on this device; see Profiles below) and **Updates** (the installed app: the update schedule, Update Manually,
+  Scan for Updates or Automatic Updates; a skipped version or one you went back to; Check for Updates…; on Android, handing
+  updates to Obtainium, see [ANDROID.md](ANDROID.md)). Settings that belong to one Binder are in Binder Settings (below). Help (⋯ ›
   Help…, or F1) explains how InText works, and has Report a problem and the full guide.
 - **Getting around** (desktop and web): **Alt+←** goes back to the screen you had before (a screenplay, a note, a card grid,
   the start page), **Alt+→** forward again, as in a browser (on a Mac, **⌘[** and **⌘]**, so Option+←/→ still move by word).
@@ -317,7 +321,9 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   there by itself): a Markdown list of
   links with a `#cards` tag. InText opens any note with that tag as a grid of index cards (title, facts and the first lines of
   each card; click one to open it; where the cards stand in one column, as on a phone, tapping a card's header folds it), and **Edit list** shows it as text, to reorder or remove cards. A new run adds the new cards
-  to the end and leaves your changes alone.
+  to the end and leaves your changes alone. A card whose note has gone (moved, renamed or removed outside the list) says
+  so on the grid; click it (or right-click › Remove from List) to take it off the list, which Undo puts back. On a wide
+  window the cards stand three across.
   **Card color**: right-click a card in the grid (long-press on a phone) to give it a background color: red, yellow, blue,
   green, orange, purple, grey or brown, as a pastel in the light theme and a dark shade in the dark one. It's only a color, not
   a role, tag or category. It's kept on the card's line of the list (`<!-- color: blue -->`, which other Markdown apps don't
@@ -376,6 +382,7 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   whatever helps (storylines, timelines, scenes that still need work); InText reads nothing into it. It's kept in the screenplay
   as a note on the heading, `INT. DINER - NIGHT [[color: blue]]`, so it goes wherever the file goes and survives rewrites and
   reordering; InText hides the note, other Fountain apps show it as a note, and PDF and Final Draft exports leave it out.
+  Find and replace (renaming a character called Grey, say) leaves scene colors alone, and Focus mode dims the bars with the text.
 - **Pictures**: right-click in a screenplay › **Insert picture here…**. A picture is one line, `[[image: name.png]]`, which is just an
   ordinary Fountain note, so other apps politely ignore it. It's shown centered. The file is copied to `.binder/images` and its width
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
@@ -553,7 +560,8 @@ beside the page, level with their line, with a thin line running to the spot in 
 itself (a comment on a line of its own takes the line with it) and you edit them right in the cards (Enter or Escape when you're
 done; empty a card to delete its comment). Right-click › **Add comment** makes a new one. The file still holds them as ordinary
 Fountain notes or HTML comments, so other apps see them as usual. Narrow windows and Focus mode have no room for cards, so there
-each comment is a small flag in the accent color; click it to read or edit the comment.
+each comment is a small flag, in the color of whoever signed it (see Comment colors, under Profiles) or the accent color if
+nobody did; click it to read or edit the comment.
 
 ## Tests
 
@@ -605,9 +613,8 @@ on tablets.
 
 ## Profiles
 
-A profile is who's writing, with their settings. ⋯ › Settings… › **Profile** has its **Name** (and **Initials**, shown only while
-you have no pen names), your pen names, and the list of
-profiles on this device; the start page says **Writing as …** (click it to switch). A device can hold several: a shared
+A profile is who's writing, with their settings. ⋯ › Settings… › **Profile** has its **Name** and **Initials** (which sign
+your comments), your pen names, the colors of the people who sign comments, and the list of profiles on this device; the start page says **Writing as …** (click it to switch). A device can hold several: a shared
 computer, or a pen name.
 
 - **Pen Names** are the names you put on the Author line of title pages; mark one **Default**. The list is edited in place:
@@ -838,7 +845,7 @@ money, the last column says where. If InText is useful to you, they deserve it m
 - Sunrise and sunset (the Daylight theme) use the NOAA solar-position approximation.
 - Compare With a Backup uses Eugene Myers's diff algorithm (1986), in its linear-space form, written for InText.
 - Backups name their copies of pictures and fonts with the FNV-1a checksum (Glenn Fowler, Landon Curt Noll and Kiem-Phong Vo),
-  which is in the public domain. The picture optimizer is InText's own, on top of the web engine's built-in image decoding and
+  which is in the public domain; comment colors use it too, to give each set of initials its color. The picture optimizer is InText's own, on top of the web engine's built-in image decoding and
   encoding.
 
 The full license texts of everything bundled into the app ship with it (`third-party-licenses.txt`, also at Help › Licenses and

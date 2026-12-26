@@ -7,7 +7,9 @@ listed here first.
 ## The short version
 
 - **Your screenplays and notes are ordinary text files.** A screenplay is a `.fountain` file, a note is `.md`, `.markdown` or
-  `.txt`. Any text editor or Fountain app can open them, today and in thirty years. InText never puts its own settings inside them.
+  `.txt`. Any text editor or Fountain app can open them, today and in thirty years. The only things InText puts inside a
+  screenplay are standard Fountain notes, which other apps show as notes and never print: a picture's place and a scene's color
+  (below). Everything else it keeps lives beside your files, in `.binder`.
 - **A Binder is just a folder** of those files, in any sub-folders you like. InText keeps its extras in a hidden `.binder` folder
   inside it. Delete `.binder` and you lose only the extras (fonts, text sizes, backups ...), never a word of your writing.
 - **Nothing is deleted behind your back.** Anything InText removes goes to your computer's Trash / Recycle Bin, after asking you.
@@ -47,7 +49,12 @@ listed here first.
   top as a title page when their keys are in ordinary case and a blank line follows; `MAYA: Hello.` on top stays script.
 - InText-only things are written as standard Fountain, so other apps simply show them as notes:
   - pictures: `[[image: name]]`, where `name` is a file in `.binder/images`;
-  - comments: `[[like this]]`, shown in the margin.
+  - scene colors: `[[color: blue]]` at the end of a scene heading (`INT. DINER - NIGHT [[color: blue]]`, after any `#12#`
+    scene number): one of `red`, `yellow`, `blue`, `green`, `orange`, `purple`, `grey`, `brown`, in any capitals. InText hides it
+    and draws the scene's bar; the heading's text, its number and the exports never include it. A color note anywhere else, or
+    with other words in it (`[[Color: grade this warmer]]`), is an ordinary comment;
+  - comments: `[[like this]]`, shown in the margin. A comment that starts with initials and a colon (`[[PM: like this]]`) is
+    signed: its card is shown in that person's color.
 - A new screenplay is named from its title page: **New Screenplay** asks for the title page first and names the file
   "Title - Subtitle.fountain" ("Night/Shift: Pilot?" and "Part One" → `NightShift Pilot - Part One.fountain`: the characters no
   system accepts in a file name, `< > : " / \ | ? *`, are taken out of the name only; the title page keeps them). If the title or
@@ -79,7 +86,7 @@ Everything in it:
 | `backups/` | Timecoded copies of your screenplays and notes: one when a file opens, then every 30 minutes while it changes (Settings › Saving: 5 minutes to an hour), and one before any restore. Named `<file> <date> <time>.<ext>` (`Archive - Draft 2026-12-13 14-05-00.fountain` for `Archive/Draft.fountain`); renamed along with the file when it's renamed or moved. Listed by **Backups**, the first button at the bottom of the Binder tab (open one to compare and restore it). Since 0.40, each screenplay backup has a styling file beside it, `backups/styles/<backup name>.json`: `{"version": 1, "fonts": [...], "sizes": [...], "images": {"<name>": {"width", "px", "file"}}, "fontFiles": {"<family>": {"entry", "file", "pdf"?}}}` (the marks as in `styles/` below, each picture's width, and the installed fonts it uses). `file` and `pdf` point into `backups/files/`, which holds one copy of each picture and font file those backups use, named `<checksum>-<bytes>-<name>` so a file shared by many backups is stored once. Restoring a backup puts its fonts, sizes and picture widths back, and any picture or font since removed from the Binder. Styling files are renamed with their backups, and go to the Trash with them; a copy no backup uses goes too. Thinned on the Binder's schedule (**Binder Settings**, the gear at the bottom right; a new Binder's setup picks the usual one). Once a schedule is chosen, InText thins on it by itself as the Binder opens; until then the structure audit asks first. The schedules: **by age** keeps every backup from the last day, one a day for the last 30 days (2–365, your choice), one a week before that, and each file's newest 10; **by number** keeps each file's newest 50 (5–1000, your choice). The rest go to the Trash together, in one folder. |
 | `styles/` | One JSON file per screenplay, named after its path in the Binder (`Archive__Draft.fountain.json`): `{"fonts": [{"from", "to", "font", "text"}], "sizes": [{"from", "to", "size", "text"}]}`. `from`/`to` are character positions in the script; `text` is the text they covered, so InText can find it again if the file was edited elsewhere. `size` is a multiple of the page's text size (0.25 to 4). Since 0.36.0 it may also hold `"roles": {"MAYA": "main"}`, the roles chosen in the Characters tab (`main`, `supporting`, `guest` or `extra`), and the answers about its title page: `"above": "fold"` or `"no"` (notes above the title page folded away, or left), `"notTitle": ["Title: …"]` (lines on their own that aren't the title page) and `"tpFixSkip"` (a title page to leave as it is). |
 | `fonts/`, `fonts.json` | Font files installed for this Binder, and the list: `[{"family", "file", "source", "pdfFile"?}]`. `source` is `{"type": "fontsource", "id"}`, `{"type": "google", "family"}` or `{"type": "file"}`. `pdfFile` is a TTF copy of a WOFF2 font, for the PDF. |
-| `cards/` | The lists Create Character Cards and Create Scene Cards keep (`<Binder>-charcards.md`, `<Title>-scncards.md`): Markdown lists of links to the cards (`../../Characters/Maya.md`) with a `#cards` tag. The Characters and Scenes folders in the Binder tab open them. |
+| `cards/` | The lists Create Character Cards and Create Scene Cards keep (`<Binder>-charcards.md`, `<Title>-scncards.md`): Markdown lists of links to the cards (`../../Characters/Maya.md`) with a `#cards` tag. The Characters and Scenes folders in the Binder tab open them. A card's color in the grid is an HTML comment at the end of its line, `- [Maya](<../../Characters/Maya.md>) <!-- color: blue -->` (the same eight colors), so it moves with the line. |
 | `images/`, `images.json` | Pictures used with `[[image: name]]`, and `{"<name>": {"width": <inches, 0.5–6.5>, "px": [w, h]}}`. |
 | `dictionary.json` | Words the spell checker accepts in this Binder: `["word", ...]`. |
 | `repaired/` | Damaged items the health check set aside (see below). Only there if something was ever repaired. |
@@ -120,7 +127,10 @@ A few things are settings of the app on one computer, not part of a Binder, so t
   "creator", "page", "openverse", "license": "cc0"}`, or `{"source": "own", "name"}`); whether it shows, and its blur, are
   settings of their own;
 - Settings › Saving (how often backups are made, whether pictures are optimized as they're added), spelling on or off, the
-  export defaults, and Settings › Updates (the update schedule, a skipped version, a version you went back to);
+  export defaults, and Settings › Updates (the update schedule, a skipped version, a version you went back to, and on Android
+  whether Obtainium has the updates);
+- the colors you've chosen for people who sign comments (Settings › Profile › Comment Colors; everyone else's comes from
+  their initials, the same on every device), and which cards are folded in a one-column grid;
 - your Location setting (⋯ › Settings… › Theme), with the place it found, rounded to about 10 km;
 - spelling languages from Settings › Spelling › Global Dictionary, in the app's configuration folder: `dictionaries/<code>.aff`
   and `.dic` (Hunspell files, as downloaded) and `dictionaries/languages.json`, `[{"code", "name", "version", "license", "on"}]`;

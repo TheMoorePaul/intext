@@ -9,6 +9,7 @@
 //   INTEXT_PROXY_HEADER=Remote-User          proxy mode, optional: refuse requests that arrive without this header from the proxy
 //   INTEXT_DATA=/data                        where Binders are kept (the container's volume)
 //   PORT=8080
+//   INTEXT_APP=dist                          the built web app to serve (run outside a container: npm run build first)
 //
 // Safety rules, same as the installed app: saves are written to a hidden ".Name.saving" file and then swapped in (never a
 // half-written file); nothing is deleted for good (removing moves things to .intext-trash, where they can be restored, unless

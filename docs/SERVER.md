@@ -48,6 +48,17 @@ kept in a Podman secret. The steps are at the top of that file.
     docker run -d --name intext --restart unless-stopped \
       -p 127.0.0.1:8080:8080 -e INTEXT_PASSWORD='a long password' -v intext-data:/data intext
 
+### Without a container
+
+The server is a single Node script that uses only Node's standard library, so you can also run it straight from a copy of this
+repository with Node 22 (what the container uses):
+
+    npm ci && npm run build                          # builds the web app into dist/
+    INTEXT_PASSWORD='a long password' INTEXT_DATA=./intext-data npm run server
+
+It listens on port 8080 (`PORT` changes it) and serves the web app from `dist/` (`INTEXT_APP` points it somewhere else). Keep
+`INTEXT_DATA` somewhere you back up: without it the server uses `/data`. Everything else on this page applies the same way.
+
 ## HTTPS
 
 Serve it over HTTPS. The password and your screenplays travel between the browser and the server, and browsers only let a
@@ -70,6 +81,7 @@ Run it at the root of its own address (`https://intext.example.com/`), not in a 
 | `INTEXT_PROXY_HEADER` | With `INTEXT_AUTH=proxy`: refuse any request that doesn't carry this header (for example `Remote-User`), which your proxy sets for people it has signed in. A request that skips the proxy then doesn't get in. |
 | `PORT` | The port inside the container (8080). |
 | `INTEXT_DATA` | Where Binders are kept inside the container (`/data`, the volume). |
+| `INTEXT_APP` | Without a container only: where the built web app is (`dist/` in this repository, the default). |
 
 ## Your files
 

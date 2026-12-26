@@ -25,7 +25,8 @@ their GitHub releases. When it's on the phone, InText hands its updates over to 
 2. In Obtainium, confirm the import. It recognizes the InText you have (same app, same signing key) and takes over from there.
 3. That's all. InText stops looking for updates itself, so you aren't asked twice; **Check for Updates…** (Settings, or the
    start page) asks Obtainium to look now. **Stop Using Obtainium** gives the updates back to InText, on the schedule you had.
-   If Obtainium leaves the phone, InText goes back to looking for its own updates.
+   If Obtainium leaves the phone, InText goes back to looking for its own updates. If you cancelled the import in Obtainium,
+   or InText isn't in its list for any other reason, **Add It Again** (under Stop Using Obtainium) opens the import again.
 
 An InText without **Update With Obtainium…** in Settings › Updates is older than this: add it to Obtainium by hand. In Obtainium, Add app, and paste
 `https://github.com/TheMoorePaul/intext-screentyper` (or open `obtainium://add/https://github.com/TheMoorePaul/intext-screentyper`

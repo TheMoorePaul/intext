@@ -500,6 +500,15 @@ try{
   ok(await js(`/✓/.test([...document.querySelectorAll('#ctx button')].find(b=>b.textContent.startsWith('Blue')).textContent)`),'the menu marks the card\'s color');
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='No color').click()`);await sleep(500);
   ok(await js(`!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]').dataset.color`),'No color takes it off');
+  // a card whose note is gone: choosing it offers Remove from List, which takes its line out of the list
+  await click('#boardEdit');await sleep(400);await js(`document.querySelector('.cm-content').focus()`);
+  for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key:'End',code:'End',windowsVirtualKeyCode:35,modifiers:2});   // Ctrl+End
+  await send('Input.insertText',{text:'\n- [Ghost](<../../Characters/Ghost.md>)'});await sleep(300);
+  await click('#boardShow');await sleep(900);
+  ok(await js(`(()=>{const g=document.querySelector('#boardGrid button.fc.gone[data-gone]');return !!g&&/take it off this list/.test(g.textContent)})()`),'a missing card says so, and that choosing it takes it off the list');
+  await js(`document.querySelector('#boardGrid button.fc.gone').click()`);await until(`!document.getElementById('ask').hidden`);
+  const gq=await js(`document.getElementById('ask').innerText`);await js(`document.getElementById('askOk').click()`);await sleep(900);
+  ok(/Ghost/.test(gq)&&/Remove from List/.test(gq)&&await js(`!document.querySelector('#boardGrid .fc.gone')`),'Remove from List takes the missing card\'s line out (the other cards stay)');
   await sleep(300);
   await click('#boardGrid [data-card="Characters/Maya.md"]');
   ok(await seen(`document.getElementById('board').hidden&&/Maya/.test(document.querySelector('.cm-content').innerText)&&!document.getElementById('cardMore').hidden`,6000),'clicking a card opens it, with More questions');
@@ -759,6 +768,11 @@ try{
   ok(await js(`!!document.querySelector('#list [data-newbinder]')`),'On Your Shelf ends with Create Binder');
   await click('#list [data-newbinder]');
   ok(await seen(`!document.getElementById('fbd').hidden`),'which opens the folder chooser');
+  await js(`document.getElementById('fbd').querySelector('.dlg,[role=dialog]')&&document.getElementById('fbd').querySelector('.dlg,[role=dialog]').focus()`);
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await sleep(400);
+  ok(await js(`document.getElementById('fbd').hidden`),'Escape closes the folder chooser, as it does every other dialog');
+  await infobar('f');await click('#list [data-tv="all"]');await sleep(500);   // (Escape also closed the Infodrawer)
+  await click('#list [data-newbinder]');await until(`!document.getElementById('fbd').hidden`);
   await js(`(async()=>{while(!document.getElementById('fbUp').disabled){document.getElementById('fbUp').click();await new Promise(r=>setTimeout(r,300))}})()`);await sleep(400);
   await click('#fbNew');await answer('Second');await sleep(400);
   await click('#fbUse');await sleep(2000);

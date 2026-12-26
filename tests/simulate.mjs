@@ -697,7 +697,7 @@ section('Binders found on this computer, and the All binders view');
   const removed=await shelfM.scanShelf(async p=>!p.startsWith('/x/zeta'));
   ok(removed.includes('/x/zeta')&&!shelfM.shelf().includes('/x/zeta'),'a found binder that disappears is dropped at the next launch too');
   const bsrc=fs.readFileSync(path.join(root,'src/boot.js'),'utf8'),rs=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
-  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, trash_moved_loose)?(, binder_trash, empty_binder_trash)?(, report_problem)?(, open_guide)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
+  ok(/invoke\('find_binders'\)/.test(bsrc)&&/setFound/.test(bsrc)&&/fn find_binders/.test(rs)&&/generate_handler!\[set_dock_icon, find_binders(, email_file)?(, move_to_trash)?(, trash_moved_loose)?(, binder_trash, empty_binder_trash)?(, report_problem)?(, open_guide)?(, open_releases)?(, install_version)?\]/.test(rs),'launch runs the binder search in the background and puts what it finds on the shelf');
   // the app's view of the shelf and the All binders view
   const other=fs.mkdtempSync(path.join(os.tmpdir(),'intext-other-'));fs.mkdirSync(path.join(other,'.binder'));fs.mkdirSync(path.join(other,'Act 1'));
   fs.writeFileSync(path.join(other,'Act 1','Pilot.fountain'),'INT. A - DAY\n');fs.writeFileSync(path.join(other,'Ideas.md'),'# x\n');
@@ -2062,7 +2062,7 @@ section('Title pages: any capitalization, repairs, title pages further down, tex
   ok(ta&&ta.from===3&&ta.to===4&&T.textAbove('INT. DINER\n\nTitle: X\nAuthor: Y')===null&&T.textAbove('MAYA\nHi.\n\nTitle: X\nAuthor: Y')===null,'text above a title page is found, unless it\'s screenplay (a scene heading, a character)');
   const mjs=fs.readFileSync(path.join(root,'src/main.js'),'utf8');
   ok(/if\(p\)return d\.slice\(0,p\)\.replace\(\/\\n\*\$\/,'\\n'\)\+joinMeta\(meta,/.test(mjs)&&/it\[k\]=Object\.assign\(\{\},it\[k\],\{type:'note'\}\)/.test(mjs),'folded text above the title page stays at the top of the file when saved, and doesn\'t print');
-  ok(/agreed=true;\n\s*await flush\(\);/.test(mjs)&&/if\(agreed\)toast\('The update couldn’t be installed: '/.test(mjs),'a quiet update check stays quiet, but a failed install after "Install and restart" says so');
+  ok(/agreed=true;\n\s*await flush\(\);/.test(mjs)&&/if\(agreed\)failedAt=e;/.test(mjs)&&/if\(failedAt\)updateFailed\(/.test(mjs),'a quiet update check stays quiet, but a failed install after "Install and restart" says so (and offers Try Again and the release page)');
   ok(/var run=\+\+cardsRun,b=cards\.binder/.test(mjs)&&(mjs.match(/if\(run!==cardsRun\)return;/g)||[]).length===2,'Create Cards: only the latest screenplay chosen fills the list (a slower read that finishes later is ignored)');
   ok(/if\(forEmail&&!loose&&binder&&p\.indexOf\(binder\+'\/'\)!==0&&p\.indexOf\(binder\+'\\\\'\)!==0\)p=pdfDefault\(\)/.test(mjs)&&/var p=await writePdf\(bytes,true\)/.test(mjs),'Email PDF saves next to the screenplay when the export folder is outside the Binder (the email app is only handed files inside it)');
   ok(/var orig=diskText;setScript\(fileRel,r\.text,autoNamed\);diskText=orig;dirty=true;queueSave\(\)/.test(mjs),'fixing a title page saves the fix the usual way (the file as it was is in Backups)');
@@ -2126,6 +2126,20 @@ console.log('\nAndroid update offer');
   ok(/\.put\("id", packageName\)/.test(pm)&&/android:scheme="obtainium"/.test(pm)&&/"obtainium:\/\/refresh\?id=" \+ Uri\.encode\(packageName\)/.test(pm),
     'Obtainium tracks InText by its package name (so it sees the installed version), and InText may see it (manifest queries)');
   ok(/if\(updMode\(\)!=='auto'\|\|obtainiumOn\(\)\)\{apkPending=null;return\}/.test(src),'Automatic updates don\'t download a version once Obtainium has the updates');
+}
+
+// --- Dead ends audit, Dec 25 ---
+console.log('\nDead ends');
+{
+  const cards=await import(pathToFileURL(path.join(root,'src/cards.js')).href);
+  const L='# C\n\n- [Maya](<../../Characters/Maya.md>)\n- [Ghost](<../../Characters/Ghost.md>) <!-- color: red -->\n\n#cards\n';
+  ok(cards.removeCardLine(L,'../../Characters/Ghost.md')==='# C\n\n- [Maya](<../../Characters/Maya.md>)\n\n#cards\n'&&cards.removeCardLine(L,'../../x.md')===L,'Remove from List takes out only the missing card\'s line (its color with it)');
+  const mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),a11=fs.readFileSync(path.join(root,'src/a11y.js'),'utf8'),lr=fs.readFileSync(path.join(root,'src-tauri/src/lib.rs'),'utf8');
+  ok(/fbd:'fbX'/.test(a11),'Escape closes the folder browser');
+  ok(/if\(err\)updateFailed\(v,err\)/.test(mj)&&/if\(failedAt\)updateFailed\(up&&up\.version,failedAt\)/.test(mj)&&/label:'Try Again',value:'again'\},\{label:'Open the Release Page'/.test(mj)&&/fn open_releases\(\)/.test(lr)&&/open_guide, open_releases, install_version/.test(lr),
+    'a desktop update that fails (either way of installing) offers Try Again and the release page');
+  ok(/ok:'Save as Fountain…'/.test(mj)&&!/toast\('Copy failed'\)/.test(mj),'a copy the browser refuses offers to save a .fountain file instead');
+  ok(/Settings › Updates › Add It Again puts InText in Obtainium’s list/.test(mj),'asking Obtainium to look says where to add InText again if nothing happens');
 }
 
 // --- Scene colors and comment colors (colors.js), Dec 25 ---

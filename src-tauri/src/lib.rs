@@ -621,6 +621,13 @@ fn open_guide() -> Result<(), String> {
     open_in_browser("https://github.com/TheMoorePaul/intext-screentyper#readme")
 }
 
+// A desktop update that couldn't be installed: InText's releases on GitHub, to download the installer by hand (main.js
+// updateFailed). Fixed here like the guide, so the page can't ask the app to open anything else.
+#[tauri::command]
+fn open_releases() -> Result<(), String> {
+    open_in_browser("https://github.com/TheMoorePaul/intext-screentyper/releases")
+}
+
 // Opens an address in the system's web browser (desktop only; the phone apps have no browser to hand it to from here)
 fn open_in_browser(url: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
@@ -661,7 +668,7 @@ pub fn run() {
             refresh_icon_after_update(_app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, trash_moved_loose, binder_trash, empty_binder_trash, report_problem, open_guide, install_version])
+        .invoke_handler(tauri::generate_handler![set_dock_icon, find_binders, email_file, move_to_trash, trash_moved_loose, binder_trash, empty_binder_trash, report_problem, open_guide, open_releases, install_version])
         .run(tauri::generate_context!())
         .expect("error while running InText");
 }

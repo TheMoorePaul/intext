@@ -21,7 +21,7 @@ import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as clean
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf,isScriptPath,rememberKind} from './shelf.js';
-import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,setCardColor,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
+import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,setCardColor,removeCardLine,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {COLORS,COLOR_NAMES,withSceneColor,initialsColor} from './colors.js';
@@ -3199,11 +3199,12 @@ async function renderBoard(){
   $('boardN').textContent=links.length+(links.length===1?' card':' cards');
   var tiles=await Promise.all(links.map(async function(l){
     var rel=resolveRel(dir,l.href);                                  // from .binder/cards: ../../Characters/Maya.md
-    try{return {rel:rel,href:l.href,color:l.color,sum:cardSummary(await readText(absPath(rel)))}}catch(e){return {rel:rel,gone:true,label:l.label||l.href}}
+    try{return {rel:rel,href:l.href,color:l.color,sum:cardSummary(await readText(absPath(rel)))}}catch(e){return {rel:rel,href:l.href,gone:true,label:l.label||l.href}}
   }));
   if(run!==boardRun)return;                                   // a newer render (or another file) took over
   $('boardGrid').innerHTML=tiles.length?tiles.map(function(t){
-    if(t.gone)return '<div class="fc gone"><h3>'+esc(t.label)+'</h3><p>This card isn’t there any more (moved, renamed or removed).</p></div>';
+    // a card whose note is gone: choosing it offers to take it off the list (so it isn't a tile that can only be looked at)
+    if(t.gone)return '<button class="fc gone" data-gone="'+esc(t.href)+'" data-label="'+esc(t.label)+'"><h3>'+esc(t.label)+'</h3><p>This card isn’t there any more (moved, renamed or removed). '+(mobile?'Tap':'Click')+' to take it off this list.</p></button>';
     var s=t.sum;
     return '<button class="fc'+(foldedCards[t.rel]?' fold':'')+'" data-card="'+esc(t.rel)+'" data-href="'+esc(t.href)+'"'+(t.color?' data-color="'+t.color+'"':'')+'><h3><span class="nm">'+esc(s.title||baseName(t.rel).replace(SCRIPTX,''))+'</span>'
       +(s.role||[]).map(function(r){return '<span class="crole'+(r==='Lead'?' lead':'')+'">'+esc(r)+'</span>'}).join('')+'</h3>'
@@ -3218,7 +3219,15 @@ async function renderBoard(){
 var foldedCards={};try{foldedCards=JSON.parse(store('fountain:foldedcards')||'{}')||{}}catch(e){}
 function oneColumn(){var g=$('boardGrid');g.classList.toggle('one',!$('board').hidden&&getComputedStyle(g).gridTemplateColumns.trim().split(/\s+/).length===1)}
 if(window.ResizeObserver)new ResizeObserver(oneColumn).observe($('boardGrid'));else window.addEventListener('resize',oneColumn);
+// Remove from List: the missing card's line comes out of the list note, as one edit Undo takes back (no file is touched)
+function dropGoneCard(g){
+  ask({title:'“'+g.dataset.label+'” isn’t there any more',message:'Its note was moved, renamed or removed. Take it off this list? Undo puts it back.',ok:'Remove from List'}).then(function(go){
+    if(!go)return;var t=view.state.doc.toString(),n=removeCardLine(t,g.dataset.gone);if(n===t)return;
+    view.dispatch({changes:{from:0,to:t.length,insert:n}});renderBoard().catch(failed);
+  });
+}
 $('boardGrid').addEventListener('click',function(e){
+  var g=e.target.closest('[data-gone]');if(g){dropGoneCard(g);return}
   var b=e.target.closest('[data-card]');if(!b)return;
   if($('boardGrid').classList.contains('one')&&e.target.closest('h3')){
     var f=!b.classList.contains('fold');b.classList.toggle('fold',f);b.setAttribute('aria-expanded',String(!f));
@@ -3242,6 +3251,8 @@ function colorCard(href,color){
   renderBoard().catch(failed);
 }
 $('boardGrid').addEventListener('contextmenu',function(e){
+  var g=e.target.closest('[data-gone]');
+  if(g){e.preventDefault();var gr=g.getBoundingClientRect();showCtx(e.clientX||gr.left+12,e.clientY||gr.top+12,[{label:'Remove from List…',run:function(){dropGoneCard(g)}}]);return}
   var b=e.target.closest('[data-card][data-href]');if(!b)return;
   e.preventDefault();
   var now=b.dataset.color||null,href=b.dataset.href,r=b.getBoundingClientRect();
@@ -3606,10 +3617,17 @@ async function exportFdx(){
   if(p)toast('Saved '+baseName(p),4000);
 }
 // Copies the whole screenplay (title page included) as plain Fountain text
+// Where the browser won't allow copying, the same text can be saved as a .fountain file instead, rather than ending at "failed".
 function copyText(){
   var txt=composeText();
-  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Copied')},function(){toast('Copy failed')});
-  else toast('Copy not available here');
+  var instead=function(why){
+    toast('Copy failed: '+why,3000);
+    ask({title:'Couldn’t copy the Fountain text',message:'This browser '+why+'. Save it as a Fountain file instead?',ok:'Save as Fountain…'}).then(function(go){
+      if(go)saveAs({name:(cleanName(scriptBase())||'Screenplay')+'.fountain',label:'Fountain',ext:'fountain'},txt).then(function(p){if(p)toast('Saved '+baseName(p),4000)}).catch(failed);
+    });
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('Copied')},function(){instead('didn’t allow copying')});
+  else instead('can’t copy from here');
 }
 
 
@@ -4858,7 +4876,9 @@ async function checkAndroid(manual){
     if(obtainiumOn()){
       if(!manual)return;
       var asked=false;try{asked=!!window.InTextObtainium.check()}catch(e){}
-      if(asked){toast('Obtainium is looking for a new version of InText.',4000);return}
+      // (Obtainium says nothing back: if the import was cancelled, or Obtainium is too old to look on request, nothing would
+      // happen, so the message says where to add InText again)
+      if(asked){toast('Obtainium is looking for a new version of InText. Nothing there? Settings › Updates › Add It Again puts InText in Obtainium’s list.',7000);return}
     }
     var rel;try{rel=(await releasesWith(function(n){return APK.test(n)},30))[0]}catch(e){if(manual)toast(e.message,4000);return}
     var v=rel&&rel.tag_name.slice(1);
@@ -4968,7 +4988,7 @@ async function checkForUpdate(manual){
   if(pinnedHere())return;                                   // you went back to this version on purpose: it stays (Settings › Updates)
   if(updMode()==='auto'){if(!autoPending)autoUpdate().catch(function(){});return}
   updBusy=true;
-  var agreed=false;
+  var agreed=false,failedAt=null;
   try{
     var up=await (await import('@tauri-apps/plugin-updater')).check();
     if(!up||store(SKIP_V)===up.version)return;              // (a version you said Later to: see SKIP_V)
@@ -4992,8 +5012,9 @@ async function checkForUpdate(manual){
   }catch(e){
     // Looking stays quiet (offline, or a development build without the updater set up). But once the writer chose "Install and
     // restart", a failed download or install is said plainly, in place of the "Downloading update…" message that would linger.
-    if(agreed)toast('The update couldn’t be installed: '+String((e&&e.message)||e)+'. InText is still the version you had.',8000);
+    if(agreed)failedAt=e;
   }finally{updBusy=false}
+  if(failedAt)updateFailed(up&&up.version,failedAt);
 }
 
 /* --- Automatic updates (the Automatic schedule, desktop) ---
@@ -5081,9 +5102,23 @@ function showUpdChoice(){
 }
 $('updList').addEventListener('change',showUpdChoice);
 $('updX').onclick=function(){$('updd').hidden=true};
+// A desktop update that couldn't be installed (from Check for updates…, or the offer's Install and restart): say why, and give
+// two ways on instead of a message that fades: Try Again (the list of versions, newest chosen) or the release page, to
+// download the installer and run it by hand. (The message before it is kept for Report a problem.)
+async function updateFailed(v,e){
+  var why=String((e&&e.message)||e||'something went wrong').replace(/\.\s*$/,'');
+  toast('Couldn’t install InText '+(v||'')+': '+why+'.',4000);
+  var c=await ask({title:'InText '+(v||'the update')+' couldn’t be installed',message:why+'.\n\nInText is still the version you had, and your work is saved. Try again, or download the installer from InText’s release page and run it yourself.',
+    choices:[{label:'Try Again',value:'again'},{label:'Open the Release Page',value:'page'}],cancel:'Close'});
+  if(c==='again')openUpdates().catch(failed);
+  else if(c==='page'){
+    try{await (await import('@tauri-apps/api/core')).invoke('open_releases')}
+    catch(err){toast('Couldn’t open the browser. The release page is github.com/TheMoorePaul/intext-screentyper/releases',8000)}
+  }
+}
 $('updGo').onclick=async function(){
   var v=updChoice();if(!v||v===__APP_VERSION__)return;
-  $('updGo').disabled=true;$('updd').hidden=true;updBusy=true;
+  $('updGo').disabled=true;$('updd').hidden=true;updBusy=true;var err=null;
   store(UPD_PIN,updReleases.length&&v!==updReleases[0].v?v:'');      // an earlier version than the newest: hold there (pinnedHere)
   try{
     await flush();                                           // nothing typed is lost to the restart
@@ -5093,8 +5128,9 @@ $('updGo').onclick=async function(){
     await (await import('@tauri-apps/api/core')).invoke('install_version',{version:v});
     toast('Installing InText '+v+'…',120000);
     await (await import('@tauri-apps/plugin-process')).relaunch();       // (Windows: the installer has closed InText and reopens it)
-  }catch(e){toast('Couldn’t install InText '+v+': '+((e&&e.message)||e),8000)}
+  }catch(e){err=e}
   finally{updBusy=false}
+  if(err)updateFailed(v,err);                                // (after updBusy is cleared, so Try Again can look again)
 };
 
 // Jump to a scene: move the caret to the start of line i and scroll it to the top with a little headroom. The jump is a step in

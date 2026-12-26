@@ -21,6 +21,10 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ### Fixed
 - The dialog that says an update is already downloaded now shows its OK button.
+- Escape closes the folder browser, as it does every other dialog.
+- When a desktop update can't be installed, InText now says why in a dialog with Try Again and Open the Release Page (to download the installer yourself), instead of a message that faded away.
+- If the browser won't let InText copy the Fountain text (Export), it offers to save it as a .fountain file instead.
+- A card in the grid whose note is gone can now be taken off the list: click it (or right-click › Remove from List). Undo puts it back.
 - Moving a loose screenplay that lives outside InText's folders (on the Desktop, say) into a Binder now really moves it on the desktop app: once the copy is in the Binder, the original goes to the Trash. Before, it was only copied, while the message said "Moved". Where the original still can't go to the Trash, the message now says it was copied, and where the original still is.
 
 ## [0.46.6] - 2026-12-25

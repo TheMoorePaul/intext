@@ -230,6 +230,12 @@ export function listLinks(text){
   }
   return out;
 }
+// The list without the line that links to href (a card whose note is gone: main.js, the board). Only that line goes.
+export function removeCardLine(text,href){
+  const lines=String(text).split('\n'),at=lines.findIndex(l=>listLinks(l).some(x=>x.href===href));
+  if(at<0)return text;
+  lines.splice(at,1);return lines.join('\n');
+}
 // The list with the card that links to href given a color (one of COLORS), or none (null): only that line changes.
 export function setCardColor(text,href,color){
   const c=COLORS.includes(color)?color:null,lines=String(text).split('\n');

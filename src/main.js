@@ -21,7 +21,7 @@ import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as clean
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf,isScriptPath,rememberKind} from './shelf.js';
-import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
+import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,setCardColor,CARD_COLORS,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
@@ -3164,13 +3164,13 @@ async function renderBoard(){
   $('boardN').textContent=links.length+(links.length===1?' card':' cards');
   var tiles=await Promise.all(links.map(async function(l){
     var rel=resolveRel(dir,l.href);                                  // from .binder/cards: ../../Characters/Maya.md
-    try{return {rel:rel,sum:cardSummary(await readText(absPath(rel)))}}catch(e){return {rel:rel,gone:true,label:l.label||l.href}}
+    try{return {rel:rel,href:l.href,color:l.color,sum:cardSummary(await readText(absPath(rel)))}}catch(e){return {rel:rel,gone:true,label:l.label||l.href}}
   }));
   if(run!==boardRun)return;                                   // a newer render (or another file) took over
   $('boardGrid').innerHTML=tiles.length?tiles.map(function(t){
     if(t.gone)return '<div class="fc gone"><h3>'+esc(t.label)+'</h3><p>This card isn’t there any more (moved, renamed or removed).</p></div>';
     var s=t.sum;
-    return '<button class="fc'+(foldedCards[t.rel]?' fold':'')+'" data-card="'+esc(t.rel)+'"><h3><span class="nm">'+esc(s.title||baseName(t.rel).replace(SCRIPTX,''))+'</span>'
+    return '<button class="fc'+(foldedCards[t.rel]?' fold':'')+'" data-card="'+esc(t.rel)+'" data-href="'+esc(t.href)+'"'+(t.color?' data-color="'+t.color+'"':'')+'><h3><span class="nm">'+esc(s.title||baseName(t.rel).replace(SCRIPTX,''))+'</span>'
       +(s.role||[]).map(function(r){return '<span class="crole'+(r==='Lead'?' lead':'')+'">'+esc(r)+'</span>'}).join('')+'</h3>'
       +(s.facts.length?'<dl>'+s.facts.map(function(f){var v=esc(f[1]);return '<dt>'+esc(f[0])+'</dt><dd'+(/ˢ/.test(v)?' title="S: speaks in this scene"':'')+'>'+v.replace(/ˢ/g,'<sup>S</sup>')+'</dd>'}).join('')+'</dl>':'')
       +(s.qa?'<div class="qa">'+s.qa.map(function(q){return '<div class="q">'+esc(q[0])+'</div><div class="a">'+(q[1]?esc(q[1]):'<span class="na">Not answered yet</span>')+'</div>'}).join('')+'</div>':'')
@@ -3191,6 +3191,25 @@ $('boardGrid').addEventListener('click',function(e){
     store('fountain:foldedcards',JSON.stringify(foldedCards));return;
   }
   openScript(b.dataset.card).catch(failed);
+});
+// Card color: right-click a card (a long press on a phone, or the Menu key on a focused card) for its background color, or
+// none. The color is written on the card's line in the list note (cards.js setCardColor), as one change Undo takes back,
+// and saved like any edit. It means nothing to InText beyond the color: no role, tag or category goes with it.
+var COLOR_NAMES={red:'Red',yellow:'Yellow',blue:'Blue',green:'Green',orange:'Orange',purple:'Purple',grey:'Grey',brown:'Brown'};
+function colorCard(href,color){
+  var t=view.state.doc.toString(),n=setCardColor(t,href,color);if(n===t)return;
+  view.dispatch({changes:{from:0,to:t.length,insert:n}});
+  renderBoard().catch(failed);
+}
+$('boardGrid').addEventListener('contextmenu',function(e){
+  var b=e.target.closest('[data-card][data-href]');if(!b)return;
+  e.preventDefault();
+  var now=b.dataset.color||null,href=b.dataset.href,r=b.getBoundingClientRect();
+  // from the keyboard there's no pointer: the menu opens at the card's top corner instead
+  var x=e.clientX||r.left+12,y=e.clientY||r.top+12;
+  showCtx(x,y,[{header:'Card color'}].concat(CARD_COLORS.map(function(c){
+    return {label:COLOR_NAMES[c],swatch:c,hint:now===c?'✓':'',run:function(){colorCard(href,c)}};
+  }),[{sep:1},{label:'No color',disabled:!now,run:function(){colorCard(href,null)}}]));
 });
 $('boardEdit').onclick=function(){boardText=true;refreshBoard();view.focus()};
 $('boardShow').onclick=function(){flush().catch(function(){});boardText=false;refreshBoard()};

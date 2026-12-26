@@ -211,14 +211,32 @@ export function resolveRel(dir,href){
   return out.join('/');
 }
 
-// The links in a list note, in order: [label](<file.md>) or [label](file.md)
+// A card's background color in the grid, chosen by the writer (right-click a card › Card color). On purpose it is nothing but a
+// color: not a role, tag or category, and nothing else reads it. It's kept on the card's own line of the list note, as an
+// HTML comment after the link ("- [Maya](<...>) <!-- color: blue -->"): other Markdown apps don't show it, and it moves with
+// the line when the list is reordered, and goes when the line is removed. The primary and secondary colors, grey and brown;
+// style.css draws each as a pastel in the light theme and a dark shade in the dark one.
+export const CARD_COLORS=['red','yellow','blue','green','orange','purple','grey','brown'];
+const COLOR_NOTE=/[ \t]*<!--\s*color:\s*([a-z]+)\s*-->/i;
+const colorOn=line=>{const m=String(line).match(COLOR_NOTE),c=m&&m[1].toLowerCase();return CARD_COLORS.includes(c)?c:null};
+
+// The links in a list note, in order: [label](<file.md>) or [label](file.md), with the color noted on their line (or null)
 export function listLinks(text){
-  const out=[];
-  for(const m of String(text||'').matchAll(/\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^)\s]+))\s*\)/g)){
+  const out=[],t=String(text||'');
+  for(const m of t.matchAll(/\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^)\s]+))\s*\)/g)){
     let href=m[2]||m[3];try{href=decodeURI(href)}catch(e){}
-    if(/\.(md|markdown|txt)$/i.test(href)&&!/^[a-z]+:/i.test(href))out.push({label:m[1],href});
+    const end=t.indexOf('\n',m.index);
+    if(/\.(md|markdown|txt)$/i.test(href)&&!/^[a-z]+:/i.test(href))out.push({label:m[1],href,color:colorOn(t.slice(m.index,end<0?t.length:end))});
   }
   return out;
+}
+// The list with the card that links to href given a color (one of CARD_COLORS), or none (null): only that line changes.
+export function setCardColor(text,href,color){
+  const c=CARD_COLORS.includes(color)?color:null,lines=String(text).split('\n');
+  const at=lines.findIndex(l=>listLinks(l).some(x=>x.href===href));
+  if(at<0)return text;
+  lines[at]=lines[at].replace(new RegExp(COLOR_NOTE.source,'gi'),'')+(c?' <!-- color: '+c+' -->':'');
+  return lines.join('\n');
 }
 // A card renamed (Characters/Maya.md -> Characters/Rosa.md): the list's link to it points at the new file, and its label
 // follows if it was the old name. Every other line stays exactly as it was.

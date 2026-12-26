@@ -318,6 +318,10 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   links with a `#cards` tag. InText opens any note with that tag as a grid of index cards (title, facts and the first lines of
   each card; click one to open it; where the cards stand in one column, as on a phone, tapping a card's header folds it), and **Edit list** shows it as text, to reorder or remove cards. A new run adds the new cards
   to the end and leaves your changes alone.
+  **Card color**: right-click a card in the grid (long-press on a phone) to give it a background color: red, yellow, blue,
+  green, orange, purple, grey or brown, as a pastel in the light theme and a dark shade in the dark one. It's only a color, not
+  a role, tag or category. It's kept on the card's line of the list (`<!-- color: blue -->`, which other Markdown apps don't
+  show), so it moves with the card when you reorder the list.
   In the Binder tab, **Characters** and **Scenes** show as card folders, each with its own icon (a stack of cards, a person or
   a film frame on the front). Click one (Enter, or a tap) to open its grid; Scenes with several screenplays' cards opens the
   one you're working on, or asks. Click the dot beside it, or double-click it (or ⋯ › Show cards), to unfold the cards its list links to, in the list's

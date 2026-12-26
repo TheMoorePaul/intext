@@ -1777,6 +1777,20 @@ section('Features that used to get in each other\'s way');
   const list='# Characters\n\n- [Maya](<../../Characters/Maya.md>)\n- [The kid](<../../Characters/Maya.md>)\n- [Roy](<../../Characters/Roy.md>)\n';
   const nl=cards.renameCardLink(list,'Characters/Maya.md','Characters/Rosa.md','Rosa','Maya');
   ok(nl==='# Characters\n\n- [Rosa](<../../Characters/Rosa.md>)\n- [The kid](<../../Characters/Rosa.md>)\n- [Roy](<../../Characters/Roy.md>)\n','renaming a card: its links in the card list follow (a label of its own is kept), nothing else changes');
+  // Card colors: kept on the card's own line of the list, as a comment other Markdown apps don't show
+  const L0='# Characters\n\n- [Maya](<../../Characters/Maya.md>)\n- [Roy](<../../Characters/Roy.md>)\n\n#cards\n';
+  const L1=cards.setCardColor(L0,'../../Characters/Roy.md','blue');
+  ok(L1===L0.replace('Roy.md>)','Roy.md>) <!-- color: blue -->')&&cards.listLinks(L1).map(l=>l.color).join()===',blue','a card\'s color is written after its link on its own line, and read back; no other line changes');
+  const L2=cards.setCardColor(L1,'../../Characters/Roy.md','brown'),L3=cards.setCardColor(L2,'../../Characters/Roy.md',null);
+  ok(/Roy\.md>\) <!-- color: brown -->\n/.test(L2)&&(L2.match(/color:/g)||[]).length===1&&L3===L0,'changing the color replaces it (never two); No color takes it off, leaving the line as it was');
+  ok(cards.setCardColor(L0,'../../Characters/Roy.md','teal')===L0&&cards.listLinks(L0.replace('Roy.md>)','Roy.md>) <!-- color: teal -->'))[1].color===null&&cards.setCardColor(L0,'../../Characters/Nobody.md','red')===L0,
+    'only the eight colors count (red, yellow, blue, green, orange, purple, grey, brown); an unknown card changes nothing');
+  ok(cards.CARD_COLORS.join()==='red,yellow,blue,green,orange,purple,grey,brown','the colors: the primaries, the secondaries, grey and brown');
+  const L4=cards.renameCardLink(L1,'Characters/Roy.md','Characters/Ray.md','Ray','Roy'),L5=cards.cardList(L1,{heading:'Characters',cards:[{label:'Ana',file:'../../Characters/Ana.md'}]});
+  ok(/\[Ray\]\(<\.\.\/\.\.\/Characters\/Ray\.md>\) <!-- color: blue -->/.test(L4)&&/Roy\.md>\) <!-- color: blue -->\n- \[Ana\]/.test(L5),'the color stays with its card when the card is renamed, and when new cards are added to the list');
+  const mc=fs.readFileSync(path.join(root,'src/style.css'),'utf8');
+  ok(/\.fc\[data-color\]>\*\{--mute:color-mix\(in srgb,var\(--mute0\) var\(--cc-mute\),var\(--cc-ink\)\)/.test(mc)&&/:root\[data-theme="dark"\]\{--cc-red:#3a2326/.test(mc)&&/:root\{--cc-red:#f8dcdc/.test(mc),
+    'colored cards: pastels in the light theme, dark shades in the dark one, with the gray labels and accent adjusted to stay readable');
 }
 
 section('Memory: comparing very different versions, and big pictures');

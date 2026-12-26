@@ -13,6 +13,8 @@ export function showCtx(x,y,items,back){
     if(it.header){const d=document.createElement('div');d.className='ch';d.textContent=it.header;m.appendChild(d);return}
     const b=document.createElement('button');
     b.textContent=it.label;
+    // a color swatch before the label (a card's colors: style.css, .csw)
+    if(it.swatch){const s=document.createElement('span');s.className='csw';s.dataset.color=it.swatch;s.setAttribute('aria-hidden','true');b.prepend(s)}
     // a submenu's › sits at the right edge, lined up with the shortcuts (and still there on a phone, where shortcuts aren't)
     if(it.sub){const a=document.createElement('span');a.className='sa';a.setAttribute('aria-hidden','true');a.textContent='›';b.appendChild(a)}
     if(it.hint){const k=document.createElement('span');k.className='k';k.textContent=it.hint;b.appendChild(k)}   // a shortcut or syntax hint, on the right

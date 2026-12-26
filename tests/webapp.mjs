@@ -483,6 +483,21 @@ try{
   await send('Emulation.clearDeviceMetricsOverride');
   ok(await seen(`!document.getElementById('boardGrid').classList.contains('one')`,4000),'side by side again on a wide screen, where headers don\'t fold');
   await sleep(500);
+  // Card color: right-click a card › Card color › Blue; it's drawn at once and written on the card's line of the list
+  const rmaya=`(()=>{const e=document.querySelector('#boardGrid [data-card="Characters/Maya.md"]'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+20,clientY:r.top+20}))})()`;
+  await js(rmaya);await sleep(250);
+  const cmenu=await js(`[...document.querySelectorAll('#ctx .ch, #ctx button')].map(b=>b.textContent).join('|')`);
+  ok(cmenu==='Card color|Red|Yellow|Blue|Green|Orange|Purple|Grey|Brown|No color'&&await js(`document.querySelectorAll('#ctx .csw').length===8&&[...document.querySelectorAll('#ctx button')].pop().disabled`),'right-clicking a card offers Card color: the eight colors with swatches, and No color (off while it has none): '+cmenu);
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Blue').click()`);await sleep(500);
+  ok(await js(`(()=>{const c=document.querySelector('#boardGrid [data-card="Characters/Maya.md"]');return c.dataset.color==='blue'&&getComputedStyle(c).backgroundColor==='rgb(218, 230, 247)'})()`),'the card turns blue: the pastel blue in the light theme');
+  await sleep(1800);
+  const clist=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(d=>d.getFileHandle('Pilot-charcards.md')).then(f=>f.getFile()).then(f=>f.text())`);
+  ok(/Maya\.md>\) <!-- color: blue -->/.test(clist),'the color is saved on Maya\'s line of the list note');
+  await js(rmaya);await sleep(250);
+  ok(await js(`/✓/.test([...document.querySelectorAll('#ctx button')].find(b=>b.textContent.startsWith('Blue')).textContent)`),'the menu marks the card\'s color');
+  await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='No color').click()`);await sleep(500);
+  ok(await js(`!document.querySelector('#boardGrid [data-card="Characters/Maya.md"]').dataset.color`),'No color takes it off');
+  await sleep(300);
   await click('#boardGrid [data-card="Characters/Maya.md"]');
   ok(await seen(`document.getElementById('board').hidden&&/Maya/.test(document.querySelector('.cm-content').innerText)&&!document.getElementById('cardMore').hidden`,6000),'clicking a card opens it, with More questions');
   await js(`document.getElementById('cardMore').scrollIntoView({block:'center',behavior:'instant'})`);await sleep(400);

@@ -1059,7 +1059,8 @@ function renderCommentColors(){
   var map=commentColorMap(),me=String(signerNow()||'').toUpperCase(),seen=[];
   var add=function(k){k=String(k||'').toUpperCase();if(k&&seen.indexOf(k)<0)seen.push(k)};
   add(me);
-  if(view&&fileRel)findComments(view.state.doc.toString(),mdMode).forEach(function(n){add(commentInitials(n.text))});
+  // (a leftover "color: blue" from a heading that became another element isn't a person)
+  if(view&&fileRel)findComments(view.state.doc.toString(),mdMode).forEach(function(n){if(!/^color\s*:\s*[a-z]+$/i.test(n.text))add(commentInitials(n.text))});
   Object.keys(map).forEach(add);
   $('ccList').innerHTML=seen.length?seen.map(function(k){
     var auto=initialsColor(k,null),now=map[k]&&COLORS.indexOf(map[k])>-1?map[k]:null;

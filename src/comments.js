@@ -1,8 +1,22 @@
 // Finding comments for the margin cards, editing them, and stacking the cards. Pure functions, used by margins.js and the tests.
 
-// (not pictures, [[image: …]], or colors: a scene's [[color: blue]] and a card list's <!-- color: blue --> (colors.js, cards.js)
-// are settings InText reads, not comments to show in the margin)
-const FOUNTAIN=/\[\[(?!\s*(?:image|color)\s*:)([\s\S]*?)\]\]/gi, MARKDOWN=/<!--(?!\s*color\s*:)([\s\S]*?)-->/g;
+import {COLORS} from './colors.js';
+// (not pictures, [[image: …]], which are pictures)
+const FOUNTAIN=/\[\[(?!\s*image\s*:)([\s\S]*?)\]\]/gi, MARKDOWN=/<!--([\s\S]*?)-->/g;
+// A color setting rather than a comment: exactly "color: <one of the eight>" (colors.js), and only where colors live. A scene
+// heading's [[color: blue]] (a heading as the parser sees one: INT./EXT./I/E or a forced ".", after a blank line), or a card
+// list's <!-- color: blue --> on a line with a link (cards.js). Anywhere else, or with any other words ("Color: grade this
+// warmer"), it's an ordinary comment, as before colors existed. A heading turned into another element keeps its note as a
+// comment card that reads "color: blue", and gets its color back if it becomes a heading again.
+const COLOR_ONLY=new RegExp('^color\\s*:\\s*('+COLORS.join('|')+')$','i');
+const HEADING=/^(\.[^.]|(INT|EXT|EST|INT\.?\/EXT|I\/E)[. ])/i;
+function isSetting(text,m,inner,md){
+  if(!COLOR_ONLY.test(inner.trim()))return false;
+  const s=text.lastIndexOf('\n',m.index-1)+1,e=text.indexOf('\n',m.index),line=text.slice(s,e<0?text.length:e);
+  if(md)return /\]\(/.test(line);
+  const prev=s?text.slice(text.lastIndexOf('\n',s-2)+1,s-1):'';
+  return HEADING.test(line.trim())&&!prev.trim();
+}
 const GAP=8;   // space between stacked cards
 
 // The delimiters around a comment, per syntax
@@ -11,7 +25,7 @@ export const OPEN=md=>md?'<!--':'[[', CLOSE=md=>md?'-->':']]';
 // [{from,to,text}] for every comment in the document (from/to include the delimiters)
 export function findComments(text,md){
   const re=md?MARKDOWN:FOUNTAIN,out=[];re.lastIndex=0;let m;
-  while((m=re.exec(text))){const t=m[1].replace(/\s+/g,' ').trim();if(t)out.push({from:m.index,to:m.index+m[0].length,text:t})}
+  while((m=re.exec(text))){const t=m[1].replace(/\s+/g,' ').trim();if(t&&!isSetting(text,m,m[1],md))out.push({from:m.index,to:m.index+m[0].length,text:t})}
   return out;
 }
 

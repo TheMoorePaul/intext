@@ -1193,6 +1193,8 @@ button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}@
 /* A scene's color (right-click › Scene color; colors.js): its bar beside the page (editor.js sceneStripes), in the color's ink
    tone, which shows on the white page in the light theme and on the dark one in the dark */
 .cm-scstripes .scs{position:absolute;border-radius:2px;pointer-events:none}
+/* Focus mode dims the page around you; the bars dim with it, or they'd be the brightest thing on it */
+.focus .cm-scstripes{opacity:.3;transition:opacity var(--t-fast) var(--ease)}
 .scs-red{background:var(--cd-red)}.scs-yellow{background:var(--cd-yellow)}.scs-blue{background:var(--cd-blue)}.scs-green{background:var(--cd-green)}
 .scs-orange{background:var(--cd-orange)}.scs-purple{background:var(--cd-purple)}.scs-grey{background:var(--cd-grey)}.scs-brown{background:var(--cd-brown)}
 @media print{.cm-scstripes{display:none}}

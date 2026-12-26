@@ -8,7 +8,7 @@ import {search,searchKeymap,openSearchPanel,closeSearchPanel,searchPanelOpen,fin
 import {getKey} from './keys.js';
 import {autocompletion,completionKeymap,acceptCompletion,completionStatus,closeCompletion,startCompletion,selectedCompletion} from '@codemirror/autocomplete';
 import {parse,marks,enterBreaksFor} from './parser.js';
-import {SCENE_COLOR} from './colors.js';
+import {SCENE_COLOR,sceneColorIn,withSceneColor} from './colors.js';
 import {cycleElement} from './tools.js';
 import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
 import {mdBlocks,mdInline,mdSkip} from './markdown.js';
@@ -259,6 +259,25 @@ const format=ViewPlugin.fromClass(class{
   }
 // Atomic ranges make the caret skip over hidden markers instead of stopping on invisible characters.
 },{decorations:v=>v.deco,provide:p=>EditorView.atomicRanges.of(v=>(v.plugin(p)||{}).atomic||Decoration.none)});
+// Scene colors survive Replace. A scene's color note is hidden text, so Find & Replace All, and renaming a character from the
+// Characters tab (which replaces the name everywhere), reach it too: renaming a character called Grey would turn
+// [[color: grey]] into [[color: silver]], and the scene would quietly lose its color. After any replace, a heading whose color
+// note it changed gets its color back, in the same step (one Undo takes back both).
+const keepSceneColors=EditorState.transactionFilter.of(tr=>{
+  if(!tr.docChanged||!(tr.isUserEvent('input.replace')||tr.isUserEvent('input.replace.all')))return tr;
+  const before=tr.startState.field(model,false);if(!before)return tr;
+  const fix=[],doc=tr.newDoc;
+  before.items.forEach((it,i)=>{
+    if(it.type!=='scene'||!it.color)return;
+    const from=tr.changes.mapPos(tr.startState.doc.line(i+1).from,1),line=doc.lineAt(Math.min(from,doc.length));
+    if(sceneColorIn(line.text)===it.color||!SCENE_COLOR_ANY.test(line.text))return;   // unchanged, or its note is gone entirely
+    const t=withSceneColor(line.text.replace(new RegExp(SCENE_COLOR_ANY.source,'gi'),''),it.color);
+    if(t!==line.text)fix.push({from:line.from,to:line.to,insert:t});
+  });
+  return fix.length?[tr,{changes:fix,sequential:true}]:tr;
+});
+// any color note, valid color or not (the one a replace turned into "silver")
+const SCENE_COLOR_ANY=/[ \t]*\[\[\s*color\s*:\s*[^\]\s]+\s*\]\]/i;
 // Scene colors: one bar per colored scene, near the page's left edge, from its heading to its last line (the blank lines before
 // the next heading left out, so neighboring scenes of one color still read as two). Drawn as a layer rather than on each line:
 // cues and dialogue are indented with margins, so a per-line bar would zigzag. On a phone the page has almost no margin, so
@@ -615,7 +634,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode=
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),
-    EditorView.lineWrapping,...(md?[mdFormat,mdSpell,tagClick]:[format,sceneStripes,fontField,sizeField,spellPlugin,sceneFolding(getItems,onFold)]),
+    EditorView.lineWrapping,...(md?[mdFormat,mdSpell,tagClick]:[format,sceneStripes,keepSceneColors,fontField,sizeField,spellPlugin,sceneFolding(getItems,onFold)]),
     marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.

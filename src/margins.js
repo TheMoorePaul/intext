@@ -11,7 +11,7 @@
 import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {StateField,StateEffect} from '@codemirror/state';
 import {sigText,sigLength} from './profile.js';
-import {initialsColor} from './colors.js';
+import {initialsColor,COLORS} from './colors.js';
 
 // Comment colors (colors.js): each comment takes its signer's color, from the initials it's signed with ("PM: …"), on its card,
 // its line and dot, and its flag. Unsigned comments keep the accent. chosen: the colors you've given people yourself
@@ -20,7 +20,11 @@ let chosen={};
 export function setCommentColors(map){chosen=map||{}}
 export const recolor=StateEffect.define();
 export function commentInitials(text){const n=sigLength(text);return n?text.slice(0,n-2):''}
-export function commentColor(text){return initialsColor(commentInitials(text),chosen)}
+// (a leftover scene color, "color: blue" on a line that's no longer a heading, shows in the color it names, not as a person)
+export function commentColor(text){
+  const m=/^color\s*:\s*([a-z]+)$/i.exec(text||''),c=m&&m[1].toLowerCase();if(c&&COLORS.includes(c))return c;
+  return initialsColor(commentInitials(text),chosen);
+}
 
 // The initials that sign a new comment ("[[PM: …]]"), from the active profile (main.js, Settings › Profile); none, unsigned
 let signer='';

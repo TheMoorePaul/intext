@@ -2143,6 +2143,14 @@ console.log('\nScene and comment colors');
     'the parser takes the color off the heading (the heading and its #12A# number stay as written; an unknown color is dropped)');
   const doc='INT. DINER [[color: blue]]\n\nHi. [[PM: a note]] [[image: car.jpg]]\n',mdoc='- [A](<a.md>) <!-- color: red -->\n<!-- JR: real note -->';
   ok(cm.findComments(doc,false).map(n=>n.text).join()==='PM: a note'&&cm.findComments(mdoc,true).map(n=>n.text).join()==='JR: real note','color notes are settings, not comments: no margin cards for them (scenes, or a card list\'s colors)');
+  // (regression audit) only a bare color, where colors live, is a setting: an ordinary note that starts with "Color:" is a comment
+  const t2='INT. DINER - NIGHT [[color: blue]]\n\nMaya waits. [[Color: grade this warmer]]\n\nRoy leaves. [[color: blue]]\n';
+  ok(cm.findComments(t2,false).map(n=>n.text).join('|')==='Color: grade this warmer|color: blue'&&cm.findComments('Ideas\n<!-- color: talk palette -->\nplain <!-- color: red -->',true).length===2,
+    'a note that starts with "Color:" is a comment again, and so is a color note anywhere but a scene heading (or a card list\'s line)');
+  {const mgs=fs.readFileSync(path.join(root,'src/margins.js'),'utf8'),body=mgs.slice(mgs.indexOf('export function commentColor'),mgs.indexOf('}',mgs.indexOf('return initialsColor(commentInitials'))+1);
+   const commentColor=new Function('COLORS','initialsColor','commentInitials','chosen','return ('+body.replace('export ','')+')')(col.COLORS,col.initialsColor,t=>{const m=/^([\p{L}\p{N}.\-]{1,6}): /u.exec(t||'');return m?m[1]:''},{});
+   ok(commentColor('color: green')==='green'&&commentColor('Color: grade this warmer')!=='green'&&commentColor('PM: hi')===col.initialsColor('PM'),'a leftover "color: green" card (its heading became another element) shows in green, not as a person called COLOR')}
+  ok(/\.focus \.cm-scstripes\{opacity:\.3/.test(fs.readFileSync(path.join(root,'src/style.css'),'utf8')),'Focus mode dims the scene bars with the text');
   const fx=fdx.fountainToFdx('\nINT. DINER - NIGHT #7# [[color: blue]]\n\nHi.\n');
   ok(/Number="7"/.test(fx)&&!/color/i.test(fx.replace(/<\?xml[^>]*>/,'')),'Final Draft export leaves the color out and keeps the scene number');
   const a=col.initialsColor('PM'),b=col.initialsColor('pm'),c=col.initialsColor('PM',{PM:'brown'}),d=col.initialsColor('PM',{PM:'teal'});

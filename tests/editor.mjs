@@ -173,6 +173,21 @@ try{
     const set=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};set(s,'counter');set(r,'bar top')})()`);
   await click('.cm-search button[name=replaceAll]');await key('Escape');await sleep(600);
   ok((await saved()).includes('Maya wipes the bar top.'),'Replace all replaces the text');
+  // -- scene colors survive Replace: a character named Grey, renamed, doesn't take a grey scene's color with it
+  for(const keep of [false,true]){
+    await click('.cm-content');await key('End',['Control']);
+    await send('Input.insertText',{text:'\n\nEXT. ALLEY - NIGHT [[color: grey]]\n\nGREY\nIt was grey out.\n'});await sleep(700);
+    await key('f',['Control']);await sleep(200);
+    await js(`(()=>{const p=document.querySelector('.cm-search'),s=p.querySelector('input[name=search]'),r=p.querySelector('input[name=replace]'),k=p.querySelector('input[name=keepcase]');
+      const set=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};set(s,'grey');set(r,'silver');
+      if(k&&k.checked!==${keep})k.click()})()`);
+    await click('.cm-search button[name=replaceAll]');await key('Escape');await sleep(700);
+    const t=await saved();
+    ok(/EXT\. ALLEY - NIGHT \[\[color: grey\]\]/.test(t)&&!/color: silver/i.test(t)&&/It was silver out\./.test(t)&&/\n(SILVER|silver)\n/.test(t),
+      'Replace All (keep capitalization '+(keep?'on':'off')+') renames Grey everywhere but leaves the scene\'s [[color: grey]] alone');
+    await key('z',['Control']);await sleep(400);
+    ok(/It was grey out\./.test(await js(`document.querySelector('.cm-content').innerText`)),'one Undo takes the whole replace back');
+  }
 
   // -- exports
   await exportAs('pdf');await sleep(1500);

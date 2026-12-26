@@ -195,7 +195,7 @@ Delete `.binder` and you still have every screenplay and note, untouched. That's
 what InText promises about it from 1.0 on, and how to get work back after a crash or a full disk are in
 [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md).
 
-- **Settings** (⋯ › Settings…) is one panel with nine tabs: **Theme** (theme, accent color, the Colors switches below, background picture, location for Daylight), **Page**
+- **Settings** (⋯ › Settings…, or Settings… on the start page, under the Shelf) is one panel with nine tabs: **Theme** (theme, accent color, the Colors switches below, background picture, location for Daylight), **Page**
   (fonts, title page, scene numbers), **View** (Show Force Flags, full screen, collapse/expand), **Shortcuts** (every shortcut,
   each one changeable), **Saving** (how often a backup copy is kept: every 5, 10, 15, 30, 45 minutes or an hour; 30 unless
   you choose; your writing itself is always saved a second after you stop typing; and Optimize Pictures as They’re Added, on

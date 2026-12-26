@@ -110,6 +110,11 @@ try{
   await load();
   ok(await js(`document.documentElement.classList.contains('web')&&!document.getElementById('splash').classList.contains('closed')`),'it starts at the Shelf, like the installed app (the browser\'s own storage is there)');
   ok(await js(`getComputedStyle(document.getElementById('spUpd')).display==='none'`),'the splash has no Check for updates (the web app updates itself)');
+  await js(`document.getElementById('spSet').click()`);await sleep(300);
+  ok(await js(`(()=>{const b=document.getElementById('spSet').getBoundingClientRect(),l=document.getElementById('lookd'),e=document.elementFromPoint(innerWidth/2,innerHeight/2);
+    return b.width>0&&!l.hidden&&l.contains(e)})()`),'the start page has Settings…, which opens Settings over it');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await sleep(300);
+  ok(await js(`document.getElementById('lookd').hidden&&!document.getElementById('splash').classList.contains('closed')`),'and Escape closes Settings, back on the start page');
   ok(await js(`(()=>{const f=document.getElementById('spQuote');return !!f.querySelector('blockquote').textContent.trim()&&!!f.querySelector('cite').textContent.trim()})()`),'the splash shows a screenwriter\'s line, with who said it and where');
   ok(Object.keys(HEADERS).length>=4&&await js(`window.__csp.length===0`),'nothing is blocked by the security headers a self-hosted copy sends'+(await js(`window.__csp.join(', ')`)?': '+await js(`window.__csp.join(', ')`):''));
   ok(await js(`fetch('manifest.webmanifest').then(r=>r.json()).then(m=>m.name==='InText'&&m.display==='standalone'&&m.icons.some(i=>i.purpose==='maskable'))`),'it can be installed: a manifest with a name, its own window and home-screen icons');

@@ -8,6 +8,11 @@ Versions before 0.15.0 were assigned afterwards, by retracing the project's revi
 delivered. Dates are local (Pacific time). Separate from the app version, two file formats carry their own version numbers:
 the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`, format 1).
 
+## [Unreleased]
+
+### Added
+- Settings… on the start page, under the Shelf: Settings without opening a screenplay first.
+
 ## [0.47.0] - 2026-12-26
 > **The Kinemacolor Update:** text in color, a Color-Blind Mode, and a switch for every color but the accent.
 

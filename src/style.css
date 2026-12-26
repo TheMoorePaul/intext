@@ -616,10 +616,11 @@ html.native #splash .sp-in{padding-top:56px}
 @media (hover:hover){.pensug>div:hover{background:var(--line)}}
 @media (pointer:coarse){.pensug>div{padding:10px 12px}}
 @media (max-width:520px){.proflist .krow{flex-wrap:wrap}.proflist .krow>span{flex-basis:100%}}
-.sp-upd{display:block;margin:10px auto 0;padding:4px 10px;font-size:12px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
-@media (hover:hover){.sp-upd:hover{color:var(--fg);border-color:var(--line)}}
+.sp-tools{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin-top:10px}
+.sp-tool{padding:4px 10px;font-size:12px;color:var(--mute);border:1px solid transparent;border-radius:var(--r)}
+@media (hover:hover){.sp-tool:hover{color:var(--fg);border-color:var(--line)}}
 html:not(.native) .sp-upd{display:none}
-.sp-upd[hidden]{display:none}       /* the phone apps hide it (they're updated by installing the new version); display:block above would win */
+.sp-upd[hidden]{display:none}       /* the phone apps hide it (they're updated by installing the new version) */
 /* Messages and dialogs must show above the splash screen too (an update found from the splash asks there) */
 /* Stacking, bottom to top: page < title panel < dialogs (PDF, fonts, packs) < menus < messages and questions (#ask) < toasts <
    window buttons. A message or question always appears over whatever opened it, even another dialog or the splash screen. */

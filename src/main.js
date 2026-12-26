@@ -2191,6 +2191,7 @@ $('spOpen').onclick=$('spNew').onclick=function(){pickFolder().then(function(p){
 wireShelf($('spRecent'),function(p){(SCRIPTX.test(p)?openPath(p):openBinder(p)).catch(failed)});
 $('spNewS').onclick=function(){newLooseAsk().catch(failed)};
 $('spUpd').onclick=function(){checkForUpdate(true)};
+$('spSet').onclick=function(){openLook()};                     // the start page's way into Settings (it opens over the start page)
 $('spOpenS').onclick=function(){openScreenplayDialog().catch(failed)};
 
 /* --- loose screenplays: not in any binder --- */

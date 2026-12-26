@@ -287,8 +287,9 @@
     </section>
     <section id="pt-updates" role="tabpanel" aria-labelledby="ptb-updates" hidden>
       <p id="updVer" class="hint"></p>
+      <!-- (InText's own updates; hidden while Obtainium keeps InText updated, Android: main.js "Obtainium") -->
       <div id="updApp">
-        <div class="lbl">Update schedule</div>
+        <div class="lbl">Update Schedule</div>
         <div class="kinds kinds3" id="updMode" role="radiogroup" aria-label="Update schedule">
           <button data-um="manual" role="radio">Update Manually</button><button data-um="scan" role="radio">Scan for Updates</button><button data-um="auto" role="radio">Automatic Updates</button>
         </div>
@@ -297,7 +298,14 @@
         <p id="updSkip" class="hint" hidden><span id="updSkipT"></span> <button id="updSkipX" class="linkb">Ask About It Again</button></p>
         <div class="prow"><button id="updCheck">Check for Updates…</button></div>
       </div>
-      <p id="updObt" class="hint" hidden>Using Obtainium? Add github.com/TheMoorePaul/intext-screentyper there, and set the update schedule here to Update Manually.</p>
+      <!-- Android, when Obtainium is on the phone: hand InText's updates to it, or take them back -->
+      <div id="updOb" hidden>
+        <div class="lbl">Obtainium</div>
+        <p id="updObT" class="hint" aria-live="polite"></p>
+        <div class="prow"><button id="updObGo">Update With Obtainium…</button><button id="updObChk" hidden>Check for Updates…</button><button id="updObOff" hidden>Stop Using Obtainium</button></div>
+        <p id="updObAgain" class="hint" hidden>Not in Obtainium’s list? <button id="updObAdd" class="linkb">Add It Again</button></p>
+      </div>
+      <p id="updObt" class="hint" hidden></p>
       <p id="updWeb" class="hint" hidden>The web app updates itself: the newest version loads the next time you open it.</p>
     </section>
   </div>
@@ -337,7 +345,7 @@
       <div class="lbl">Settings</div>
       <p>⋯ › <b>Settings…</b> has it all in one place: <b>Theme</b> (the theme, an accent color, and a picture behind the page in place of the plain backdrop, from your own files or Openverse’s CC0 pictures, blurred as much as you like), <b>Page</b> (fonts, the title page, scene numbers), <b>View</b> (Show Force Flags, full screen, collapsing scenes), <b>Shortcuts</b>, <b>Saving</b> (how often backups are made, and pictures), <b>Spelling</b> (your dictionary, this Binder’s, and other languages in the Global Dictionary), <b>Export</b> (what every PDF starts with)<span class="hl-app"> and <b>Updates</b></span>. What belongs to one Binder is in Binder Settings, the gear at the bottom of the Binder tab.</p>
       <div class="lbl hl-app">Updates</div>
-      <p class="hl-app">Settings › Updates › <b>Update Schedule</b>: <b>Scan for Updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic Updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update Manually</b> never looks by itself. Every update is checked against InText’s signature first.</p>
+      <p class="hl-app">Settings › Updates › <b>Update Schedule</b>: <b>Scan for Updates</b> (the default) looks when InText opens and once a day, and asks before installing; <b>Automatic Updates</b> installs a new version by itself once you’ve been away for 30 minutes, saving first; <b>Update Manually</b> never looks by itself. Every update is checked against InText’s signature first.<span class="hl-droid"> On Android, with Obtainium on the phone, <b>Update With Obtainium…</b> hands InText’s updates to it: InText stops looking itself, and <b>Check for Updates…</b> asks Obtainium to look. <b>Stop Using Obtainium</b> takes them back.</span></p>
     </section>
     <section id="ht-write" role="tabpanel" aria-labelledby="htb-write" hidden>
       <p>The <b>Writing Desk</b> is the page in the middle, where you write. The <b>Infodrawer</b> slides out on the left (≡ at the top left) with your scenes, characters and Binder.</p>

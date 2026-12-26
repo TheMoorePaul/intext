@@ -15,7 +15,10 @@
 //    release files). Any other address is ignored.
 //    Back (the button or the gesture) steps back inside InText (MainActivity.backGoesBack, main.js androidBack): it closes what's
 //    open, then goes back through the screens you've been on, then to the start page. Only from there does InText step aside.
-// 5. Release builds (release.yml): when the workflow has written keystore.properties from the release key's secrets, the
+// 5. InTextObtainium hands InText's updates to Obtainium (github.com/ImranR98/Obtainium), when it's on the phone: whether it is,
+//    adding InText to it (one fixed setup, built here and not by the page), and asking it to look for a new version of InText.
+//    The manifest declares the obtainium: links InText looks for, as Android 11 and later require before an app may see another.
+// 6. Release builds (release.yml): when the workflow has written keystore.properties from the release key's secrets, the
 //    release build is signed with that key. Test builds (android.yml) don't have it and are signed with the test key as before.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,6 +41,15 @@ if(!m.includes('requestLegacyExternalStorage'))m=m.replace(/<application/,'<appl
 // where you back them up however you like.
 if(/android:allowBackup="true"/.test(m))m=m.replace(/android:allowBackup="true"/,'android:allowBackup="false"');
 else if(!m.includes('android:allowBackup'))m=m.replace(/<application/,'<application android:allowBackup="false"');
+// Android 11 and later hide other apps from InText unless it says which it looks for. InText only asks whether something on the
+// phone opens obtainium: links (Obtainium, from GitHub or F-Droid, under either package name), nothing about any other app.
+if(!m.includes('android:scheme="obtainium"'))m=m.replace(/<application/,`<queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="obtainium" />
+        </intent>
+    </queries>
+    <application`);
 fs.writeFileSync(man,m);
 
 // MainActivity.kt sits in a folder named after the app identifier (app/intext/writer)
@@ -61,6 +73,7 @@ import android.provider.Settings
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import org.json.JSONObject
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -70,6 +83,8 @@ import androidx.core.view.WindowInsetsCompat
 // The repository is TheMoorePaul/intext-screentyper; it was TheMoorePaul/intext, and GitHub still redirects that address,
 // so links written with either name are InText's own
 private val OURS = listOf("https://github.com/TheMoorePaul/intext-screentyper/", "https://github.com/TheMoorePaul/intext/")
+// Where Obtainium finds InText's releases: the repository's current name, so it never depends on GitHub's redirect
+private const val REPO = "https://github.com/TheMoorePaul/intext-screentyper"
 
 // InText's main screen. It keeps the app clear of the phone's own bars and cut-outs, and on the first launch it asks for storage
 // access (see scripts/android-patch.mjs); after that, never again.
@@ -163,11 +178,51 @@ class MainActivity : TauriActivity() {
       } catch (e: Exception) { "error: " + (e.message ?: e.javaClass.simpleName) }
     }
   }
+  // Obtainium keeps apps from GitHub up to date: it looks for new releases and installs them (Android asks first, as for any
+  // install). When it's on the phone, InText can hand its updates over to it (main.js, "Obtainium"). This bridge does only
+  // three things, and builds every link itself, so the page can't send Obtainium anything else:
+  //   installed(): whether anything on the phone opens obtainium: links (Obtainium from GitHub or F-Droid, or a fork of it)
+  //   add():       opens Obtainium's import for InText, set up already (below); Obtainium asks before it adds it
+  //   check():     asks Obtainium to look for a new version of InText now (obtainium://refresh; older Obtainiums say they don't know it)
+  // Each returns false if Obtainium couldn't be opened.
+  inner class Obtainium {
+    private fun go(link: String): Boolean = try {
+      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      true
+    } catch (e: Exception) { false }
+    @JavascriptInterface
+    fun installed(): Boolean = try {
+      packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("obtainium://app")), 0).isNotEmpty()
+    } catch (e: Exception) { false }
+    // InText as Obtainium's own "share app" links describe an app (Obtainium: lib/pages/home.dart, obtainium://app/<JSON>):
+    // - id is this app's package name, so Obtainium sees which version is installed and installs over it (same signing key)
+    // - only the phone's file of each release: the same test on its name as main.js (APK), written without backslashes
+    // - no pre-releases (drafts are never public anyway)
+    // Everything else is left to Obtainium's defaults, which it fills in on import.
+    @JavascriptInterface
+    fun add(): Boolean {
+      val settings = JSONObject()
+        .put("includePrereleases", false)
+        .put("apkFilterRegEx", "_droid_[A-Za-z0-9_.-]*[.]apk$")
+        .put("invertAPKFilter", false)
+      val app = JSONObject()
+        .put("id", packageName)
+        .put("url", REPO)
+        .put("author", "TheMoorePaul")
+        .put("name", "InText")
+        .put("preferredApkIndex", 0)
+        .put("additionalSettings", settings.toString())   // Obtainium expects this one as a JSON string inside the JSON
+      return go("obtainium://app/" + Uri.encode(app.toString()))
+    }
+    @JavascriptInterface
+    fun check(): Boolean = go("obtainium://refresh?id=" + Uri.encode(packageName))
+  }
   override fun onWebViewCreate(webView: WebView) {
     page = webView
     webView.addJavascriptInterface(Bars(), "InTextBars")
     webView.addJavascriptInterface(Links(), "InTextLinks")
     webView.addJavascriptInterface(Storage(), "InTextStorage")
+    webView.addJavascriptInterface(Obtainium(), "InTextObtainium")
   }
 
   // Whether InText may see every file in shared storage, and the way to the system screen that allows it. Without it, Android
@@ -203,9 +258,9 @@ class MainActivity : TauriActivity() {
   }
 }
 `);
-console.log('Android project patched: storage permissions, first-launch request, clear of system bars, InText links, Back ('+path.relative('.',act)+')');
+console.log('Android project patched: storage permissions, first-launch request, clear of system bars, InText links, Back, Obtainium ('+path.relative('.',act)+')');
 
-// 5. The release key. keystore.properties (storeFile, password, keyAlias) is written by release.yml from the repository's secrets,
+// 6. The release key. keystore.properties (storeFile, password, keyAlias) is written by release.yml from the repository's secrets,
 // next to the generated project, and never committed. The release build type then signs with it. (A PKCS12 keystore, as
 // keytool makes by default, uses one password for the store and the key.)
 const props='src-tauri/gen/android/keystore.properties',gradle='src-tauri/gen/android/app/build.gradle.kts';

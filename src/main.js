@@ -516,7 +516,8 @@ var UPD_HINT={manual:'InText never looks for updates by itself. Use Check for Up
   auto:'InText looks when it opens and once a day, and installs a new version by itself once you’ve been away for 30 minutes: it saves your work first and reopens where you were. Choosing this is your permission; choose another schedule to take it back.'};
 function fillUpdates(){
   var app=tauri&&(!mobile||isAndroid()),m=updMode();
-  $('updApp').hidden=!app;$('updWeb').hidden=app||!webApp;$('updObt').hidden=!(tauri&&isAndroid());   // Obtainium: ANDROID.md
+  $('updApp').hidden=!app;$('updWeb').hidden=app||!webApp;
+  fillObtainium();
   document.querySelector('#lookd [data-pt="updates"]').hidden=!app&&!webApp;
   $('updVer').textContent='You have InText '+__APP_VERSION__+'.';
   pickSeg($('updMode'),'um',m);
@@ -538,6 +539,55 @@ $('updMode').addEventListener('click',function(e){
   else if(m==='scan')checkForUpdate(false);
 });
 $('updCheck').onclick=function(){closeLook();checkForUpdate(true)};
+
+/* --- Obtainium (Android) ---
+   Obtainium (github.com/ImranR98/Obtainium) keeps apps from GitHub up to date. When it's on the phone, InText can hand its
+   updates over to it: Settings › Updates › Update With Obtainium…, or "Update with Obtainium" on an update's offer. That opens
+   Obtainium's import with InText set up already (InTextObtainium.add, scripts/android-patch.mjs: InText's releases, only the
+   phone's file), and Obtainium asks before it adds it. From then on (fountain:obtainium):
+   - InText doesn't look for updates itself: the quiet checks stay silent, and nothing downloads on the Automatic schedule;
+     otherwise both would offer every version, and two downloads of one update is one too many.
+   - Check for updates (the start page, Settings) asks Obtainium to look now, and Obtainium shows what it finds.
+   - Stop Using Obtainium gives the updates back to InText, on the schedule it had.
+   If Obtainium leaves the phone, InText looks for its own updates again by itself, and says so in Settings. InText can't see
+   whether you confirmed the import in Obtainium, so Settings offers to open it again. */
+var OBT='fountain:obtainium';
+function obtainiumHere(){try{return !!(window.InTextObtainium&&window.InTextObtainium.installed())}catch(e){return false}}
+function obtainiumOn(){return store(OBT)==='1'&&obtainiumHere()}
+// Opens Obtainium's import for InText and, if it opened, hands the updates over. sure: already agreed (an update's offer);
+// otherwise this says what will happen first.
+async function useObtainium(sure){
+  if(!sure&&!(await ask({title:'Update InText with Obtainium',
+    message:'Obtainium adds InText to its list, set up for InText’s releases on GitHub, and from then on looks for new versions and installs them (Android asks you first). InText stops looking for updates itself.\n\nIn Obtainium, confirm the import. To switch back, choose Stop Using Obtainium in Settings › Updates.',
+    ok:'Open Obtainium'})))return false;
+  var opened=false;try{opened=!!window.InTextObtainium.add()}catch(e){}
+  if(!opened){toast('Couldn’t open Obtainium. Is it still on this phone?',5000);fillObtainium();return false}
+  store(OBT,'1');apkPending=null;                        // a download waiting for the idle half hour is Obtainium's now
+  toast('In Obtainium, confirm the import. Obtainium keeps InText updated from now on.',7000);
+  fillObtainium();return true;
+}
+function stopObtainium(){
+  store(OBT,'');fillUpdates();                            // InText's own schedule comes back
+  toast('InText looks for its own updates again. Remove it from Obtainium’s list, or both will offer each new version.',7000);
+}
+// Settings › Updates on Android: offer Obtainium when it's here; when it has the updates, hide InText's own schedule
+function fillObtainium(){
+  var andr=tauri&&isAndroid(),here=andr&&obtainiumHere(),gave=store(OBT)==='1',on=here&&gave;
+  $('updOb').hidden=!here;if(on)$('updApp').hidden=true;        // InText's own schedule and check make way for Obtainium's
+  $('updObT').textContent=on?'Obtainium keeps InText updated: it looks for new versions and installs them, so InText doesn’t look itself. Check for Updates… asks Obtainium to look now.'
+    :'Obtainium is on this phone. It can keep InText updated instead: it looks for new versions and installs them (Android asks you first), and InText stops looking itself.';
+  $('updObGo').hidden=on;$('updObChk').hidden=!on;$('updObOff').hidden=!on;$('updObAgain').hidden=!on;
+  // without Obtainium here: how to get the hand-over, or (handed over before) that InText is looking for itself again
+  $('updObt').hidden=!andr||here;
+  $('updObt').textContent=gave?'Obtainium isn’t on this phone anymore, so InText looks for its own updates again.'
+    :'Use Obtainium? Once it’s on this phone, InText can add itself to it from here. (Or add github.com/TheMoorePaul/intext-screentyper in Obtainium yourself.)';
+}
+$('updObGo').onclick=function(){useObtainium(false).catch(failed)};
+$('updObAdd').onclick=function(){useObtainium(true).catch(failed)};
+$('updObOff').onclick=stopObtainium;
+$('updObChk').onclick=function(){closeLook();checkForUpdate(true)};   // (checkAndroid hands it to Obtainium)
+// Back from Obtainium, or from installing it, with Settings open: show what's true now
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&tauri&&isAndroid()&&!$('lookd').hidden)fillUpdates()});
 
 /* --- Help: how InText works, by topic, with Keyboard shortcuts and Report a problem --- */
 // Which lines show depends on the version (the classes on <html>, see the CSS for .hl-*). The <kbd data-k> boxes show each
@@ -4711,6 +4761,13 @@ var APK_GOT='fountain:apkgot';                           // the version whose AP
 async function checkAndroid(manual){
   if(updBusy)return;updBusy=true;
   try{
+    // Obtainium has the updates (see "Obtainium"): the quiet check leaves it to Obtainium, and checking by hand asks Obtainium
+    // to look now. Only if Obtainium can't be opened does InText look itself.
+    if(obtainiumOn()){
+      if(!manual)return;
+      var asked=false;try{asked=!!window.InTextObtainium.check()}catch(e){}
+      if(asked){toast('Obtainium is looking for a new version of InText.',4000);return}
+    }
     var rel;try{rel=(await releasesWith(function(n){return APK.test(n)},30))[0]}catch(e){if(manual)toast(e.message,4000);return}
     var v=rel&&rel.tag_name.slice(1);
     if(!rel||semverCmp(v,__APP_VERSION__)<=0){if(manual)toast('You have the newest version of InText ('+__APP_VERSION__+').',3500);return}
@@ -4721,12 +4778,17 @@ async function checkAndroid(manual){
     if(store(APK_GOT)===v){
       if(!manual)return;
       var again=await ask({title:'InText '+v+' is downloaded',message:'It’s in your phone’s Downloads ('+apk.name+'). Tap Android’s “download complete” notification, or open the file from Downloads (the Files app), to install it over this one. Your Binders stay as they are.',
-        choices:[{label:'Download it again',value:'again'}],ok:'OK'});
+        choices:[{label:'Download it again',value:'again'}],cancel:'OK'});   // (no OK button beside choices: Cancel says OK)
       if(again==='again')await getApk(v,apk,rel.html_url);
       return;
     }
     if(!manual&&updMode()==='auto'){apkPending={v:v,apk:apk,page:rel.html_url};return}   // downloaded once the phone's been idle 30 minutes (apkAutoGet)
-    var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads to your phone’s Downloads; Android says when it’s done, and tapping that installs it over this one. Your Binders stay as they are.\n\n'+notesText(rel.body||'').slice(0,600),ok:'Download'});
+    var obt=obtainiumHere();                                 // (not handed over, or we'd have stopped above)
+    var go=await ask({title:'InText '+v+' is out',message:'You have '+__APP_VERSION__+'. The new version downloads to your phone’s Downloads; Android says when it’s done, and tapping that installs it over this one. Your Binders stay as they are.'+
+      (obt?' Or let Obtainium install it, and keep InText updated from now on.':'')+'\n\n'+notesText(rel.body||'').slice(0,600),
+      // (with choices the dialog shows no OK button, so Download is one of them)
+      choices:obt?[{label:'Download',value:'dl'},{label:'Update with Obtainium',value:'obt'}]:null,ok:'Download'});
+    if(go==='obt'){await useObtainium(true);return}
     if(!go){if(!manual)store(SKIP_V,v);return}
     await getApk(v,apk,rel.html_url);
   }catch(e){if(manual)failed(e)}                             // an answer GitHub garbled, say: the quiet check stays quiet
@@ -4888,7 +4950,7 @@ async function autoInstall(){
 var apkPending=null;
 function apkAutoGet(){
   if(!apkPending||idleFor()<IDLE_UPD)return;
-  if(updMode()!=='auto'){apkPending=null;return}
+  if(updMode()!=='auto'||obtainiumOn()){apkPending=null;return}
   var p=apkPending;apkPending=null;getApk(p.v,p.apk,p.page).catch(function(){});
 }
 

@@ -24,7 +24,8 @@ Go to [Releases](../../releases), download the installer for your system, run it
 - **macOS**: there are builds for Apple silicon and Intel Macs.
 - **Windows** and **Linux**: one installer each.
 - **Android**: the APK (`InText_<version>_droid_aarch64.apk`). Open it on the phone to install. [Obtainium](https://github.com/ImranR98/Obtainium)
-  can install and update it straight from this repository. See [ANDROID.md](ANDROID.md).
+  can install and update it straight from this repository, and InText adds itself to Obtainium from Settings › Updates. See
+  [ANDROID.md](ANDROID.md).
 - **In a browser**: InText also runs as a web app you can host yourself, for you or a whole writers' room. It installs to
   your dock or home screen, works offline, and keeps Binders in the browser. See [Hosting InText yourself](docs/SELF-HOSTING.md).
 - **On your server**: run InText in Docker or Podman, with your Binders kept on the server and the same on every device you sign

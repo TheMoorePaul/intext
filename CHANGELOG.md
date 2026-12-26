@@ -10,6 +10,12 @@ the InText Pack (`intext.json`, format 1) and the binder (`.binder/binder.json`,
 
 ## [Unreleased]
 
+### Added
+- On Android, InText can hand its updates to [Obtainium](https://github.com/ImranR98/Obtainium) when it's on the phone: Settings › Updates › Update With Obtainium…, or Update with Obtainium when a new version is offered. Obtainium opens with InText already set up (this repository, only the phone's file, no pre-releases), and asks before adding it. From then on InText stops looking for updates itself, so you aren't asked twice, and Check for Updates asks Obtainium to look instead. Stop Using Obtainium gives the updates back to InText; if Obtainium is removed from the phone, InText looks for its own updates again.
+
+### Fixed
+- The dialog that says an update is already downloaded now shows its OK button.
+
 ## [0.46.6] - 2026-12-25
 
 ### Fixed

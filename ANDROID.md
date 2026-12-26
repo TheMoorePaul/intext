@@ -19,14 +19,19 @@ where they are. If the download can't start, InText says why and offers the link
 the download went through your browser.)
 
 **Updating with Obtainium instead:** [Obtainium](https://github.com/ImranR98/Obtainium) installs and updates apps straight from
-their GitHub releases, and InText's releases already work with it as they are:
-1. In Obtainium, Add app, and paste `https://github.com/TheMoorePaul/intext-screentyper` (or open
-   `obtainium://add/https://github.com/TheMoorePaul/intext-screentyper` on the phone).
-2. Leave the source as GitHub. Each release has one APK (`InText_<version>_droid_aarch64.apk`), so no filter is needed; if
-   you'd like one anyway, use `_droid_aarch64\.apk$` as the APK filter.
-3. Add it. If InText is already installed from a release, Obtainium recognizes it (same app, same signing key) and takes over
-   from there.
-4. In InText, Settings › Updates, set the **Update Schedule** to **Update Manually**, so you aren't asked twice.
+their GitHub releases. When it's on the phone, InText hands its updates over to it:
+1. In InText, Settings › Updates › **Update With Obtainium…** (or **Update with Obtainium** when InText offers a new version).
+   Obtainium opens with InText already set up: this repository, only the phone's file of each release, no pre-releases.
+2. In Obtainium, confirm the import. It recognizes the InText you have (same app, same signing key) and takes over from there.
+3. That's all. InText stops looking for updates itself, so you aren't asked twice; **Check for Updates…** (Settings, or the
+   start page) asks Obtainium to look now. **Stop Using Obtainium** gives the updates back to InText, on the schedule you had.
+   If Obtainium leaves the phone, InText goes back to looking for its own updates.
+
+An InText without **Update With Obtainium…** in Settings › Updates is older than this: add it to Obtainium by hand. In Obtainium, Add app, and paste
+`https://github.com/TheMoorePaul/intext-screentyper` (or open `obtainium://add/https://github.com/TheMoorePaul/intext-screentyper`
+on the phone), leave the source as GitHub, and add it; then, in InText, set Settings › Updates › **Update Schedule** to **Update
+Manually**. Each release has one APK (`InText_<version>_droid_aarch64.apk`), so no filter is needed; if you'd like one anyway,
+use `_droid_aarch64\.apk$`.
 
 **F-Droid:** InText isn't in an F-Droid repository yet. The likeliest route is the IzzyOnDroid repository, which serves the
 APKs from InText's own GitHub releases, signed with InText's own key, so it can update a copy installed from a release (see
@@ -64,7 +69,8 @@ Binders found in shared storage show up On Your Shelf.
 
 ## What's different on a phone
 
-- Updates come as a new APK, downloaded by InText (Settings › Updates), or through Obtainium (later, the Play Store).
+- Updates come as a new APK, downloaded by InText (Settings › Updates), or through Obtainium, which InText can hand them to
+  (above; later, the Play Store).
 - Android's Back button (or gesture) is InText's Back: it closes what's open (a menu, a panel, the Infodrawer; in the folder
   browser it goes up a folder first), then goes back through the screenplays you've been on, then to the start page. From the
   start page, with nothing further back, it puts InText in the background (still open), as Home does.

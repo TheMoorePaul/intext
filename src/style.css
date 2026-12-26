@@ -177,16 +177,19 @@ main{flex:1;min-height:0;position:relative;background:color-mix(in srgb,var(--bg
 #sc{opacity:0;transition:opacity var(--t-fast) var(--ease)}
 .ready #sc{opacity:1}
 
-/* Scene numbers as outlined sticky notes: no fill, just a hairline outline, a folded corner drawn as one diagonal line,
-   and a slight tilt that differs from note to note so the row looks stuck on by hand. */
-.chips{gap:8px 7px;margin-top:10px}
+/* Scene numbers as outlined sticky notes: no fill, just a hairline outline, a folded corner drawn as one quiet diagonal crease,
+   and a slight tilt that differs from note to note so the row looks stuck on by hand. The crease is a softened gray (half
+   the outline's color, mixed into the panel), and it sits inside the outline, not on it: a pseudo-element paints over its
+   own element's border, so one placed at -1px covered the outline's corner. At 0 the outline stays whole, drawn over the
+   crease's ends. */
+.chips{gap:8px 7px;margin-top:10px;--crease:color-mix(in srgb,var(--mute) 45%,var(--paper))}
 .chips button{position:relative;min-width:32px;height:30px;padding:0 9px;background:transparent;color:var(--fg);border:1px solid var(--mute);border-radius:1px;
   font:700 12px var(--mono);transform:rotate(-1.5deg);transition:transform var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
 .chips button:nth-child(3n+2){transform:rotate(1.2deg)}
 .chips button:nth-child(3n){transform:rotate(-.5deg)}
 .chips button:active{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}@media (hover:hover){.chips button:hover{transform:rotate(0) translateY(-1px);border-color:var(--fg);background:transparent;color:var(--fg)}}
-.chips button::after{content:"";position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;
-  background:linear-gradient(135deg,transparent calc(50% - .5px),var(--mute) calc(50% - .5px),var(--mute) calc(50% + .5px),transparent calc(50% + .5px))}
+.chips button::after{content:"";position:absolute;right:0;bottom:0;width:8px;height:8px;
+  background:linear-gradient(135deg,transparent calc(50% - .5px),var(--crease) calc(50% - .5px),var(--crease) calc(50% + .5px),transparent calc(50% + .5px))}
 
 /* Stats box at the bottom of the Scenes tab: pages, scenes, estimated running time and how long the app has been open */
 #stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 12px 12px;padding:10px 6px;border:1px solid var(--line);border-radius:var(--r);text-align:center}

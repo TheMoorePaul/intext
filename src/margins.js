@@ -11,6 +11,16 @@
 import {ViewPlugin,Decoration,WidgetType,EditorView} from '@codemirror/view';
 import {StateField,StateEffect} from '@codemirror/state';
 import {sigText,sigLength} from './profile.js';
+import {initialsColor} from './colors.js';
+
+// Comment colors (colors.js): each comment takes its signer's color, from the initials it's signed with ("PM: …"), on its card,
+// its line and dot, and its flag. Unsigned comments keep the accent. chosen: the colors you've given people yourself
+// (Settings › Profile › Comment Colors), {PM:'blue'}, set by main.js; changing them redraws (setCommentColors + recolor).
+let chosen={};
+export function setCommentColors(map){chosen=map||{}}
+export const recolor=StateEffect.define();
+export function commentInitials(text){const n=sigLength(text);return n?text.slice(0,n-2):''}
+export function commentColor(text){return initialsColor(commentInitials(text),chosen)}
 
 // The initials that sign a new comment ("[[PM: …]]"), from the active profile (main.js, Settings › Profile); none, unsigned
 let signer='';
@@ -43,9 +53,9 @@ const spot=Decoration.replace({widget:new Spot()});
 // Without room for cards: a little flag in the accent color. `at` (where the hidden stretch starts) finds its comment on click.
 const FLAG='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1v12" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M2.8 1.5h7.4l-1.9 2.8 1.9 2.8H2.8z" fill="currentColor"/></svg>';
 class Flag extends WidgetType{
-  constructor(at){super();this.at=at}
-  eq(o){return o.at===this.at}
-  toDOM(){const s=document.createElement('span');s.className='cflag';s.dataset.at=this.at;s.title='Comment';s.innerHTML=FLAG;return s}
+  constructor(at,color){super();this.at=at;this.color=color}
+  eq(o){return o.at===this.at&&o.color===this.color}
+  toDOM(){const s=document.createElement('span');s.className='cflag';s.dataset.at=this.at;if(this.color)s.dataset.color=this.color;s.title='Comment';s.innerHTML=FLAG;return s}
   ignoreEvent(){return true}      // clicks are the plugin's (they open the comment), not the editor's
 }
 
@@ -55,8 +65,8 @@ const commentsField=md=>StateField.define({
   create:st=>build(comments(st.doc,md),'flags'),       // flags until the first layout says whether there's room for cards
   update(v,tr){
     let mode=v.mode;
-    for(const e of tr.effects)if(e.is(setMode))mode=e.value;
-    if(tr.docChanged)return build(comments(tr.state.doc,md),mode);
+    let re=false;for(const e of tr.effects){if(e.is(setMode))mode=e.value;if(e.is(recolor))re=true}
+    if(tr.docChanged||re)return build(comments(tr.state.doc,md),mode);
     return mode===v.mode?v:build(v.list,mode);
   },
   provide:f=>[EditorView.decorations.from(f,v=>v.deco),
@@ -65,7 +75,7 @@ const commentsField=md=>StateField.define({
 });
 function comments(doc,md){return findComments(doc.toString(),md).map(n=>Object.assign(n,{hide:hideRange(n,doc)}))}
 function build(list,mode){
-  return {list,mode,deco:Decoration.set(list.map(n=>(mode==='cards'?spot:Decoration.replace({widget:new Flag(n.hide.from)})).range(n.hide.from,n.hide.to)))};
+  return {list,mode,deco:Decoration.set(list.map(n=>(mode==='cards'?spot:Decoration.replace({widget:new Flag(n.hide.from,commentColor(n.text))})).range(n.hide.from,n.hide.to)))};
 }
 
 // The margin comments as an editor extension (see the top of this file). md: the open file is a note, whose comments are
@@ -120,6 +130,7 @@ export function marginNotes(md){
       const at=+flag.dataset.at,k=this.list.findIndex(n=>n.hide.from===at);if(k<0)return;
       const p=this.pop,hr=this.host.getBoundingClientRect(),fr=flag.getBoundingClientRect(),w=Math.min(260,this.host.clientWidth-16);
       p.dataset.k=k;p.textContent=this.list[k].text;p.style.width=w+'px';p.hidden=false;
+      const pc=commentColor(this.list[k].text);if(pc)p.dataset.color=pc;else delete p.dataset.color;
       p.style.left=Math.max(8,Math.min(fr.left-hr.left+this.host.scrollLeft-12,this.host.scrollLeft+this.host.clientWidth-w-8))+'px';
       p.style.top=(fr.bottom-hr.top+this.host.scrollTop+6)+'px';
       p.focus();if(selectAll){selectAfterSig(p);return}const r=document.createRange();r.selectNodeContents(p);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);
@@ -131,7 +142,9 @@ export function marginNotes(md){
     mark(){this.host.classList.toggle('has-notes',this.list.length>0)}
     note(c){return this.list[+c.dataset.k]}
     update(u){
-      for(const tr of u.transactions)for(const e of tr.effects)if(e.is(focusComment))this.pending=e.value;
+      let re=false;
+      for(const tr of u.transactions)for(const e of tr.effects){if(e.is(focusComment))this.pending=e.value;if(e.is(recolor))re=true}
+      if(re)this.schedule();
       if(u.docChanged)this.mark();
       if(u.docChanged||u.geometryChanged||u.viewportChanged||this.pending!=null)this.schedule();
     }
@@ -171,7 +184,7 @@ export function marginNotes(md){
       };
       // comments inside a collapsed scene get no card until the scene is expanded again
       const shut=foldedRanges(v.state),inFold=p=>{let on=false;shut.between(p,p,(a,b)=>{if(p>a&&p<b)on=true});return on};
-      const notes=this.list.map((n,k)=>{if(inFold(n.hide.from))return null;const a=at(n.hide.from);return {k,side:a.x<mid?'l':'r',text:n.text,from:n.from,ax:toX(a.x),ay:toY(a.y)}}).filter(Boolean);
+      const notes=this.list.map((n,k)=>{if(inFold(n.hide.from))return null;const a=at(n.hide.from);return {k,side:a.x<mid?'l':'r',text:n.text,from:n.from,ax:toX(a.x),ay:toY(a.y),color:commentColor(n.text)}}).filter(Boolean);
       return {w,left,right,notes,height:host.scrollHeight};
     }
     // Write phase: one card per comment (reused between redraws), then a second pass places them once their heights are known.
@@ -195,6 +208,8 @@ export function marginNotes(md){
         }
         if(c!==this.editing&&c.textContent!==n.text)c.textContent=n.text;   // never under the caret of the card being typed in
         c.dataset.k=n.k;c.classList.toggle('l',n.side==='l');c.style.width=m.w+'px';
+        // its signer's color (a card being typed in follows the initials as they're typed: write() redraws)
+        const col=commentColor(n.text);if(col)c.dataset.color=col;else delete c.dataset.color;
         c.style.left=(n.side==='l'?m.left.edge-PAD-m.w:m.right.edge+PAD)+'px';
       });
       // heights are known only after the text is laid out, so the tops and lines are set in a measure right after this one
@@ -214,7 +229,8 @@ export function marginNotes(md){
           const c=this.cards[x.i],t=tops[j];c.style.top=t+'px';
           // from the card's inner edge, to the page edge at the comment's line, then along under the text to the comment's spot
           const cy=t+10,edge=side==='l'?m.left.edge:m.right.edge,cx=side==='l'?edge-PAD:edge+PAD,y=x.n.ay;
-          lines.push('<path data-k="'+x.n.k+'" d="M'+cx+' '+cy+' L'+edge+' '+y+' L'+x.n.ax+' '+y+'"/><circle data-k="'+x.n.k+'" cx="'+x.n.ax+'" cy="'+y+'" r="2.5"/>');
+          const dc=x.n.color?' data-color="'+x.n.color+'"':'';
+          lines.push('<path data-k="'+x.n.k+'"'+dc+' d="M'+cx+' '+cy+' L'+edge+' '+y+' L'+x.n.ax+' '+y+'"/><circle data-k="'+x.n.k+'"'+dc+' cx="'+x.n.ax+'" cy="'+y+'" r="2.5"/>');
         });
       }
       this.svg.setAttribute('width',this.host.scrollWidth);this.svg.setAttribute('height',m.height);

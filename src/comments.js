@@ -1,6 +1,8 @@
 // Finding comments for the margin cards, editing them, and stacking the cards. Pure functions, used by margins.js and the tests.
 
-const FOUNTAIN=/\[\[(?!\s*image\s*:)([\s\S]*?)\]\]/gi, MARKDOWN=/<!--([\s\S]*?)-->/g;
+// (not pictures, [[image: …]], or colors: a scene's [[color: blue]] and a card list's <!-- color: blue --> (colors.js, cards.js)
+// are settings InText reads, not comments to show in the margin)
+const FOUNTAIN=/\[\[(?!\s*(?:image|color)\s*:)([\s\S]*?)\]\]/gi, MARKDOWN=/<!--(?!\s*color\s*:)([\s\S]*?)-->/g;
 const GAP=8;   // space between stacked cards
 
 // The delimiters around a comment, per syntax

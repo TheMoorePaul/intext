@@ -370,6 +370,12 @@ what InText promises about it from 1.0 on, and how to get work back after a cras
   gray; a list's `-` shows as a bullet. Notes have no title page, force flags or PDF; the Infodrawer's
   first tab becomes an outline of your headings. "Make a screenplay copy" (the file's ⋯ menu in the Binder tab) turns a note into a screenplay, for when
   the 2am idea turns out to be good.
+- **Scene colors**: right-click anywhere in a scene (or its row in the Infodrawer's Scenes tab, long-press on a phone) ›
+  **Scene color**: red, yellow, blue, green, orange, purple, grey or brown, or No color. The scene gets a bar beside it at the
+  page's edge, its row in the Scenes tab a bar in the same color, and its bar in the pacing strip takes the color too. Use it for
+  whatever helps (storylines, timelines, scenes that still need work); InText reads nothing into it. It's kept in the screenplay
+  as a note on the heading, `INT. DINER - NIGHT [[color: blue]]`, so it goes wherever the file goes and survives rewrites and
+  reordering; InText hides the note, other Fountain apps show it as a note, and PDF and Final Draft exports leave it out.
 - **Pictures**: right-click in a screenplay › **Insert picture here…**. A picture is one line, `[[image: name.png]]`, which is just an
   ordinary Fountain note, so other apps politely ignore it. It's shown centered. The file is copied to `.binder/images` and its width
   (Small / Medium / Large / Full width, in inches) goes in `.binder/images.json`. Right-click a picture to resize, replace or remove it.
@@ -625,6 +631,10 @@ computer, or a pen name.
   `<!-- PM: like this -->`. The initials start from your name (Paul Moore, PM) and can be anything up to six letters,
   digits, dots or hyphens. With no initials, comments aren't signed. A card left with only its signature is removed like an
   empty one, and `image: …` typed into a new card makes a picture line, which isn't signed.
+- **Comment colors.** Each person who signs comments gets a color from their initials: their cards, the lines to the text and
+  the flags are in it, the same in every screenplay and on every device, so in a shared Binder you can tell whose notes are whose
+  at a glance. Unsigned comments stay plain. **Comment Colors** (Settings › Profile) lists you and everyone who signs a comment
+  in the open screenplay; choose a different color for anyone, or Auto. Your choices are kept on this device.
 - **What a profile carries:** the theme, accent color and background picture (with its blur); the title page, scene numbers
   and force flags switches; export and picture options; keyboard shortcuts; spelling on or off; how often backups are made;
   the words in Your Dictionary; your pen names; and the Credit and Contact New Screenplay fills in. Not carried: things that belong to

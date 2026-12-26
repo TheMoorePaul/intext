@@ -12,6 +12,7 @@ const dist=path.resolve(process.argv[2]||path.join(root,'dist'));
 let passes=0,fails=0;
 const ok=(c,m)=>{if(c){passes++;console.log('  ok   '+m)}else{fails++;console.log('  FAIL '+m)}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const colorsMod=await import(new URL('../src/colors.js',import.meta.url).href);   // the palette, to know which color initials give
 
 // ---- a static server for dist/, which can be switched off to test working offline ----
 const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.json':'application/json','.webmanifest':'application/manifest+json','.aff':'text/plain','.dic':'text/plain'};
@@ -873,6 +874,49 @@ try{
     ok(pa0&&!pa1[0]&&pa1[1]==='Add “Kit Marlowe” to my pen names'&&/© \d{4} Kit Marlowe/.test(pa1[2])&&/"name":"Kit Marlowe","initials":"KM","def":false/.test(pl2),'a new Author offers "Add … to my pen names"; ticked, Create adds it (not as the default) '+JSON.stringify([pa0,pa1,pl2]));
     await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
     await click('#lookX');await sleep(300);
+  }
+
+  // Scene colors and comment colors: a screenplay with colored scenes and signed comments, written to storage and opened
+  {
+    const play=['INT. DINER - NIGHT [[color: blue]]','','Maya wipes the counter. [[PM: Is this too quiet an opening?]]','','MAYA','We\'re closed.','',
+      'EXT. PARKING LOT - NIGHT [[color: orange]]','','Roy waits by the truck. [[JR: Maybe start here instead?]]','','INT. TRUCK - CONTINUOUS','','They drive. [[A note nobody signed]]','',
+      'EXT. HIGHWAY - DAWN [[color: blue]]','','The sun comes up.',''].join('\n');
+    await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle('Colors.fountain',{create:true})).then(f=>f.createWritable()).then(async w=>{await w.write(${JSON.stringify(play)});await w.close()})`);
+    await load();
+    const asking=async()=>{if(await js(`!document.getElementById('ask').hidden`)){console.log('   (dialog: '+await js(`document.getElementById('ask').innerText.slice(0,160)`)+')');await js(`(document.querySelector('#ask .dbtns button:not(.pri)')||document.querySelector('#ask button')).click()`);await sleep(400)}};
+    await asking();await click('#spRecent .rc[data-p="/web/Pilot"]');await until(`document.getElementById('splash').classList.contains('closed')`);await sleep(1200);await asking();
+    await infobar('f');await click('#list .fr[data-rel="Colors.fountain"]');await sleep(1500);await asking();
+    await js(`document.body.classList.remove('open')`);await sleep(800);
+    const bars=()=>js(`[...document.querySelectorAll('.cm-scstripes .scs')].map(b=>b.className.replace('scs ','')).join()`);
+    ok(await bars()==='scs-blue,scs-orange,scs-blue','a colored scene has a bar beside it in its color (uncolored scenes none): '+await bars());
+    ok(await js(`!/color/.test(document.querySelector('.cm-content').innerText)&&/INT\. DINER - NIGHT/.test(document.querySelector('.cm-content').innerText)`),'the color note on the heading is hidden on the page');
+    await infobar('s');
+    ok(await js(`[...document.querySelectorAll('#list .sb[data-sc]')].map(b=>b.dataset.color||'-').join()`)==='blue,orange,-,blue','the Scenes tab marks each colored scene in its color');
+    // right-click the third scene's heading › Scene color › Green
+    await js(`document.body.classList.remove('open')`);await sleep(400);
+    await js(`(()=>{const l=[...document.querySelectorAll('.cm-line')].find(x=>/INT\. TRUCK/.test(x.textContent));const r=l.getBoundingClientRect();l.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:r.left+30,clientY:r.top+r.height/2}))})()`);await sleep(500);
+    const hasSc=await js(`[...document.querySelectorAll('#ctx button')].some(b=>b.textContent.startsWith('Scene color'))`);
+    await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent.startsWith('Scene color')).click()`);await sleep(200);
+    await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Green').click()`);await sleep(2200);
+    const saved=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getFileHandle('Colors.fountain')).then(f=>f.getFile()).then(f=>f.text())`);
+    ok(hasSc&&/^INT\. TRUCK - CONTINUOUS \[\[color: green\]\]$/m.test(saved)&&await bars()==='scs-blue,scs-orange,scs-green,scs-blue','right-click in a scene › Scene color › Green: saved on its heading as [[color: green]], and its bar appears');
+    // comments: each card in its signer's color; an unsigned one keeps the plain card
+    const cardC=await js(`[...document.querySelectorAll('.mnote:not(.pop)')].map(c=>(c.textContent.match(/^([A-Z]+):/)||['','-'])[1]+'='+(c.dataset.color||'none')).join()`);
+    const want='PM='+colorsMod.initialsColor('PM')+',JR='+colorsMod.initialsColor('JR')+',-=none';
+    ok(cardC===want&&await js(`document.querySelectorAll('.mlines circle[data-color]').length===2&&!document.querySelector('.mnote:not(.pop) .cm-line')`),'comment cards take their signer\'s color from the initials (unsigned ones stay plain), and so do their lines: '+cardC);
+    // light and dark, for a look
+    for(const th of ['light','dark']){await js(`document.documentElement.setAttribute('data-theme','${th}')`);await sleep(500);
+      const shot=await send('Page.captureScreenshot',{format:'png'});try{fs.writeFileSync('/tmp/imgt/colors-'+th+'.png',Buffer.from(shot.data,'base64'))}catch(e){}}
+    await js(`document.documentElement.removeAttribute('data-theme')`);
+    // Settings › Profile › Comment Colors: JR gets purple; the card follows at once
+    await click('#bMenu');await sleep(300);await click('#menu [data-m="look"]');await sleep(400);await click('#ptb-profile');await sleep(300);
+    const rows=await js(`[...document.querySelectorAll('#ccList [data-ini]')].map(r=>r.dataset.ini).join()`);
+    await js(`document.querySelector('#ccList [data-ini="JR"] [data-cc="purple"]').click()`);await sleep(600);
+    try{const sh=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync('/tmp/imgt/colors-settings.png',Buffer.from(sh.data,'base64'))}catch(e){}
+    ok(/PM/.test(rows)&&/JR/.test(rows)&&await js(`document.querySelector('#ccList [data-ini="JR"] [data-cc="purple"]').getAttribute('aria-checked')==='true'&&JSON.parse(localStorage.getItem('fountain:commentcolors')).JR==='purple'`),'Settings › Profile › Comment Colors lists who signs comments; choosing a color for JR is kept on this device: '+rows);
+    await click('#lookX');await sleep(600);
+    ok(await js(`[...document.querySelectorAll('.mnote:not(.pop)')].find(c=>/^JR:/.test(c.textContent)).dataset.color==='purple'`),'…and JR\'s comment turns purple at once');
+    await js(`localStorage.removeItem('fountain:commentcolors')`);
   }
 
   // Navigation audit: the closed Infodrawer is out of the Tab order; the browser's Back is InText's own Back

@@ -695,6 +695,18 @@ body.open .cm-tooltip-autocomplete{display:none}   /* nor over the open Infodraw
   white-space:pre-wrap;overflow-wrap:anywhere}
 .mnote.on{border-color:var(--accent);color:var(--fg)}
 .mnote:focus{color:var(--fg);box-shadow:0 0 0 1px var(--accent)}
+/* Comment colors (colors.js, margins.js): a signed comment's card is in its signer's card color, with an edge a step deeper; its
+   line, dot and flag in the color's ink. The card's quiet text moves toward the text color, as on colored cards in the grid, to
+   stay readable on every color. Hovered or being edited, the edge and line turn the full ink instead of the accent. */
+.mnote[data-color]{background:var(--cc);border-color:color-mix(in srgb,var(--cc) var(--cc-edge),var(--cc-ink));color:color-mix(in srgb,var(--mute) var(--cc-mute),var(--cc-ink))}
+.mnote[data-color].on{border-color:var(--cd);color:var(--fg)}
+.mnote[data-color]:focus{color:var(--fg);box-shadow:0 0 0 1px var(--cd)}
+.mnote.pop[data-color]{box-shadow:0 4px 14px #0002,0 0 0 1px var(--cd)}
+.mlines path[data-color]{stroke:color-mix(in srgb,var(--cd) 60%,transparent)}
+.mlines circle[data-color]{fill:var(--cd)}
+.mlines path[data-color].on{stroke:var(--cd)}
+.mlines circle[data-color].on{fill:var(--cd);stroke:var(--cd)}
+.cflag[data-color]{color:var(--cd)}
 /* where a hidden comment sits in the text: takes no room; the card's line ends on it */
 .cspot{display:inline-block;width:0}
 /* Without room for cards (narrow windows, Focus mode): a small flag in the accent color marks each comment; click it to open */
@@ -1161,19 +1173,36 @@ button.fc:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px #0002}@
   --cd-red:#eb9d9d;--cd-yellow:#dcc86a;--cd-blue:#93b5ec;--cd-green:#90cd9d;--cd-orange:#eaab72;--cd-purple:#bea6ec;--cd-grey:#b0b6c2;--cd-brown:#d2ac88;--cc-ink:#fff;--cc-mute:85%;--cc-edge:84%}}
 :root[data-theme="dark"]{--cc-red:#3a2326;--cc-yellow:#35311d;--cc-blue:#1f2b3d;--cc-green:#21322a;--cc-orange:#3a2b1f;--cc-purple:#2d2540;--cc-grey:#272b33;--cc-brown:#33291f;
   --cd-red:#eb9d9d;--cd-yellow:#dcc86a;--cd-blue:#93b5ec;--cd-green:#90cd9d;--cd-orange:#eaab72;--cd-purple:#bea6ec;--cd-grey:#b0b6c2;--cd-brown:#d2ac88;--cc-ink:#fff;--cc-mute:85%;--cc-edge:84%}
-:is(.fc,.csw)[data-color="red"]{--cc:var(--cc-red);--cd:var(--cd-red)}:is(.fc,.csw)[data-color="yellow"]{--cc:var(--cc-yellow);--cd:var(--cd-yellow)}
-:is(.fc,.csw)[data-color="blue"]{--cc:var(--cc-blue);--cd:var(--cd-blue)}:is(.fc,.csw)[data-color="green"]{--cc:var(--cc-green);--cd:var(--cd-green)}
-:is(.fc,.csw)[data-color="orange"]{--cc:var(--cc-orange);--cd:var(--cd-orange)}:is(.fc,.csw)[data-color="purple"]{--cc:var(--cc-purple);--cd:var(--cd-purple)}
-:is(.fc,.csw)[data-color="grey"]{--cc:var(--cc-grey);--cd:var(--cd-grey)}:is(.fc,.csw)[data-color="brown"]{--cc:var(--cc-brown);--cd:var(--cd-brown)}
+/* data-color="…" anywhere (a card, a scene in the Scenes tab, a comment, a swatch) brings its color's family along */
+[data-color="red"]{--cc:var(--cc-red);--cd:var(--cd-red)}[data-color="yellow"]{--cc:var(--cc-yellow);--cd:var(--cd-yellow)}
+[data-color="blue"]{--cc:var(--cc-blue);--cd:var(--cd-blue)}[data-color="green"]{--cc:var(--cc-green);--cd:var(--cd-green)}
+[data-color="orange"]{--cc:var(--cc-orange);--cd:var(--cd-orange)}[data-color="purple"]{--cc:var(--cc-purple);--cd:var(--cd-purple)}
+[data-color="grey"]{--cc:var(--cc-grey);--cd:var(--cd-grey)}[data-color="brown"]{--cc:var(--cc-brown);--cd:var(--cd-brown)}
+/* a colored scene in the Scenes tab: a bar on its row's left edge, like the one beside it on the page (no dot, which would
+   push every row's text over); and its bar in the pacing strip in the same color */
+#list .sb[data-color]{box-shadow:inset 3px 0 0 var(--cd)}
+.pace button[data-color]{background:var(--cd)}
 .fc[data-color]{background:var(--cc);border-color:color-mix(in srgb,var(--cc) var(--cc-edge),var(--cc-ink));--mute0:var(--mute)}
 .fc[data-color]>*{--mute:color-mix(in srgb,var(--mute0) var(--cc-mute),var(--cc-ink));--accent:var(--cd)}
 .fc[data-color] .crole.lead{color:var(--cc)}               /* the Lead badge: the card's ink, lettered in the card's own color */
-/* In the dark theme the swatches are a brighter tone of each hue than the cards: the cards' dark shades are too close to the
-   dark menu to tell apart in a 12px square */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .csw[data-color]{--csw-bg:color-mix(in oklab,var(--cc) 45%,var(--csw))}}
-:root[data-theme="dark"] .csw[data-color]{--csw-bg:color-mix(in oklab,var(--cc) 45%,var(--csw))}
+/* Swatches (menus, Settings) are a mid tone of each hue, between the card color and a full one: in a small square the light
+   theme's pastels blur together (yellow, grey, brown) and the dark theme's shades vanish into the dark menu */
+.csw[data-color]{--csw-bg:color-mix(in oklab,var(--cc) 45%,var(--csw))}
 .csw[data-color="red"]{--csw:#d46a6a}.csw[data-color="yellow"]{--csw:#d6bd4f}.csw[data-color="blue"]{--csw:#6a93d4}.csw[data-color="green"]{--csw:#6cb07c}
 .csw[data-color="orange"]{--csw:#d98e4c}.csw[data-color="purple"]{--csw:#9c7dd1}.csw[data-color="grey"]{--csw:#9097a3}.csw[data-color="brown"]{--csw:#a5815f}
+/* A scene's color (right-click › Scene color; colors.js): its bar beside the page (editor.js sceneStripes), in the color's ink
+   tone, which shows on the white page in the light theme and on the dark one in the dark */
+.cm-scstripes .scs{position:absolute;border-radius:2px;pointer-events:none}
+.scs-red{background:var(--cd-red)}.scs-yellow{background:var(--cd-yellow)}.scs-blue{background:var(--cd-blue)}.scs-green{background:var(--cd-green)}
+.scs-orange{background:var(--cd-orange)}.scs-purple{background:var(--cd-purple)}.scs-grey{background:var(--cd-grey)}.scs-brown{background:var(--cd-brown)}
+@media print{.cm-scstripes{display:none}}
+/* Settings › Profile › Comment Colors: Auto (with the color it gives) and the eight colors, as small squares; the one in use ringed */
+.cclist .krow>span:first-child{flex:1;min-width:3em}
+.ccpick{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.cclist .ccpick button{display:flex;align-items:center;gap:6px;padding:4px;background:none;border:1px solid transparent;border-radius:var(--r)}
+.cclist .ccpick button.ccauto{padding:3px 8px 3px 5px;font-size:12px;border-color:var(--line)}
+.cclist .ccpick button[aria-checked="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cclist .csw{display:block;width:14px;height:14px;background:var(--csw-bg,var(--cc));border:1px solid color-mix(in srgb,var(--fg) 25%,transparent);border-radius:2px}
 /* the swatch beside each color in the menu (the menu rows are flex with a 16px gap: -8px leaves 8 before the name) */
 #ctx .csw{flex:none;align-self:center;width:12px;height:12px;margin-right:-8px;background:var(--csw-bg,var(--cc));border:1px solid color-mix(in srgb,var(--fg) 25%,transparent);border-radius:2px}
 .fc.gone p{color:var(--mute)}

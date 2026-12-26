@@ -1,5 +1,6 @@
 // Fountain parser: one entry per source line (type, display text, force flag, dual flag).
 import {blockEnd,blockMeta,loneTitle,titleTop,keyLine} from './titlepage.js';
+import {SCENE_COLOR,sceneColorIn} from './colors.js';
 /* ---------- Fountain parser: one entry per line ---------- */
 export function parse(lines){
   // State carried from line to line: dlg = we are inside a speech, bone = inside a /* boneyard */, curG/curC = the dual-dialogue
@@ -72,7 +73,10 @@ export function parse(lines){
     // the editor and the PDF writer can tell grouped lines apart with a single check.
     // a "Title:" line on its own, far from any other title page key: the editor asks whether it's meant to be the title page
     const lone=ty!=='bone'&&ty!=='note'&&loneTitle(lines,i);
-    out.push({type:ty,text:txt,f:f,dual:d,lone:lone||undefined,g:/^(char|dia|par|lyric)$/.test(ty)&&curG!==null?curG:undefined,col:curC});
+    // A scene's color note ([[color: blue]], colors.js) comes off its heading here, so the heading's text, its number (#12#
+    // has to be at the end) and everything built from it (the Scenes tab, Scene Cards, the PDF) see the heading alone
+    let sc;if(ty==='scene'&&SCENE_COLOR.test(txt)){sc=sceneColorIn(txt)||undefined;txt=txt.replace(new RegExp(SCENE_COLOR.source,'gi'),'').trim()}
+    out.push({type:ty,text:txt,f:f,dual:d,lone:lone||undefined,color:sc,g:/^(char|dia|par|lyric)$/.test(ty)&&curG!==null?curG:undefined,col:curC});
   }
   out.meta=meta;return out;
 }

@@ -1,5 +1,5 @@
 import {EditorState,RangeSetBuilder,StateField,StateEffect,Prec,Compartment} from '@codemirror/state';
-import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder,tooltips,repositionTooltips} from '@codemirror/view';
+import {EditorView,Decoration,ViewPlugin,WidgetType,keymap,placeholder,tooltips,repositionTooltips,layer,RectangleMarker} from '@codemirror/view';
 import {history,undo,redo,defaultKeymap,indentWithTab} from '@codemirror/commands';
 // CodeMirror's own keys, less ⌘[ / ⌘] (Ctrl+[ / Ctrl+] elsewhere): indent and outdent. On a Mac those are InText's Back and
 // Forward (keys.js), which would take them first anyway; in notes, Tab and Shift+Tab indent and outdent instead (indentWithTab).
@@ -8,6 +8,7 @@ import {search,searchKeymap,openSearchPanel,closeSearchPanel,searchPanelOpen,fin
 import {getKey} from './keys.js';
 import {autocompletion,completionKeymap,acceptCompletion,completionStatus,closeCompletion,startCompletion,selectedCompletion} from '@codemirror/autocomplete';
 import {parse,marks,enterBreaksFor} from './parser.js';
+import {SCENE_COLOR} from './colors.js';
 import {cycleElement} from './tools.js';
 import {tokens,isMisspelled,setKnown,knownFrom} from './spell.js';
 import {mdBlocks,mdInline,mdSkip} from './markdown.js';
@@ -234,6 +235,9 @@ const format=ViewPlugin.fromClass(class{
       const l=s.doc.line(i+1),act=i===cur;
       // scene headings carry their number, shown in the margins when Appearance > Scene numbers is on (CSS: .sn-on)
       all.push(Decoration.line({class:it.type+(it.dual?' dual':'')+(it.f?' f':'')+(act?' cur':''),attributes:it.type==='scene'?{'data-sn':sn[i]}:undefined}).range(l.from));
+      // a scene's color note ([[color: blue]], colors.js) is a setting, not text: hidden even on the line being edited, and the
+      // caret steps over it. Right-click › Scene color changes it.
+      if(it.type==='scene'){const cm=l.text.match(SCENE_COLOR);if(cm){const a=l.from+cm.index,b=a+cm[0].length;all.push(hide.range(a,b));hid.push(hide.range(a,b))}}
       const [p,q]=marks(it,l.text),d=act?gray:hide;
       const add=(a,b)=>{if(b<=a)return;all.push(d.range(a,b));if(!act)hid.push(hide.range(a,b))};
       // the force flags themselves: shown on every line when Show Force Flags is on
@@ -255,6 +259,31 @@ const format=ViewPlugin.fromClass(class{
   }
 // Atomic ranges make the caret skip over hidden markers instead of stopping on invisible characters.
 },{decorations:v=>v.deco,provide:p=>EditorView.atomicRanges.of(v=>(v.plugin(p)||{}).atomic||Decoration.none)});
+// Scene colors: one bar per colored scene, near the page's left edge, from its heading to its last line (the blank lines before
+// the next heading left out, so neighboring scenes of one color still read as two). Drawn as a layer rather than on each line:
+// cues and dialogue are indented with margins, so a per-line bar would zigzag. On a phone the page has almost no margin, so
+// the bar is thinner and sits right at the edge. Clear of the scene numbers and of the dual-dialogue bar (.dual, 12px out).
+const sceneStripes=layer({
+  above:false,class:'cm-scstripes',
+  update:u=>u.docChanged||u.viewportChanged||u.geometryChanged||u.heightChanged,
+  markers(view){
+    const st=view.state,items=(st.field(model,false)||{}).items;if(!items)return [];
+    const page=view.dom.parentElement,pad=page?parseFloat(getComputedStyle(page).paddingLeft)||0:0;
+    const wide=pad>=40,w=wide?4:3,left=-pad+(wide?18:1);
+    const r=view.scrollDOM.getBoundingClientRect(),off=view.documentTop-(r.top-view.scrollDOM.scrollTop);
+    const {from:vf,to:vt}=view.viewport,doc=st.doc,out=[];
+    for(let i=0;i<items.length;i++){
+      if(items[i].type!=='scene'||!items[i].color)continue;
+      let e=i+1;while(e<items.length&&items[e].type!=='scene')e++;
+      let last=e-1;while(last>i&&items[last].type==='blank')last--;
+      const a=doc.line(i+1).from,b=doc.line(last+1).to;
+      if(b<vf||a>vt)continue;                                    // off screen: CodeMirror hasn't measured it, and nobody sees it
+      const top=view.lineBlockAt(Math.max(a,vf)).top,bot=view.lineBlockAt(Math.min(b,vt)).bottom;
+      out.push(new RectangleMarker('scs scs-'+items[i].color,left,top+off,w,Math.max(2,bot-top)));
+    }
+    return out;
+  }
+});
 // Every scene heading's number, as the PDF prints it: counted in order, unless the heading fixes its own with #12A# at the end
 // (then that is its number, and counting carries on from the count, as in the PDF). {item index: number}
 function sceneNumbers(items){
@@ -586,7 +615,7 @@ function buildState(doc,{onChange,onFocus,onBlur,onCaret,onRenamed,onFold},mode=
     // Fountain: Enter/Shift+Enter as above, Tab / Shift+Tab change the line's element (all changeable, see writerKeys).
     // Markdown: ordinary Enter, and Tab indents (indentWithTab).
     keysComp.of(writerKeys(md)),
-    EditorView.lineWrapping,...(md?[mdFormat,mdSpell,tagClick]:[format,fontField,sizeField,spellPlugin,sceneFolding(getItems,onFold)]),
+    EditorView.lineWrapping,...(md?[mdFormat,mdSpell,tagClick]:[format,sceneStripes,fontField,sizeField,spellPlugin,sceneFolding(getItems,onFold)]),
     marginNotes(md),                                   // comments shown as cards beside the page (margins.js)
     placeholder(md?'Start writing…':'Start with a scene heading, like INT. KITCHEN - DAY'),
     // The browser's own spellcheck is off: InText's checker (with its editable dictionaries) replaces it.

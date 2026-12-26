@@ -200,6 +200,9 @@ const fontStubs={
 const tpStub=await import(pathToFileURL(path.join(root,'src/titlepage.js')).href);   // title page checks (main.js titleChecks)
 const auditStub=await import(pathToFileURL(path.join(root,'src/audit.js')).href);   // the structure audit's pure parts
 const cardsStub=await import(pathToFileURL(path.join(root,'src/cards.js')).href);   // the card list and board helpers main.js uses
+const colorsStub=await import(pathToFileURL(path.join(root,'src/colors.js')).href);   // the palette, scene and comment colors
+const commentsStub=await import(pathToFileURL(path.join(root,'src/comments.js')).href);
+const parserStub=await import(pathToFileURL(path.join(root,'src/parser.js')).href);
 const readCount={};          // how often each file was read (backups needn't re-read unchanged pictures)
 const limitsStub=await import(pathToFileURL(path.join(root,'src/limits.js')).href);   // the safety limits, as they are
 const ctx=vm.createContext(Object.assign({
@@ -208,7 +211,8 @@ const ctx=vm.createContext(Object.assign({
   KEY:'k',TKEY:'t',mobile:false,items:[],confirmNew:false,view,aliases:{},loadAl(){},saveAl(){},renderDrawer(){},
   esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),store:(()=>{const m=new Map();return (k,v)=>v===undefined?(m.has(k)?m.get(k):null):void m.set(k,v)})(),
   toast:(t)=>toasts.push(t),save:(n,d)=>saved.push(n),showCtx(){},ask:async o=>{asked.push(o.title);return answers.length?answers.shift():null},
-  ...cardsStub,...tpStub,...auditStub,getPreamble:()=>null,setTitleFlags(){},setShowFlags(){},wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);const a=answers.length?answers.shift():null;return a===null||a===undefined?null:typeof a==='object'?a:{to:a,copy:false}},   // (the panel answers {to, copy})
+  ...cardsStub,...colorsStub,findComments:commentsStub.findComments,setCommentColors(){},recolor:{of:()=>null},commentInitials:t=>{const m=/^([\p{L}\p{N}.\-]{1,6}): /u.exec(t||'');return m?m[1]:''},
+  getItems:st=>parserStub.parse(String(st&&st.doc!=null?st.doc.toString():'').split('\n')),...tpStub,...auditStub,getPreamble:()=>null,setTitleFlags(){},setShowFlags(){},wireShelf(){},chooseBinder:async(name,list)=>{asked.push('move:'+name+':'+list.length);const a=answers.length?answers.shift():null;return a===null||a===undefined?null:typeof a==='object'?a:{to:a,copy:false}},   // (the panel answers {to, copy})
   isNative:()=>true,isTauri:()=>true,isWeb:()=>false,pickFolder:async()=>tmp,pickFile:async()=>null,saveAs:async(o,data)=>{const p=path.join(tmp,'..',o.name);fs.writeFileSync(p,data);saved.push(p);return p},
   getKey:keysM.getKey,keyText:keysM.display,matches:keysM.matches,
   diffLines:diffM.diffLines,wordDiff:diffM.wordDiff,hunks:diffM.hunks,diffStats:diffM.stats,backupTime:diffM.backupTime,
@@ -2124,6 +2128,31 @@ console.log('\nAndroid update offer');
   ok(/\.put\("id", packageName\)/.test(pm)&&/android:scheme="obtainium"/.test(pm)&&/"obtainium:\/\/refresh\?id=" \+ Uri\.encode\(packageName\)/.test(pm),
     'Obtainium tracks InText by its package name (so it sees the installed version), and InText may see it (manifest queries)');
   ok(/if\(updMode\(\)!=='auto'\|\|obtainiumOn\(\)\)\{apkPending=null;return\}/.test(src),'Automatic updates don\'t download a version once Obtainium has the updates');
+}
+
+// --- Scene colors and comment colors (colors.js), Dec 25 ---
+console.log('\nScene and comment colors');
+{
+  const col=await import(pathToFileURL(path.join(root,'src/colors.js')).href),P=await import(pathToFileURL(path.join(root,'src/parser.js')).href);
+  const cm=await import(pathToFileURL(path.join(root,'src/comments.js')).href),fdx=await import(pathToFileURL(path.join(root,'src/fdx.js')).href);
+  ok(col.withSceneColor('INT. DINER - NIGHT','blue')==='INT. DINER - NIGHT [[color: blue]]'&&col.withSceneColor('INT. DINER - NIGHT [[color: blue]]','green')==='INT. DINER - NIGHT [[color: green]]'&&col.withSceneColor('INT. DINER [[color: blue]] - NIGHT',null)==='INT. DINER - NIGHT',
+    'a scene color is one note at the end of the heading: set, changed (never two) and taken off');
+  ok(col.sceneColorIn('EXT. LOT [[ Color : Orange ]]')==='orange'&&col.sceneColorIn('EXT. LOT [[color: teal]]')===null&&col.withSceneColor('EXT. LOT','teal')==='EXT. LOT','only the eight colors count, in any capitals');
+  const its=P.parse(['','INT. DINER - NIGHT #12A# [[color: blue]]','','Action.','','.MONTAGE [[color: grey]]','','EXT. LOT - DAY [[color: teal]]','','More.']).filter(x=>x.type==='scene');
+  ok(its.map(x=>x.text+'|'+(x.color||'')).join(';')==='INT. DINER - NIGHT #12A#|blue;MONTAGE|grey;EXT. LOT - DAY|',
+    'the parser takes the color off the heading (the heading and its #12A# number stay as written; an unknown color is dropped)');
+  const doc='INT. DINER [[color: blue]]\n\nHi. [[PM: a note]] [[image: car.jpg]]\n',mdoc='- [A](<a.md>) <!-- color: red -->\n<!-- JR: real note -->';
+  ok(cm.findComments(doc,false).map(n=>n.text).join()==='PM: a note'&&cm.findComments(mdoc,true).map(n=>n.text).join()==='JR: real note','color notes are settings, not comments: no margin cards for them (scenes, or a card list\'s colors)');
+  const fx=fdx.fountainToFdx('\nINT. DINER - NIGHT #7# [[color: blue]]\n\nHi.\n');
+  ok(/Number="7"/.test(fx)&&!/color/i.test(fx.replace(/<\?xml[^>]*>/,'')),'Final Draft export leaves the color out and keeps the scene number');
+  const a=col.initialsColor('PM'),b=col.initialsColor('pm'),c=col.initialsColor('PM',{PM:'brown'}),d=col.initialsColor('PM',{PM:'teal'});
+  ok(a&&a===b&&col.COLORS.includes(a)&&c==='brown'&&d===a&&col.initialsColor('',{})===null,'comment colors: the same initials always give the same color, in any capitals; a chosen color wins; unsigned has none');
+  const spread=new Set(['PM','JR','KM','AB','CD','EF','GH','IJ','KL','MN','OP','QR'].map(x=>col.initialsColor(x)));
+  ok(spread.size>=6,'initials spread over the colors ('+spread.size+' of 8 for 12 people)');
+  const mj=fs.readFileSync(path.join(root,'src/main.js'),'utf8'),ej=fs.readFileSync(path.join(root,'src/editor.js'),'utf8'),mg=fs.readFileSync(path.join(root,'src/margins.js'),'utf8');
+  ok(/var si=sceneOfLine\(getItems\(st\),line\.number-1\);if\(si>=0\)items\.push\(\{label:'Scene color',sub:sceneColorMenu\(si\)\}\)/.test(mj)&&/\.sb\[data-sc\],\.pace \[data-i\]/.test(mj),'Scene color is in the right-click menu anywhere in a scene, and on a scene in the Scenes tab or the pacing strip');
+  ok(/\[format,sceneStripes,/.test(ej)&&/if\(it\.type==='scene'\)\{const cm=l\.text\.match\(SCENE_COLOR\)/.test(ej),'the editor draws each colored scene\'s bar and hides the note (the caret steps over it)');
+  ok(/new Flag\(n\.hide\.from,commentColor\(n\.text\)\)/.test(mg)&&/c\.dataset\.color=col/.test(mg),'comment cards and flags carry their signer\'s color');
 }
 
 // --- Navigation audit, Dec 25 ---

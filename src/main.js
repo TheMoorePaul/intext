@@ -21,9 +21,12 @@ import {PROFILE_KEYS,EXT as PROF_EXT,initialsOf,cleanInitials,cleanName as clean
 import {splitMeta,joinMeta,draftDateLike,plain,liftSubtitle} from './meta.js';
 import {ask,showCtx,hideCtx,initUi} from './ui.js';
 import {shelfHtml,wireShelf,isScriptPath,rememberKind} from './shelf.js';
-import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,setCardColor,CARD_COLORS,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
+import {cueName,cardFact,setCardRole,isCharacterCard,missingQuestions,addQuestions,isCardList,listLinks,setCardColor,cardList,cardSummary,characterListFile,sceneListFile,CARDS_DIR,CARD_FOLDERS,cardHref,listKind,legacyList,relinkList,resolveRel,leadCharacter,charactersOf,scenesOf,isProperName,titleCase,renameCardLink,characterFile,sceneFile,characterCard,sceneCard,screenplayTitle} from './cards.js';
 import {WEB_ROOT,hasDiskFolders,pickDiskFolder,keepStorage,trashList,restoreFromTrash,onServer} from './webfs.js';
 import {chooseBinder} from './movepanel.js';
+import {COLORS,COLOR_NAMES,withSceneColor,initialsColor} from './colors.js';
+import {setCommentColors,recolor,commentInitials} from './margins.js';
+import {findComments} from './comments.js';
 import {iconSvg,iconPng,readableOnWhite,BRAND} from './icon.js';
 import {isCommonWord,ensureEngine,isMisspelled,setSpellOn,suggest,tokens,setDict,getDict,addWord,removeWord,inDict,ignoreWord,addLanguage,dropLanguage,languageState,onSpellChange,suggestMore,randomWords} from './spell.js';
 import {asTitle} from './dumbidea.js';
@@ -119,13 +122,14 @@ function renderDrawer(){
       }
       if(it.type!=='scene')return '';
       n++;var e=L8[i];
-      if(e){bars.push([i,n,e]);if(e>top)top=e}
-      return '<button class="sb" draggable="true" data-sc="1" data-i="'+i+'"><i>'+n+'</i><span>'+esc(it.text.toUpperCase())+'</span>'+(e&&e8?'<em class="len">'+e8(e)+'</em>':'')+'</button>';
+      if(e){bars.push([i,n,e,it.color]);if(e>top)top=e}
+      // (a colored scene: a dot in its color beside the number; colors.js)
+      return '<button class="sb" draggable="true" data-sc="1" data-i="'+i+'"'+(it.color?' data-color="'+it.color+'"':'')+'><i>'+n+'</i><span>'+esc(it.text.toUpperCase())+'</span>'+(e&&e8?'<em class="len">'+e8(e)+'</em>':'')+'</button>';
     }).join('');
     if(!n)h='<div class="empty">No scenes yet. Start a line with INT. or EXT.</div>';
     // The pacing strip: one bar per scene, as tall as the scene is long. Long stretches and quick runs show at a glance.
     else if(bars.length>1&&e8)h='<div class="pace" aria-label="Scene lengths">'+bars.map(function(b){
-      return '<button data-i="'+b[0]+'" title="Scene '+b[1]+' · '+e8(b[2])+(b[2]>8?' pages':' page')+'" style="height:'+Math.max(8,Math.round(b[2]/top*100))+'%"></button>';
+      return '<button data-i="'+b[0]+'"'+(b[3]?' data-color="'+b[3]+'"':'')+' title="Scene '+b[1]+' · '+e8(b[2])+(b[2]>8?' pages':' page')+'" style="height:'+Math.max(8,Math.round(b[2]/top*100))+'%"></button>';
     }).join('')+'</div>'+h;
   }else if(tab==='f'){
     // The binder as a file tree: folders first, folders open and close, the open script is bold. The header row is also a drop target for "move to the top level".
@@ -1036,7 +1040,7 @@ function renderProfiles(){
   if(document.activeElement!==$('profName'))$('profName').value=a.name;
   if(document.activeElement!==$('profIni'))$('profIni').value=a.initials;
   $('profSig').textContent='[['+sigText(signerNow())+'like this]]';
-  renderPens();
+  renderPens();renderCommentColors();
   var k=keyText(getKey('addComment'));$('profKey').hidden=!k;$('profKey').querySelector('kbd').textContent=k;   // (as set now in Shortcuts)
   $('profList').innerHTML=p.list.map(function(x){
     var on=x.id===a.id;
@@ -1045,6 +1049,36 @@ function renderProfiles(){
   }).join('');
   $('spProfN').textContent=a.name;
 }
+// Settings › Profile › Comment Colors: one row per person, for you (the Writing As initials), everyone who signs a comment in the
+// open screenplay or note, and anyone you've already chosen a color for. Auto is the color their initials give (colors.js); a
+// color chosen here is yours, kept on this device (fountain:commentcolors, {PM:'blue'}), and every comment redraws at once.
+var CC_KEY='fountain:commentcolors';
+function commentColorMap(){try{var m=JSON.parse(store(CC_KEY)||'{}');return m&&typeof m==='object'?m:{}}catch(e){return {}}}
+setCommentColors(commentColorMap());
+function renderCommentColors(){
+  var map=commentColorMap(),me=String(signerNow()||'').toUpperCase(),seen=[];
+  var add=function(k){k=String(k||'').toUpperCase();if(k&&seen.indexOf(k)<0)seen.push(k)};
+  add(me);
+  if(view&&fileRel)findComments(view.state.doc.toString(),mdMode).forEach(function(n){add(commentInitials(n.text))});
+  Object.keys(map).forEach(add);
+  $('ccList').innerHTML=seen.length?seen.map(function(k){
+    var auto=initialsColor(k,null),now=map[k]&&COLORS.indexOf(map[k])>-1?map[k]:null;
+    return '<div class="krow ccrow" role="listitem" data-ini="'+esc(k)+'"><span><b>'+esc(k)+'</b>'+(k===me?' <em>· you</em>':'')+'</span>'+
+      '<span class="ccpick" role="radiogroup" aria-label="Comment color for '+esc(k)+'">'+
+      '<button data-cc="" role="radio" aria-checked="'+!now+'" title="Automatic: '+COLOR_NAMES[auto]+'" class="ccauto"><span class="csw" data-color="'+auto+'" aria-hidden="true"></span>Auto</button>'+
+      COLORS.map(function(c){return '<button data-cc="'+c+'" role="radio" aria-checked="'+(now===c)+'" title="'+COLOR_NAMES[c]+'" aria-label="'+COLOR_NAMES[c]+'"><span class="csw" data-color="'+c+'" aria-hidden="true"></span></button>'}).join('')+
+      '</span></div>';
+  }).join(''):'<div class="penempty">No signed comments yet. Set your initials under Writing As, and comments you add are signed and colored.</div>';
+}
+$('ccList').addEventListener('click',function(e){
+  var b=e.target.closest('[data-cc]');if(!b)return;
+  var k=b.closest('[data-ini]').dataset.ini,map=commentColorMap();
+  if(b.dataset.cc)map[k]=b.dataset.cc;else delete map[k];
+  store(CC_KEY,JSON.stringify(map));setCommentColors(map);
+  if(view)view.dispatch({effects:recolor.of(null)});
+  renderCommentColors();
+  var again=$('ccList').querySelector('[data-ini="'+k.replace(/"/g,'')+'"] [data-cc="'+b.dataset.cc+'"]');if(again)again.focus();   // (the row was redrawn)
+});
 // Settings › Profile › Pen Names: edited in place (a working copy, so a row being typed into stays while its name is blank);
 // what's kept is the cleaned list (profile.js cleanPenNames). 
 var penEdit=null;
@@ -3195,7 +3229,12 @@ $('boardGrid').addEventListener('click',function(e){
 // Card color: right-click a card (a long press on a phone, or the Menu key on a focused card) for its background color, or
 // none. The color is written on the card's line in the list note (cards.js setCardColor), as one change Undo takes back,
 // and saved like any edit. It means nothing to InText beyond the color: no role, tag or category goes with it.
-var COLOR_NAMES={red:'Red',yellow:'Yellow',blue:'Blue',green:'Green',orange:'Orange',purple:'Purple',grey:'Grey',brown:'Brown'};
+// The eight colors as menu items (colors.js), each with its swatch, a check on the one in use (now), and No color. One menu for
+// card colors, scene colors and comment colors, so choosing a color works the same everywhere.
+function colorItems(now,pick){
+  return COLORS.map(function(c){return {label:COLOR_NAMES[c],swatch:c,hint:now===c?'✓':'',run:function(){pick(c)}}})
+    .concat([{sep:1},{label:'No color',disabled:!now,run:function(){pick(null)}}]);
+}
 function colorCard(href,color){
   var t=view.state.doc.toString(),n=setCardColor(t,href,color);if(n===t)return;
   view.dispatch({changes:{from:0,to:t.length,insert:n}});
@@ -3209,9 +3248,7 @@ $('boardGrid').addEventListener('contextmenu',function(e){
   b.classList.add('picking');                                // ringed while its menu is open (cleared when the menu closes, below)
   // from the keyboard there's no pointer: the menu opens at the card's top corner instead
   var x=e.clientX||r.left+12,y=e.clientY||r.top+12;
-  showCtx(x,y,[{header:'Card color'}].concat(CARD_COLORS.map(function(c){
-    return {label:COLOR_NAMES[c],swatch:c,hint:now===c?'✓':'',run:function(){colorCard(href,c)}};
-  }),[{sep:1},{label:'No color',disabled:!now,run:function(){colorCard(href,null)}}]));
+  showCtx(x,y,[{header:'Card color'}].concat(colorItems(now,function(c){colorCard(href,c)})));
 });
 // The menu closes many ways (a choice, a click elsewhere, Escape, a scroll): whichever it is, the ring goes with it
 if(typeof MutationObserver==='function')new MutationObserver(function(){
@@ -3406,6 +3443,9 @@ async function deleteItem(rel,isDir){
   else renderDrawer();
 }
 $('list').addEventListener('contextmenu',function(e){
+  // a scene in the Scenes tab (or its bar in the pacing strip): its color
+  var scn=tab==='s'&&!mdMode&&e.target.closest&&e.target.closest('.sb[data-sc],.pace [data-i]');
+  if(scn){e.preventDefault();var sr=scn.getBoundingClientRect();showCtx(e.clientX||sr.left+12,e.clientY||sr.bottom,[{header:'Scene color'}].concat(sceneColorMenu(+scn.dataset.i)));return}
   var rn=e.target.closest&&e.target.closest('.rn');
   if(rn&&tab==='c'&&!merging){e.preventDefault();charMenu(rn.dataset.rn,e.clientX,e.clientY);return}
   // a Binder's label (Feature, Series…) under On Your Shelf: what it's for
@@ -3787,6 +3827,7 @@ function editorMenu(pos,more,card){
     // there's little to gain on a small screen, and the arrows need a mouse to show.
     if(!mobile)items.push({label:'Collapse or expand scene',run:function(){view.dispatch({selection:{anchor:pos}});toggleScene(view)}});
     items.push({label:'Force element',sub:forceItems(line)});
+    var si=sceneOfLine(getItems(st),line.number-1);if(si>=0)items.push({label:'Scene color',sub:sceneColorMenu(si)});
   }
   // the card of the scene or character on this line, beside the screenplay (made first if there isn't one yet)
   if(card)items.push({label:(card.have?'Open ':'Create and open ')+card.kindLabel,run:function(){(card.have?openCardPanel(card.rel):createCard(card)).catch(failed)}});
@@ -3798,6 +3839,18 @@ function editorMenu(pos,more,card){
     {label:'Paste',run:function(){navigator.clipboard.readText().then(function(t){view.dispatch(view.state.replaceSelection(t))}).catch(function(){})}});
   return items;
 }
+/* --- Scene colors ---
+   Right-click anywhere in a scene (or its row in the Scenes tab) › Scene color: a bar beside the scene on the page, a dot in the
+   Scenes tab and its bar in the pacing strip. Kept in the screenplay as a note on the heading ([[color: blue]], colors.js), so
+   it's one ordinary edit: saved like typing, and Undo takes it back. Just a color: it means whatever the writer wants (a
+   storyline, a timeline, what still needs work), and nothing else in InText reads it. */
+// The heading of the scene that line (0-based) belongs to, or -1 before the first scene
+function sceneOfLine(its,ln){for(var k=Math.min(ln,its.length-1);k>=0;k--)if(its[k].type==='scene')return k;return -1}
+function setSceneColor(i,color){
+  var line=view.state.doc.line(i+1),n=withSceneColor(line.text,color);if(n===line.text)return;
+  view.dispatch({changes:{from:line.from,to:line.to,insert:n}});
+}
+function sceneColorMenu(i){var it=getItems(view.state)[i];return colorItems(it&&it.color||null,function(c){setSceneColor(i,c)})}
 // The right-click menu from the keyboard (the Menu key, or Shift+F10): it opens at the caret, for the line the caret is on
 ed.addEventListener('keydown',function(e){
   if(!(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))||!view.hasFocus)return;

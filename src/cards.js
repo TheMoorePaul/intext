@@ -1,6 +1,7 @@
 // Character Cards and Scene Cards: a note (.md) for each character or each scene of a screenplay, made from the screenplay
 // itself, in a Characters or Scenes folder of the Binder (main.js makes the files; this works out what goes in them).
 // Plain functions on a parsed screenplay (parser.js), so they can be tested without the app around them.
+import {COLORS} from './colors.js';
 
 // A cue as a person's name: (V.O.), (CONT'D) and the dual-dialogue ^ dropped, so MAYA and MAYA (V.O.) are one character.
 // The Characters tab (main.js analyze) uses this one too, so a card and the tab always agree on who's who.
@@ -216,7 +217,7 @@ export function resolveRel(dir,href){
 // HTML comment after the link ("- [Maya](<...>) <!-- color: blue -->"): other Markdown apps don't show it, and it moves with
 // the line when the list is reordered, and goes when the line is removed. The primary and secondary colors, grey and brown;
 // style.css draws each as a pastel in the light theme and a dark shade in the dark one.
-export const CARD_COLORS=['red','yellow','blue','green','orange','purple','grey','brown'];
+export const CARD_COLORS=COLORS;                            // (the app's one palette, colors.js)
 const COLOR_NOTE=/[ \t]*<!--\s*color:\s*([a-z]+)\s*-->/i;
 const colorOn=line=>{const m=String(line).match(COLOR_NOTE),c=m&&m[1].toLowerCase();return CARD_COLORS.includes(c)?c:null};
 

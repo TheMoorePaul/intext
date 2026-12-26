@@ -181,8 +181,9 @@ try{
     await js(`(()=>{const p=document.querySelector('.cm-search'),s=p.querySelector('input[name=search]'),r=p.querySelector('input[name=replace]'),k=p.querySelector('input[name=keepcase]');
       const set=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};set(s,'grey');set(r,'silver');
       if(k&&k.checked!==${keep})k.click()})()`);
-    await click('.cm-search button[name=replaceAll]');await key('Escape');await sleep(700);
-    const t=await saved();
+    await click('.cm-search button[name=replaceAll]');await key('Escape');
+    // Wait for the save rather than a fixed pause: on a slow CI runner the autosave can land after 700 ms.
+    let t='';for(let w=0;w<25;w++){await sleep(200);t=await saved()||'';if(/It was silver out\./.test(t))break}
     ok(/EXT\. ALLEY - NIGHT \[\[color: grey\]\]/.test(t)&&!/color: silver/i.test(t)&&/It was silver out\./.test(t)&&/\n(SILVER|silver)\n/.test(t),
       'Replace All (keep capitalization '+(keep?'on':'off')+') renames Grey everywhere but leaves the scene\'s [[color: grey]] alone');
     await key('z',['Control']);await sleep(400);

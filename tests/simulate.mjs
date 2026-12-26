@@ -1791,6 +1791,13 @@ section('Features that used to get in each other\'s way');
   const mc=fs.readFileSync(path.join(root,'src/style.css'),'utf8');
   ok(/\.fc\[data-color\]>\*\{--mute:color-mix\(in srgb,var\(--mute0\) var\(--cc-mute\),var\(--cc-ink\)\)/.test(mc)&&/:root\[data-theme="dark"\]\{--cc-red:#3a2326/.test(mc)&&/:root\{--cc-red:#f8dcdc/.test(mc),
     'colored cards: pastels in the light theme, dark shades in the dark one, with the gray labels and accent adjusted to stay readable');
+  // the card audit (Dec 25): each color a family (card, edge, ink); plain cards keep the accent
+  ok(/\.fc\[data-color\]\{background:var\(--cc\);border-color:color-mix\(in srgb,var\(--cc\) var\(--cc-edge\),var\(--cc-ink\)\)/.test(mc)&&/--accent:var\(--cd\)\}/.test(mc)&&/--cd-red:#9b2c2c/.test(mc)&&/--cd-red:#eb9d9d/.test(mc),
+    'a colored card\'s edge, ruled line, chips and badge are tones of its own color (not the gray border and the accent)');
+  ok(/\.fc \.qa \.na\{color:var\(--mute\);font-style:italic\}/.test(mc),'"Not answered yet" is no longer faded below a readable contrast');
+  ok(/@container \(min-width:1180px\)\{\n  \.bgrid,\.mobile \.bgrid,\.bbar\{max-width:1240px\}\n  \.bgrid,\.mobile \.bgrid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/.test(mc)&&/#board\{[^}]*container-type:inline-size/.test(mc),'a wide board shows three 5x3 cards across (measured on the board, so an open Infodrawer counts)');
+  ok(/\.fc\.picking\{outline:2px solid var\(--accent\)/.test(mc)&&/b\.classList\.add\('picking'\)/.test(fs.readFileSync(path.join(root,'src/main.js'),'utf8')),'the card a Card color menu is open for is ringed');
+  ok(/:root\[data-theme="dark"\] button\.fc:focus-visible\{box-shadow:0 6px 14px #0008,0 0 0 1px/.test(mc),'in the dark theme a lifted card gets a faint light edge (a shadow alone doesn\'t show)');
 }
 
 section('Memory: comparing very different versions, and big pictures');

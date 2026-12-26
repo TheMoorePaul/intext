@@ -488,7 +488,9 @@ try{
   await js(rmaya);await sleep(250);
   const cmenu=await js(`[...document.querySelectorAll('#ctx .ch, #ctx button')].map(b=>b.textContent).join('|')`);
   ok(cmenu==='Card color|Red|Yellow|Blue|Green|Orange|Purple|Grey|Brown|No color'&&await js(`document.querySelectorAll('#ctx .csw').length===8&&[...document.querySelectorAll('#ctx button')].pop().disabled`),'right-clicking a card offers Card color: the eight colors with swatches, and No color (off while it has none): '+cmenu);
+  ok(await js(`document.querySelector('#boardGrid [data-card="Characters/Maya.md"]').classList.contains('picking')`),'the card the menu is for is ringed while it\'s open');
   await js(`[...document.querySelectorAll('#ctx button')].find(b=>b.textContent==='Blue').click()`);await sleep(500);
+  ok(await js(`!document.querySelector('#boardGrid .picking')`),'…and the ring goes when the menu closes');
   ok(await js(`(()=>{const c=document.querySelector('#boardGrid [data-card="Characters/Maya.md"]');return c.dataset.color==='blue'&&getComputedStyle(c).backgroundColor==='rgb(218, 230, 247)'})()`),'the card turns blue: the pastel blue in the light theme');
   await sleep(1800);
   const clist=await js(`navigator.storage.getDirectory().then(d=>d.getDirectoryHandle('Pilot')).then(d=>d.getDirectoryHandle('.binder')).then(d=>d.getDirectoryHandle('cards')).then(d=>d.getFileHandle('Pilot-charcards.md')).then(f=>f.getFile()).then(f=>f.text())`);

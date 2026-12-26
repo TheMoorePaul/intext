@@ -3205,12 +3205,18 @@ $('boardGrid').addEventListener('contextmenu',function(e){
   var b=e.target.closest('[data-card][data-href]');if(!b)return;
   e.preventDefault();
   var now=b.dataset.color||null,href=b.dataset.href,r=b.getBoundingClientRect();
+  Array.prototype.forEach.call(document.querySelectorAll('#boardGrid .picking'),function(c){c.classList.remove('picking')});   // (one menu open at a time)
+  b.classList.add('picking');                                // ringed while its menu is open (cleared when the menu closes, below)
   // from the keyboard there's no pointer: the menu opens at the card's top corner instead
   var x=e.clientX||r.left+12,y=e.clientY||r.top+12;
   showCtx(x,y,[{header:'Card color'}].concat(CARD_COLORS.map(function(c){
     return {label:COLOR_NAMES[c],swatch:c,hint:now===c?'✓':'',run:function(){colorCard(href,c)}};
   }),[{sep:1},{label:'No color',disabled:!now,run:function(){colorCard(href,null)}}]));
 });
+// The menu closes many ways (a choice, a click elsewhere, Escape, a scroll): whichever it is, the ring goes with it
+if(typeof MutationObserver==='function')new MutationObserver(function(){
+  if($('ctx').hidden)Array.prototype.forEach.call(document.querySelectorAll('#boardGrid .picking'),function(c){c.classList.remove('picking')});
+}).observe($('ctx'),{attributes:true,attributeFilter:['hidden']});
 $('boardEdit').onclick=function(){boardText=true;refreshBoard();view.focus()};
 $('boardShow').onclick=function(){flush().catch(function(){});boardText=false;refreshBoard()};
 
